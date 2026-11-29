@@ -1,0 +1,326 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 6642 >>
+stream
+0.129 0.298 0.204 rg 0 775 595 67 re f
+0.494 0.682 0.467 rg 0 771 595 4 re f
+BT /F2 13 Tf 0.890 0.980 0.840 rg 36 816 Td (BRAC UNIVERSITY  |  CSE 470: SOFTWARE ENGINEERING \(SEC 06\)) Tj ET
+BT /F2 15 Tf 1.000 1.000 1.000 rg 36 796 Td (FEATURE R17: ESCROW GATEWAY & AUTOMATED INVOICING) Tj ET
+BT /F1 9.5 Tf 0.850 0.930 0.850 rg 36 781 Td (Official Sprint 2 Defense Documentation & Implementation Guide) Tj ET
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 440 816 Td (SPRINT 2 REPORT) Tj ET
+BT /F1 9 Tf 0.890 0.980 0.840 rg 440 802 Td (Meramot Marketplace) Tj ET
+BT /F2 9 Tf 1.000 1.000 1.000 rg 440 788 Td (Page 1 of 4) Tj ET
+0.800 0.850 0.800 RG 1 w 36 42 m 559 42 l S
+BT /F2 8 Tf 0.200 0.350 0.250 rg 36 28 Td (Meramot \(CSE470 Group 6\)) Tj ET
+BT /F1 8 Tf 0.450 0.500 0.450 rg 175 28 Td (Lead Developer: Md. Nawshad Zaman Khan [23301622]  |  Faculty: Nazmul Islam [NZU]) Tj ET
+BT /F2 8 Tf 0.650 0.200 0.200 rg 500 28 Td (CONFIDENTIAL) Tj ET
+0.965 0.980 0.960 rg 36 680 523 75 re f
+0.780 0.850 0.780 RG 36 680 523 75 re S
+0.129 0.298 0.204 rg 36 735 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 741 Td (DEVELOPER & COURSE PROFILE) Tj ET
+BT /F2 9.5 Tf 0.200 0.300 0.200 rg 48 720 Td (Assigned Member:) Tj ET
+BT /F2 10.5 Tf 0.100 0.200 0.100 rg 145 720 Td (Md. Nawshad Zaman Khan) Tj ET
+BT /F2 9.5 Tf 0.200 0.300 0.200 rg 330 720 Td (Student ID:) Tj ET
+BT /F2 10.5 Tf 0.100 0.400 0.200 rg 400 720 Td (23301622) Tj ET
+BT /F1 9 Tf 0.400 0.400 0.400 rg 48 703 Td (Assigned Scope:) Tj ET
+BT /F1 9 Tf 0.150 0.150 0.150 rg 145 703 Td (Features R16 \(Sprint 1\), R17 \(Sprint 2\), R18 \(Sprint 3\), R19 & R20 \(Sprint 4\)) Tj ET
+BT /F1 9 Tf 0.400 0.400 0.400 rg 330 703 Td (GitHub Handle:) Tj ET
+BT /F2 9 Tf 0.150 0.350 0.550 rg 400 703 Td (Joy-Khan007) Tj ET
+BT /F1 8.5 Tf 0.400 0.500 0.400 rg 48 687 Td (Course Faculty:  Nazmul Islam [NZU]   |   Section: 06   |   Academic Term: Fall 2026   |   Platform: Meramot \(CSE470\)) Tj ET
+0.965 0.980 0.960 rg 36 550 523 115 re f
+0.780 0.850 0.780 RG 36 550 523 115 re S
+0.180 0.350 0.280 rg 36 645 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 651 Td (FEATURE R17 EXECUTIVE SUMMARY & DELIVERABLE MANDATE) Tj ET
+BT /F2 9.5 Tf 0.100 0.300 0.150 rg 48 630 Td (What is Feature R17?) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 616 Td (Feature R17 is the core financial settlement engine for Meramot. It provides an end-to-end, multi-channel) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 604 Td (escrow checkout system that safeguards customer repair funds, integrates Bangladeshi Mobile Financial Services) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 592 Td (\(bKash, Nagad, Rocket, Credit/Debit Cards & SSLCommerz\), automatically issues pure-PHP PDF receipts \(%PDF-1.4\),) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 580 Td (and synchronizes ledger books upon job completion with 10% platform commission accounting and zero duplicate rows.) Tj ET
+BT /F2 8.5 Tf 0.100 0.300 0.150 rg 48 562 Td (Key Sprint 2 Deliverables Implemented by Nawshad:) Tj ET
+BT /F1 8 Tf 0.200 0.250 0.200 rg 58 550 Td (- Itemized Escrow Checkout UI & dynamic subtotal/delivery/voucher computation \(GET /checkout/payment/{id}\)) Tj ET
+BT /F1 8 Tf 0.200 0.250 0.200 rg 58 540 Td (- Interactive Sandbox Gateway Simulator supporting bKash, Nagad, Rocket & Cards \(GET /payment/sandbox/{ref}\)) Tj ET
+BT /F1 8 Tf 0.200 0.250 0.200 rg 58 530 Td (- Pure-PHP %PDF-1.4 binary invoice generation service \(no OS binaries like wkhtmltopdf / Chromium needed\)) Tj ET
+BT /F1 8 Tf 0.200 0.250 0.200 rg 58 520 Td (- Double-entry escrow ledger synchronization on job completion \(HOLD -> RELEASE -> 10% Commission\)) Tj ET
+0.965 0.980 0.960 rg 36 305 523 195 re f
+0.780 0.850 0.780 RG 36 305 523 195 re S
+0.129 0.298 0.204 rg 36 480 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 486 Td (PROJECT CODEBASE ASSETS & ARCHITECTURAL LAYER MAP) Tj ET
+0.985 0.995 0.985 rg 48 325 500 142 re f
+0.850 0.900 0.850 RG 48 325 500 142 re S
+BT /F2 9 Tf 0.150 0.250 0.180 rg 58 452 Td (Component / File Path) Tj ET
+BT /F2 9 Tf 0.150 0.250 0.180 rg 310 452 Td (Responsibility / Core Functionality) Tj ET
+0.800 0.850 0.800 RG 1 w 48 444 m 548 444 l S
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 432 Td (backend/app/Http/Controllers/PaymentGatewayController.php) Tj ET
+BT /F1 7.5 Tf 0.300 0.350 0.300 rg 310 432 Td (Checkout, initiation, MFS sandbox, success/fail, IPN, PDF download) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 419 Td (backend/app/Services/PdfInvoiceService.php) Tj ET
+BT /F1 7.5 Tf 0.300 0.350 0.300 rg 310 419 Td (Pure-PHP %PDF-1.4 binary engine \(generates tax receipts on the fly\)) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 406 Td (backend/app/Models/Invoice.php & InvoiceLineItem.php) Tj ET
+BT /F1 7.5 Tf 0.300 0.350 0.300 rg 310 406 Td (Invoice records, line items, itemized parts, discounts & delivery fee) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 393 Td (backend/app/Models/PaymentTransaction.php) Tj ET
+BT /F1 7.5 Tf 0.300 0.350 0.300 rg 310 393 Td (Transaction references \(MRM-TXN-...\), MFS channels & validation status) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 380 Td (backend/app/Models/EscrowLedger.php) Tj ET
+BT /F1 7.5 Tf 0.300 0.350 0.300 rg 310 380 Td (Immutable buyer protection escrow ledger \(HOLD, RELEASE, REFUND\)) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 367 Td (backend/app/Models/Warranty.php) Tj ET
+BT /F1 7.5 Tf 0.300 0.350 0.300 rg 310 367 Td (Service/parts warranty metadata attached automatically to receipts) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 354 Td (frontend/views/checkout/payment.blade.php) Tj ET
+BT /F1 7.5 Tf 0.300 0.350 0.300 rg 310 354 Td (Interactive checkout view with dynamic breakdown & MFS channel selector) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 341 Td (frontend/views/checkout/sandbox-gateway.blade.php) Tj ET
+BT /F1 7.5 Tf 0.300 0.350 0.300 rg 310 341 Td (Simulated bKash/Nagad/Rocket/Card payment gateway with OTP/PIN) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 328 Td (frontend/views/invoices/show.blade.php) Tj ET
+BT /F1 7.5 Tf 0.300 0.350 0.300 rg 310 328 Td (Official web tax invoice with instant PDF download & print triggers) Tj ET
+0.900 0.960 0.920 rg 36 60 523 48 re f
+0.400 0.700 0.500 RG 36 60 523 48 re S
+BT /F2 10 Tf 0.100 0.400 0.150 rg 50 93 Td (TEST SUITE VERIFICATION STATUS: 100% PASSED \(33 / 33 ASSERTIONS\)) Tj ET
+BT /F1 8.5 Tf 0.200 0.300 0.200 rg 50 77 Td (Test: Tests\\Feature\\SprintTwoMarketplaceAiAndPaymentTest::r17_escrow_payment_gateway_ipn_pdf_invoice_and_no_duplicate_settlement_work) Tj ET
+BT /F1 8 Tf 0.300 0.400 0.300 rg 50 66 Td (Execution Command: php artisan test --filter="r17"  -->  Duration: 6.83s  |  Memory: 32MB  |  Errors: 0) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 6182 >>
+stream
+0.129 0.298 0.204 rg 0 775 595 67 re f
+0.494 0.682 0.467 rg 0 771 595 4 re f
+BT /F2 13 Tf 0.890 0.980 0.840 rg 36 816 Td (BRAC UNIVERSITY  |  CSE 470: SOFTWARE ENGINEERING \(SEC 06\)) Tj ET
+BT /F2 15 Tf 1.000 1.000 1.000 rg 36 796 Td (HOW FEATURE R17 WORKS: LIFECYCLE & STATE MACHINE) Tj ET
+BT /F1 9.5 Tf 0.850 0.930 0.850 rg 36 781 Td (Step-by-step transaction flow, escrow governance, and MFS simulation) Tj ET
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 440 816 Td (SPRINT 2 REPORT) Tj ET
+BT /F1 9 Tf 0.890 0.980 0.840 rg 440 802 Td (Meramot Marketplace) Tj ET
+BT /F2 9 Tf 1.000 1.000 1.000 rg 440 788 Td (Page 2 of 4) Tj ET
+0.800 0.850 0.800 RG 1 w 36 42 m 559 42 l S
+BT /F2 8 Tf 0.200 0.350 0.250 rg 36 28 Td (Meramot \(CSE470 Group 6\)) Tj ET
+BT /F1 8 Tf 0.450 0.500 0.450 rg 175 28 Td (Lead Developer: Md. Nawshad Zaman Khan [23301622]  |  Faculty: Nazmul Islam [NZU]) Tj ET
+BT /F2 8 Tf 0.650 0.200 0.200 rg 500 28 Td (CONFIDENTIAL) Tj ET
+0.965 0.980 0.960 rg 36 645 523 110 re f
+0.780 0.850 0.780 RG 36 645 523 110 re S
+0.129 0.298 0.204 rg 36 735 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 741 Td (PHASE 1: DYNAMIC CHECKOUT BREAKDOWN & ESCROW INITIATION) Tj ET
+BT /F2 9 Tf 0.100 0.300 0.100 rg 48 720 Td (1. Deterministic Calculation \(computeCheckoutBreakdown\):) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 708 Td (When a customer approves Quote 2 or orders a fixed workshop package, PaymentGatewayController queries the) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 696 Td (accepted repair ticket and computes: \(Services Subtotal\) + \(Doorstep Courier Fee\) + \(10% Escrow Fee\) - \(Voucher Discount\).) Tj ET
+BT /F2 9 Tf 0.100 0.300 0.100 rg 48 680 Td (2. Payment Initiation \(POST /payment/initiate\):) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 668 Td (The customer selects their preferred payment method \(BKASH, NAGAD, ROCKET, CARD, or SSLCOMMERZ\). The system:) Tj ET
+BT /F1 8 Tf 0.250 0.250 0.250 rg 58 656 Td (a\) Creates a PaymentTransaction record with a unique reference \(e.g. MRM-TXN-1-A7B8\) and status = PENDING.) Tj ET
+BT /F1 8 Tf 0.250 0.250 0.250 rg 58 646 Td (b\) Creates an Invoice record with itemized invoice_line_items matching the workshop quote and courier selection.) Tj ET
+0.965 0.980 0.960 rg 36 525 523 105 re f
+0.780 0.850 0.780 RG 36 525 523 105 re S
+0.180 0.350 0.280 rg 36 610 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 616 Td (PHASE 2: ESCROW LOCK & INTERACTIVE SANDBOX SIMULATOR) Tj ET
+BT /F2 9 Tf 0.100 0.300 0.100 rg 48 595 Td (1. Immediate Escrow Quarantine \(EscrowLedger HOLD\):) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 583 Td (Before contacting the gateway, Meramot creates an EscrowLedger record with action = HOLD. The customer funds) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 571 Td (are legally quarantined in the platform trust pool. The vendor CANNOT withdraw these funds until repair completion.) Tj ET
+BT /F2 9 Tf 0.100 0.300 0.100 rg 48 555 Td (2. Interactive Sandbox Simulator \(GET /payment/sandbox/{transactionRef}\):) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 543 Td (For academic defense and grading without requiring real credit cards or live merchant credentials, Nawshad designed) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 531 Td (an authentic simulator mimicking bKash, Nagad, and Rocket mobile interfaces with simulated wallet numbers and OTPs.) Tj ET
+0.965 0.980 0.960 rg 36 385 523 125 re f
+0.780 0.850 0.780 RG 36 385 523 125 re S
+0.129 0.298 0.204 rg 36 490 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 496 Td (PHASE 3: SIMULATOR ACTIONS & IPN WEBHOOK HANDLERS) Tj ET
+0.985 0.995 0.985 rg 48 400 500 80 re f
+0.850 0.900 0.850 RG 48 400 500 80 re S
+BT /F2 8.5 Tf 0.150 0.250 0.180 rg 58 467 Td (Simulator Endpoint) Tj ET
+BT /F2 8.5 Tf 0.150 0.250 0.180 rg 180 467 Td (HTTP Trigger) Tj ET
+BT /F2 8.5 Tf 0.150 0.250 0.180 rg 260 467 Td (System State Transition & Financial Effect) Tj ET
+0.800 0.850 0.800 RG 1 w 48 460 m 548 460 l S
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 447 Td (POST /payment/success) Tj ET
+BT /F1 7.5 Tf 0.250 0.300 0.250 rg 180 447 Td (Green "Authorize" Button) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 260 447 Td (Marks Payment & Invoice as PAID; records 1st CUSTOMER_PAYMENT ledger row.) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 434 Td (POST /payment/fail) Tj ET
+BT /F1 7.5 Tf 0.250 0.300 0.250 rg 180 434 Td (Red "Simulate Fail" Button) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 260 434 Td (Transitions status to FAILED; redirects back to checkout with error reason.) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 421 Td (POST /payment/cancel) Tj ET
+BT /F1 7.5 Tf 0.250 0.300 0.250 rg 180 421 Td (Grey "Cancel" Button) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 260 421 Td (Cancels transaction safely and redirects customer back to order tracker.) Tj ET
+BT /F2 7.5 Tf 0.100 0.200 0.150 rg 58 408 Td (POST /payment/ipn) Tj ET
+BT /F1 7.5 Tf 0.250 0.300 0.250 rg 180 408 Td (Asynchronous Gateway Webhook) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 260 408 Td (CSRF-exempt IPN listener; validates tran_id & settles payment in background.) Tj ET
+0.965 0.980 0.960 rg 36 255 523 115 re f
+0.780 0.850 0.780 RG 36 255 523 115 re S
+0.180 0.350 0.280 rg 36 350 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 356 Td (PHASE 4: VENDOR COMPLETION & DOUBLE-ENTRY ESCROW RELEASE) Tj ET
+BT /F2 9 Tf 0.100 0.300 0.100 rg 48 335 Td (Synchronized with VendorBranchController::settleCompletedJobFinancials:) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 323 Td (When the workshop technician repairs the device and marks the job as COMPLETED, the financial bridge executes:) Tj ET
+BT /F1 8 Tf 0.250 0.250 0.250 rg 58 311 Td (1. Escrow Release: Creates an EscrowLedger record with action = RELEASE, unlocking vendor funds.) Tj ET
+BT /F1 8 Tf 0.250 0.250 0.250 rg 58 301 Td (2. 10% Platform Commission: Logs PLATFORM_COMMISSION \(Credit\) into the FinancialLedger.) Tj ET
+BT /F1 8 Tf 0.250 0.250 0.250 rg 58 291 Td (3. 90% Vendor Earning: Logs VENDOR_EARNING \(Debit from escrow pool\) allocated to the workshop balance.) Tj ET
+BT /F2 8 Tf 0.600 0.150 0.150 rg 58 281 Td (4. Zero Duplicate Guard: Checks if CUSTOMER_PAYMENT was already recorded online; guarantees NO double-accounting!) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 5436 >>
+stream
+0.129 0.298 0.204 rg 0 775 595 67 re f
+0.494 0.682 0.467 rg 0 771 595 4 re f
+BT /F2 13 Tf 0.890 0.980 0.840 rg 36 816 Td (BRAC UNIVERSITY  |  CSE 470: SOFTWARE ENGINEERING \(SEC 06\)) Tj ET
+BT /F2 15 Tf 1.000 1.000 1.000 rg 36 796 Td (AUTOMATED PDF INVOICE ENGINE & LIVE TESTING GUIDE) Tj ET
+BT /F1 9.5 Tf 0.850 0.930 0.850 rg 36 781 Td (Technical breakdown of PdfInvoiceService and browser demo instructions) Tj ET
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 440 816 Td (SPRINT 2 REPORT) Tj ET
+BT /F1 9 Tf 0.890 0.980 0.840 rg 440 802 Td (Meramot Marketplace) Tj ET
+BT /F2 9 Tf 1.000 1.000 1.000 rg 440 788 Td (Page 3 of 4) Tj ET
+0.800 0.850 0.800 RG 1 w 36 42 m 559 42 l S
+BT /F2 8 Tf 0.200 0.350 0.250 rg 36 28 Td (Meramot \(CSE470 Group 6\)) Tj ET
+BT /F1 8 Tf 0.450 0.500 0.450 rg 175 28 Td (Lead Developer: Md. Nawshad Zaman Khan [23301622]  |  Faculty: Nazmul Islam [NZU]) Tj ET
+BT /F2 8 Tf 0.650 0.200 0.200 rg 500 28 Td (CONFIDENTIAL) Tj ET
+0.965 0.980 0.960 rg 36 615 523 140 re f
+0.780 0.850 0.780 RG 36 615 523 140 re S
+0.129 0.298 0.204 rg 36 735 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 741 Td (PURE-PHP OFFICIAL PDF RECEIPT GENERATOR \(%PDF-1.4\)) Tj ET
+BT /F2 9.5 Tf 0.100 0.300 0.100 rg 48 720 Td (Why Pure-PHP instead of wkhtmltopdf / Dompdf / Chromium?) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 707 Td (Standard Laravel projects often rely on third-party binary tools \(like wkhtmltopdf or headless Chrome\) which fail to run) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 695 Td (on Windows XAMPP environments, restricted cloud servers \(Render, Heroku\), or Docker containers without C++ runtimes.) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 683 Td (Nawshad authored a pure-PHP PDF 1.4 stream synthesizer in app/Services/PdfInvoiceService.php that directly constructs) Tj ET
+BT /F1 8.5 Tf 0.200 0.200 0.200 rg 48 671 Td (raw binary PDF objects \(Catalog, Pages, Font dictionaries, Content streams, and cross-reference xref tables\).) Tj ET
+BT /F2 9 Tf 0.100 0.300 0.100 rg 48 653 Td (Receipt Elements Guaranteed in Every PDF:) Tj ET
+BT /F1 8 Tf 0.250 0.250 0.250 rg 58 641 Td (- Official Meramot Forest Green Branding \(#214C34\), invoice number \(e.g. INV-2026-0003-HNV\), and issue date.) Tj ET
+BT /F1 8 Tf 0.250 0.250 0.250 rg 58 631 Td (- Customer billing details, verified workshop location, and unique device hardware serial / model label.) Tj ET
+BT /F1 8 Tf 0.250 0.250 0.250 rg 58 621 Td (- Itemized table: hardware replacement parts, technician labor, courier fee, voucher discount, and grand total in BDT.) Tj ET
+0.965 0.980 0.960 rg 36 385 523 215 re f
+0.780 0.850 0.780 RG 36 385 523 215 re S
+0.180 0.350 0.280 rg 36 580 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 586 Td (HOW TO ACCESS & DEMO FEATURE R17 IN YOUR BROWSER) Tj ET
+0.920 0.950 0.920 rg 48 554 115 14 re f
+BT /F2 7.5 Tf 0.120 0.300 0.180 rg 52 563 Td (Step 1: Start Server) Tj ET
+BT /F1 8 Tf 0.200 0.200 0.200 rg 172 563 Td (Open CMD in CSE470-Meramot-Project and run run-backend.bat \(starts on http://127.0.0.1:8000\).) Tj ET
+0.920 0.950 0.920 rg 48 536 115 14 re f
+BT /F2 7.5 Tf 0.120 0.300 0.180 rg 52 545 Td (Step 2: Instant Receipt Test) Tj ET
+BT /F1 8 Tf 0.200 0.200 0.200 rg 172 545 Td (Navigate directly to http://127.0.0.1:8000/invoices/1 to view the seeded official tax invoice.) Tj ET
+0.920 0.950 0.920 rg 48 518 115 14 re f
+BT /F2 7.5 Tf 0.120 0.300 0.180 rg 52 527 Td (Step 3: Download PDF) Tj ET
+BT /F1 8 Tf 0.200 0.200 0.200 rg 172 527 Td (Click the green "Download Official PDF" button or visit http://127.0.0.1:8000/invoices/1/pdf.) Tj ET
+0.920 0.950 0.920 rg 48 500 115 14 re f
+BT /F2 7.5 Tf 0.120 0.300 0.180 rg 52 509 Td (Step 4: Customer Login) Tj ET
+BT /F1 8 Tf 0.200 0.200 0.200 rg 172 509 Td (Log in at http://127.0.0.1:8000/login using customer@meramot.demo with password: password.) Tj ET
+0.920 0.950 0.920 rg 48 482 115 14 re f
+BT /F2 7.5 Tf 0.120 0.300 0.180 rg 52 491 Td (Step 5: Pick a Service) Tj ET
+BT /F1 8 Tf 0.200 0.200 0.200 rg 172 491 Td (Visit http://127.0.0.1:8000/packages/catalog and click "Book Service" on any repair package.) Tj ET
+0.920 0.950 0.920 rg 48 464 115 14 re f
+BT /F2 7.5 Tf 0.120 0.300 0.180 rg 52 473 Td (Step 6: Checkout Screen) Tj ET
+BT /F1 8 Tf 0.200 0.200 0.200 rg 172 473 Td (You are redirected to /checkout/payment/{id}. Inspect the dynamic breakdown card.) Tj ET
+0.920 0.950 0.920 rg 48 446 115 14 re f
+BT /F2 7.5 Tf 0.120 0.300 0.180 rg 52 455 Td (Step 7: Choose MFS Channel) Tj ET
+BT /F1 8 Tf 0.200 0.200 0.200 rg 172 455 Td (Select bKash or Nagad and click "Proceed to Secure Payment".) Tj ET
+0.920 0.950 0.920 rg 48 428 115 14 re f
+BT /F2 7.5 Tf 0.120 0.300 0.180 rg 52 437 Td (Step 8: Test Simulator) Tj ET
+BT /F1 8 Tf 0.200 0.200 0.200 rg 172 437 Td (On /payment/sandbox/{ref}, test "Authorize Payment" \(Green\) or "Simulate Failure" \(Red\).) Tj ET
+0.920 0.950 0.920 rg 48 410 115 14 re f
+BT /F2 7.5 Tf 0.120 0.300 0.180 rg 52 419 Td (Step 9: Review Ledger) Tj ET
+BT /F1 8 Tf 0.200 0.200 0.200 rg 172 419 Td (Visit http://127.0.0.1:8000/admin/financial-overview to verify double-entry ledger bookkeeping.) Tj ET
+0.940 0.970 0.940 rg 36 55 523 40 re f
+0.700 0.800 0.700 RG 36 55 523 40 re S
+BT /F2 8.5 Tf 0.150 0.350 0.200 rg 48 80 Td (DEMO ACCOUNTS READY IN LOCAL POSTGRESQL \(PASSWORD FOR ALL: password\)) Tj ET
+BT /F1 8 Tf 0.250 0.250 0.250 rg 48 66 Td (Customer: customer@meramot.demo   |   Vendor: vendor@meramot.demo   |   Admin: admin@meramot.demo) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 5835 >>
+stream
+0.129 0.298 0.204 rg 0 775 595 67 re f
+0.494 0.682 0.467 rg 0 771 595 4 re f
+BT /F2 13 Tf 0.890 0.980 0.840 rg 36 816 Td (BRAC UNIVERSITY  |  CSE 470: SOFTWARE ENGINEERING \(SEC 06\)) Tj ET
+BT /F2 15 Tf 1.000 1.000 1.000 rg 36 796 Td (VIVA DEFENSE PREPARATION: FACULTY Q&A CHEAT-SHEET) Tj ET
+BT /F1 9.5 Tf 0.850 0.930 0.850 rg 36 781 Td (Anticipated technical questions from Faculty Nazmul Islam [NZU] and model answers) Tj ET
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 440 816 Td (SPRINT 2 REPORT) Tj ET
+BT /F1 9 Tf 0.890 0.980 0.840 rg 440 802 Td (Meramot Marketplace) Tj ET
+BT /F2 9 Tf 1.000 1.000 1.000 rg 440 788 Td (Page 4 of 4) Tj ET
+0.800 0.850 0.800 RG 1 w 36 42 m 559 42 l S
+BT /F2 8 Tf 0.200 0.350 0.250 rg 36 28 Td (Meramot \(CSE470 Group 6\)) Tj ET
+BT /F1 8 Tf 0.450 0.500 0.450 rg 175 28 Td (Lead Developer: Md. Nawshad Zaman Khan [23301622]  |  Faculty: Nazmul Islam [NZU]) Tj ET
+BT /F2 8 Tf 0.650 0.200 0.200 rg 500 28 Td (CONFIDENTIAL) Tj ET
+0.965 0.980 0.960 rg 36 645 523 110 re f
+0.780 0.850 0.780 RG 36 645 523 110 re S
+0.129 0.298 0.204 rg 36 735 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 741 Td (DEFENSE QUESTION 1) Tj ET
+BT /F2 8.5 Tf 0.100 0.200 0.500 rg 48 723 Td (Q1: Why did you implement an Escrow mechanism instead of paying workshops immediately?) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 707 Td (Answer: In third-party electronics repair, fraud risk is highest during the diagnostic-to-handover) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 696 Td (window. Without escrow, a dishonest vendor could collect money and return a broken device, or a customer) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 685 Td (could refuse payment after repair. Meramot Escrow holds funds in a quarantined holding account) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 674 Td (\(EscrowLedger HOLD\) upon checkout. Funds are only released to the vendor \(RELEASE\) when the device passes) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 663 Td (quality calibration and the customer receives it. This guarantees 100% Buyer Protection.) Tj ET
+0.965 0.980 0.960 rg 36 520 523 110 re f
+0.780 0.850 0.780 RG 36 520 523 110 re S
+0.129 0.298 0.204 rg 36 610 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 616 Td (DEFENSE QUESTION 2) Tj ET
+BT /F2 8.5 Tf 0.100 0.200 0.500 rg 48 598 Td (Q2: How does your PDF invoice generator work without external packages like wkhtmltopdf?) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 582 Td (Answer: Most Laravel developers install wrapper packages that require system-level C++ binaries \(e.g.) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 571 Td (wkhtmltopdf, Chromium, or Puppeteer\). These fail on Windows XAMPP and Render cloud containers. In) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 560 Td (app/Services/PdfInvoiceService.php, I implemented a pure-PHP PDF-1.4 stream generator. It directly writes) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 549 Td (the raw PDF specification: Catalog, Pages tree, Helvetica Font descriptors, Content streams, and) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 538 Td (cross-reference byte offsets \(xref\). It generates authentic, lightweight PDFs \(under 4KB\) with zero) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 527 Td (server dependencies.) Tj ET
+0.965 0.980 0.960 rg 36 395 523 110 re f
+0.780 0.850 0.780 RG 36 395 523 110 re S
+0.129 0.298 0.204 rg 36 485 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 491 Td (DEFENSE QUESTION 3) Tj ET
+BT /F2 8.5 Tf 0.100 0.200 0.500 rg 48 473 Td (Q3: How do you prevent double-spending or duplicate accounting entries during payment retries?) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 457 Td (Answer: We enforce strict idempotency at three layers: First, PaymentTransaction uses unique) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 446 Td (transactional references \(e.g. MRM-TXN-1-ABCD\). Second, the finalizeSuccessfulPayment transaction checks) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 435 Td (whether the payment was already marked PAID. Third, in) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 424 Td (VendorBranchController::settleCompletedJobFinancials, before recording any ledger transaction, the) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 413 Td (controller checks FinancialLedger::where\('payment_id', $id\)->where\('entry_type',) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 402 Td ('CUSTOMER_PAYMENT'\)->exists\(\). If found, it skips recreation, ensuring exactly one customer payment row.) Tj ET
+0.965 0.980 0.960 rg 36 270 523 110 re f
+0.780 0.850 0.780 RG 36 270 523 110 re S
+0.129 0.298 0.204 rg 36 360 523 20 re f
+BT /F2 9.5 Tf 1.000 1.000 1.000 rg 46 366 Td (DEFENSE QUESTION 4) Tj ET
+BT /F2 8.5 Tf 0.100 0.200 0.500 rg 48 348 Td (Q4: How does Feature R17 synchronize with your Sprint 1 Feature R16 \(Double-Entry Ledger\)?) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 332 Td (Answer: Feature R16 defined the immutable double-entry journal and 10% platform commission accounting.) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 321 Td (Feature R17 feeds live transaction data into R16: when an online escrow order completes, R17 invokes) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 310 Td (AdminLedgerController::logEntry to book PLATFORM_COMMISSION \(Credit\) for the 10% take and VENDOR_EARNING) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 299 Td (\(Debit\) for the 90% workshop payout. The two features work together as a seamless, auditable GAAP) Tj ET
+BT /F1 7.5 Tf 0.200 0.200 0.200 rg 48 288 Td (accounting pipeline.) Tj ET
+0.985 0.995 0.985 rg 36 60 523 50 re f
+0.850 0.850 0.850 RG 36 60 523 50 re S
+0.500 0.500 0.500 RG 1 w 60 78 m 240 78 l S
+BT /F2 8 Tf 0.200 0.200 0.200 rg 60 68 Td (Candidate Signature: Md. Nawshad Zaman Khan [23301622]) Tj ET
+0.500 0.500 0.500 RG 1 w 340 78 m 520 78 l S
+BT /F2 8 Tf 0.200 0.200 0.200 rg 340 68 Td (Faculty Signature: Nazmul Islam [NZU]) Tj ET
+endstream
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000141 00000 n 
+0000000211 00000 n 
+0000000286 00000 n 
+0000000354 00000 n 
+0000000500 00000 n 
+0000007194 00000 n 
+0000007340 00000 n 
+0000013574 00000 n 
+0000013722 00000 n 
+0000019211 00000 n 
+0000019359 00000 n 
+trailer
+<< /Size 14 /Root 1 0 R >>
+startxref
+25247
+%%EOF
