@@ -3993,6 +3993,7 @@
     </script>
 
     @php
+        $initialMistriStatus = app(\App\Services\GeminiHydrogenService::class)->getAiStatus();
         $currentFloatingPath = '/' . ltrim((string) request()->path(), '/');
         $floatingAllowed = request()->is('/')
             || str_starts_with($currentFloatingPath, '/shops')
@@ -4010,83 +4011,177 @@
             || str_starts_with($currentFloatingPath, '/vendor')
             || str_starts_with($currentFloatingPath, '/delivery');
     @endphp
-    @if($floatingAllowed && !$floatingBlocked)
-        <div
-            x-data="{
-                x: 0,
-                y: 0,
-                mounted: false,
-                dragging: false,
-                moved: false,
-                startX: 0,
-                startY: 0,
-                origX: 0,
-                origY: 0,
-                margin: 16,
-                btnSize() {
-                    return window.innerWidth < 640 ? { w: 58, h: 58 } : { w: 204, h: 60 };
-                },
-                clamp(val, min, max) {
-                    return Math.min(Math.max(val, min), Math.max(min, max));
-                },
-                init() {
-                    const size = this.btnSize();
-                    try {
-                        const saved = localStorage.getItem('meramot-ai-chat-position');
-                        if (saved) {
-                            const p = JSON.parse(saved);
-                            if (typeof p.x === 'number' && typeof p.y === 'number') {
-                                this.x = this.clamp(p.x, this.margin, window.innerWidth - size.w - this.margin);
-                                this.y = this.clamp(p.y, this.margin, window.innerHeight - size.h - this.margin);
-                                this.mounted = true;
-                            }
-                        }
-                    } catch (e) {}
-                    if (!this.mounted) {
-                        this.x = Math.max(this.margin, window.innerWidth - size.w - this.margin);
-                        this.y = Math.max(this.margin, window.innerHeight - size.h - this.margin);
-                        this.mounted = true;
-                    }
-                    window.addEventListener('resize', () => {
-                        const s = this.btnSize();
-                        this.x = this.clamp(this.x, this.margin, window.innerWidth - s.w - this.margin);
-                        this.y = this.clamp(this.y, this.margin, window.innerHeight - s.h - this.margin);
-                    });
-                    window.addEventListener('mousemove', (e) => {
-                        if (!this.dragging) return;
-                        this.moveTo(e.clientX, e.clientY);
-                    });
-                    window.addEventListener('mouseup', () => this.stopDrag());
-                    window.addEventListener('touchmove', (e) => {
-                        if (!this.dragging || !e.touches.length) return;
-                        this.moveTo(e.touches[0].clientX, e.touches[0].clientY);
-                    }, { passive: true });
-                    window.addEventListener('touchend', () => this.stopDrag());
-                },
-                startDrag(cx, cy) {
-                    this.dragging = true;
-                    this.moved = false;
-                    this.startX = cx;
-                    this.startY = cy;
-                    this.origX = this.x;
-                    this.origY = this.y;
-                },
-                moveTo(cx, cy) {
-                    if (Math.abs(cx - this.startX) > 4 || Math.abs(cy - this.startY) > 4) {
-                        this.moved = true;
-                    }
-                    const s = this.btnSize();
-                    this.x = this.clamp(this.origX + (cx - this.startX), this.margin, window.innerWidth - s.w - this.margin);
-                    this.y = this.clamp(this.origY + (cy - this.startY), this.margin, window.innerHeight - s.h - this.margin);
-                },
-                stopDrag() {
-                    if (!this.dragging) return;
-                    this.dragging = false;
-                    try {
-                        localStorage.setItem('meramot-ai-chat-position', JSON.stringify({ x: this.x, y: this.y }));
-                    } catch (e) {}
+    <script>
+        window.__MISTRI_AI_INITIAL_STATUS__ = @json($initialMistriStatus);
+        window.meramotFormatAiEta = function (resetAtIso) {
+            if (!resetAtIso) {
+                return { remainingSeconds: 0, etaText: '', localTime: '' };
+            }
+            const targetMs = Date.parse(resetAtIso);
+            if (!Number.isFinite(targetMs)) {
+                return { remainingSeconds: 0, etaText: '', localTime: '' };
+            }
+            const remaining = Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+            const localTime = new Date(targetMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            if (remaining <= 0) {
+                return { remainingSeconds: 0, etaText: '', localTime };
+            }
+            let etaText = remaining + 's';
+            if (remaining >= 60) {
+                const totalMins = Math.floor(remaining / 60);
+                const remSecs = remaining % 60;
+                if (totalMins < 10 && remSecs > 0) {
+                    etaText = totalMins + 'm ' + remSecs + 's';
+                } else if (totalMins < 60) {
+                    etaText = totalMins + ' min';
+                } else {
+                    const hrs = Math.floor(totalMins / 60);
+                    const mins = totalMins % 60;
+                    etaText = mins > 0 ? (hrs + 'h ' + mins + 'm') : (hrs + 'h');
                 }
-            }"
+            }
+            return { remainingSeconds: remaining, etaText, localTime };
+        };
+    </script>
+    @if($floatingAllowed && !$floatingBlocked)
+        <script>
+            window.meramotFloatingLauncher = function () {
+                const initSt = window.__MISTRI_AI_INITIAL_STATUS__ || { online: true };
+                return {
+                    x: 0,
+                    y: 0,
+                    mounted: false,
+                    dragging: false,
+                    moved: false,
+                    startX: 0,
+                    startY: 0,
+                    origX: 0,
+                    origY: 0,
+                    margin: 16,
+                    aiOnline: initSt.online !== false,
+                    aiResetAt: initSt.reset_at || null,
+                    aiEta: initSt.eta_text || '',
+                    statusTimer: null,
+                    btnSize() {
+                        return window.innerWidth < 640 ? { w: 58, h: 58 } : { w: 204, h: 60 };
+                    },
+                    clamp(val, min, max) {
+                        return Math.min(Math.max(val, min), Math.max(min, max));
+                    },
+                    syncStatus(online, resetAt = null, etaFallback = '') {
+                        this.aiOnline = Boolean(online);
+                        this.aiResetAt = this.aiOnline ? null : (resetAt || null);
+                        if (!this.aiOnline && this.aiResetAt) {
+                            const fmt = window.meramotFormatAiEta(this.aiResetAt);
+                            this.aiEta = fmt.etaText || etaFallback || 'soon';
+                            this.startStatusTicker();
+                        } else if (!this.aiOnline) {
+                            this.aiEta = etaFallback || '';
+                        } else {
+                            this.aiEta = '';
+                            this.stopStatusTicker();
+                        }
+                    },
+                    startStatusTicker() {
+                        this.stopStatusTicker();
+                        this.statusTimer = setInterval(async () => {
+                            if (!this.aiResetAt) {
+                                this.stopStatusTicker();
+                                return;
+                            }
+                            const fmt = window.meramotFormatAiEta(this.aiResetAt);
+                            if (fmt.remainingSeconds > 0) {
+                                this.aiEta = fmt.etaText;
+                                return;
+                            }
+                            this.stopStatusTicker();
+                            try {
+                                const res = await fetch('/api/ai/status', { headers: { 'Accept': 'application/json' } });
+                                const st = await res.json().catch(() => ({ online: true }));
+                                if (st.online !== false) {
+                                    this.syncStatus(true);
+                                    window.dispatchEvent(new CustomEvent('meramot-ai-online'));
+                                } else {
+                                    this.syncStatus(false, st.reset_at || null, st.eta_text || '');
+                                }
+                            } catch (e) {
+                                this.syncStatus(true);
+                            }
+                        }, 1000);
+                    },
+                    stopStatusTicker() {
+                        if (this.statusTimer) {
+                            clearInterval(this.statusTimer);
+                            this.statusTimer = null;
+                        }
+                    },
+                    init() {
+                        if (!this.aiOnline && this.aiResetAt) {
+                            this.startStatusTicker();
+                        }
+                        const size = this.btnSize();
+                        try {
+                            const saved = localStorage.getItem('meramot-ai-chat-position');
+                            if (saved) {
+                                const p = JSON.parse(saved);
+                                if (typeof p.x === 'number' && typeof p.y === 'number') {
+                                    this.x = this.clamp(p.x, this.margin, window.innerWidth - size.w - this.margin);
+                                    this.y = this.clamp(p.y, this.margin, window.innerHeight - size.h - this.margin);
+                                    this.mounted = true;
+                                }
+                            }
+                        } catch (e) {}
+                        if (!this.mounted) {
+                            this.x = Math.max(this.margin, window.innerWidth - size.w - this.margin);
+                            this.y = Math.max(this.margin, window.innerHeight - size.h - this.margin);
+                            this.mounted = true;
+                        }
+                        window.addEventListener('resize', () => {
+                            const s = this.btnSize();
+                            this.x = this.clamp(this.x, this.margin, window.innerWidth - s.w - this.margin);
+                            this.y = this.clamp(this.y, this.margin, window.innerHeight - s.h - this.margin);
+                        });
+                        window.addEventListener('mousemove', (e) => {
+                            if (!this.dragging) return;
+                            this.moveTo(e.clientX, e.clientY);
+                        });
+                        window.addEventListener('mouseup', () => this.stopDrag());
+                        window.addEventListener('touchmove', (e) => {
+                            if (!this.dragging || !e.touches.length) return;
+                            this.moveTo(e.touches[0].clientX, e.touches[0].clientY);
+                        }, { passive: true });
+                        window.addEventListener('touchend', () => this.stopDrag());
+                    },
+                    startDrag(cx, cy) {
+                        this.dragging = true;
+                        this.moved = false;
+                        this.startX = cx;
+                        this.startY = cy;
+                        this.origX = this.x;
+                        this.origY = this.y;
+                    },
+                    moveTo(cx, cy) {
+                        if (Math.abs(cx - this.startX) > 4 || Math.abs(cy - this.startY) > 4) {
+                            this.moved = true;
+                        }
+                        const s = this.btnSize();
+                        this.x = this.clamp(this.origX + (cx - this.startX), this.margin, window.innerWidth - s.w - this.margin);
+                        this.y = this.clamp(this.origY + (cy - this.startY), this.margin, window.innerHeight - s.h - this.margin);
+                    },
+                    stopDrag() {
+                        if (!this.dragging) return;
+                        this.dragging = false;
+                        try {
+                            localStorage.setItem('meramot-ai-chat-position', JSON.stringify({ x: this.x, y: this.y }));
+                        } catch (e) {}
+                    }
+                };
+            };
+        </script>
+        <div
+            x-data="meramotFloatingLauncher()"
+            @meramot-ai-quota-error.window="syncStatus(false, $event.detail?.reset_at || null, $event.detail?.eta_text || '')"
+            @meramot-ai-online.window="syncStatus(true)"
             x-show="mounted"
             x-cloak
             class="fixed z-[90]"
@@ -4104,11 +4199,18 @@
             >
                 <div class="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#e7f8ec] to-[#d0f0da] ring-1 ring-[var(--accent-dark)]/15 shadow-inner shrink-0">
                     <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" draggable="false" class="h-9 w-9 object-contain transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
-                    <span class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"></span>
+                    <span
+                        :class="aiOnline ? 'bg-emerald-500' : 'bg-rose-500'"
+                        class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 transition-colors"
+                    ></span>
                 </div>
                 <div class="hidden sm:block text-left">
                     <p class="text-[13px] font-bold tracking-tight leading-none text-[var(--foreground)] dark:text-white">Mistri AI</p>
-                    <p class="text-[10.5px] font-medium leading-none text-[var(--muted-foreground)] dark:text-slate-400 mt-1">Repair Assistant</p>
+                    <p
+                        class="text-[10.5px] font-medium leading-none mt-1 transition-colors"
+                        :class="aiOnline ? 'text-[var(--muted-foreground)] dark:text-slate-400' : 'text-rose-700 dark:text-rose-400'"
+                        x-text="aiOnline ? 'Repair Assistant' : (aiEta ? ('Back in ' + aiEta) : 'Temporarily Offline')"
+                    >Repair Assistant</p>
                 </div>
                 <i class="hidden sm:inline-flex fa-solid fa-chevron-right text-[10px] text-[var(--accent-dark)]/55 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--accent-dark)]"></i>
             </a>
@@ -4118,15 +4220,46 @@
     {{-- Global Daily AI Quota Exceeded (HTTP 429) Pop-Up Modal --}}
     <script>
         window.meramotAiQuotaModal = function () {
+            const initSt = window.__MISTRI_AI_INITIAL_STATUS__ || {};
             return {
                 open: @json((bool) session('ai_quota_exceeded')),
-                message: @json(session('ai_quota_exceeded') ?: 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier. Please try again after the daily reset or configure a fresh AI Studio key.'),
+                message: @json(session('ai_quota_exceeded') ?: 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier. Please try again after the reset or configure a fresh AI Studio key.'),
                 feature: 'Mistri AI',
+                resetAt: initSt.reset_at || null,
+                countdownText: initSt.eta_text || '',
+                localResetText: '',
+                timerId: null,
                 lastShownAt: 0,
                 init() {
+                    if (this.resetAt) this.refreshCountdown();
                     window.MeramotShowAiQuotaModal = (detail = {}) => {
                         this.show(detail);
                     };
+                },
+                refreshCountdown() {
+                    if (this.timerId) {
+                        clearInterval(this.timerId);
+                        this.timerId = null;
+                    }
+                    const tick = () => {
+                        if (!this.resetAt || !window.meramotFormatAiEta) {
+                            this.countdownText = '';
+                            this.localResetText = '';
+                            return false;
+                        }
+                        const fmt = window.meramotFormatAiEta(this.resetAt);
+                        this.countdownText = fmt.etaText;
+                        this.localResetText = fmt.localTime;
+                        return fmt.remainingSeconds > 0;
+                    };
+                    if (tick()) {
+                        this.timerId = setInterval(() => {
+                            if (!tick() && this.timerId) {
+                                clearInterval(this.timerId);
+                                this.timerId = null;
+                            }
+                        }, 1000);
+                    }
                 },
                 show(detail = {}) {
                     const now = Date.now();
@@ -4136,6 +4269,13 @@
 
                     if (detail.message) this.message = String(detail.message);
                     if (detail.feature) this.feature = String(detail.feature);
+                    if (detail.reset_at) {
+                        this.resetAt = String(detail.reset_at);
+                        this.refreshCountdown();
+                    } else if (detail.retry_after_seconds) {
+                        this.resetAt = new Date(Date.now() + Number(detail.retry_after_seconds) * 1000).toISOString();
+                        this.refreshCountdown();
+                    }
                     this.open = true;
                     this.lastShownAt = now;
                 },
@@ -4183,9 +4323,17 @@
             </div>
 
             <div class="p-5 space-y-4">
-                <div class="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 text-sm leading-relaxed text-amber-950 dark:text-amber-100">
-                    <p class="font-semibold mb-1" x-text="`${feature} could not reach live Gemini AI:`"></p>
+                <div class="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 text-sm leading-relaxed text-amber-950 dark:text-amber-100 space-y-2">
+                    <p class="font-semibold" x-text="`${feature} could not reach live Gemini AI:`"></p>
                     <p x-text="message"></p>
+                    <div
+                        x-show="countdownText"
+                        x-cloak
+                        class="inline-flex items-center gap-2 rounded-lg border border-amber-300/70 bg-white/80 dark:bg-slate-900/70 px-2.5 py-1 text-xs font-bold text-amber-900 dark:text-amber-200"
+                    >
+                        <i class="fa-regular fa-clock"></i>
+                        <span x-text="`Mistri AI will be back in ${countdownText}` + (localResetText ? ` (~${localResetText})` : '')"></span>
+                    </div>
                 </div>
 
                 <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4">

@@ -53,10 +53,16 @@ class AIChatController extends Controller
                 'id' => (int) $session->id,
                 'title' => (string) $session->title,
                 'device_category' => (string) ($session->device_category ?? 'Laptop'),
-                'messages' => $session->messages->map(fn (AIChatMessage $msg) => [
-                    'role' => (string) $msg->role,
-                    'text' => (string) $msg->text,
-                ])->values(),
+                'messages' => $session->messages->map(function (AIChatMessage $msg) {
+                    $text = (string) $msg->text;
+                    if (str_contains($text, 'powered by Gemini Hydrogen')) {
+                        $text = 'Hi, I’m Mistri AI. Tell me your device model and what’s wrong with it (in English, Bengali, or Banglish) — I’ll diagnose the issue, recommend the closest matching workshops, and prepare a repair request draft for you to review.';
+                    }
+                    return [
+                        'role' => (string) $msg->role,
+                        'text' => $text,
+                    ];
+                })->values(),
             ])->values()
         );
     }
@@ -186,6 +192,11 @@ class AIChatController extends Controller
                     if (!empty($payload['quota_exceeded'])) {
                         $quotaExceeded = true;
                         $quotaMessage = $payload['quota_message'] ?? null;
+                        $this->gemini->markQuotaOfflineFromExternal(
+                            $payload['reset_at'] ?? null,
+                            isset($payload['retry_after_seconds']) ? (int) $payload['retry_after_seconds'] : null,
+                            (string) ($payload['quota_reason'] ?? 'daily_quota')
+                        );
                         $payload = null;
                     }
                 } else {
@@ -194,6 +205,11 @@ class AIChatController extends Controller
                         $quotaExceeded = true;
                         $jsonErr = $response->json();
                         $quotaMessage = is_array($jsonErr) ? ($jsonErr['quota_message'] ?? $jsonErr['detail'] ?? null) : null;
+                        $this->gemini->markQuotaOfflineFromExternal(
+                            is_array($jsonErr) ? ($jsonErr['reset_at'] ?? null) : null,
+                            is_array($jsonErr) && isset($jsonErr['retry_after_seconds']) ? (int) $jsonErr['retry_after_seconds'] : null,
+                            is_array($jsonErr) ? (string) ($jsonErr['quota_reason'] ?? 'daily_quota') : 'daily_quota'
+                        );
                     }
                 }
             } catch (\Throwable $e) {
@@ -224,6 +240,10 @@ class AIChatController extends Controller
         }
 
         if ($quotaExceeded) {
+            $aiStatus = $this->gemini->getAiStatus();
+            $resetAt = $aiStatus['reset_at'] ?? $this->gemini->quotaResetAt();
+            $retrySecs = $aiStatus['retry_after_seconds'] ?? $this->gemini->quotaRetryAfterSeconds();
+            $etaText = $aiStatus['eta_text'] ?? $this->gemini->quotaEtaText();
             $msg = $quotaMessage ?: ($this->gemini->quotaExceededMessage() ?: 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier.');
 
             return response()->json([
@@ -231,7 +251,11 @@ class AIChatController extends Controller
                 'error_code' => 'AI_QUOTA_EXCEEDED',
                 'quota_exceeded' => true,
                 'quota_message' => $msg,
-                'reply' => $msg,
+                'reply' => $this->gemini->randomOfflineChatReply($etaText),
+                'reset_at' => $resetAt,
+                'retry_after_seconds' => $retrySecs,
+                'eta_text' => $etaText,
+                'ai_status' => $aiStatus,
             ], 429);
         }
 

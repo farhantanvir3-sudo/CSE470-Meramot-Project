@@ -32,6 +32,14 @@ class AiFeatureController extends Controller
     }
 
     /**
+     * Live Mistri AI Online / Offline Status & Countdown (`GET /api/ai/status`).
+     */
+    public function status()
+    {
+        return response()->json($this->gemini->getAiStatus());
+    }
+
+    /**
      * Live Device Model Match (`POST /api/ai/suggest-model`).
      */
     public function suggestModel(Request $request)
@@ -123,6 +131,9 @@ class AiFeatureController extends Controller
             'estimated_cost_max' => $result['estimated_cost_max'] ?? null,
             'quota_exceeded' => (bool) ($result['quota_exceeded'] ?? false),
             'quota_message' => $result['quota_message'] ?? null,
+            'reset_at' => $result['reset_at'] ?? $this->gemini->quotaResetAt(),
+            'retry_after_seconds' => $result['retry_after_seconds'] ?? $this->gemini->quotaRetryAfterSeconds(),
+            'eta_text' => $result['eta_text'] ?? $this->gemini->quotaEtaText(),
         ]);
     }
 
@@ -184,6 +195,9 @@ class AiFeatureController extends Controller
                     'message' => $quotaMessage ?: 'No new suggestions right now.',
                     'quota_exceeded' => $quotaExceeded,
                     'quota_message' => $quotaMessage,
+                    'reset_at' => $quotaExceeded ? ($aiResponse['reset_at'] ?? $this->gemini->quotaResetAt()) : null,
+                    'retry_after_seconds' => $quotaExceeded ? ($aiResponse['retry_after_seconds'] ?? $this->gemini->quotaRetryAfterSeconds()) : null,
+                    'eta_text' => $quotaExceeded ? ($aiResponse['eta_text'] ?? $this->gemini->quotaEtaText()) : null,
                 ], $quotaExceeded ? 429 : 200);
             }
             $redirect = back()->with('info', $quotaMessage ?: 'No new service suggestions available for your current catalog.');
@@ -241,6 +255,9 @@ class AiFeatureController extends Controller
                 'suggestions' => $created,
                 'quota_exceeded' => $quotaExceeded,
                 'quota_message' => $quotaMessage,
+                'reset_at' => $quotaExceeded ? ($aiResponse['reset_at'] ?? $this->gemini->quotaResetAt()) : null,
+                'retry_after_seconds' => $quotaExceeded ? ($aiResponse['retry_after_seconds'] ?? $this->gemini->quotaRetryAfterSeconds()) : null,
+                'eta_text' => $quotaExceeded ? ($aiResponse['eta_text'] ?? $this->gemini->quotaEtaText()) : null,
             ]);
         }
 

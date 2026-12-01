@@ -11,7 +11,12 @@ import json
 import os
 import re
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
+try:
+    from zoneinfo import ZoneInfo
+except Exception:  # pragma: no cover
+    ZoneInfo = None
 import requests
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -62,6 +67,8 @@ class SummarizeResponse(BaseModel):
     estimated_cost_max: float = 3500.0
     quota_exceeded: bool = False
     quota_message: Optional[str] = None
+    reset_at: Optional[str] = None
+    retry_after_seconds: Optional[int] = None
 
 
 class DiagnosticChatRequest(BaseModel):
@@ -80,6 +87,8 @@ class DiagnosticChatResponse(BaseModel):
     possible_causes: List[str] = []
     quota_exceeded: bool = False
     quota_message: Optional[str] = None
+    reset_at: Optional[str] = None
+    retry_after_seconds: Optional[int] = None
 
 
 class SuggestModelRequest(BaseModel):
@@ -133,6 +142,80 @@ _PRIMARY_COOLDOWN_UNTIL = 0.0
 _PRIMARY_COOLDOWN_REASON = ""
 
 
+def _compute_quota_reset(resp: requests.Response) -> Dict[str, Any]:
+    now_utc = datetime.now(timezone.utc)
+    retry_secs: Optional[int] = None
+    is_daily = False
+    is_per_minute = False
+
+    try:
+        j = resp.json()
+    except Exception:
+        j = {}
+
+    details = ((j or {}).get("error") or {}).get("details") or []
+    if isinstance(details, list):
+        for item in details:
+            if not isinstance(item, dict):
+                continue
+            t = str(item.get("@type", ""))
+            if "RetryInfo" in t and item.get("retryDelay"):
+                m = re.search(r"([\d.]+)\s*s", str(item.get("retryDelay")), re.IGNORECASE)
+                if m:
+                    retry_secs = int(-(-float(m.group(1)) // 1))
+            if "QuotaFailure" in t and isinstance(item.get("violations"), list):
+                for v in item["violations"]:
+                    if not isinstance(v, dict):
+                        continue
+                    q = f"{v.get('quotaId', '')} {v.get('quotaMetric', '')}".lower()
+                    if "perday" in q or "daily" in q:
+                        is_daily = True
+                    elif "perminute" in q or "minute" in q:
+                        is_per_minute = True
+
+    if retry_secs is None and resp.headers.get("Retry-After"):
+        hdr = resp.headers.get("Retry-After", "").strip()
+        if hdr.isdigit():
+            retry_secs = max(1, int(hdr))
+
+    lower_body = (resp.text or "").lower()
+    if "perday" in lower_body or "daily" in lower_body:
+        is_daily = True
+    elif not is_daily and ("perminute" in lower_body or "tokensperminute" in lower_body):
+        is_per_minute = True
+
+    if is_daily or (retry_secs is None and not is_per_minute):
+        if ZoneInfo is not None:
+            try:
+                la = ZoneInfo("America/Los_Angeles")
+                la_now = now_utc.astimezone(la)
+                next_midnight_la = (la_now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+                reset_utc = next_midnight_la.astimezone(timezone.utc)
+                return {
+                    "reset_at": reset_utc.isoformat(),
+                    "retry_after_seconds": max(60, int((reset_utc - now_utc).total_seconds())),
+                    "quota_reason": "daily_quota",
+                }
+            except Exception:
+                pass
+        la_fallback = timezone(timedelta(hours=-8))
+        la_now = now_utc.astimezone(la_fallback)
+        reset_utc = ((la_now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)).astimezone(timezone.utc)
+        return {
+            "reset_at": reset_utc.isoformat(),
+            "retry_after_seconds": max(60, int((reset_utc - now_utc).total_seconds())),
+            "quota_reason": "daily_quota",
+        }
+
+    wait_secs = max(15, retry_secs or 60)
+    reset_utc = now_utc + timedelta(seconds=wait_secs)
+    return {
+        "reset_at": reset_utc.isoformat(),
+        "retry_after_seconds": wait_secs,
+        "quota_reason": "rate_limit",
+    }
+
+
 def _call_gemini_with_status(
     system_prompt: str,
     contents: List[Dict[str, Any]],
@@ -140,17 +223,34 @@ def _call_gemini_with_status(
     temperature: Optional[float] = None,
     max_output_tokens: Optional[int] = None,
 ) -> Tuple[Optional[Tuple[str, str]], bool]:
+    res, qe, _ = _call_gemini_with_quota(
+        system_prompt,
+        contents,
+        expect_json=expect_json,
+        temperature=temperature,
+        max_output_tokens=max_output_tokens,
+    )
+    return res, qe
+
+
+def _call_gemini_with_quota(
+    system_prompt: str,
+    contents: List[Dict[str, Any]],
+    expect_json: bool = False,
+    temperature: Optional[float] = None,
+    max_output_tokens: Optional[int] = None,
+) -> Tuple[Optional[Tuple[str, str]], bool, Optional[Dict[str, Any]]]:
     """
     Call Google Gemini REST API (`gemini-4-hydrogen` primary with `thinkingLevel`,
     never sending `thinking_budget`, falling back to `gemini-3.5-flash-lite`)
     with per-feature `maxOutputTokens` and a cooldown circuit breaker.
-    Returns ((text, model_name), quota_exceeded).
+    Returns ((text, model_name), quota_exceeded, reset_meta).
     """
     global _PRIMARY_COOLDOWN_UNTIL, _PRIMARY_COOLDOWN_REASON
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not _is_real_key(api_key):
-        return None, False
+        return None, False, None
 
     primary_model = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen"
     fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
@@ -170,6 +270,7 @@ def _call_gemini_with_status(
             candidates.append(fallback_model)
 
     saw_quota_exhaustion = False
+    last_reset_meta: Optional[Dict[str, Any]] = None
 
     for model_name in candidates:
         is_gen4 = model_name.startswith("gemini-4")
@@ -229,9 +330,10 @@ def _call_gemini_with_status(
                         if isinstance(p, dict) and p.get("text")
                     ).strip()
                     if text:
-                        return (text, model_name), False
+                        return (text, model_name), False, None
                 if _is_quota_error_response(resp):
                     saw_quota_exhaustion = True
+                    last_reset_meta = _compute_quota_reset(resp)
                     if model_name == primary_model:
                         _PRIMARY_COOLDOWN_UNTIL = time.time() + 180.0
                         _PRIMARY_COOLDOWN_REASON = "quota"
@@ -251,9 +353,9 @@ def _call_gemini_with_status(
                 break
 
     if skip_primary and saw_quota_exhaustion and _PRIMARY_COOLDOWN_REASON == "quota":
-        return None, True
+        return None, True, last_reset_meta
 
-    return None, saw_quota_exhaustion
+    return None, saw_quota_exhaustion, (last_reset_meta if saw_quota_exhaustion else None)
 
 
 def _call_gemini(
@@ -455,7 +557,7 @@ def summarize_repair_request(payload: SummarizeRequest):
         f"User Description: {payload.issue_description}"
     )
 
-    gem, quota_exceeded = _call_gemini_with_status(
+    gem, quota_exceeded, reset_meta = _call_gemini_with_quota(
         system_prompt,
         [{"role": "user", "parts": [{"text": user_prompt}]}],
         expect_json=True,
@@ -486,6 +588,9 @@ def summarize_repair_request(payload: SummarizeRequest):
     if quota_exceeded:
         fallback.quota_exceeded = True
         fallback.quota_message = DEFAULT_QUOTA_MESSAGE
+        if reset_meta:
+            fallback.reset_at = reset_meta.get("reset_at")
+            fallback.retry_after_seconds = reset_meta.get("retry_after_seconds")
     return fallback
 
 
@@ -540,7 +645,7 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
         )
     )
 
-    gem, quota_exceeded = _call_gemini_with_status(
+    gem, quota_exceeded, reset_meta = _call_gemini_with_quota(
         system_prompt,
         contents,
         expect_json=False,
@@ -578,6 +683,8 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
         possible_causes=triage.suspected_faults,
         quota_exceeded=quota_exceeded,
         quota_message=DEFAULT_QUOTA_MESSAGE if quota_exceeded else None,
+        reset_at=reset_meta.get("reset_at") if (quota_exceeded and reset_meta) else None,
+        retry_after_seconds=reset_meta.get("retry_after_seconds") if (quota_exceeded and reset_meta) else None,
     )
 
 
@@ -670,7 +777,7 @@ def suggest_device_model(payload: SuggestModelRequest):
     )
     user_prompt = f"Brand: {brand}\nModel: {model}{type_hint_text}"
 
-    gem, quota_exceeded = _call_gemini_with_status(
+    gem, quota_exceeded, reset_meta = _call_gemini_with_quota(
         system_prompt,
         [{"role": "user", "parts": [{"text": user_prompt}]}],
         expect_json=True,
@@ -700,6 +807,9 @@ def suggest_device_model(payload: SuggestModelRequest):
         "isRubbish": False,
         "quota_exceeded": quota_exceeded,
         "quota_message": DEFAULT_QUOTA_MESSAGE if quota_exceeded else None,
+        "reset_at": reset_meta.get("reset_at") if (quota_exceeded and reset_meta) else None,
+        "retry_after_seconds": reset_meta.get("retry_after_seconds") if (quota_exceeded and reset_meta) else None,
+        "quota_reason": reset_meta.get("quota_reason") if (quota_exceeded and reset_meta) else None,
     }
 
 
@@ -723,7 +833,7 @@ def classify_issue_category(payload: ClassifyIssueRequest):
         'Respond ONLY with valid JSON: {"issueCategory": "...", "isNew": false}'
     )
 
-    gem, quota_exceeded = _call_gemini_with_status(
+    gem, quota_exceeded, reset_meta = _call_gemini_with_quota(
         system_prompt,
         [{"role": "user", "parts": [{"text": f"Problem description: {problem}"}]}],
         expect_json=True,
@@ -751,6 +861,9 @@ def classify_issue_category(payload: ClassifyIssueRequest):
         "isNew": False,
         "quota_exceeded": quota_exceeded,
         "quota_message": DEFAULT_QUOTA_MESSAGE if quota_exceeded else None,
+        "reset_at": reset_meta.get("reset_at") if (quota_exceeded and reset_meta) else None,
+        "retry_after_seconds": reset_meta.get("retry_after_seconds") if (quota_exceeded and reset_meta) else None,
+        "quota_reason": reset_meta.get("quota_reason") if (quota_exceeded and reset_meta) else None,
     }
 
 
@@ -768,7 +881,7 @@ def suggest_vendor_services(payload: SuggestVendorServicesRequest):
     existing_str = ", ".join(payload.existingServiceNames) or "None"
     user_prompt = f"Specialties: {specs_str}\nExisting Services: {existing_str}"
 
-    gem, quota_exceeded = _call_gemini_with_status(
+    gem, quota_exceeded, reset_meta = _call_gemini_with_quota(
         system_prompt,
         [{"role": "user", "parts": [{"text": user_prompt}]}],
         expect_json=True,
@@ -794,6 +907,9 @@ def suggest_vendor_services(payload: SuggestVendorServicesRequest):
         "suggestions": [],
         "quota_exceeded": quota_exceeded,
         "quota_message": DEFAULT_QUOTA_MESSAGE if quota_exceeded else None,
+        "reset_at": reset_meta.get("reset_at") if (quota_exceeded and reset_meta) else None,
+        "retry_after_seconds": reset_meta.get("retry_after_seconds") if (quota_exceeded and reset_meta) else None,
+        "quota_reason": reset_meta.get("quota_reason") if (quota_exceeded and reset_meta) else None,
     }
 
 

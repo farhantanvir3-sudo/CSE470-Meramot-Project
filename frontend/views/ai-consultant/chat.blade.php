@@ -3,6 +3,12 @@
 @section('title', 'Mistri AI | Meramot')
 
 @section('content')
+@php
+    $chatInitialAiStatus = app(\App\Services\GeminiHydrogenService::class)->getAiStatus();
+@endphp
+<script>
+    window.__MISTRI_AI_CHAT_STATUS__ = @json($chatInitialAiStatus);
+</script>
 <div
     class="mx-auto max-w-6xl px-3.5 py-5 sm:px-4 md:px-6"
     x-data="{
@@ -20,8 +26,25 @@
         userLat: null,
         userLng: null,
         locationStatus: 'idle',
+        aiOnline: true,
+        aiResetAt: null,
+        aiEtaText: '',
+        aiLocalResetTime: '',
+        aiCountdownTimer: null,
+        lastBreakIdx: -1,
 
         init() {
+            const st = window.__MISTRI_AI_CHAT_STATUS__ || { online: true };
+            if (st.online === false) {
+                this.applyOfflineStatus(st.reset_at || null, st.retry_after_seconds || null, st.eta_text || '');
+            } else {
+                this.aiOnline = true;
+            }
+
+            window.addEventListener('meramot-ai-online', () => {
+                this.setOnlineStatus();
+            });
+
             this.loadHistory();
             if (!this.isLoggedIn) {
                 window.addEventListener('storage', (ev) => {
@@ -29,12 +52,125 @@
                         try {
                             const parsed = JSON.parse(ev.newValue);
                             if (Array.isArray(parsed) && parsed.length > 0) {
-                                this.sessions = parsed;
+                                this.sessions = parsed.map(s => ({
+                                    ...s,
+                                    messages: this.sanitizeMessages(s.messages)
+                                }));
                             }
                         } catch (e) {}
                     }
                 });
             }
+        },
+
+        sanitizeMessages(msgs) {
+            if (!Array.isArray(msgs) || msgs.length === 0) {
+                return [{ role: 'assistant', text: this.defaultGreeting }];
+            }
+            return msgs.map(m => {
+                if (m && m.role === 'assistant' && typeof m.text === 'string' && m.text.includes('powered by Gemini Hydrogen')) {
+                    return { ...m, text: this.defaultGreeting };
+                }
+                return m;
+            });
+        },
+
+        formatEta(resetAtIso) {
+            if (window.meramotFormatAiEta) {
+                return window.meramotFormatAiEta(resetAtIso);
+            }
+            if (!resetAtIso) return { remainingSeconds: 0, etaText: '', localTime: '' };
+            const targetMs = Date.parse(resetAtIso);
+            if (!Number.isFinite(targetMs)) return { remainingSeconds: 0, etaText: '', localTime: '' };
+            const remaining = Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+            const localTime = new Date(targetMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+            if (remaining <= 0) return { remainingSeconds: 0, etaText: '', localTime };
+            let etaText = remaining + 's';
+            if (remaining >= 60) {
+                const m = Math.floor(remaining / 60);
+                const s = remaining % 60;
+                if (m < 10 && s > 0) etaText = m + 'm ' + s + 's';
+                else if (m < 60) etaText = m + ' min';
+                else etaText = Math.floor(m / 60) + 'h ' + (m % 60 > 0 ? (m % 60) + 'm' : '');
+            }
+            return { remainingSeconds: remaining, etaText: etaText.trim(), localTime };
+        },
+
+        setOnlineStatus() {
+            this.aiOnline = true;
+            this.aiResetAt = null;
+            this.aiEtaText = '';
+            this.aiLocalResetTime = '';
+            if (this.aiCountdownTimer) {
+                clearInterval(this.aiCountdownTimer);
+                this.aiCountdownTimer = null;
+            }
+        },
+
+        applyOfflineStatus(resetAt = null, retryAfterSeconds = null, etaFallback = '') {
+            this.aiOnline = false;
+            if (!resetAt && retryAfterSeconds && Number(retryAfterSeconds) > 0) {
+                resetAt = new Date(Date.now() + Number(retryAfterSeconds) * 1000).toISOString();
+            }
+            this.aiResetAt = resetAt || null;
+
+            if (this.aiCountdownTimer) {
+                clearInterval(this.aiCountdownTimer);
+                this.aiCountdownTimer = null;
+            }
+
+            if (this.aiResetAt) {
+                const fmt = this.formatEta(this.aiResetAt);
+                this.aiEtaText = fmt.etaText || etaFallback || 'a little while';
+                this.aiLocalResetTime = fmt.localTime || '';
+                this.aiCountdownTimer = setInterval(async () => {
+                    if (!this.aiResetAt) return;
+                    const cur = this.formatEta(this.aiResetAt);
+                    if (cur.remainingSeconds > 0) {
+                        this.aiEtaText = cur.etaText;
+                        this.aiLocalResetTime = cur.localTime;
+                        return;
+                    }
+                    clearInterval(this.aiCountdownTimer);
+                    this.aiCountdownTimer = null;
+                    try {
+                        const res = await fetch('/api/ai/status', { headers: { 'Accept': 'application/json' } });
+                        const st = await res.json().catch(() => ({ online: true }));
+                        if (st.online !== false) {
+                            this.setOnlineStatus();
+                            window.dispatchEvent(new CustomEvent('meramot-ai-online'));
+                        } else {
+                            this.applyOfflineStatus(st.reset_at || null, st.retry_after_seconds || null, st.eta_text || '');
+                        }
+                    } catch (e) {
+                        this.setOnlineStatus();
+                        window.dispatchEvent(new CustomEvent('meramot-ai-online'));
+                    }
+                }, 1000);
+            } else {
+                this.aiEtaText = etaFallback || '';
+            }
+        },
+
+        pickOfflineBreakMessage() {
+            const eta = this.aiEtaText || 'a little while';
+            const atTime = this.aiLocalResetTime ? ` (around **${this.aiLocalResetTime}**)` : '';
+            const pool = [
+                `Mistri AI just stepped out for a quick **cha & singara tea break**! Today's tokens are empty, so Mistri AI will be back online in **${eta}**${atTime}.`,
+                `Mistri AI is grabbing a strong **coffee recharge** right now! We'll be back at the workbench in **${eta}**${atTime}.`,
+                `Mistri AI is on a well-deserved **lunch break** while our token meter refills. Expect Mistri AI back in **${eta}**${atTime}!`,
+                `Whoa, Mistri AI's **soldering iron overheated** and is cooling down! Token capacity restores in **${eta}**${atTime}.`,
+                `Mistri AI is taking a quick **screwdriver & multimeter tune-up break**. Full AI diagnostics resume in **${eta}**${atTime}.`,
+                `Mistri AI slipped away for a **short power nap & circuit stretch**. Expect Mistri AI back online in **${eta}**${atTime}!`,
+                `Refilling thermal paste and brewing fresh **elaichi tea**! Mistri AI will be back online in **${eta}**${atTime}.`,
+                `Bench closed briefly for a **tea break** — Mistri AI's token limit is exhausted and will automatically return in **${eta}**${atTime}.`
+            ];
+            let idx = Math.floor(Math.random() * pool.length);
+            if (pool.length > 1 && idx === this.lastBreakIdx) {
+                idx = (idx + 1) % pool.length;
+            }
+            this.lastBreakIdx = idx;
+            return pool[idx] + '\n\nNeed repairs right away? You can still post a Repair Request directly to compare bids from verified workshops.';
         },
 
         detectLocation() {
@@ -114,9 +250,7 @@
                                 id: r.id,
                                 title: r.title || 'Repair Chat',
                                 device_category: r.device_category || 'Laptop',
-                                messages: (Array.isArray(r.messages) && r.messages.length > 0)
-                                    ? r.messages
-                                    : [{ role: 'assistant', text: this.defaultGreeting }]
+                                messages: this.sanitizeMessages(r.messages)
                             }));
                             this.activeChatId = this.sessions[0].id;
                             this.category = this.sessions[0].device_category || 'Laptop';
@@ -138,8 +272,12 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        this.sessions = parsed;
-                        this.activeChatId = savedActive || parsed[0].id;
+                        this.sessions = parsed.map(s => ({
+                            ...s,
+                            messages: this.sanitizeMessages(Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : [{ role: 'assistant', text: this.defaultGreeting }])
+                        }));
+                        this.activeChatId = savedActive || this.sessions[0].id;
+                        this.saveGuestStorage();
                         return;
                     }
                 }
@@ -252,6 +390,18 @@
             if (!text || this.loading) return;
 
             let chat = this.activeChat;
+            if (!this.aiOnline) {
+                chat.messages.push({ role: 'user', text });
+                if (chat.title === 'New Chat' || chat.title === 'General Support') {
+                    chat.title = this.makeTitle(chat.messages, chat.title);
+                }
+                chat.device_category = this.category;
+                this.userInput = '';
+                chat.messages.push({ role: 'assistant', text: this.pickOfflineBreakMessage() });
+                this.saveGuestStorage();
+                this.scrollToBottom();
+                return;
+            }
             const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
 
             // Materialize persistent session for authenticated users on first message
@@ -316,11 +466,23 @@
                 const data = await res.json().catch(() => ({}));
                 if (res.status === 429 || data.quota_exceeded) {
                     const quotaMsg = data.quota_message || data.reply || 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier.';
+                    this.applyOfflineStatus(data.reset_at || null, data.retry_after_seconds || null, data.eta_text || '');
                     window.dispatchEvent(new CustomEvent('meramot-ai-quota-error', {
-                        detail: { force: true, feature: 'Mistri AI', message: quotaMsg }
+                        detail: {
+                            force: true,
+                            feature: 'Mistri AI',
+                            message: quotaMsg,
+                            reset_at: data.reset_at || null,
+                            retry_after_seconds: data.retry_after_seconds || null,
+                            eta_text: data.eta_text || ''
+                        }
                     }));
-                    chat.messages.push({ role: 'assistant', text: quotaMsg });
+                    chat.messages.push({ role: 'assistant', text: data.reply || this.pickOfflineBreakMessage() });
                 } else if (res.ok && data.status === 'success' && data.reply) {
+                    if (!this.aiOnline) {
+                        this.setOnlineStatus();
+                        window.dispatchEvent(new CustomEvent('meramot-ai-online'));
+                    }
                     if (data.session_id && String(chat.id).startsWith('draft-chat')) {
                         chat.id = data.session_id;
                         this.activeChatId = data.session_id;
@@ -398,9 +560,13 @@
                 <i class="fa-solid fa-clock-rotate-left mr-1"></i>
                 History (<span x-text="sessions.length"></span>)
             </button>
-            <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-dark)] flex items-center gap-2">
-                <span class="h-2 w-2 rounded-full bg-emerald-600 animate-pulse"></span>
-                <span data-i18n="ai_active">Mistri AI Online</span>
+            <span
+                :class="aiOnline ? 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--accent-dark)]' : 'bg-rose-50 border-rose-200 text-rose-800'"
+                :title="aiOnline ? 'Mistri AI is ready' : (aiLocalResetTime ? 'Estimated return around ' + aiLocalResetTime : 'Token limit reached')"
+                class="rounded-md border px-3.5 py-1.5 text-xs font-bold flex items-center gap-2 transition-colors"
+            >
+                <span :class="aiOnline ? 'bg-emerald-600 animate-pulse' : 'bg-rose-500'" class="h-2 w-2 rounded-full"></span>
+                <span x-text="aiOnline ? 'Mistri AI Online' : (aiEtaText ? 'Mistri AI Offline • Back in ' + aiEtaText : 'Mistri AI Offline')">Mistri AI Online</span>
             </span>
         </div>
     </div>
@@ -596,6 +762,23 @@
                         <span data-i18n="analyzing_symptoms">Analyzing device symptoms &amp; matching workshops...</span>
                     </div>
                 </div>
+            </div>
+
+            <!-- Inline Offline Notice Bar -->
+            <div
+                x-show="!aiOnline"
+                x-cloak
+                class="px-3.5 py-2 border-t border-rose-200 bg-rose-50/90 text-[11px] text-rose-900 flex flex-wrap items-center justify-between gap-2"
+            >
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-mug-hot text-rose-600 shrink-0"></i>
+                    <span>
+                        Mistri AI is taking a quick break — back online in <strong x-text="aiEtaText || 'a little while'"></strong><span x-show="aiLocalResetTime" x-text="' (~' + aiLocalResetTime + ')'"></span>
+                    </span>
+                </div>
+                <a :href="buildDraftUrl(latestDraft(), null)" class="font-bold text-[var(--accent-dark)] hover:underline whitespace-nowrap">
+                    Post Repair Request &rarr;
+                </a>
             </div>
 
             <!-- Chat Input Bar (Enter sends, Shift+Enter newline) -->

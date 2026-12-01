@@ -41,7 +41,8 @@ Route::get('/geolocation/device-fix', [ShopDiscoveryController::class, 'detectLo
 Route::prefix('ai-consultant')->group(function () {
     Route::post('/message', [AIChatController::class, 'sendMessage']);
 });
-Route::prefix('ai')->middleware('throttle:30,1')->group(function () {
+Route::prefix('ai')->middleware('throttle:60,1')->group(function () {
+    Route::get('/status', [AiFeatureController::class, 'status']);
     Route::post('/suggest-model', [AiFeatureController::class, 'suggestModel']);
     Route::post('/classify-issue', [AiFeatureController::class, 'classifyIssue']);
 });

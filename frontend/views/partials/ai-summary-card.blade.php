@@ -45,7 +45,14 @@
                 const data = await res.json().catch(() => ({}));
                 if (res.status === 429 || data.quota_exceeded) {
                     window.dispatchEvent(new CustomEvent('meramot-ai-quota-error', {
-                        detail: { force: true, feature: 'AI Problem Summary', message: data.quota_message }
+                        detail: {
+                            force: true,
+                            feature: 'Mistri AI Problem Summary',
+                            message: data.quota_message,
+                            reset_at: data.reset_at || null,
+                            retry_after_seconds: data.retry_after_seconds || null,
+                            eta_text: data.eta_text || ''
+                        }
                     }));
                 }
                 if (res.ok && data.ok && data.summary) {

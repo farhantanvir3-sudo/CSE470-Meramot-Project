@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -67,6 +68,8 @@ class GeminiHydrogenService
 
     private bool $lastQuotaExceeded = false;
     private ?string $lastQuotaMessage = null;
+    private ?string $lastQuotaResetAt = null;
+    private ?int $lastQuotaRetrySeconds = null;
 
     public function wasQuotaExceeded(): bool
     {
@@ -75,8 +78,72 @@ class GeminiHydrogenService
 
     public function quotaExceededMessage(): string
     {
-        return $this->lastQuotaMessage
-            ?: 'Daily Gemini AI API quota has been reached (HTTP 429). Free-tier quotas reset daily at midnight Pacific Time (2:00 PM BDT). You can check Google AI Studio Rate Limits or continue using Meramot core booking features manually.';
+        if ($this->lastQuotaMessage) {
+            return $this->lastQuotaMessage;
+        }
+
+        if ($this->lastQuotaRetrySeconds !== null && $this->lastQuotaRetrySeconds > 0) {
+            $eta = $this->formatCountdown($this->lastQuotaRetrySeconds);
+            return "Daily Gemini AI token limit reached (HTTP 429). Mistri AI is temporarily offline and will be back in {$eta}.";
+        }
+
+        return 'Daily Gemini AI API quota has been reached (HTTP 429). Free-tier quotas reset daily at midnight Pacific Time (2:00 PM BDT). You can check Google AI Studio Rate Limits or continue using Meramot core booking features manually.';
+    }
+
+    public function quotaResetAt(): ?string
+    {
+        return $this->lastQuotaResetAt;
+    }
+
+    public function quotaRetryAfterSeconds(): ?int
+    {
+        return $this->lastQuotaRetrySeconds;
+    }
+
+    public function quotaEtaText(): ?string
+    {
+        return ($this->lastQuotaRetrySeconds !== null && $this->lastQuotaRetrySeconds > 0)
+            ? $this->formatCountdown($this->lastQuotaRetrySeconds)
+            : null;
+    }
+
+    public function formatCountdown(int $seconds): string
+    {
+        $secs = max(1, $seconds);
+        if ($secs < 60) {
+            return "{$secs}s";
+        }
+        $totalMinutes = (int) floor($secs / 60);
+        $remSecs = $secs % 60;
+        if ($totalMinutes < 10 && $remSecs > 0) {
+            return "{$totalMinutes}m {$remSecs}s";
+        }
+        if ($totalMinutes < 60) {
+            return "{$totalMinutes} min";
+        }
+        $hours = (int) floor($totalMinutes / 60);
+        $mins = $totalMinutes % 60;
+        return $mins > 0 ? "{$hours}h {$mins}m" : "{$hours}h";
+    }
+
+    /**
+     * Pick a fun, playful break message whenever Mistri AI is temporarily offline due to token limits.
+     */
+    public function randomOfflineChatReply(?string $etaText = null): string
+    {
+        $eta = $etaText ?: ($this->quotaEtaText() ?: 'a little while');
+        $messages = [
+            "Mistri AI just stepped out for a quick **cha & singara tea break**! Token limits ran out for now, and Mistri AI will be back in **{$eta}**.\n\nIn the meantime, you can still post a Repair Request directly to compare bids from verified workshops.",
+            "Mistri AI is grabbing a strong **coffee recharge** right now! Today's AI token quota is tapped out, so Mistri AI will be back online in **{$eta}**.\n\nNeed urgent help? Post a Repair Request anytime and nearby technicians can quote your fix.",
+            "Mistri AI is on a short **workshop lunch break**! Our free-tier tokens need time to refill — Mistri AI will be back at the bench in **{$eta}**.",
+            "Whoa, Mistri AI's **soldering iron overheated** and needs to cool down! We've hit the current token cap, and Mistri AI will be back in **{$eta}**.",
+            "Mistri AI is taking a quick **screwdriver & multimeter tune-up break**. Token quota will restore in **{$eta}** — see you right back here!",
+            "Mistri AI slipped away for a **15-minute style power nap & circuit stretch**. Expect Mistri AI back online in **{$eta}**!",
+            "Time to refill thermal paste and brew a fresh cup of **elaichi tea**! Mistri AI is resting after hitting today's token limit and will be back in **{$eta}**.",
+            "Bench closed briefly for a **tea break** — Mistri AI's token meter hit zero, and full diagnostics will automatically resume in **{$eta}**.",
+        ];
+
+        return $messages[array_rand($messages)];
     }
 
     public function modelName(): string
@@ -85,6 +152,195 @@ class GeminiHydrogenService
     }
 
     private const PRIMARY_COOLDOWN_CACHE_KEY = 'meramot:ai:primary_cooldown:v1';
+    private const QUOTA_OFFLINE_CACHE_KEY = 'meramot:ai:quota_offline_state:v1';
+
+    /**
+     * Live Mistri AI Online / Offline availability status.
+     * Automatically flips Offline with exact reset ETA on 429 quota exhaustion
+     * and auto-restores to Online once `reset_at` is reached.
+     *
+     * @return array<string, mixed>
+     */
+    public function getAiStatus(): array
+    {
+        if (!$this->isConfigured()) {
+            return [
+                'online' => false,
+                'configured' => false,
+                'reason' => 'unconfigured',
+                'reset_at' => null,
+                'retry_after_seconds' => null,
+                'eta_text' => null,
+                'message' => 'Mistri AI is currently offline.',
+            ];
+        }
+
+        $state = Cache::get(self::QUOTA_OFFLINE_CACHE_KEY);
+        if (is_array($state) && !empty($state['reset_at'])) {
+            try {
+                $resetAt = Carbon::parse((string) $state['reset_at'], 'UTC')->utc();
+                $remaining = (int) Carbon::now('UTC')->diffInSeconds($resetAt, false);
+                if ($remaining > 0) {
+                    $eta = $this->formatCountdown($remaining);
+                    return [
+                        'online' => false,
+                        'configured' => true,
+                        'reason' => (string) ($state['reason'] ?? 'daily_quota'),
+                        'reset_at' => $resetAt->toIso8601String(),
+                        'retry_after_seconds' => $remaining,
+                        'eta_text' => $eta,
+                        'message' => "Mistri AI is temporarily offline (token limit reached) and will be back in {$eta}.",
+                    ];
+                }
+            } catch (\Throwable $e) {
+                // Invalid cached payload — clear below
+            }
+
+            $this->clearQuotaOffline();
+        }
+
+        return [
+            'online' => true,
+            'configured' => true,
+            'reason' => null,
+            'reset_at' => null,
+            'retry_after_seconds' => 0,
+            'eta_text' => null,
+            'message' => 'Mistri AI Online',
+        ];
+    }
+
+    public function markQuotaOffline(Carbon $resetAtUtc, string $reason = 'daily_quota'): void
+    {
+        $resetAt = $resetAtUtc->copy()->utc();
+        $nowUtc = Carbon::now('UTC');
+        $remaining = max(15, (int) $nowUtc->diffInSeconds($resetAt, false));
+        $expiresAt = $nowUtc->copy()->addSeconds($remaining);
+
+        Cache::put(
+            self::QUOTA_OFFLINE_CACHE_KEY,
+            [
+                'reset_at' => $resetAt->toIso8601String(),
+                'reason' => $reason,
+            ],
+            $expiresAt
+        );
+
+        $eta = $this->formatCountdown($remaining);
+        $this->lastQuotaExceeded = true;
+        $this->lastQuotaResetAt = $resetAt->toIso8601String();
+        $this->lastQuotaRetrySeconds = $remaining;
+        $this->lastQuotaMessage = "Daily Gemini AI token limit reached (HTTP 429). Mistri AI is temporarily offline and will be back in {$eta}.";
+    }
+
+    public function markQuotaOfflineFromExternal(?string $resetAtIso, ?int $retryAfterSeconds = null, string $reason = 'daily_quota'): void
+    {
+        $nowUtc = Carbon::now('UTC');
+        $resetAt = null;
+        if ($resetAtIso) {
+            try {
+                $candidate = Carbon::parse($resetAtIso)->utc();
+                if ($candidate->greaterThan($nowUtc)) {
+                    $resetAt = $candidate;
+                }
+            } catch (\Throwable $e) {
+                $resetAt = null;
+            }
+        }
+
+        if ($resetAt === null && $retryAfterSeconds !== null && $retryAfterSeconds > 0) {
+            $resetAt = $nowUtc->copy()->addSeconds($retryAfterSeconds);
+        }
+
+        if ($resetAt === null) {
+            $resetAt = Carbon::now('America/Los_Angeles')->addDay()->startOfDay()->utc();
+        }
+
+        $this->markQuotaOffline($resetAt, $reason);
+    }
+
+    public function clearQuotaOffline(): void
+    {
+        Cache::forget(self::QUOTA_OFFLINE_CACHE_KEY);
+    }
+
+    /**
+     * Parse Google Gemini HTTP 429 headers and RPC details to determine exact restoration time.
+     *
+     * @return array{reset_at: Carbon, retry_after_seconds: int, reason: string}
+     */
+    private function parseQuotaResetFromResponse(?string $retryAfterHeader, string $rawBody, ?array $jsonBody): array
+    {
+        $nowUtc = Carbon::now('UTC');
+        $retrySeconds = null;
+        $isDaily = false;
+        $isPerMinute = false;
+
+        $details = is_array($jsonBody['error']['details'] ?? null) ? $jsonBody['error']['details'] : [];
+        foreach ($details as $detail) {
+            if (!is_array($detail)) {
+                continue;
+            }
+            $type = (string) ($detail['@type'] ?? '');
+            if (str_contains($type, 'RetryInfo') && !empty($detail['retryDelay'])) {
+                if (preg_match('/([\d.]+)\s*s/i', (string) $detail['retryDelay'], $m)) {
+                    $retrySeconds = (int) ceil((float) $m[1]);
+                }
+            }
+            if (str_contains($type, 'QuotaFailure') && is_array($detail['violations'] ?? null)) {
+                foreach ($detail['violations'] as $v) {
+                    if (!is_array($v)) {
+                        continue;
+                    }
+                    $qid = strtolower((string) ($v['quotaId'] ?? '') . ' ' . (string) ($v['quotaMetric'] ?? ''));
+                    if (str_contains($qid, 'perday') || str_contains($qid, 'daily')) {
+                        $isDaily = true;
+                    } elseif (str_contains($qid, 'perminute') || str_contains($qid, 'minute')) {
+                        $isPerMinute = true;
+                    }
+                }
+            }
+        }
+
+        if ($retrySeconds === null && $retryAfterHeader !== null && trim($retryAfterHeader) !== '') {
+            $hdr = trim($retryAfterHeader);
+            if (is_numeric($hdr)) {
+                $retrySeconds = max(1, (int) ceil((float) $hdr));
+            } else {
+                try {
+                    $parsedDate = Carbon::parse($hdr)->utc();
+                    $diff = (int) $nowUtc->diffInSeconds($parsedDate, false);
+                    if ($diff > 0) {
+                        $retrySeconds = $diff;
+                    }
+                } catch (\Throwable $e) {
+                }
+            }
+        }
+
+        $lowerBody = strtolower($rawBody);
+        if (str_contains($lowerBody, 'perday') || str_contains($lowerBody, 'daily')) {
+            $isDaily = true;
+        } elseif (!$isDaily && (str_contains($lowerBody, 'perminute') || str_contains($lowerBody, 'tokensperminute'))) {
+            $isPerMinute = true;
+        }
+
+        if ($isDaily || ($retrySeconds === null && !$isPerMinute)) {
+            $resetAt = Carbon::now('America/Los_Angeles')->addDay()->startOfDay()->utc();
+            return [
+                'reset_at' => $resetAt,
+                'retry_after_seconds' => max(60, (int) $nowUtc->diffInSeconds($resetAt, false)),
+                'reason' => 'daily_quota',
+            ];
+        }
+
+        $waitSecs = max(15, (int) ($retrySeconds ?? 60));
+        return [
+            'reset_at' => $nowUtc->copy()->addSeconds($waitSecs),
+            'retry_after_seconds' => $waitSecs,
+            'reason' => 'rate_limit',
+        ];
+    }
 
     /**
      * Call Google Gemini REST API (`gemini-4-hydrogen` primary, `gemini-3.5-flash-lite` fallback)
@@ -101,8 +357,21 @@ class GeminiHydrogenService
     ): ?array {
         $this->lastQuotaExceeded = false;
         $this->lastQuotaMessage = null;
+        $this->lastQuotaResetAt = null;
+        $this->lastQuotaRetrySeconds = null;
 
         if (!$this->isConfigured()) {
+            return null;
+        }
+
+        // Fast short-circuit if Mistri AI is already in a verified quota-offline window
+        $offlineState = $this->getAiStatus();
+        if (($offlineState['online'] ?? true) === false && ($offlineState['configured'] ?? true) === true) {
+            $this->lastQuotaExceeded = true;
+            $this->lastQuotaResetAt = $offlineState['reset_at'] ?? null;
+            $this->lastQuotaRetrySeconds = isset($offlineState['retry_after_seconds']) ? (int) $offlineState['retry_after_seconds'] : null;
+            $eta = $offlineState['eta_text'] ?? 'a short while';
+            $this->lastQuotaMessage = "Daily Gemini AI token limit reached (HTTP 429). Mistri AI is temporarily offline and will be back in {$eta}.";
             return null;
         }
 
@@ -129,6 +398,7 @@ class GeminiHydrogenService
         }
 
         $sawQuota = false;
+        $lastParsedReset = null;
 
         foreach ($candidates as $modelName) {
             $isGen4 = str_starts_with(strtolower($modelName), 'gemini-4');
@@ -180,6 +450,7 @@ class GeminiHydrogenService
                     }
                     $text = trim($text);
                     if ($text !== '') {
+                        $this->clearQuotaOffline();
                         return [
                             'text' => $text,
                             'model' => $modelName,
@@ -189,14 +460,21 @@ class GeminiHydrogenService
                 }
 
                 $status = $response->status();
-                $rawBody = strtolower((string) $response->body());
+                $rawBody = (string) $response->body();
+                $lowerBody = strtolower($rawBody);
                 $isQuotaError = $status === 429
-                    || str_contains($rawBody, 'resource_exhausted')
-                    || str_contains($rawBody, 'quota exceeded')
-                    || str_contains($rawBody, 'rate limit');
+                    || str_contains($lowerBody, 'resource_exhausted')
+                    || str_contains($lowerBody, 'quota exceeded')
+                    || str_contains($lowerBody, 'rate limit');
 
                 if ($isQuotaError) {
                     $sawQuota = true;
+                    $jsonBody = is_array($response->json()) ? $response->json() : null;
+                    $lastParsedReset = $this->parseQuotaResetFromResponse(
+                        $response->header('Retry-After'),
+                        $rawBody,
+                        $jsonBody
+                    );
                     if ($useCircuitBreaker && $modelName === $primary) {
                         Cache::put(self::PRIMARY_COOLDOWN_CACHE_KEY, 'quota', now()->addSeconds(180));
                     }
@@ -214,9 +492,12 @@ class GeminiHydrogenService
             }
         }
 
-        if ($sawQuota || ($cooldownReason === 'quota' && $sawQuota)) {
-            $this->lastQuotaExceeded = true;
-            $this->lastQuotaMessage = $this->quotaExceededMessage();
+        if ($sawQuota) {
+            if ($lastParsedReset !== null) {
+                $this->markQuotaOffline($lastParsedReset['reset_at'], $lastParsedReset['reason']);
+            } else {
+                $this->markQuotaOffline(Carbon::now('America/Los_Angeles')->addDay()->startOfDay()->utc(), 'daily_quota');
+            }
         }
 
         return null;
@@ -315,6 +596,9 @@ PROMPT;
                     'ok' => false,
                     'quota_exceeded' => true,
                     'quota_message' => $this->quotaExceededMessage(),
+                    'reset_at' => $this->quotaResetAt(),
+                    'retry_after_seconds' => $this->quotaRetryAfterSeconds(),
+                    'eta_text' => $this->quotaEtaText(),
                     'reply' => null,
                 ];
             }
@@ -681,6 +965,9 @@ PROMPT;
             $resOut['quota_exceeded'] = true;
             $resOut['error_code'] = 'AI_QUOTA_EXCEEDED';
             $resOut['quota_message'] = $this->quotaExceededMessage();
+            $resOut['reset_at'] = $this->quotaResetAt();
+            $resOut['retry_after_seconds'] = $this->quotaRetryAfterSeconds();
+            $resOut['eta_text'] = $this->quotaEtaText();
         }
         return $resOut;
     }
@@ -810,6 +1097,9 @@ PROMPT;
             $fallback['quota_exceeded'] = true;
             $fallback['error_code'] = 'AI_QUOTA_EXCEEDED';
             $fallback['quota_message'] = $this->quotaExceededMessage();
+            $fallback['reset_at'] = $this->quotaResetAt();
+            $fallback['retry_after_seconds'] = $this->quotaRetryAfterSeconds();
+            $fallback['eta_text'] = $this->quotaEtaText();
         }
         return $fallback;
     }
@@ -909,6 +1199,9 @@ PROMPT;
             $resOut['quota_exceeded'] = true;
             $resOut['error_code'] = 'AI_QUOTA_EXCEEDED';
             $resOut['quota_message'] = $this->quotaExceededMessage();
+            $resOut['reset_at'] = $this->quotaResetAt();
+            $resOut['retry_after_seconds'] = $this->quotaRetryAfterSeconds();
+            $resOut['eta_text'] = $this->quotaEtaText();
         }
         return $resOut;
     }

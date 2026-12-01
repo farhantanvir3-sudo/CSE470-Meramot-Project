@@ -254,7 +254,14 @@
                             const data = await res.json().catch(() => ({}));
                             if (res.status === 429 || data.quota_exceeded) {
                                 window.dispatchEvent(new CustomEvent('meramot-ai-quota-error', {
-                                    detail: { force: false, feature: 'Mistri AI', message: data.quota_message }
+                                    detail: {
+                                        force: false,
+                                        feature: 'Mistri AI',
+                                        message: data.quota_message,
+                                        reset_at: data.reset_at || null,
+                                        retry_after_seconds: data.retry_after_seconds || null,
+                                        eta_text: data.eta_text || ''
+                                    }
                                 }));
                             }
                             if (data.ok) {
@@ -350,7 +357,14 @@
                             const data = await res.json().catch(() => ({}));
                             if (res.status === 429 || data.quota_exceeded) {
                                 window.dispatchEvent(new CustomEvent('meramot-ai-quota-error', {
-                                    detail: { force: false, feature: 'AI Issue Classifier', message: data.quota_message }
+                                    detail: {
+                                        force: false,
+                                        feature: 'Mistri AI Issue Classifier',
+                                        message: data.quota_message,
+                                        reset_at: data.reset_at || null,
+                                        retry_after_seconds: data.retry_after_seconds || null,
+                                        eta_text: data.eta_text || ''
+                                    }
                                 }));
                             }
                             if (data.ok && data.issueCategory) {
@@ -400,9 +414,6 @@
                                 class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none"
                                 required
                             >
-                            <span x-show="checkingModel && activeField === 'brand'" x-cloak class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--accent-dark)] animate-pulse">
-                                checking...
-                            </span>
                             @include('partials.device-autocomplete-dropdown', ['field' => 'brand'])
                         </div>
                     </div>
@@ -425,9 +436,6 @@
                                 class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none"
                                 required
                             >
-                            <span x-show="checkingModel && activeField === 'model'" x-cloak class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--accent-dark)] animate-pulse">
-                                checking...
-                            </span>
                             @include('partials.device-autocomplete-dropdown', ['field' => 'model'])
                         </div>
                     </div>
@@ -451,9 +459,6 @@
                                     <option :value="icat" x-text="icat" :selected="issueCategory === icat"></option>
                                 </template>
                             </select>
-                            <span x-show="classifyingIssue" x-cloak class="absolute right-8 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--accent-dark)] animate-pulse">
-                                AI selecting...
-                            </span>
                         </div>
                     </div>
                     <div>

@@ -11,6 +11,8 @@ use App\Models\ShopService;
 use App\Models\User;
 use App\Models\VendorProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -429,6 +431,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
     /** @test */
     public function all_ai_endpoints_return_clear_quota_exceeded_signal_when_both_models_hit_429()
     {
+        Cache::flush();
         $this->enableHydrogenKey();
 
         $quotaBody = [
@@ -765,5 +768,122 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'isRubbish' => false,
             ])
             ->assertJsonFragment(['brand' => 'Samsung']);
+    }
+
+    /** @test */
+    public function mistri_ai_status_turns_offline_with_exact_countdown_and_auto_restores_when_reset_passes()
+    {
+        Cache::flush();
+        $this->enableHydrogenKey();
+
+        // 1. Starts online
+        $this->getJson('/api/ai/status')
+            ->assertStatus(200)
+            ->assertJson([
+                'online' => true,
+            ]);
+
+        // 2. Per-minute RetryInfo 429 switches Mistri AI offline with exact countdown & playful break reply
+        $retryBody = [
+            'error' => [
+                'code' => 429,
+                'message' => 'Rate limit exceeded. Please retry in 45s.',
+                'status' => 'RESOURCE_EXHAUSTED',
+                'details' => [
+                    [
+                        '@type' => 'type.googleapis.com/google.rpc.RetryInfo',
+                        'retryDelay' => '45s',
+                    ],
+                ],
+            ],
+        ];
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response(['detail' => 'offline'], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response($retryBody, 429),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response($retryBody, 429),
+        ]);
+
+        $chatRes = $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => 'My phone battery drains super fast.',
+        ]);
+        $chatRes->assertStatus(429)
+            ->assertJson([
+                'status' => 'error',
+                'error_code' => 'AI_QUOTA_EXCEEDED',
+                'quota_exceeded' => true,
+            ]);
+
+        $this->assertNotEmpty($chatRes->json('reset_at'));
+        $retrySeconds = (int) $chatRes->json('retry_after_seconds');
+        $this->assertGreaterThanOrEqual(40, $retrySeconds);
+        $this->assertLessThanOrEqual(46, $retrySeconds);
+        $this->assertNotEmpty($chatRes->json('eta_text'));
+        $this->assertStringContainsString('HTTP 429', (string) $chatRes->json('quota_message'));
+        $this->assertStringContainsString('Mistri AI', (string) $chatRes->json('reply'));
+
+        $offlineStatus = $this->getJson('/api/ai/status')
+            ->assertStatus(200)
+            ->assertJson([
+                'online' => false,
+                'reason' => 'rate_limit',
+            ]);
+        $this->assertGreaterThan(0, (int) $offlineStatus->json('retry_after_seconds'));
+
+        // 3. Traveling past the reset timestamp automatically restores Mistri AI online
+        $this->travel(46)->seconds();
+
+        $this->getJson('/api/ai/status')
+            ->assertStatus(200)
+            ->assertJson([
+                'online' => true,
+            ]);
+    }
+
+    /** @test */
+    public function mistri_ai_daily_quota_computes_pacific_midnight_reset()
+    {
+        Cache::flush();
+        $this->enableHydrogenKey();
+
+        $dailyBody = [
+            'error' => [
+                'code' => 429,
+                'message' => 'Quota exceeded for quota metric GenerateRequestsPerDayPerProjectPerModel.',
+                'status' => 'RESOURCE_EXHAUSTED',
+                'details' => [
+                    [
+                        '@type' => 'type.googleapis.com/google.rpc.QuotaFailure',
+                        'violations' => [
+                            [
+                                'quotaId' => 'GenerateRequestsPerDayPerProjectPerModel-FreeTier',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response(['detail' => 'offline'], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response($dailyBody, 429),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response($dailyBody, 429),
+        ]);
+
+        $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Laptop',
+            'user_message' => 'My laptop does not boot.',
+        ])->assertStatus(429);
+
+        $expectedMidnightUtc = Carbon::now('America/Los_Angeles')->addDay()->startOfDay()->utc()->toIso8601String();
+
+        $this->getJson('/api/ai/status')
+            ->assertStatus(200)
+            ->assertJson([
+                'online' => false,
+                'reason' => 'daily_quota',
+                'reset_at' => $expectedMidnightUtc,
+            ]);
     }
 }
