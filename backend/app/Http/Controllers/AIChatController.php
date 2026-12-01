@@ -5,25 +5,22 @@ namespace App\Http\Controllers;
 use App\Models\AIChatMessage;
 use App\Models\AIChatSession;
 use App\Services\GeminiHydrogenService;
+use App\Services\MistriShopRecommenderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 
 /**
  * ============================================================================
- * FEATURE R10: AI-Powered Repair Diagnostic Conversational Consultant
- * ============================================================================
- * Assigned Member: Shanid Sajjatuz Islam [Student ID: 23201465]
- * Upgraded by: Farhan Tanvir [22299179] — Gemini 4 Hydrogen Multi-Turn Chat & History
- * Architectural Layer: Controller (AIChatController)
- * Models Touched: AIChatSession, AIChatMessage
- * View Rendered: frontend/views/ai-consultant/chat.blade.php
+ * FEATURE R10: Mistri AI Repair Diagnostic Consultant
  * ============================================================================
  */
 class AIChatController extends Controller
 {
-    public function __construct(private readonly GeminiHydrogenService $gemini)
-    {
+    public function __construct(
+        private readonly GeminiHydrogenService $gemini,
+        private readonly MistriShopRecommenderService $shopRecommender
+    ) {
     }
 
     /**
@@ -123,59 +120,100 @@ class AIChatController extends Controller
             'user_message' => 'required|string',
             'history' => 'nullable|array|max:30',
             'session_id' => 'nullable|integer',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'city' => 'nullable|string|max:80',
+            'area' => 'nullable|string|max:80',
         ]);
 
         $aiUrl = rtrim((string) config('services.ai_microservice.url', 'http://127.0.0.1:5000'), '/');
         $history = is_array($validated['history'] ?? null) ? $validated['history'] : [];
+
+        // Combine prior user turns + latest message to detect issue & match real DB workshops
+        $userTurnsText = [];
+        foreach ($history as $turn) {
+            if (is_array($turn) && strtolower((string) ($turn['role'] ?? 'user')) === 'user' && !empty($turn['text'])) {
+                $userTurnsText[] = trim((string) $turn['text']);
+            }
+        }
+        $userTurnsText[] = trim((string) $validated['user_message']);
+        $combinedUserText = implode("\n", array_filter(array_unique($userTurnsText)));
+        $inferredIssue = $this->gemini->inferIssueCategoryQuick($combinedUserText) ?: 'Other';
+
+        $authUser = $request->user();
+        $userLat = isset($validated['latitude'])
+            ? (float) $validated['latitude']
+            : ($authUser && $authUser->latitude !== null ? (float) $authUser->latitude : null);
+        $userLng = isset($validated['longitude'])
+            ? (float) $validated['longitude']
+            : ($authUser && $authUser->longitude !== null ? (float) $authUser->longitude : null);
+        $userCity = $validated['city'] ?? ($authUser?->city ?? null);
+        $userArea = $validated['area'] ?? ($authUser?->area ?? null);
+
+        $recommendedShops = $this->shopRecommender->recommend(
+            (string) $validated['device_category'],
+            $inferredIssue,
+            $combinedUserText,
+            $userLat,
+            $userLng,
+            $userArea ? (string) $userArea : null,
+            $userCity ? (string) $userCity : null,
+            3
+        );
 
         $payload = null;
         $upstreamStatus = null;
         $connectionError = null;
         $quotaExceeded = false;
         $quotaMessage = null;
+        $repairDraft = null;
 
-        try {
-            $postData = [
-                'device_category' => $validated['device_category'],
-                'user_message' => $validated['user_message'],
-            ];
-            if (!empty($history)) {
-                $postData['history'] = $history;
-            }
-
-            $response = Http::timeout((float) config('services.ai_microservice.timeout', 4.0))
-                ->post("{$aiUrl}/api/ai/chat", $postData);
-
-            if ($response->successful()) {
-                $payload = $response->json();
-                if (!empty($payload['quota_exceeded'])) {
-                    $quotaExceeded = true;
-                    $quotaMessage = $payload['quota_message'] ?? null;
-                    $payload = null;
+        if ($aiUrl !== '') {
+            try {
+                $postData = [
+                    'device_category' => $validated['device_category'],
+                    'user_message' => $validated['user_message'],
+                ];
+                if (!empty($history)) {
+                    $postData['history'] = $history;
                 }
-            } else {
-                $upstreamStatus = $response->status();
-                if ($upstreamStatus === 429) {
-                    $quotaExceeded = true;
-                    $jsonErr = $response->json();
-                    $quotaMessage = is_array($jsonErr) ? ($jsonErr['quota_message'] ?? $jsonErr['detail'] ?? null) : null;
+
+                $response = Http::timeout((float) config('services.ai_microservice.timeout', 14.0))
+                    ->post("{$aiUrl}/api/ai/chat", $postData);
+
+                if ($response->successful()) {
+                    $payload = $response->json();
+                    if (!empty($payload['quota_exceeded'])) {
+                        $quotaExceeded = true;
+                        $quotaMessage = $payload['quota_message'] ?? null;
+                        $payload = null;
+                    }
+                } else {
+                    $upstreamStatus = $response->status();
+                    if ($upstreamStatus === 429) {
+                        $quotaExceeded = true;
+                        $jsonErr = $response->json();
+                        $quotaMessage = is_array($jsonErr) ? ($jsonErr['quota_message'] ?? $jsonErr['detail'] ?? null) : null;
+                    }
                 }
+            } catch (\Throwable $e) {
+                $connectionError = $e->getMessage();
             }
-        } catch (\Throwable $e) {
-            $connectionError = $e->getMessage();
         }
 
-        // Direct Gemini 4 Hydrogen fallback when FastAPI is unavailable AND GEMINI_API_KEY is configured
+        // Direct Gemini 4 Hydrogen HTTPS call when FastAPI is unavailable/unconfigured
         if (!is_array($payload) && !$quotaExceeded && $this->gemini->isConfigured()) {
             $direct = $this->gemini->chat(
                 (string) $validated['device_category'],
                 (string) $validated['user_message'],
-                $history
+                $history,
+                $recommendedShops
             );
             if (!empty($direct['quota_exceeded'])) {
                 $quotaExceeded = true;
                 $quotaMessage = $direct['quota_message'] ?? $this->gemini->quotaExceededMessage();
             } elseif (is_array($direct) && !empty($direct['reply'])) {
+                $repairDraft = $direct['repair_draft'] ?? null;
                 $payload = [
                     'status' => 'success',
                     'provider' => $direct['provider'],
@@ -198,6 +236,28 @@ class AIChatController extends Controller
         }
 
         if (is_array($payload)) {
+            if (!empty($payload['reply'])) {
+                [$cleanReply, $parsedDraft] = $this->gemini->extractRepairDraftFromReply(
+                    (string) $payload['reply'],
+                    (string) $validated['device_category']
+                );
+                $payload['reply'] = $cleanReply;
+                if ($repairDraft === null && $parsedDraft !== null) {
+                    $repairDraft = $parsedDraft;
+                }
+            }
+
+            if ($repairDraft === null) {
+                $repairDraft = $this->gemini->buildFallbackRepairDraft(
+                    (string) $validated['device_category'],
+                    $combinedUserText,
+                    $inferredIssue
+                );
+            }
+
+            $payload['recommended_shops'] = $recommendedShops;
+            $payload['repair_draft'] = $repairDraft;
+
             $sessionMeta = $this->persistAuthenticatedTurn(
                 $validated['session_id'] ?? null,
                 (string) $validated['device_category'],

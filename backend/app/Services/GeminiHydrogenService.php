@@ -226,9 +226,10 @@ class GeminiHydrogenService
      * Multi-turn AI Diagnostic Chat (Feature R10).
      *
      * @param array<int, array{role: string, text: string}> $history
-     * @return array{reply: string, model: string, provider: string}|null
+     * @param array<int, array<string, mixed>> $recommendedShops
+     * @return array{ok?: bool, reply: string|null, model?: string, provider?: string, repair_draft?: array|null, quota_exceeded?: bool, quota_message?: string}|null
      */
-    public function chat(string $deviceCategory, string $userMessage, array $history = []): ?array
+    public function chat(string $deviceCategory, string $userMessage, array $history = [], array $recommendedShops = []): ?array
     {
         if (!$this->isChatEnabled()) {
             return [
@@ -238,27 +239,47 @@ class GeminiHydrogenService
             ];
         }
 
+        $shopContextBlock = '';
+        if (!empty($recommendedShops)) {
+            $shopLines = [];
+            foreach ($recommendedShops as $idx => $s) {
+                $num = $idx + 1;
+                $name = (string) ($s['name'] ?? 'Workshop');
+                $area = (string) ($s['area'] ?: ($s['city'] ?? 'Dhaka'));
+                $dist = isset($s['distance_km']) && $s['distance_km'] !== null
+                    ? ((empty($s['distance_estimated']) ? '' : '~') . $s['distance_km'] . ' km')
+                    : 'distance n/a';
+                $rating = isset($s['rating']) && (float) $s['rating'] > 0 ? number_format((float) $s['rating'], 1) . '★' : 'New';
+                $svc = !empty($s['matched_service'])
+                    ? ($s['matched_service'] . (!empty($s['matched_price']) ? ' (BDT ' . (int) $s['matched_price'] . ')' : ''))
+                    : 'General repair';
+                $shopLines[] = "{$num}. {$name} ({$area}) | {$dist} | {$rating} | {$svc}";
+            }
+            $shopContextBlock = "\n\n[Verified Nearby Workshops from Meramot DB]\n"
+                . implode("\n", $shopLines)
+                . "\nWhen recommending workshops, only cite shops from this verified list (never invent shop names). Highlight distance and why each fits.";
+        }
+
         $systemPrompt = <<<PROMPT
-You are Meramot AI, a repair assistant for a Bangladesh-based electronics repair platform.
+You are Mistri AI, an electronics repair diagnostic assistant for Meramot in Bangladesh.
 
 Your job:
-- Help users describe device issues clearly
-- Suggest likely causes in simple language
-- Suggest safe next steps
-- Recommend when the user should stop using the device
-- Encourage booking a repair request when appropriate
+- Understand the user's device, brand/model, and symptoms (in English, Bengali, or Banglish)
+- Explain likely causes in simple language and safe next steps
+- Warn immediately if there is smoke, sparks, swelling battery, burning smell, or shock risk
+- Recommend the best verified nearby workshop(s) when context is provided, or suggest posting to Open Market Bid
+- Help prepare a repair request draft so the user can review and submit it themselves (never claim you already submitted it)
 
 Rules:
-- Do not claim certainty when diagnosis is uncertain
-- Do not give dangerous repair instructions
-- If there is smoke, sparks, swelling battery, burning smell, or electric shock risk, tell the user to stop using the device immediately
-- Keep replies concise, practical, and user-friendly
-- Do not use Markdown headings (#) or backticks
-- Structure helpful replies clearly using numbered sections:
-  1. **Likely issue:** [short description of issue]
+- Keep replies concise, practical, and friendly; do not use Markdown headings (#) or backticks
+- Use structured numbered sections:
+  1. **Likely issue:** [short description]
   2. **What you can try now:**
   - [safe step bullet list]
-  3. **When to seek repair:** [when to post a Repair Request on Meramot]
+  3. **Recommended next step:** [mention best workshop match by distance/issue or posting to Open Market Bid so the user can review and submit the draft below]{$shopContextBlock}
+
+IMPORTANT MACHINE OUTPUT: Whenever the user has described an electronic device and a repair symptom or problem (not just a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON (and replace placeholders with your best inference):
+<MISTRI_DRAFT>{"ready":true,"device_type":"Laptop","brand":"Apple","model_name":"MacBook Pro","year":"","specs":"","issue_category":"Screen or display","issue_title":"Screen flickers when tilting lid","issue_description":"Concise technical summary of reported symptoms."}</MISTRI_DRAFT>
 PROMPT;
 
         $contents = [];
@@ -287,7 +308,7 @@ PROMPT;
             ];
         }
 
-        $res = $this->callDirectGemini($systemPrompt, $contents, false, 0.4, 420);
+        $res = $this->callDirectGemini($systemPrompt, $contents, false, 0.35, 800);
         if (!$res) {
             if ($this->lastQuotaExceeded) {
                 return [
@@ -300,12 +321,168 @@ PROMPT;
             return null;
         }
 
+        [$cleanReply, $draft] = $this->extractRepairDraftFromReply($res['text'], $deviceCategory);
+
         return [
             'ok' => true,
-            'reply' => $res['text'],
+            'reply' => $cleanReply,
+            'repair_draft' => $draft,
             'model' => $res['model'],
             'provider' => $res['provider'],
         ];
+    }
+
+    /**
+     * Extract and strip <MISTRI_DRAFT>{...}</MISTRI_DRAFT> from an assistant reply.
+     *
+     * @return array{0: string, 1: array<string, mixed>|null}
+     */
+    public function extractRepairDraftFromReply(string $rawReply, string $fallbackDeviceCategory = 'Laptop'): array
+    {
+        $draft = null;
+        if (preg_match('/<MISTRI_DRAFT>\s*(\{.*?\})\s*<\/MISTRI_DRAFT>/si', $rawReply, $m)) {
+            $parsed = json_decode(trim($m[1]), true);
+            if (is_array($parsed) && !empty($parsed['ready'])) {
+                $draft = $this->normalizeRepairDraft($parsed, $fallbackDeviceCategory);
+            }
+            $rawReply = preg_replace('/<MISTRI_DRAFT>.*?<\/MISTRI_DRAFT>/si', '', $rawReply) ?? $rawReply;
+        }
+
+        $cleanReply = trim($rawReply);
+        // Strip accidental trailing unclosed draft tag if truncated
+        $cleanReply = trim((string) preg_replace('/<MISTRI_DRAFT>.*$/si', '', $cleanReply));
+
+        return [$cleanReply, $draft];
+    }
+
+    /**
+     * Deterministic zero-token issue category inference for fast DB workshop matching.
+     */
+    public function inferIssueCategoryQuick(string $text): ?string
+    {
+        $res = $this->localClassifyIssue($text);
+        return !empty($res['issueCategory']) ? (string) $res['issueCategory'] : null;
+    }
+
+    /**
+     * Build a structured pre-filled draft when the conversation describes a fault
+     * but no explicit <MISTRI_DRAFT> JSON was emitted.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function buildFallbackRepairDraft(
+        string $deviceCategory,
+        string $conversationText,
+        ?string $issueCategory = null
+    ): ?array {
+        $text = trim((string) preg_replace('/\s+/', ' ', $conversationText));
+        if (mb_strlen($text) < 12) {
+            return null;
+        }
+        $lower = mb_strtolower($text);
+        if (in_array($lower, ['hi', 'hello', 'hey', 'assalamu alaikum', 'salam', 'hlw', 'good morning', 'good evening'], true)) {
+            return null;
+        }
+
+        $mappedType = $this->normalizeDeviceType($deviceCategory);
+        $brand = '';
+        $modelName = '';
+
+        $brandPatterns = [
+            '/\b(macbook\s*(?:pro|air)?(?:\s*\d{2})?(?:\s*m[1-4](?:\s*(?:pro|max|ultra))?)?|iphone\s*\d+\s*(?:pro\s*max|pro|plus|mini)?|ipad\s*(?:pro|air|mini)?)\b/i' => 'Apple',
+            '/\b(galaxy\s*(?:s\d+\w*|a\d+\w*|z\s*(?:fold|flip)\s*\d*|tab\s*\w+|book\d*\w*))\b/i' => 'Samsung',
+            '/\b(thinkpad\s*[a-z0-9\-]*|ideapad\s*[a-z0-9\-]*|legion\s*[a-z0-9\-]*|yoga\s*[a-z0-9\-]*)\b/i' => 'Lenovo',
+            '/\b(xps\s*\d+|inspiron\s*\d+|latitude\s*\d+|vostro\s*\d+|alienware\s*[a-z0-9]*)\b/i' => 'Dell',
+            '/\b(pavilion\s*[a-z0-9]*|elitebook\s*[a-z0-9]*|probook\s*[a-z0-9]*|envy\s*[a-z0-9]*|victus\s*[a-z0-9]*|omen\s*[a-z0-9]*)\b/i' => 'HP',
+            '/\b(zenbook\s*[a-z0-9]*|vivobook\s*[a-z0-9]*|rog\s*[a-z0-9\s]*|tuf\s*[a-z0-9]*)\b/i' => 'Asus',
+            '/\b(redmi\s*(?:note\s*)?\d+\w*|poco\s*[a-z0-9]+|mi\s*\d+\w*)\b/i' => 'Xiaomi',
+            '/\b(playstation\s*\d|ps[45]\b|bravia\s*[a-z0-9]*)\b/i' => 'Sony',
+            '/\b(nintendo\s*switch(?:\s*oled)?|switch\s*oled)\b/i' => 'Nintendo',
+            '/\b(xbox\s*(?:series\s*[xs]|one))\b/i' => 'Microsoft',
+            '/\b(surface\s*(?:pro|laptop|go)\s*\d*)\b/i' => 'Microsoft',
+        ];
+
+        foreach ($brandPatterns as $regex => $detectedBrand) {
+            if (preg_match($regex, $text, $match)) {
+                $brand = $detectedBrand;
+                $modelName = trim($match[1]);
+                break;
+            }
+        }
+
+        if ($brand === '') {
+            foreach (['Apple', 'Samsung', 'Lenovo', 'Dell', 'HP', 'Asus', 'Acer', 'Xiaomi', 'OnePlus', 'Oppo', 'Vivo', 'Realme', 'Sony', 'Google', 'Microsoft', 'MSI', 'Gigabyte'] as $candidateBrand) {
+                if (preg_match('/\b' . preg_quote($candidateBrand, '/') . '\b/i', $text)) {
+                    $brand = $candidateBrand;
+                    break;
+                }
+            }
+        }
+
+        $resolvedIssueCat = $issueCategory ?: ($this->inferIssueCategoryQuick($text) ?: 'Other');
+        $shortHeadline = ucfirst(mb_substr($text, 0, 72));
+        if (mb_strlen($text) > 72) {
+            $shortHeadline = rtrim($shortHeadline) . '...';
+        }
+
+        return $this->normalizeRepairDraft([
+            'ready' => true,
+            'device_type' => $mappedType,
+            'brand' => $brand,
+            'model_name' => $modelName,
+            'year' => '',
+            'specs' => '',
+            'issue_category' => $resolvedIssueCat,
+            'issue_title' => $shortHeadline,
+            'issue_description' => mb_substr($text, 0, 600),
+        ], $mappedType);
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @return array<string, mixed>
+     */
+    private function normalizeRepairDraft(array $raw, string $fallbackDeviceCategory = 'Laptop'): array
+    {
+        $deviceType = $this->normalizeDeviceType((string) ($raw['device_type'] ?? $fallbackDeviceCategory));
+        $issueCategory = trim((string) ($raw['issue_category'] ?? ''));
+        if ($issueCategory === '') {
+            $issueCategory = 'Other';
+        }
+
+        $year = preg_replace('/\D/', '', (string) ($raw['year'] ?? '')) ?? '';
+        if (strlen($year) !== 4) {
+            $year = '';
+        }
+
+        return [
+            'ready' => true,
+            'device_type' => $deviceType,
+            'brand' => trim((string) ($raw['brand'] ?? '')),
+            'model_name' => trim((string) ($raw['model_name'] ?? '')),
+            'year' => $year,
+            'specs' => trim((string) ($raw['specs'] ?? '')),
+            'issue_category' => $issueCategory,
+            'issue_title' => trim((string) ($raw['issue_title'] ?? '')),
+            'issue_description' => trim((string) ($raw['issue_description'] ?? '')),
+        ];
+    }
+
+    private function normalizeDeviceType(string $raw): string
+    {
+        $val = strtolower(trim($raw));
+        return match (true) {
+            str_contains($val, 'phone'), str_contains($val, 'iphone'), str_contains($val, 'mobile') => 'Mobile Phone',
+            str_contains($val, 'tablet'), str_contains($val, 'ipad') => 'Tablet',
+            str_contains($val, 'console'), str_contains($val, 'playstation'), str_contains($val, 'xbox'), str_contains($val, 'switch') => 'Game Console',
+            str_contains($val, 'watch'), str_contains($val, 'smartwatch') => 'Smartwatch',
+            str_contains($val, 'audio'), str_contains($val, 'earbud'), str_contains($val, 'headphone'), str_contains($val, 'airpod') => 'Headphones/Earbuds',
+            str_contains($val, 'desktop') => 'Desktop',
+            str_contains($val, 'monitor') => 'Monitor',
+            str_contains($val, 'tv') => 'Smart TV',
+            in_array(trim($raw), self::STANDARD_DEVICE_TYPES, true) => trim($raw),
+            default => 'Laptop',
+        };
     }
 
     /**
@@ -342,7 +519,7 @@ PROMPT;
             [['role' => 'user', 'parts' => [['text' => $userPrompt]]]],
             true,
             0.2,
-            360
+            650
         );
         if (!$res) {
             return null;
@@ -369,10 +546,11 @@ PROMPT;
     /**
      * Live Device Model Match & Distinguishing Spec Auto-Fill (ported from CSE 471).
      */
-    public function suggestDeviceModel(string $brand, string $model, bool $deeperSearch = false): array
+    public function suggestDeviceModel(string $brand, string $model, bool $deeperSearch = false, ?string $deviceTypeHint = null): array
     {
         $brand = trim($brand);
         $model = trim($model);
+        $deviceTypeHint = $deviceTypeHint !== null ? trim($deviceTypeHint) : null;
         if ($brand === '' && $model === '') {
             return ['ok' => false, 'suggestions' => [], 'isAppliance' => false, 'isRubbish' => false];
         }
@@ -403,7 +581,8 @@ PROMPT;
 
         $normBrand = strtolower((string) preg_replace('/\s+/', ' ', $brand));
         $normModel = strtolower((string) preg_replace('/\s+/', ' ', $model));
-        $cacheKey = 'meramot:ai:suggest_model:v2:' . sha1($normBrand . '|' . $normModel . '|' . ($deeperSearch ? '1' : '0'));
+        $normType = strtolower((string) $deviceTypeHint);
+        $cacheKey = 'meramot:ai:suggest_model:v4:' . sha1($normBrand . '|' . $normModel . '|' . $normType . '|' . ($deeperSearch ? '1' : '0'));
 
         if (!$deeperSearch) {
             $cached = Cache::get($cacheKey);
@@ -414,11 +593,15 @@ PROMPT;
         }
 
         // 1. Try FastAPI microservice first when reachable
-        $remote = $this->tryFastApiPost('/api/ai/suggest-model', [
+        $remotePayload = [
             'brand' => $brand,
             'model' => $model,
             'deeperSearch' => $deeperSearch,
-        ]);
+        ];
+        if ($deviceTypeHint !== null && $deviceTypeHint !== '') {
+            $remotePayload['deviceType'] = $deviceTypeHint;
+        }
+        $remote = $this->tryFastApiPost('/api/ai/suggest-model', $remotePayload);
         if (is_array($remote) && (!empty($remote['ok']) || !empty($remote['quota_exceeded']))) {
             $out = [
                 'ok' => !empty($remote['ok']),
@@ -438,32 +621,38 @@ PROMPT;
             return $out;
         }
 
-        // 2. Direct Gemini 4 Hydrogen HTTPS call (compact prompt + low token cap)
+        // 2. Direct Gemini 4 Hydrogen HTTPS call (Google-style tech-device autocomplete)
         if ($this->isConfigured()) {
-            $maxItems = $deeperSearch ? 5 : 3;
+            $maxItems = $deeperSearch ? 6 : 5;
             $deeperGuidance = $deeperSearch
                 ? 'Prior matches rejected: search deeper for phonetic/swapped typos, missing spaces, older/discontinued & regional variants.'
-                : 'Identify exact commercial device quickly; fix typos/shorthand aggressively.';
+                : 'Return live prefix autocomplete completions for real consumer tech devices only.';
+            $typeHintText = ($deviceTypeHint !== null && $deviceTypeHint !== '' && strtolower($deviceTypeHint) !== 'other')
+                ? "\nSelected Category Hint (soft rank boost unless user clearly typed another device): {$deviceTypeHint}"
+                : '';
 
             $systemPrompt = <<<PROMPT
-Identify an electronics repair device from Brand+Model (user may put both in one field). {$deeperGuidance}
-Brand typos: Samsang/Samsi=Samsung, Aple=Apple, Huwei=Huawei, Xaomi=Xiaomi, Lnovo=Lenovo, Opop=Oppo, Assu=Asus, Del=Dell, Tosiba=Toshiba, Raelme=Realme, Onne Plus=OnePlus, Sont=Sony, Noka=Nokia, Panasnic=Panasonic.
-Shorthand/typos: tabe=Tab E, macbok/mbp=MacBook Pro, mba=MacBook Air, ip15pm=iPhone 15 Pro Max, s24u=Galaxy S24 Ultra, rn13=Redmi Note 13, thinkpd/tpad=ThinkPad, surfce=Surface, swch=Switch, airpd=AirPods, rog g14=ROG Zephyrus G14, 840 g8=EliteBook 840 G8.
-Heavy home appliance (fridge/washer/AC/microwave/oven) => "isAppliance":true. Gibberish => "isRubbish":true.
+Act like Google Search autocomplete strictly for consumer ELECTRONIC & TECH devices only (phones, laptops, tablets, PCs, watches, audio, monitors, TVs, cameras, consoles, routers, drones, printers). Never return food, clothing, vehicles, furniture, or non-tech products.
+{$deeperGuidance}
+CRITICAL: Users type partial prefixes in either Brand or Model (e.g. "samsu", "macb", "ip15", "think", "redm", "gala s", "xps"). Treat ANY partial tech prefix or typo as live prefix completion returning 4-{$maxItems} popular matching models! NEVER set "isRubbish": true for a partial brand or model prefix.
+Brand typos/prefixes: samsu/samsang->Samsung, aple/appl->Apple, huwei->Huawei, xaomi/redm->Xiaomi, lnovo/leno->Lenovo, opop->Oppo, assu->Asus, del->Dell, tosiba->Toshiba, raelme->Realme, onne plus->OnePlus, sont->Sony, noka->Nokia.
+Shorthand/prefixes: tabe->Tab E, macbok/macb/mbp->MacBook Pro, mba->MacBook Air, ipho/ip15pm->iPhone 15 Pro Max, gala/s24u->Galaxy S24 Ultra, rn13->Redmi Note 13, thinkpd/think/tpad->ThinkPad, surfce->Surface, swch->Switch, airpd->AirPods, rog g14->ROG Zephyrus G14, 840 g8->EliteBook 840 G8.
+Heavy home appliance (fridge/washer/AC/microwave/oven) => "isAppliance":true. Unmistakable random gibberish only => "isRubbish":true.
 Return strict JSON {"isAppliance":bool,"isRubbish":bool,"suggestions":[up to {$maxItems} items]}.
 Each item:
 - "brand": corrected brand
-- "model": FULL variant name w/ size, CPU/chip, RAM/storage, panel, "(Year)" (e.g. "MacBook Pro 14 M3 Pro 18GB 512GB Mini-LED (2023)")
+- "model": FULL distinguishing commercial variant w/ size, CPU/chip, RAM/storage, panel, "(Year)" (e.g. "Galaxy S24 Ultra 12GB 256GB AMOLED (2024)")
 - "deviceType": Laptop, Desktop, Mobile Phone, Tablet, Smartwatch, Fitness Tracker, Headphones/Earbuds, Smart TV, Monitor, Speaker, Printer, Scanner, Camera, Action Camera, Game Console, VR Headset, Router/Modem, Drone, Projector, Power Bank, UPS, E-Reader, External Storage, Keyboard, Streaming Device, Dash Cam, GPS Device, Smart Home Device, or concise Title Case category
 - "specs": "[Category] • [Year] • [Key Spec]"
 PROMPT;
 
+            $userPrompt = "Brand: {$brand}\nModel: {$model}{$typeHintText}";
             $res = $this->callDirectGemini(
                 $systemPrompt,
-                [['role' => 'user', 'parts' => [['text' => "Brand: {$brand}\nModel: {$model}"]]]],
+                [['role' => 'user', 'parts' => [['text' => $userPrompt]]]],
                 true,
                 $deeperSearch ? 0.55 : 0.15,
-                $deeperSearch ? 420 : 260
+                $deeperSearch ? 900 : 650
             );
             if ($res) {
                 $parsed = $this->decodeJson($res['text']);
@@ -525,7 +714,7 @@ PROMPT;
             return true;
         }
 
-        $shorthandAllow = ['mbp', 'mba', 'xps', 'rtx', 'gtx', 'ssd', 'hdd', 'lcd', 'led', 'crt', 'ups', 'tv', 'pc', 'hp', 'lg', 'msi', 'rog', 'ps5', 'ps4', 's24', 's23', 'm1', 'm2', 'm3', 'm4'];
+        $shorthandAllow = ['mbp', 'mba', 'xps', 'rtx', 'gtx', 'ssd', 'hdd', 'lcd', 'led', 'crt', 'ups', 'tv', 'pc', 'hp', 'lg', 'msi', 'rog', 'ps5', 'ps4', 's24', 's23', 'm1', 'm2', 'm3', 'm4', 'tuf', 'nvr', 'dvr'];
         $tokens = preg_split('/\s+/', trim($combined)) ?: [];
         foreach ($tokens as $tok) {
             $alpha = preg_replace('/[^a-z]/', '', $tok);
@@ -597,7 +786,7 @@ PROMPT;
                 [['role' => 'user', 'parts' => [['text' => "Problem description: {$problem}"]]]],
                 true,
                 0.1,
-                64
+                128
             );
             if ($res) {
                 $parsed = $this->decodeJson($res['text']);
@@ -674,7 +863,7 @@ PROMPT;
                 [['role' => 'user', 'parts' => [['text' => "Specialties: {$specsStr}\nExisting Services: {$existingStr}"]]]],
                 true,
                 0.7,
-                450
+                800
             );
             if ($res) {
                 $parsed = $this->decodeJson($res['text']);

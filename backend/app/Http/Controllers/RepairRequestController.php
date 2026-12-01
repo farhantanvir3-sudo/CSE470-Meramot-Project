@@ -126,8 +126,19 @@ class RepairRequestController extends Controller
                 ->with('info', "{$selectedShop->name} operates exclusively as a Spare Parts Store. Browse and order available parts below.");
         }
         $prefilledIssue = (string) $request->query('issue', '');
+        $mistriPrefill = [
+            'device_type' => trim((string) $request->query('device_type', '')),
+            'brand' => trim((string) $request->query('brand', '')),
+            'model_name' => trim((string) $request->query('model_name', '')),
+            'year' => trim((string) $request->query('year', '')),
+            'specs' => trim((string) $request->query('specs', '')),
+            'issue_category' => trim((string) $request->query('issue_category', '')),
+            'issue' => $prefilledIssue,
+            'issue_description' => trim((string) $request->query('issue_description', '')),
+            'from' => trim((string) $request->query('from', '')),
+        ];
 
-        return view('requests.create', compact('selectedShop', 'prefilledIssue'));
+        return view('requests.create', compact('selectedShop', 'prefilledIssue', 'mistriPrefill'));
     }
 
     /**

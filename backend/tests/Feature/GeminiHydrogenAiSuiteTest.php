@@ -603,10 +603,167 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         Http::assertSent(function ($request) {
             $body = $request->data();
             $cfg = $body['generationConfig'] ?? [];
-            return ($cfg['maxOutputTokens'] ?? null) === 260
+            return ($cfg['maxOutputTokens'] ?? null) === 650
                 && ($cfg['thinkingConfig']['thinkingLevel'] ?? null) === 'low'
                 && !isset($cfg['thinkingConfig']['thinkingBudget'])
                 && !isset($cfg['thinking_budget']);
         });
+    }
+
+    /** @test */
+    public function mistri_ai_chat_recommends_real_db_shops_by_distance_and_returns_prefilled_draft()
+    {
+        $this->enableHydrogenKey();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        // Seed 3 active storefronts: (A) nearby Laptop specialist, (B) distant Laptop shop, (C) nearby pure parts store
+        $nearbyShop = RepairShop::factory()->create([
+            'name' => 'Banani Mac Clinic',
+            'slug' => 'banani-mac-clinic',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'latitude' => 23.7945,
+            'longitude' => 90.4072,
+            'rating' => 4.9,
+            'review_count' => 35,
+            'is_active' => true,
+            'is_public' => true,
+            'categories' => ['COURIER_PICKUP', 'IN_SHOP_REPAIR', 'DEVICE_REPAIR'],
+            'specialties' => ['Laptop', 'Apple MacBook', 'Screen Replacement'],
+        ]);
+        ShopService::create([
+            'shop_id' => $nearbyShop->id,
+            'slug' => 'macbook-display-flex',
+            'name' => 'MacBook Retina Display & Flex Repair',
+            'device_type' => 'Laptop',
+            'issue_category' => 'Screen or display',
+            'base_price' => 4500,
+            'is_active' => true,
+        ]);
+
+        $distantShop = RepairShop::factory()->create([
+            'name' => 'Agrabad Laptop Care',
+            'slug' => 'agrabad-laptop-care',
+            'city' => 'Chattogram',
+            'area' => 'Agrabad',
+            'latitude' => 22.3260,
+            'longitude' => 91.8120,
+            'rating' => 4.7,
+            'is_active' => true,
+            'is_public' => true,
+            'categories' => ['COURIER_PICKUP', 'IN_SHOP_REPAIR', 'DEVICE_REPAIR'],
+            'specialties' => ['Laptop', 'Screen Replacement'],
+        ]);
+
+        $wholesaler = RepairShop::factory()->create([
+            'name' => 'Banani Parts Warehouse',
+            'slug' => 'banani-parts-warehouse',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'latitude' => 23.7938,
+            'longitude' => 90.4067,
+            'rating' => 4.8,
+            'is_active' => true,
+            'is_public' => true,
+            'categories' => ['SPARE_PARTS'],
+            'supports_pickup' => false,
+            'supports_onsite_repair' => false,
+            'specialties' => ['Spare Parts'],
+        ]);
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [[
+                            'text' => "1. **Likely issue:** Display flex cable wear on your MacBook Pro.\n2. **What you can try now:**\n- Avoid opening the lid repeatedly.\n3. **Recommended next step:** Banani Mac Clinic is ~0.1 km away.\n<MISTRI_DRAFT>{\"ready\":true,\"device_type\":\"Laptop\",\"brand\":\"Apple\",\"model_name\":\"MacBook Pro 14 M3 (2023)\",\"year\":\"2023\",\"specs\":\"Laptop • 2023 • M3\",\"issue_category\":\"Screen or display\",\"issue_title\":\"MacBook Pro screen flickers when tilting lid\",\"issue_description\":\"Screen flickers and goes black when adjusting the display hinge angle.\"}</MISTRI_DRAFT>",
+                        ]]],
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [[
+                            'text' => json_encode([
+                                'isAppliance' => false,
+                                'isRubbish' => false,
+                                'suggestions' => [[
+                                    'brand' => 'Samsung',
+                                    'model' => 'Galaxy S24 Ultra 12GB 256GB (2024)',
+                                    'deviceType' => 'Mobile Phone',
+                                    'specs' => 'Mobile Phone • 2024 • 6.8" AMOLED',
+                                ]],
+                            ]),
+                        ]]],
+                    ]],
+                ], 200),
+        ]);
+
+        // 1. Mistri AI chat recommends nearest matching workshop & strips draft JSON from visible reply without saving DB record
+        $chatRes = $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Laptop',
+            'user_message' => 'My Apple MacBook Pro 14 screen flickers when I tilt the lid.',
+            'latitude' => 23.7940,
+            'longitude' => 90.4070,
+        ]);
+
+        $chatRes->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'repair_draft' => [
+                    'ready' => true,
+                    'device_type' => 'Laptop',
+                    'brand' => 'Apple',
+                    'model_name' => 'MacBook Pro 14 M3 (2023)',
+                    'issue_category' => 'Screen or display',
+                ],
+            ]);
+
+        $this->assertStringNotContainsString('<MISTRI_DRAFT>', (string) $chatRes->json('reply'));
+        $this->assertEquals(0, RepairRequest::count());
+
+        $shops = $chatRes->json('recommended_shops');
+        $this->assertNotEmpty($shops);
+        $this->assertSame($nearbyShop->id, $shops[0]['id']);
+        $this->assertNotContains($wholesaler->id, array_column($shops, 'id'));
+        $this->assertLessThan(1.0, (float) $shops[0]['distance_km']);
+        $this->assertNotSame($distantShop->id, $shops[0]['id']);
+
+        // 2. Following the draft link pre-fills /requests/create cleanly for user review with Mistri AI branding
+        $customer = User::factory()->create(['role' => 'customer']);
+        $draft = $chatRes->json('repair_draft');
+        $query = http_build_query([
+            'from' => 'mistri_ai',
+            'shop_id' => $nearbyShop->id,
+            'device_type' => $draft['device_type'],
+            'brand' => $draft['brand'],
+            'model_name' => $draft['model_name'],
+            'year' => $draft['year'],
+            'specs' => $draft['specs'],
+            'issue_category' => $draft['issue_category'],
+            'issue' => $draft['issue_title'],
+            'issue_description' => $draft['issue_description'],
+        ]);
+
+        $page = $this->actingAs($customer)->get('/requests/create?' . $query);
+        $page->assertStatus(200);
+        $page->assertSee('Draft prepared by', false);
+        $page->assertSee('Mistri AI', false);
+        $page->assertSee('Banani Mac Clinic', false);
+        $page->assertSee('MacBook Pro 14 M3 (2023)', false);
+        $page->assertDontSee('Gemini Hydrogen', false);
+        $page->assertDontSee('Match with AI', false);
+
+        // 3. Partial tech prefix "samsu" returns Google-style suggestions and never triggers rubbish guard
+        $this->postJson('/api/ai/suggest-model', [
+            'brand' => '',
+            'model' => 'samsu',
+            'deviceType' => 'Mobile Phone',
+        ])->assertStatus(200)
+            ->assertJson([
+                'ok' => true,
+                'isRubbish' => false,
+            ])
+            ->assertJsonFragment(['brand' => 'Samsung']);
     }
 }

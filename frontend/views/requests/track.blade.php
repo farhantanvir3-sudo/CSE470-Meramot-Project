@@ -908,8 +908,9 @@
                         <i class="fa-solid fa-list-check mr-2 text-[var(--accent-dark)]"></i>All My Repair Requests
                     </a>
 
-                    <a href="/ai-consultant/chat" class="block w-full py-2.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-center text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                        <i class="fa-solid fa-wand-magic-sparkles mr-2 text-amber-600"></i>Ask AI Consultant
+                    <a href="/ai-consultant/chat" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-center text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                        <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-5 w-5 object-contain shrink-0">
+                        <span>Ask Mistri AI</span>
                     </a>
 
                     <a href="/shops/explore" class="block w-full py-2.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-center text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">

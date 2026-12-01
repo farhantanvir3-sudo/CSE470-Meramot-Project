@@ -63,9 +63,9 @@
 >
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--card)] px-4 py-2.5">
         <div class="flex items-center gap-2 text-xs font-bold text-[var(--accent-dark)]">
-            <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+            <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-6 w-6 rounded-full bg-[var(--mint-100)] border border-[var(--border)] p-0.5 object-contain shrink-0">
             <span>AI Issue Summary</span>
-            <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">Gemini Hydrogen</span>
+            <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">Mistri AI</span>
         </div>
         @if($allowRegenerate)
             <button
@@ -89,7 +89,7 @@
                 @click="generate(false)"
                 class="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition shadow-sm"
             >
-                <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+                <i class="fa-solid fa-screwdriver-wrench text-[var(--accent-dark)]"></i>
                 <span>Generate AI Summary</span>
             </button>
         </template>
@@ -97,7 +97,7 @@
         <template x-if="loading">
             <div class="flex items-center gap-2 text-[var(--muted-foreground)] py-1">
                 <i class="fa-solid fa-spinner fa-spin text-[var(--accent-dark)]"></i>
-                <span>Analyzing device description with Gemini Hydrogen...</span>
+                <span>Summarizing issue with Mistri AI...</span>
             </div>
         </template>
 

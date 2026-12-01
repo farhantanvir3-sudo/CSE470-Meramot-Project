@@ -1044,14 +1044,14 @@
         </div>
 
         @if(isset($aiShop) && $aiShop)
-        <!-- Gemini 4 Hydrogen AI Service Suggestions Card -->
+        <!-- Mistri AI Service Suggestions Card -->
         <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
                 <div>
                     <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)] flex items-center gap-2">
-                        <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+                        <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-7 w-7 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] p-0.5 object-contain shrink-0">
                         <span>AI Service Suggestions</span>
-                        <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">Gemini Hydrogen</span>
+                        <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">Mistri AI</span>
                     </h2>
                     <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
                         Let AI suggest relevant new fixed-price services for <strong>{{ $aiShop->name }}</strong> based on your specialties and existing catalog.
@@ -1080,7 +1080,7 @@
                         @disabled(!$aiShop->ai_suggestions_enabled)
                         class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow transition inline-flex items-center gap-2"
                     >
-                        <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                        <i class="fa-solid fa-lightbulb text-amber-300"></i>
                         <span>Get AI Suggestions</span>
                     </button>
                 </form>

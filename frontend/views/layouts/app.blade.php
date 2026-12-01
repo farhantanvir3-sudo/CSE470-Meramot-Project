@@ -1199,8 +1199,9 @@
                                         <a href="/packages/catalog" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]" data-i18n="service_packages">
                                             Service Packages
                                         </a>
-                                        <a href="/ai-consultant/chat" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]" data-i18n="ai_help_chat">
-                                            AI help chat
+                                        <a href="/ai-consultant/chat" class="flex items-center gap-2 rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                            <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-5 w-5 rounded-full bg-[var(--mint-100)] p-0.5 object-contain shrink-0">
+                                            <span data-i18n="ai_help_chat">Mistri AI</span>
                                         </a>
                                         <a href="/profile" class="block rounded-lg px-4 py-2.5 font-semibold text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             <i class="fa-regular fa-user mr-1.5 text-[var(--accent-dark)]"></i> <span data-i18n="account_profile">Account Profile</span>
@@ -3935,10 +3936,10 @@
                 'courier_tier_label': 'কুরিয়ার ধরন *',
                 'preferred_datetime_req': 'পছন্দের তারিখ ও সময় *',
                 // ai-consultant
-                'ai_consultant': 'এআই ডায়াগনস্টিক পরামর্শদাতা',
-                'ai_hw_consultant': 'এআই হার্ডওয়্যার ডায়াগনস্টিক পরামর্শদাতা',
+                'ai_consultant': 'মিস্ত্রি এআই',
+                'ai_hw_consultant': 'মিস্ত্রি এআই ডায়াগনস্টিক পরামর্শদাতা',
                 'ai_consultant_sub': 'ওয়ার্কশপ বুক করার আগেই তাৎক্ষণিক লক্ষণ বিশ্লেষণ, সমস্যা নির্ণয় এবং প্রাথমিক মেরামত নির্দেশনা।',
-                'ai_active': 'এআই ডায়াগনস্টিকস সক্রিয়',
+                'ai_active': 'মিস্ত্রি এআই সক্রিয়',
                 'device_category_label': 'ডিভাইস ক্যাটাগরি:',
                 'post_repair_request_arrow': 'মেরামত অর্ডার দিন →',
                 'analyzing_symptoms': 'ডিভাইসের লক্ষণ বিশ্লেষণ করা হচ্ছে...',
@@ -4023,7 +4024,7 @@
                 origY: 0,
                 margin: 16,
                 btnSize() {
-                    return window.innerWidth < 640 ? { w: 56, h: 56 } : { w: 218, h: 64 };
+                    return window.innerWidth < 640 ? { w: 58, h: 58 } : { w: 204, h: 60 };
                 },
                 clamp(val, min, max) {
                     return Math.min(Math.max(val, min), Math.max(min, max));
@@ -4093,21 +4094,23 @@
         >
             <a
                 href="/ai-consultant/chat"
-                aria-label="Open AI Help Chat"
+                aria-label="Open Mistri AI"
                 draggable="false"
                 @click="if (moved) { $event.preventDefault(); moved = false; }"
                 @mousedown="if ($event.button === 0) startDrag($event.clientX, $event.clientY)"
                 @touchstart="if ($event.touches.length) startDrag($event.touches[0].clientX, $event.touches[0].clientY)"
-                :class="dragging ? 'cursor-grabbing select-none' : 'cursor-grab hover:-translate-y-1 hover:shadow-2xl'"
-                class="flex items-center gap-2 sm:gap-3 rounded-full bg-[var(--accent-dark)] text-white px-3 py-2.5 sm:px-4 sm:py-2.5 shadow-xl ring-1 ring-white/15 transition"
+                :class="dragging ? 'cursor-grabbing select-none scale-[0.98]' : 'cursor-grab hover:-translate-y-1'"
+                class="group flex items-center gap-2.5 sm:gap-3 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-[var(--foreground)] dark:text-slate-100 p-1.5 sm:pl-2 sm:pr-4 sm:py-1.5 border border-[var(--accent-dark)]/20 dark:border-emerald-400/25 shadow-[0_10px_28px_-6px_rgba(18,52,35,0.28)] hover:shadow-[0_16px_36px_-6px_rgba(18,52,35,0.38)] hover:border-[var(--accent-dark)]/45 transition-all duration-200"
             >
-                <div class="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25 shrink-0">
-                    <i class="fa-solid fa-comment-dots text-base sm:text-lg"></i>
+                <div class="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#e7f8ec] to-[#d0f0da] ring-1 ring-[var(--accent-dark)]/15 shadow-inner shrink-0">
+                    <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" draggable="false" class="h-9 w-9 object-contain transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
+                    <span class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"></span>
                 </div>
-                <div class="hidden sm:block text-left pr-1">
-                    <p class="text-xs font-bold leading-tight">AI Help Chat</p>
-                    <p class="text-[10px] text-white/80 leading-tight mt-0.5">Ask repair questions</p>
+                <div class="hidden sm:block text-left">
+                    <p class="text-[13px] font-bold tracking-tight leading-none text-[var(--foreground)] dark:text-white">Mistri AI</p>
+                    <p class="text-[10.5px] font-medium leading-none text-[var(--muted-foreground)] dark:text-slate-400 mt-1">Repair Assistant</p>
                 </div>
+                <i class="hidden sm:inline-flex fa-solid fa-chevron-right text-[10px] text-[var(--accent-dark)]/55 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--accent-dark)]"></i>
             </a>
         </div>
     @endif
@@ -4118,7 +4121,7 @@
             return {
                 open: @json((bool) session('ai_quota_exceeded')),
                 message: @json(session('ai_quota_exceeded') ?: 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier. Please try again after the daily reset or configure a fresh AI Studio key.'),
-                feature: 'Meramot AI',
+                feature: 'Mistri AI',
                 lastShownAt: 0,
                 init() {
                     window.MeramotShowAiQuotaModal = (detail = {}) => {

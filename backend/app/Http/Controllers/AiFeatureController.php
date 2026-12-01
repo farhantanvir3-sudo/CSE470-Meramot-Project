@@ -40,17 +40,19 @@ class AiFeatureController extends Controller
             'brand' => 'nullable|string|max:100',
             'model' => 'nullable|string|max:150',
             'deeperSearch' => 'nullable|boolean',
+            'deviceType' => 'nullable|string|max:80',
         ]);
 
         $brand = trim((string) ($validated['brand'] ?? ''));
         $model = trim((string) ($validated['model'] ?? ''));
         $deeper = (bool) ($validated['deeperSearch'] ?? false);
+        $deviceType = trim((string) ($validated['deviceType'] ?? ''));
 
         if ($brand === '' && $model === '') {
             return response()->json(['ok' => false, 'suggestions' => [], 'isAppliance' => false, 'isRubbish' => false]);
         }
 
-        $result = $this->gemini->suggestDeviceModel($brand, $model, $deeper);
+        $result = $this->gemini->suggestDeviceModel($brand, $model, $deeper, $deviceType !== '' ? $deviceType : null);
 
         return response()->json($result);
     }
@@ -229,8 +231,8 @@ class AiFeatureController extends Controller
         }
 
         $msg = count($created) > 0
-            ? 'Generated ' . count($created) . ' AI service recommendation(s) via ' . ($aiResponse['model_name'] ?? 'Gemini Hydrogen') . '.'
-            : 'Your catalog already covers all current AI recommendations.';
+            ? 'Generated ' . count($created) . ' Mistri AI service recommendation(s).'
+            : 'Your catalog already covers all current Mistri AI recommendations.';
 
         if ($request->expectsJson()) {
             return response()->json([

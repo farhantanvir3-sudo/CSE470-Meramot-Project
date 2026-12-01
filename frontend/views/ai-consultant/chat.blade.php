@@ -1,11 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'AI Device Diagnostic Consultant | Meramot')
-
-{{-- ==========================================================================
-     FEATURE R10: AI-Powered Repair Diagnostic Conversational Consultant
-     Upgraded to Multi-Turn Gemini 4 Hydrogen + Persistent Session History Sidebar
-     ========================================================================== --}}
+@section('title', 'Mistri AI | Meramot')
 
 @section('content')
 <div
@@ -14,7 +9,7 @@
         isLoggedIn: @json(auth()->check()),
         storageKey: 'meramot-ai-chat-sessions',
         activeStorageKey: 'meramot-ai-active-chat-id',
-        defaultGreeting: 'Hi, I’m Meramot AI powered by Gemini Hydrogen. Describe what’s happening with your device (in English or Banglish), and I’ll help you diagnose likely causes and next steps.',
+        defaultGreeting: 'Hi, I’m Mistri AI. Tell me your device model and what’s wrong with it (in English, Bengali, or Banglish) — I’ll diagnose the issue, recommend the closest matching workshops, and prepare a repair request draft for you to review.',
         sessions: [],
         activeChatId: null,
         userInput: '',
@@ -22,6 +17,9 @@
         loading: false,
         historyOpen: false,
         historyError: '',
+        userLat: null,
+        userLng: null,
+        locationStatus: 'idle',
 
         init() {
             this.loadHistory();
@@ -39,6 +37,25 @@
             }
         },
 
+        detectLocation() {
+            if (!navigator.geolocation) {
+                this.locationStatus = 'unsupported';
+                return;
+            }
+            this.locationStatus = 'locating';
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    this.userLat = Number(pos.coords.latitude.toFixed(6));
+                    this.userLng = Number(pos.coords.longitude.toFixed(6));
+                    this.locationStatus = 'ready';
+                },
+                () => {
+                    this.locationStatus = 'denied';
+                },
+                { enableHighAccuracy: false, timeout: 6000 }
+            );
+        },
+
         createDefaultSession(id = null, title = 'General Support') {
             return {
                 id: id || ('draft-chat-' + Date.now()),
@@ -52,6 +69,37 @@
 
         get activeChat() {
             return this.sessions.find(s => String(s.id) === String(this.activeChatId)) || this.sessions[0] || this.createDefaultSession();
+        },
+
+        latestDraft() {
+            const msgs = this.activeChat?.messages || [];
+            for (let i = msgs.length - 1; i >= 0; i--) {
+                if (msgs[i] && msgs[i].repair_draft) {
+                    return msgs[i].repair_draft;
+                }
+            }
+            return null;
+        },
+
+        buildDraftUrl(draft, shopId = null) {
+            const params = new URLSearchParams();
+            params.set('from', 'mistri_ai');
+            if (draft && typeof draft === 'object') {
+                if (draft.device_type) params.set('device_type', draft.device_type);
+                if (draft.brand) params.set('brand', draft.brand);
+                if (draft.model_name) params.set('model_name', draft.model_name);
+                if (draft.year) params.set('year', draft.year);
+                if (draft.specs) params.set('specs', draft.specs);
+                if (draft.issue_category) params.set('issue_category', draft.issue_category);
+                if (draft.issue_title) params.set('issue', draft.issue_title);
+                if (draft.issue_description) params.set('issue_description', draft.issue_description);
+            } else {
+                params.set('device_type', this.category || 'Laptop');
+            }
+            if (shopId) {
+                params.set('shop_id', String(shopId));
+            }
+            return '/requests/create?' + params.toString();
         },
 
         async loadHistory() {
@@ -168,7 +216,7 @@
             return esc.split('\n').map(line => {
                 const trimmed = line.trim();
                 const isBullet = trimmed.startsWith('- ');
-                const formatted = line.replace(/\*\*([^*]+)\*\*/g, '<strong>\$1</strong>');
+                const formatted = line.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
                 if (isBullet) {
                     return '<div class=\'ml-4 list-item\'>' + formatted.replace(/^\s*-\s*/, '') + '</div>';
                 }
@@ -191,6 +239,12 @@
                 event.preventDefault();
                 this.sendMsg();
             }
+        },
+
+        requestDraftNow() {
+            if (this.loading) return;
+            this.userInput = 'Prepare a repair request draft for this issue and recommend the best nearby workshop.';
+            this.sendMsg();
         },
 
         async sendMsg() {
@@ -242,6 +296,10 @@
                     user_message: text,
                     history: historyPayload
                 };
+                if (this.userLat !== null && this.userLng !== null) {
+                    bodyPayload.latitude = this.userLat;
+                    bodyPayload.longitude = this.userLng;
+                }
                 if (this.isLoggedIn && Number.isInteger(Number(chat.id))) {
                     bodyPayload.session_id = Number(chat.id);
                 }
@@ -259,7 +317,7 @@
                 if (res.status === 429 || data.quota_exceeded) {
                     const quotaMsg = data.quota_message || data.reply || 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier.';
                     window.dispatchEvent(new CustomEvent('meramot-ai-quota-error', {
-                        detail: { force: true, feature: 'AI Diagnostic Consultant', message: quotaMsg }
+                        detail: { force: true, feature: 'Mistri AI', message: quotaMsg }
                     }));
                     chat.messages.push({ role: 'assistant', text: quotaMsg });
                 } else if (res.ok && data.status === 'success' && data.reply) {
@@ -270,25 +328,30 @@
                     if (data.session_title) {
                         chat.title = data.session_title;
                     }
-                    chat.messages.push({ role: 'assistant', text: data.reply });
+                    chat.messages.push({
+                        role: 'assistant',
+                        text: data.reply,
+                        repair_draft: data.repair_draft || null,
+                        recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
+                    });
                 } else {
                     const lower = text.toLowerCase();
                     let hint = `1. **Likely issue:** Symptom profile for your ${this.category} points to a power, display, or thermal hardware fault.`;
                     if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker')) {
-                        hint = `1. **Likely issue:** Cracked OLED/LCD digitizer assembly or loose display flex cable.\n2. **What you can try now:**\n- Avoid pressing on flickering edges to prevent panel bleed.\n3. **When to seek repair:** Post a Repair Request on Meramot to compare OEM panel quotes.`;
+                        hint = `1. **Likely issue:** Cracked OLED/LCD digitizer assembly or loose display flex cable.\n2. **What you can try now:**\n- Avoid pressing on flickering edges to prevent panel bleed.\n3. **Recommended next step:** Review your pre-filled draft or post to Open Market Bid to compare OEM panel quotes.`;
                     } else if (lower.includes('battery') || lower.includes('drain') || lower.includes('charg')) {
-                        hint = `1. **Likely issue:** Degraded lithium-polymer cell or charging port / PMIC fault.\n2. **What you can try now:**\n- Inspect port debris gently and avoid forcing loose cables.\n3. **When to seek repair:** Book a Battery Replacement or request itemized bids.`;
+                        hint = `1. **Likely issue:** Degraded lithium-polymer cell or charging port / PMIC fault.\n2. **What you can try now:**\n- Inspect port debris gently and avoid forcing loose cables.\n3. **Recommended next step:** Book a Battery Replacement or request itemized bids.`;
                     } else if (lower.includes('heat') || lower.includes('shut') || lower.includes('fan')) {
-                        hint = `1. **Likely issue:** Dried thermal paste, clogged heatsink fins, or fan bearing wear.\n2. **What you can try now:**\n- Keep vents unobstructed and avoid heavy gaming until serviced.\n3. **When to seek repair:** Schedule an Ultrasonic Cooling & Thermal Repaste service.`;
-                    } else if (lower.includes('water') || lower.includes('liquid') || lower.includes('spill')) {
-                        hint = `1. **Likely issue:** Liquid ingress and corrosion risk on motherboard rails.\n2. **What you can try now:**\n- Keep the device powered OFF immediately and do NOT plug in a charger.\n3. **When to seek repair:** Request urgent Ultrasonic Board Cleaning today.`;
+                        hint = `1. **Likely issue:** Dried thermal paste, clogged heatsink fins, or fan bearing wear.\n2. **What you can try now:**\n- Keep vents unobstructed and avoid heavy gaming until serviced.\n3. **Recommended next step:** Schedule a Cooling & Thermal Repaste service.`;
+                    } else if (lower.includes('water') || lower.includes('liquid') || lower.includes('spill') || lower.includes('pani')) {
+                        hint = `1. **Likely issue:** Liquid ingress and corrosion risk on motherboard rails.\n2. **What you can try now:**\n- Keep the device powered OFF immediately and do NOT plug in a charger.\n3. **Recommended next step:** Request urgent Ultrasonic Board Cleaning today.`;
                     }
                     chat.messages.push({ role: 'assistant', text: hint });
                 }
             } catch (e) {
                 chat.messages.push({
                     role: 'assistant',
-                    text: `1. **Likely issue:** Your ${this.category} symptoms suggest a component-level display, battery, or board issue.\n2. **What you can try now:**\n- Back up important data and stop using the device if it overheats or smells burnt.\n3. **When to seek repair:** Post a Repair Request on Meramot to get estimates from verified local workshops.`
+                    text: `1. **Likely issue:** Your ${this.category} symptoms suggest a component-level display, battery, or board issue.\n2. **What you can try now:**\n- Back up important data and stop using the device if it overheats or smells burnt.\n3. **Recommended next step:** Post a Repair Request on Meramot to get estimates from verified local workshops.`
                 });
             } finally {
                 this.loading = false;
@@ -308,22 +371,23 @@
     <div class="mb-4 flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
         <a href="/" class="hover:underline" data-i18n="home_nav">Home</a>
         <span>›</span>
-        <span class="text-[var(--foreground)] font-semibold" data-i18n="ai_consultant">AI Diagnostic Consultant</span>
+        <span class="text-[var(--foreground)] font-semibold" data-i18n="ai_consultant">Mistri AI</span>
     </div>
 
     <!-- Header -->
     <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-            <h1 class="text-2xl md:text-3xl font-bold text-[var(--foreground)] flex items-center gap-2">
-                <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
-                <span data-i18n="ai_hw_consultant">AI Hardware Diagnostic Consultant</span>
-            </h1>
-            <p class="text-xs text-[var(--muted-foreground)] mt-1 flex flex-wrap items-center gap-2">
-                <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-[10px] border border-emerald-300">
-                    Feature R10 • Gemini 4 Hydrogen
-                </span>
-                <span data-i18n="ai_consultant_sub">Instant multi-turn symptom analysis, safety warnings, and preliminary repair guidance.</span>
-            </p>
+        <div class="flex items-center gap-3">
+            <div class="h-12 w-12 rounded-2xl bg-[var(--mint-100)] border border-[var(--border)] shadow-sm p-1.5 flex items-center justify-center shrink-0">
+                <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
+            </div>
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold text-[var(--foreground)] leading-tight" data-i18n="ai_hw_consultant">
+                    Mistri AI
+                </h1>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5" data-i18n="ai_consultant_sub">
+                    Diagnose hardware issues, match nearby verified workshops, and prepare your repair request draft.
+                </p>
+            </div>
         </div>
         <div class="flex items-center gap-2 self-start">
             <button
@@ -336,7 +400,7 @@
             </button>
             <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-dark)] flex items-center gap-2">
                 <span class="h-2 w-2 rounded-full bg-emerald-600 animate-pulse"></span>
-                <span data-i18n="ai_active">Gemini Hydrogen Active</span>
+                <span data-i18n="ai_active">Mistri AI Online</span>
             </span>
         </div>
     </div>
@@ -359,7 +423,7 @@
 
             <p x-show="historyError" x-cloak x-text="historyError" class="text-[11px] text-rose-700 font-semibold"></p>
 
-            <div class="space-y-1.5 max-h-[460px] overflow-y-auto pr-0.5">
+            <div class="space-y-1.5 max-h-[480px] overflow-y-auto pr-0.5">
                 <template x-for="sess in sessions" :key="sess.id">
                     <div
                         :class="String(sess.id) === String(activeChatId)
@@ -385,12 +449,12 @@
             </div>
         </aside>
 
-        <!-- Column 2: Interactive Multi-Turn Mint Chat Card -->
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col h-[580px] overflow-hidden">
+        <!-- Column 2: Interactive Multi-Turn Mistri AI Chat Card -->
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col h-[620px] overflow-hidden">
 
             <!-- Chat Control Bar -->
-            <div class="p-3.5 border-b border-[var(--border)] bg-[var(--mint-100)] flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div class="flex items-center gap-2">
+            <div class="p-3.5 border-b border-[var(--border)] bg-[var(--mint-100)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
                     <span class="font-bold text-[var(--foreground)]" data-i18n="device_category_label">Device Category:</span>
                     <select x-model="category" class="rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs py-1.5 px-3 font-semibold text-[var(--foreground)] outline-none">
                         <option value="Laptop">Laptop / MacBook</option>
@@ -399,35 +463,137 @@
                         <option value="Console">Gaming Console</option>
                         <option value="Smartwatch">Smartwatch &amp; Audio</option>
                     </select>
+                    <button
+                        type="button"
+                        @click="detectLocation()"
+                        class="rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5 transition"
+                        title="Share location to rank nearby workshops accurately"
+                    >
+                        <i class="fa-solid fa-location-dot text-[var(--accent-dark)]"></i>
+                        <span x-text="locationStatus === 'ready' ? 'Location active' : (locationStatus === 'locating' ? 'Locating...' : 'Use my location')"></span>
+                    </button>
                 </div>
-                <a href="/requests/create" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition" data-i18n="post_repair_request_arrow">
-                    Post Repair Request &rarr;
-                </a>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        x-show="(activeChat.messages || []).some(m => m.role === 'user')"
+                        x-cloak
+                        @click="requestDraftNow()"
+                        :disabled="loading"
+                        class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] transition disabled:opacity-50"
+                    >
+                        Prepare Draft
+                    </button>
+                    <a :href="buildDraftUrl(latestDraft(), null)" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition" data-i18n="post_repair_request_arrow">
+                        Post Repair Request &rarr;
+                    </a>
+                </div>
             </div>
 
             <!-- Messages Stream -->
             <div id="ai-chat-scroll" class="flex-grow p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
                 <template x-for="(m, idx) in activeChat.messages" :key="idx">
-                    <div :class="m.role === 'assistant' ? 'flex justify-start' : 'flex justify-end'">
-                        <div
-                            :class="m.role === 'assistant'
-                                ? 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] rounded-lg rounded-tl-none shadow-sm'
-                                : 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] rounded-lg rounded-tr-none shadow-sm'"
-                            class="max-w-lg px-4 py-3 leading-relaxed"
-                        >
-                            <div class="text-[10px] font-bold opacity-75 mb-1 flex items-center gap-1.5">
-                                <i class="fa-solid" :class="m.role === 'assistant' ? 'fa-wand-magic-sparkles text-amber-600' : 'fa-user'"></i>
-                                <span x-text="m.role === 'assistant' ? 'Meramot AI' : 'You'"></span>
+                    <div class="space-y-2.5">
+                        <div :class="m.role === 'assistant' ? 'flex justify-start items-start gap-2.5' : 'flex justify-end'">
+                            <template x-if="m.role === 'assistant'">
+                                <div class="h-8 w-8 rounded-full bg-white border border-[var(--border)] shadow-sm p-1 shrink-0 mt-0.5 flex items-center justify-center">
+                                    <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
+                                </div>
+                            </template>
+                            <div
+                                :class="m.role === 'assistant'
+                                    ? 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] rounded-lg rounded-tl-none shadow-sm'
+                                    : 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] rounded-lg rounded-tr-none shadow-sm'"
+                                class="max-w-lg px-4 py-3 leading-relaxed"
+                            >
+                                <div class="text-[10px] font-bold opacity-75 mb-1 flex items-center gap-1.5">
+                                    <template x-if="m.role !== 'assistant'">
+                                        <i class="fa-solid fa-user"></i>
+                                    </template>
+                                    <span x-text="m.role === 'assistant' ? 'Mistri AI' : 'You'"></span>
+                                </div>
+                                <div x-html="formatMessageHtml(m.text)" class="space-y-0.5"></div>
                             </div>
-                            <div x-html="formatMessageHtml(m.text)" class="space-y-0.5"></div>
+                        </div>
+
+                        <!-- Pre-Filled Repair Request Draft & Workshop Recommendations -->
+                        <div
+                            x-show="m.role === 'assistant' && (m.repair_draft || (m.recommended_shops && m.recommended_shops.length > 0))"
+                            x-cloak
+                            class="max-w-xl sm:ml-10 rounded-xl border border-[var(--border)] bg-white p-3.5 shadow-sm space-y-3"
+                        >
+                            <template x-if="m.repair_draft">
+                                <div class="space-y-2">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="text-[11px] font-bold text-[var(--accent-dark)] flex items-center gap-1.5">
+                                            <i class="fa-solid fa-file-pen"></i>
+                                            <span>Prepared Repair Request Draft</span>
+                                        </span>
+                                        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Review &amp; edit before submitting</span>
+                                    </div>
+                                    <div class="rounded-lg bg-[var(--mint-100)]/60 border border-[var(--border)] p-2.5 text-[11px] space-y-1">
+                                        <div class="flex flex-wrap gap-x-4 gap-y-1">
+                                            <span><strong>Device:</strong> <span x-text="[m.repair_draft.brand, m.repair_draft.model_name].filter(Boolean).join(' ') || m.repair_draft.device_type"></span></span>
+                                            <span><strong>Issue:</strong> <span x-text="m.repair_draft.issue_category"></span></span>
+                                        </div>
+                                        <div x-show="m.repair_draft.issue_title"><strong>Title:</strong> <span x-text="m.repair_draft.issue_title"></span></div>
+                                        <div x-show="m.repair_draft.issue_description" class="text-[var(--muted-foreground)] line-clamp-2" x-text="m.repair_draft.issue_description"></div>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2">
+                                        <a
+                                            :href="buildDraftUrl(m.repair_draft, null)"
+                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3.5 py-2 text-[11px] font-bold text-white transition"
+                                        >
+                                            <span>Review &amp; Post to Open Market Bid</span>
+                                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <template x-if="m.recommended_shops && m.recommended_shops.length > 0">
+                                <div class="space-y-2 pt-2 border-t border-[var(--border)]/70">
+                                    <div class="text-[11px] font-bold text-[var(--foreground)] flex items-center gap-1.5">
+                                        <i class="fa-solid fa-store text-[var(--accent-dark)]"></i>
+                                        <span>Recommended Workshops by Distance &amp; Issue</span>
+                                    </div>
+                                    <div class="grid gap-2 sm:grid-cols-1">
+                                        <template x-for="shop in m.recommended_shops" :key="shop.id">
+                                            <div class="rounded-lg border border-[var(--border)] bg-slate-50/70 p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                                <div class="min-w-0 space-y-0.5">
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        <span class="text-xs font-bold text-[var(--foreground)]" x-text="shop.name"></span>
+                                                        <span x-show="shop.rating > 0" class="text-[10px] font-bold text-amber-700" x-text="Number(shop.rating).toFixed(1) + '★'"></span>
+                                                        <span x-show="shop.distance_km !== null && shop.distance_km !== undefined" class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]" x-text="(shop.distance_estimated ? '~' : '') + shop.distance_km + ' km'"></span>
+                                                    </div>
+                                                    <div class="text-[11px] text-[var(--muted-foreground)]">
+                                                        <span x-text="shop.area || shop.city || 'Dhaka'"></span>
+                                                        <span x-show="shop.matched_service"> • <span x-text="shop.matched_service"></span><span x-show="shop.matched_price" x-text="' (৳' + Math.round(shop.matched_price) + ')'"></span></span>
+                                                    </div>
+                                                    <div x-show="shop.reason" class="text-[10px] text-slate-600" x-text="shop.reason"></div>
+                                                </div>
+                                                <a
+                                                    :href="buildDraftUrl(m.repair_draft, shop.id)"
+                                                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white hover:bg-[var(--mint-100)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] text-center transition"
+                                                >
+                                                    Review &amp; Send to Shop &rarr;
+                                                </a>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
                         </div>
                     </div>
                 </template>
 
-                <div x-show="loading" x-cloak class="flex justify-start">
+                <div x-show="loading" x-cloak class="flex justify-start items-start gap-2.5">
+                    <div class="h-8 w-8 rounded-full bg-white border border-[var(--border)] shadow-sm p-1 shrink-0 mt-0.5 flex items-center justify-center">
+                        <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
+                    </div>
                     <div class="bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] rounded-lg rounded-tl-none px-4 py-2.5 text-xs italic flex items-center gap-2">
                         <i class="fa-solid fa-spinner fa-spin"></i>
-                        <span data-i18n="analyzing_symptoms">Analyzing reported device symptoms...</span>
+                        <span data-i18n="analyzing_symptoms">Analyzing device symptoms &amp; matching workshops...</span>
                     </div>
                 </div>
             </div>
@@ -438,7 +604,7 @@
                     rows="2"
                     x-model="userInput"
                     @keydown="handleKeydown($event)"
-                    placeholder="Describe your device fault in English or Banglish (Enter to send, Shift+Enter for new line)..."
+                    placeholder="Describe your device model & fault in English, Bengali, or Banglish..."
                     data-i18n-placeholder="ai_input_placeholder"
                     class="flex-grow resize-none rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--card)] text-xs px-3.5 py-2 outline-none placeholder:text-[var(--muted-foreground)] text-[var(--foreground)] transition"
                 ></textarea>
@@ -457,21 +623,21 @@
         <div class="space-y-4">
             <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-sm">
                 <h3 class="text-sm font-bold text-[var(--foreground)] mb-3 flex items-center gap-2">
-                    <i class="fa-solid fa-bolt text-amber-600"></i>
-                    <span data-i18n="quick_prompts">Quick Symptom Prompts</span>
+                    <i class="fa-solid fa-stethoscope text-[var(--accent-dark)]"></i>
+                    <span data-i18n="quick_prompts">Common Symptom Prompts</span>
                 </h3>
                 <div class="space-y-2 text-xs">
                     <button type="button" @click="quickPrompt('Phone', 'My iPhone screen is cracked and touch is unresponsive in the top corner')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
-                        📱 "My iPhone screen is cracked &amp; unresponsive"
+                        "My iPhone screen is cracked &amp; unresponsive"
                     </button>
-                    <button type="button" @click="quickPrompt('Laptop', 'Laptop overheating above 95°C and shutting down during heavy workloads')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
-                        💻 "Laptop overheating and shutting down"
+                    <button type="button" @click="quickPrompt('Laptop', 'My MacBook Pro is overheating above 95°C and shutting down during heavy workloads')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
+                        "MacBook Pro overheating and shutting down"
                     </button>
-                    <button type="button" @click="quickPrompt('Phone', 'Smartphone battery drains from 100% to 20% in two hours and feels warm')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
-                        🔋 "Phone battery drains fast &amp; warms up"
+                    <button type="button" @click="quickPrompt('Phone', 'My Galaxy S23 battery drains from 100% to 20% in two hours and feels warm')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
+                        "Phone battery drains fast &amp; warms up"
                     </button>
                     <button type="button" @click="quickPrompt('Laptop', 'Pani poreche laptop keyboard e, koyekta key kaj kore na')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
-                        ⌨️ "Pani poreche keyboard e (Banglish)"
+                        "Pani poreche keyboard e (Banglish)"
                     </button>
                 </div>
             </div>
@@ -479,12 +645,12 @@
             <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-4 sm:p-5 shadow-sm text-xs">
                 <h4 class="font-bold text-[var(--foreground)] mb-2 flex items-center gap-1.5">
                     <i class="fa-solid fa-lightbulb text-[var(--accent-dark)]"></i>
-                    <span data-i18n="diagnostic_tips">Diagnostic Tips</span>
+                    <span data-i18n="diagnostic_tips">How Mistri AI Works</span>
                 </h4>
                 <ul class="space-y-1.5 text-[var(--muted-foreground)] leading-relaxed">
-                    <li>• Mention exact brand &amp; model (e.g., ThinkPad T14, Galaxy S23)</li>
-                    <li>• Ask in English, Bengali, or Banglish naturally</li>
-                    <li>• Ready for repair? Compare bids via <a href="/requests/create" class="font-bold text-[var(--accent-dark)] underline">Marketplace</a> or book a <a href="/packages/catalog" class="font-bold text-[var(--accent-dark)] underline">Fixed Package</a>.</li>
+                    <li>• Mention your brand, model &amp; symptoms naturally</li>
+                    <li>• Tap <strong>Use my location</strong> to rank closest workshops</li>
+                    <li>• Review your pre-filled draft and submit to Open Market Bid or directly to any recommended shop</li>
                 </ul>
             </div>
         </div>

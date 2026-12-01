@@ -86,6 +86,7 @@ class SuggestModelRequest(BaseModel):
     brand: Optional[str] = ""
     model: Optional[str] = ""
     deeperSearch: bool = False
+    deviceType: Optional[str] = None
 
 
 class ClassifyIssueRequest(BaseModel):
@@ -459,7 +460,7 @@ def summarize_repair_request(payload: SummarizeRequest):
         [{"role": "user", "parts": [{"text": user_prompt}]}],
         expect_json=True,
         temperature=0.2,
-        max_output_tokens=360,
+        max_output_tokens=650,
     )
     if gem is not None:
         raw_text, used_model = gem
@@ -495,13 +496,13 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
     """
     user_query = payload.user_message.strip()
     system_prompt = (
-        "You are Meramot AI, a repair assistant for a Bangladesh-based electronics repair platform.\n\n"
+        "You are Mistri AI, a repair diagnostic assistant for Meramot in Bangladesh.\n\n"
         "Your job:\n"
         "- Help users describe device issues clearly\n"
         "- Suggest likely causes in simple language\n"
         "- Suggest safe next steps\n"
         "- Recommend when the user should stop using the device\n"
-        "- Encourage booking a repair request when appropriate\n\n"
+        "- Help prepare a repair request draft for the user to review and submit\n\n"
         "Rules:\n"
         "- Do not claim certainty when diagnosis is uncertain\n"
         "- Do not give dangerous repair instructions\n"
@@ -511,7 +512,7 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
         "- Use structured numbered sections:\n"
         "  1. **Likely issue:** [short description of issue]\n"
         "  2. **What you can try now:**\n  - [safe step bullet list]\n"
-        "  3. **When to seek repair:** [clear guidance to post a Repair Request on Meramot]"
+        "  3. **Recommended next step:** [clear guidance to review the repair draft or compare workshops on Meramot]"
     )
 
     contents: List[Dict[str, Any]] = []
@@ -544,7 +545,7 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
         contents,
         expect_json=False,
         temperature=0.4,
-        max_output_tokens=420,
+        max_output_tokens=800,
     )
     if gem is not None:
         reply_text, used_model = gem
@@ -602,7 +603,7 @@ def _detect_rubbish_local(brand: str, model: str) -> bool:
     shorthand_allow = {
         "mbp", "mba", "xps", "rtx", "gtx", "ssd", "hdd", "lcd", "led",
         "crt", "ups", "tv", "pc", "hp", "lg", "msi", "rog", "ps5", "ps4",
-        "s24", "s23", "m1", "m2", "m3", "m4",
+        "s24", "s23", "m1", "m2", "m3", "m4", "tuf", "nvr", "dvr",
     }
     for tok in combined.split():
         alpha = re.sub(r"[^a-z]", "", tok)
@@ -614,10 +615,11 @@ def _detect_rubbish_local(brand: str, model: str) -> bool:
 @app.post("/api/ai/suggest-model")
 def suggest_device_model(payload: SuggestModelRequest):
     """
-    Live AI Device Model Match & Spec Extractor (token-efficient, shorthand & typo aware)
+    Live Google-style Tech-Device Autocomplete & Spec Extractor
     """
     brand = (payload.brand or "").strip()
     model = (payload.model or "").strip()
+    device_type_hint = (payload.deviceType or "").strip()
     if not brand and not model:
         return {"ok": False, "suggestions": [], "isAppliance": False, "isRubbish": False}
 
@@ -643,29 +645,37 @@ def suggest_device_model(payload: SuggestModelRequest):
             "quota_exceeded": False,
         }
 
-    max_items = 5 if payload.deeperSearch else 3
+    max_items = 6 if payload.deeperSearch else 5
     deeper_note = (
         "Prior matches rejected: search deeper for phonetic/swapped typos, missing spaces, older/discontinued & regional variants."
         if payload.deeperSearch
-        else "Identify exact commercial device quickly; fix typos/shorthand aggressively."
+        else "Return live prefix autocomplete completions for real consumer tech devices only."
+    )
+    type_hint_text = (
+        f"\nSelected Category Hint (soft rank boost unless user clearly typed another device): {device_type_hint}"
+        if device_type_hint and device_type_hint.lower() != "other"
+        else ""
     )
 
     system_prompt = (
-        f"Identify an electronics repair device from Brand+Model (user may put both in one field). {deeper_note}\n"
-        "Brand typos: Samsang/Samsi=Samsung, Aple=Apple, Huwei=Huawei, Xaomi=Xiaomi, Lnovo=Lenovo, Opop=Oppo, Assu=Asus, Del=Dell, Tosiba=Toshiba, Raelme=Realme, Onne Plus=OnePlus, Sont=Sony, Noka=Nokia, Panasnic=Panasonic.\n"
-        "Shorthand/typos: tabe=Tab E, macbok/mbp=MacBook Pro, mba=MacBook Air, ip15pm=iPhone 15 Pro Max, s24u=Galaxy S24 Ultra, rn13=Redmi Note 13, thinkpd/tpad=ThinkPad, surfce=Surface, swch=Switch, airpd=AirPods, rog g14=ROG Zephyrus G14, 840 g8=EliteBook 840 G8.\n"
-        'Heavy home appliance (fridge/washer/AC/microwave/oven) => "isAppliance":true. Gibberish => "isRubbish":true.\n'
+        "Act like Google Search autocomplete strictly for consumer ELECTRONIC & TECH devices only (phones, laptops, tablets, PCs, watches, audio, monitors, TVs, cameras, consoles, routers, drones, printers). Never return food, clothing, vehicles, furniture, or non-tech products.\n"
+        f"{deeper_note}\n"
+        'CRITICAL: Users type partial prefixes in either Brand or Model (e.g. "samsu", "macb", "ip15", "think", "redm", "gala s", "xps"). Treat ANY partial tech prefix or typo as live prefix completion returning 4-'
+        f'{max_items} popular matching models! NEVER set "isRubbish": true for a partial brand or model prefix.\n'
+        "Brand typos/prefixes: samsu/samsang->Samsung, aple/appl->Apple, huwei->Huawei, xaomi/redm->Xiaomi, lnovo/leno->Lenovo, opop->Oppo, assu->Asus, del->Dell, tosiba->Toshiba, raelme->Realme, onne plus->OnePlus, sont->Sony, noka->Nokia.\n"
+        "Shorthand/prefixes: tabe->Tab E, macbok/macb/mbp->MacBook Pro, mba->MacBook Air, ipho/ip15pm->iPhone 15 Pro Max, gala/s24u->Galaxy S24 Ultra, rn13->Redmi Note 13, thinkpd/think/tpad->ThinkPad, surfce->Surface, swch->Switch, airpd->AirPods, rog g14->ROG Zephyrus G14, 840 g8->EliteBook 840 G8.\n"
+        'Heavy home appliance (fridge/washer/AC/microwave/oven) => "isAppliance":true. Unmistakable random gibberish only => "isRubbish":true.\n'
         f'Return strict JSON {{"isAppliance":bool,"isRubbish":bool,"suggestions":[up to {max_items} items]}}.\n'
-        'Each item: "brand", "model" (FULL variant w/ size, CPU/chip, RAM/storage, panel, "(Year)"), "deviceType" (Laptop, Desktop, Mobile Phone, Tablet, Smartwatch, Fitness Tracker, Headphones/Earbuds, Smart TV, Monitor, Speaker, Printer, Scanner, Camera, Action Camera, Game Console, VR Headset, Router/Modem, Drone, Projector, Power Bank, UPS, E-Reader, External Storage, Keyboard, Streaming Device, Dash Cam, GPS Device, Smart Home Device, or concise Title Case category), "specs" ("[Category] • [Year] • [Key Spec]").'
+        'Each item: "brand", "model" (FULL commercial variant w/ size, CPU/chip, RAM/storage, panel, "(Year)"), "deviceType" (Laptop, Desktop, Mobile Phone, Tablet, Smartwatch, Fitness Tracker, Headphones/Earbuds, Smart TV, Monitor, Speaker, Printer, Scanner, Camera, Action Camera, Game Console, VR Headset, Router/Modem, Drone, Projector, Power Bank, UPS, E-Reader, External Storage, Keyboard, Streaming Device, Dash Cam, GPS Device, Smart Home Device, or concise Title Case category), "specs" ("[Category] • [Year] • [Key Spec]").'
     )
-    user_prompt = f"Brand: {brand}\nModel: {model}"
+    user_prompt = f"Brand: {brand}\nModel: {model}{type_hint_text}"
 
     gem, quota_exceeded = _call_gemini_with_status(
         system_prompt,
         [{"role": "user", "parts": [{"text": user_prompt}]}],
         expect_json=True,
         temperature=0.55 if payload.deeperSearch else 0.15,
-        max_output_tokens=420 if payload.deeperSearch else 260,
+        max_output_tokens=900 if payload.deeperSearch else 650,
     )
     if gem is not None:
         raw_text, used_model = gem
@@ -718,7 +728,7 @@ def classify_issue_category(payload: ClassifyIssueRequest):
         [{"role": "user", "parts": [{"text": f"Problem description: {problem}"}]}],
         expect_json=True,
         temperature=0.1,
-        max_output_tokens=64,
+        max_output_tokens=128,
     )
     if gem is not None:
         raw_text, used_model = gem
@@ -763,7 +773,7 @@ def suggest_vendor_services(payload: SuggestVendorServicesRequest):
         [{"role": "user", "parts": [{"text": user_prompt}]}],
         expect_json=True,
         temperature=0.7,
-        max_output_tokens=450,
+        max_output_tokens=800,
     )
     if gem is not None:
         raw_text, used_model = gem
