@@ -1042,6 +1042,103 @@
                 </button>
             </form>
         </div>
+
+        @if(isset($aiShop) && $aiShop)
+        <!-- Gemini 4 Hydrogen AI Service Suggestions Card -->
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)] flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+                        <span>AI Service Suggestions</span>
+                        <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">Gemini Hydrogen</span>
+                    </h2>
+                    <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                        Let AI suggest relevant new fixed-price services for <strong>{{ $aiShop->name }}</strong> based on your specialties and existing catalog.
+                    </p>
+                </div>
+                <form method="POST" action="{{ route('vendor.ai-suggestions.preferences') }}" class="flex items-center gap-2 shrink-0">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="shop_id" value="{{ $aiShop->id }}">
+                    <input type="hidden" name="ai_suggestions_enabled" value="{{ $aiShop->ai_suggestions_enabled ? '0' : '1' }}">
+                    <button
+                        type="submit"
+                        class="rounded-full px-3.5 py-1.5 text-[11px] font-bold border transition {{ $aiShop->ai_suggestions_enabled ? 'bg-[var(--accent-dark)] text-white border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)] border-[var(--border)]' }}"
+                    >
+                        {{ $aiShop->ai_suggestions_enabled ? 'AI Suggestions: ON' : 'AI Suggestions: OFF' }}
+                    </button>
+                </form>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <form method="POST" action="{{ route('vendor.ai-suggestions.generate') }}">
+                    @csrf
+                    <input type="hidden" name="shop_id" value="{{ $aiShop->id }}">
+                    <button
+                        type="submit"
+                        @disabled(!$aiShop->ai_suggestions_enabled)
+                        class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow transition inline-flex items-center gap-2"
+                    >
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i>
+                        <span>Get AI Suggestions</span>
+                    </button>
+                </form>
+                <span class="text-[11px] text-[var(--muted-foreground)]">Nothing goes live on your storefront until you click Add Service.</span>
+            </div>
+
+            @if(($vendorAiSuggestions ?? collect())->isNotEmpty())
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+                    @foreach($vendorAiSuggestions as $sug)
+                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/65 p-4 flex flex-col justify-between gap-3">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                    @if($sug->device_type)
+                                        <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">{{ $sug->device_type }}</span>
+                                    @endif
+                                    @if($sug->issue_category)
+                                        <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)]">{{ $sug->issue_category }}</span>
+                                    @endif
+                                </div>
+                                <h3 class="text-sm font-bold text-[var(--foreground)]">{{ $sug->suggested_name }}</h3>
+                                @if($sug->suggested_desc)
+                                    <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">{{ $sug->suggested_desc }}</p>
+                                @endif
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]/60">
+                                <form method="POST" action="{{ route('vendor.ai-suggestions.accept', $sug->id) }}" class="flex items-center gap-2 flex-1">
+                                    @csrf
+                                    <input type="hidden" name="shop_id" value="{{ $aiShop->id }}">
+                                    <div class="flex items-center rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs">
+                                        <span class="text-[var(--muted-foreground)] mr-1 font-bold">৳</span>
+                                        <input
+                                            type="number"
+                                            name="price"
+                                            min="50"
+                                            step="1"
+                                            value="{{ (int) ($sug->suggested_price ?? 1500) }}"
+                                            class="w-20 bg-transparent font-bold text-[var(--foreground)] outline-none"
+                                        >
+                                    </div>
+                                    <button type="submit" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3 py-1.5 text-[11px] font-bold text-white transition">
+                                        <i class="fa-solid fa-plus mr-1"></i>Add Service
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('vendor.ai-suggestions.reject', $sug->id) }}">
+                                    @csrf
+                                    <input type="hidden" name="shop_id" value="{{ $aiShop->id }}">
+                                    <button type="submit" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-rose-50 hover:text-rose-800 px-3 py-1.5 text-[11px] font-bold text-[var(--muted-foreground)] transition">
+                                        Dismiss
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+        @endif
     </div>
 
     <!-- ── TAB 2: MARKETPLACE LIVE BIDDING (Real Database Tickets & Bid Persistence) ── -->

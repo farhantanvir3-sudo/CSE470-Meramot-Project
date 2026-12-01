@@ -75,75 +75,391 @@
                 </div>
             @endif
 
-            <!-- 1. Device Type & Brand -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="device_category">Device Category *</label>
-                    <select name="device_type" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 font-medium outline-none" required>
-                        @php
-                            $deviceTypes = [
-                                'Laptop', 'Desktop', 'Mobile Phone', 'Tablet', 'Smartwatch', 'Fitness Tracker',
-                                'Headphones/Earbuds', 'Smart TV', 'Monitor', 'Speaker', 'Printer', 'Scanner',
-                                'Camera', 'Action Camera', 'Game Console', 'VR Headset', 'Router/Modem',
-                                'Drone', 'Projector', 'Power Bank', 'UPS', 'E-Reader', 'External Storage',
-                                'Keyboard', 'Streaming Device', 'Dash Cam', 'GPS Device', 'Smart Home Device', 'Other'
-                            ];
-                        @endphp
-                        @foreach($deviceTypes as $dtype)
-                            <option value="{{ $dtype }}" {{ old('device_type') === $dtype ? 'selected' : '' }}>{{ $dtype }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="brand_name">Brand Name *</label>
-                    <input type="text" name="brand" value="{{ old('brand') }}" placeholder="e.g. Apple, Dell, Lenovo, Asus, Samsung, HP..." class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none" required>
-                </div>
-            </div>
+            @php
+                $initialDeviceTypes = [
+                    'Laptop', 'Desktop', 'Mobile Phone', 'Tablet', 'Smartwatch', 'Fitness Tracker',
+                    'Headphones/Earbuds', 'Smart TV', 'Monitor', 'Speaker', 'Printer', 'Scanner',
+                    'Camera', 'Action Camera', 'Game Console', 'VR Headset', 'Router/Modem',
+                    'Drone', 'Projector', 'Power Bank', 'UPS', 'E-Reader', 'External Storage',
+                    'Keyboard', 'Streaming Device', 'Dash Cam', 'GPS Device', 'Smart Home Device', 'Other'
+                ];
+                $initialIssueCategories = [
+                    'Screen or display', 'Battery or charging', 'Keyboard or touchpad',
+                    'Performance or overheating', 'Water damage', 'Speaker or microphone',
+                    'Camera issue', 'Software or OS', 'Network or connectivity',
+                    'Data recovery', 'Parts replacement', 'Other'
+                ];
+            @endphp
 
-            <!-- 2. Model & Distinguishing Hardware Specs (From commit 695ec21 / 5d858e6) -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="sm:col-span-1">
-                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="model_name">Model Name / Number *</label>
-                    <input type="text" name="model_name" value="{{ old('model_name') }}" placeholder="e.g. MacBook Pro, ThinkPad T14, Galaxy S23" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none" required>
-                </div>
-                <div>
-                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="release_year">Release / Purchase Year</label>
-                    <input type="text" name="year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" data-digits-only value="{{ old('year') }}" placeholder="e.g. 2023" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
-                </div>
-                <div>
-                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="screen_chipset">Screen Size / Chipset</label>
-                    <input type="text" name="specs" value="{{ old('specs') }}" placeholder="e.g. 14-inch OLED, M1 Pro, Core i7" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
-                </div>
-            </div>
+            <!-- AI-Assisted Device & Symptom Intake (Gemini 4 Hydrogen) -->
+            <div
+                class="space-y-5"
+                x-data="{
+                    deviceTypes: @js($initialDeviceTypes),
+                    issueCategories: @js($initialIssueCategories),
+                    deviceType: @js(old('device_type', 'Laptop')),
+                    brand: @js(old('brand', '')),
+                    modelName: @js(old('model_name', '')),
+                    year: @js(old('year', '')),
+                    specs: @js(old('specs', '')),
+                    issueCategory: @js(old('issue_category', 'Screen or display')),
+                    issueDescription: @js(old('issue_description', '')),
+                    aiAutoClassify: false,
+                    checkingModel: false,
+                    classifyingIssue: false,
+                    deeperSearch: false,
+                    isAppliance: false,
+                    isRubbish: false,
+                    activeField: null,
+                    modelSuggestions: [],
+                    suggestTimer: null,
+                    classifyTimer: null,
+                    suggestAbort: null,
+                    skipNextSuggest: false,
+                    suggestCache: {},
+                    lastSuggestKey: '',
+                    lastClassifiedText: '',
+                    suggestSource: '',
 
-            <!-- 3. Issue Category & Issue Title -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="problem_category">Primary Problem Category *</label>
-                    <select name="issue_category" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 font-medium outline-none" required>
-                        @php
-                            $issueCategories = [
-                                'Screen or display', 'Battery or charging', 'Keyboard or touchpad',
-                                'Performance or overheating', 'Water damage', 'Speaker or microphone',
-                                'Camera issue', 'Software or OS', 'Network or connectivity',
-                                'Data recovery', 'Parts replacement', 'Other'
-                            ];
-                        @endphp
-                        @foreach($issueCategories as $icat)
-                            <option value="{{ $icat }}" {{ old('issue_category') === $icat ? 'selected' : '' }}>{{ $icat }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="issue_headline">Issue Headline *</label>
-                    <input type="text" name="issue_title" value="{{ old('issue_title', $prefilledIssue ?? request('issue', '')) }}" placeholder="e.g. Broken display glass, does not turn on" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none" required>
-                </div>
-            </div>
+                    onDeviceFieldInput(field) {
+                        this.activeField = field;
+                        this.deeperSearch = false;
+                        this.scheduleSuggest();
+                    },
 
-            <!-- 4. Detailed Description -->
-            <div>
-                <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="detailed_symptoms">Detailed Symptoms & Device History *</label>
-                <textarea name="issue_description" rows="4" placeholder="Describe symptoms: Was there any liquid spill? Does the fan spin? Did it drop? Any smoke or burning odor?" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 leading-relaxed outline-none" required>{{ old('issue_description') }}</textarea>
+                    scheduleSuggest() {
+                        clearTimeout(this.suggestTimer);
+                        if (this.skipNextSuggest) {
+                            this.skipNextSuggest = false;
+                            return;
+                        }
+                        const b = (this.brand || '').trim();
+                        const m = (this.modelName || '').trim();
+                        if ((b + ' ' + m).trim().length < 3) {
+                            this.modelSuggestions = [];
+                            this.isAppliance = false;
+                            this.isRubbish = false;
+                            this.checkingModel = false;
+                            this.suggestSource = '';
+                            return;
+                        }
+                        const cacheKey = b.toLowerCase() + '|' + m.toLowerCase();
+                        if (cacheKey === this.lastSuggestKey && !this.deeperSearch) {
+                            return;
+                        }
+                        if (this.suggestCache[cacheKey] && !this.deeperSearch) {
+                            const cached = this.suggestCache[cacheKey];
+                            this.isAppliance = !!cached.isAppliance;
+                            this.isRubbish = !!cached.isRubbish;
+                            this.modelSuggestions = Array.isArray(cached.suggestions) ? cached.suggestions : [];
+                            this.suggestSource = 'Instant Cache';
+                            this.lastSuggestKey = cacheKey;
+                            return;
+                        }
+                        this.suggestTimer = setTimeout(() => this.fetchModelSuggestions(), 650);
+                    },
+
+                    async fetchModelSuggestions(forceTrigger = false) {
+                        const b = (this.brand || '').trim();
+                        const m = (this.modelName || '').trim();
+                        if ((b + ' ' + m).trim().length < 3) return;
+
+                        const cacheKey = b.toLowerCase() + '|' + m.toLowerCase();
+                        if (!forceTrigger && !this.deeperSearch && this.suggestCache[cacheKey]) {
+                            const cached = this.suggestCache[cacheKey];
+                            this.isAppliance = !!cached.isAppliance;
+                            this.isRubbish = !!cached.isRubbish;
+                            this.modelSuggestions = Array.isArray(cached.suggestions) ? cached.suggestions : [];
+                            this.suggestSource = 'Instant Cache';
+                            this.lastSuggestKey = cacheKey;
+                            return;
+                        }
+
+                        if (this.suggestAbort) {
+                            try { this.suggestAbort.abort(); } catch (e) {}
+                        }
+                        this.suggestAbort = new AbortController();
+                        this.checkingModel = true;
+                        this.isAppliance = false;
+                        this.isRubbish = false;
+
+                        try {
+                            const res = await fetch('/api/ai/suggest-model', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                                signal: this.suggestAbort.signal,
+                                body: JSON.stringify({ brand: b, model: m, deeperSearch: this.deeperSearch })
+                            });
+                            const data = await res.json().catch(() => ({}));
+                            if (res.status === 429 || data.quota_exceeded) {
+                                window.dispatchEvent(new CustomEvent('meramot-ai-quota-error', {
+                                    detail: { force: false, feature: 'AI Device Model Match', message: data.quota_message }
+                                }));
+                            }
+                            if (data.ok) {
+                                this.isAppliance = !!data.isAppliance;
+                                this.isRubbish = !!data.isRubbish;
+                                const list = (!this.isAppliance && !this.isRubbish && Array.isArray(data.suggestions)) ? data.suggestions : [];
+                                this.suggestCache[cacheKey] = {
+                                    isAppliance: this.isAppliance,
+                                    isRubbish: this.isRubbish,
+                                    suggestions: list
+                                };
+                                this.lastSuggestKey = cacheKey;
+                                this.suggestSource = (data.cached || data.provider === 'zero-token-guard') ? 'Instant Cache' : 'Gemini AI';
+
+                                if (this.isAppliance || this.isRubbish) {
+                                    this.modelSuggestions = [];
+                                    return;
+                                }
+                                if (list.length === 1 && !this.deeperSearch &&
+                                    (list[0].brand || '').toLowerCase() === b.toLowerCase() &&
+                                    (list[0].model || '').toLowerCase() === m.toLowerCase()) {
+                                    this.modelSuggestions = [];
+                                } else {
+                                    this.modelSuggestions = list;
+                                }
+                            } else {
+                                this.modelSuggestions = [];
+                                this.suggestSource = '';
+                            }
+                        } catch (err) {
+                            if (err && err.name === 'AbortError') return;
+                            this.modelSuggestions = [];
+                        } finally {
+                            this.checkingModel = false;
+                        }
+                    },
+
+                    pickSuggestion(sug) {
+                        this.skipNextSuggest = true;
+                        this.brand = sug.brand || this.brand;
+                        this.modelName = sug.model || this.modelName;
+
+                        // Extract distinguishing release year & specs neatly if fields are blank
+                        if (!this.year && sug.model) {
+                            const ym = String(sug.model).match(/\((19\d\d|20\d\d)\)/);
+                            if (ym) this.year = ym[1];
+                        }
+                        if (!this.specs && sug.specs) {
+                            this.specs = String(sug.specs);
+                        }
+
+                        if (sug.deviceType) {
+                            const dt = String(sug.deviceType).trim();
+                            if (dt && !this.deviceTypes.includes(dt)) {
+                                const idx = this.deviceTypes.indexOf('Other');
+                                if (idx >= 0) this.deviceTypes.splice(idx, 0, dt);
+                                else this.deviceTypes.push(dt);
+                            }
+                            if (dt) this.deviceType = dt;
+                        }
+
+                        this.modelSuggestions = [];
+                        this.checkingModel = false;
+                    },
+
+                    searchDeeper() {
+                        this.deeperSearch = true;
+                        this.fetchModelSuggestions();
+                    },
+
+                    onProblemInput() {
+                        clearTimeout(this.classifyTimer);
+                        const txt = (this.issueDescription || '').trim();
+                        if (txt.length < 10 || txt === this.lastClassifiedText) return;
+                        this.aiAutoClassify = true;
+                        this.classifyTimer = setTimeout(() => this.runAutoClassify(), 2200);
+                    },
+
+                    async runAutoClassify() {
+                        const txt = (this.issueDescription || '').trim();
+                        if (txt.length < 10 || txt === this.lastClassifiedText) return;
+                        this.classifyingIssue = true;
+                        try {
+                            const res = await fetch('/api/ai/classify-issue', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                                body: JSON.stringify({ problem: txt })
+                            });
+                            const data = await res.json().catch(() => ({}));
+                            if (res.status === 429 || data.quota_exceeded) {
+                                window.dispatchEvent(new CustomEvent('meramot-ai-quota-error', {
+                                    detail: { force: false, feature: 'AI Issue Classifier', message: data.quota_message }
+                                }));
+                            }
+                            if (data.ok && data.issueCategory) {
+                                this.lastClassifiedText = txt;
+                                const cat = String(data.issueCategory).trim();
+                                if (cat && !this.issueCategories.includes(cat)) {
+                                    const idx = this.issueCategories.indexOf('Other');
+                                    if (idx >= 0) this.issueCategories.splice(idx, 0, cat);
+                                    else this.issueCategories.push(cat);
+                                }
+                                if (cat) {
+                                    this.issueCategory = cat;
+                                    this.aiAutoClassify = false;
+                                }
+                            }
+                        } catch (e) {
+                        } finally {
+                            this.classifyingIssue = false;
+                        }
+                    }
+                }"
+            >
+                <input type="hidden" name="ai_auto_classify" :value="aiAutoClassify ? '1' : '0'">
+
+                <!-- 1. Device Type & Brand -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="device_category">Device Category *</label>
+                        <select name="device_type" x-model="deviceType" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 font-medium outline-none" required>
+                            <template x-for="dtype in deviceTypes" :key="dtype">
+                                <option :value="dtype" x-text="dtype" :selected="deviceType === dtype"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="brand_name">Brand Name *</label>
+                        <div class="relative">
+                            <input
+                                type="text"
+                                name="brand"
+                                x-model="brand"
+                                @input="onDeviceFieldInput('brand')"
+                                @keydown.escape="modelSuggestions = []"
+                                placeholder="e.g. Apple, Dell, Lenovo, Asus, Samsung, HP..."
+                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none"
+                                required
+                            >
+                            <span x-show="checkingModel && activeField === 'brand'" x-cloak class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--accent-dark)] animate-pulse">
+                                checking...
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Model & Distinguishing Hardware Specs (From commit 695ec21 / 5d858e6) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-1">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <label class="block font-bold text-[var(--foreground)]" data-i18n="model_name">Model Name / Number *</label>
+                            <button
+                                type="button"
+                                @click="deeperSearch = false; fetchModelSuggestions(true)"
+                                :disabled="checkingModel || ((brand + ' ' + modelName).trim().length < 3)"
+                                class="text-[10px] font-bold text-[var(--accent-dark)] hover:underline disabled:opacity-40"
+                            >
+                                Match with AI
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <input
+                                type="text"
+                                name="model_name"
+                                x-model="modelName"
+                                @input="onDeviceFieldInput('model')"
+                                @keydown.escape="modelSuggestions = []"
+                                placeholder="e.g. MacBook Pro, ThinkPad T14, Galaxy S23"
+                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none"
+                                required
+                            >
+                            <span x-show="checkingModel && activeField === 'model'" x-cloak class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--accent-dark)] animate-pulse">
+                                checking...
+                            </span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="release_year">Release / Purchase Year</label>
+                        <input type="text" name="year" x-model="year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" data-digits-only placeholder="e.g. 2023" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="screen_chipset">Screen Size / Chipset</label>
+                        <input type="text" name="specs" x-model="specs" placeholder="e.g. 14-inch OLED, M1 Pro, Core i7" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
+                    </div>
+                </div>
+
+                <!-- Live AI Assistant Match Card (Ported from CSE 471 DeviceAiMatch.tsx) -->
+                <div x-show="isAppliance" x-cloak class="rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800 flex items-center gap-2.5">
+                    <span>⚠️</span>
+                    <span>Sorry, we do not repair large home appliances like fridges or ovens.</span>
+                </div>
+
+                <div x-show="isRubbish && !isAppliance" x-cloak class="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-semibold text-amber-900 flex items-center gap-2.5">
+                    <span>🤔</span>
+                    <span>We couldn't recognize this device. Please enter a valid electronic device brand and model.</span>
+                </div>
+
+                <div x-show="modelSuggestions.length > 0 && !isAppliance && !isRubbish" x-cloak class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm">
+                    <div class="bg-[var(--mint-100)] px-4 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2">
+                        <span class="flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent-dark)]">
+                            <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+                            <span>AI Assistant Match</span>
+                            <span x-show="suggestSource" x-cloak x-text="suggestSource" class="rounded-full bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]"></span>
+                        </span>
+                        <span class="text-[10px] text-[var(--muted-foreground)] font-semibold">Click a match to auto-fill specs</span>
+                    </div>
+                    <div class="p-3.5 space-y-2.5">
+                        <p class="text-xs font-bold text-[var(--foreground)]">Did you mean one of these devices?</p>
+                        <div class="grid gap-2 sm:grid-cols-2">
+                            <template x-for="(sug, idx) in modelSuggestions" :key="idx">
+                                <button
+                                    type="button"
+                                    @click="pickSuggestion(sug)"
+                                    class="flex flex-col items-start rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 hover:bg-[var(--mint-200)] hover:border-[var(--accent-dark)] px-3.5 py-2.5 text-left transition"
+                                >
+                                    <span class="text-xs font-bold text-[var(--foreground)]" x-text="(sug.brand || '') + ' ' + (sug.model || '')"></span>
+                                    <span x-show="sug.specs" class="mt-0.5 text-[11px] text-[var(--muted-foreground)]" x-text="sug.specs"></span>
+                                </button>
+                            </template>
+                        </div>
+                        <div class="text-center pt-1">
+                            <button
+                                type="button"
+                                @click="searchDeeper()"
+                                class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition"
+                            >
+                                <span x-text="deeperSearch ? 'Still not right? Search again' : 'None of these? Search deeper'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Issue Category & Issue Title -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="problem_category">Primary Problem Category *</label>
+                        <div class="relative">
+                            <select name="issue_category" x-model="issueCategory" @change="aiAutoClassify = false" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 font-medium outline-none" required>
+                                <template x-for="icat in issueCategories" :key="icat">
+                                    <option :value="icat" x-text="icat" :selected="issueCategory === icat"></option>
+                                </template>
+                            </select>
+                            <span x-show="classifyingIssue" x-cloak class="absolute right-8 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[var(--accent-dark)] animate-pulse">
+                                AI selecting...
+                            </span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="issue_headline">Issue Headline *</label>
+                        <input type="text" name="issue_title" value="{{ old('issue_title', $prefilledIssue ?? request('issue', '')) }}" placeholder="e.g. Broken display glass, does not turn on" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none" required>
+                    </div>
+                </div>
+
+                <!-- 4. Detailed Description -->
+                <div>
+                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="detailed_symptoms">Detailed Symptoms &amp; Device History *</label>
+                    <textarea
+                        name="issue_description"
+                        x-model="issueDescription"
+                        @input="onProblemInput()"
+                        rows="4"
+                        placeholder="Describe symptoms in English, Bengali, or Banglish (e.g. screen ta bhengeche, charge hoy na, water spill)..."
+                        class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 leading-relaxed outline-none"
+                        required
+                    ></textarea>
+                </div>
             </div>
 
             <!-- 4.5. Interactive Dashed Dropzone Photo Upload -->

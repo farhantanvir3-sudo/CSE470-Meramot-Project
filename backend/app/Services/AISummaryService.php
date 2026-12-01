@@ -21,8 +21,34 @@ use Illuminate\Support\Facades\Schema;
  */
 class AISummaryService
 {
-    public function summarize(RepairRequest $repairRequest, ?int $triggeredByUserId = null, bool $preferRemote = true): array
-    {
+    public function summarize(
+        RepairRequest $repairRequest,
+        ?int $triggeredByUserId = null,
+        bool $preferRemote = true,
+        bool $useCache = false
+    ): array {
+        if (
+            $useCache
+            && !empty($repairRequest->ai_summary)
+            && is_array($repairRequest->ai_triage_json)
+        ) {
+            $cached = $repairRequest->ai_triage_json;
+            return [
+                'provider' => (string) ($cached['provider'] ?? 'cached-db'),
+                'model_name' => (string) ($cached['model_name'] ?? 'cached'),
+                'summary' => (string) $repairRequest->ai_summary,
+                'suspected_faults' => array_values((array) ($cached['suspected_faults'] ?? [])),
+                'suggested_parts' => array_values((array) ($cached['suggested_parts'] ?? [])),
+                'risk_level' => strtoupper((string) ($cached['risk_level'] ?? 'MEDIUM')),
+                'estimated_bench_time_hours' => (float) ($cached['estimated_bench_hours'] ?? 2.0),
+                'estimated_cost_min' => (float) ($cached['estimated_cost_min'] ?? 1000.0),
+                'estimated_cost_max' => (float) ($cached['estimated_cost_max'] ?? 3500.0),
+                'latency_ms' => 0,
+                'generated_at' => (string) ($cached['generated_at'] ?? $repairRequest->updated_at?->toIso8601String()),
+                'cached' => true,
+            ];
+        }
+
         $startedAt = microtime(true);
         $issueTitle = (string) ($repairRequest->title ?: $repairRequest->issue_category ?: 'Hardware Diagnostic Request');
         $issueDescription = trim(implode(' — ', array_filter([
@@ -49,6 +75,23 @@ class AISummaryService
             $result = $this->tryRemoteFastApi($payload, 1.5);
         }
 
+        $quotaExceeded = false;
+        $quotaMessage = null;
+
+        if ($result === null) {
+            $gemini = app(GeminiHydrogenService::class);
+            if ($gemini->isConfigured()) {
+                $result = $gemini->summarizeRequest($payload);
+                if ($result === null && $gemini->wasQuotaExceeded()) {
+                    $quotaExceeded = true;
+                    $quotaMessage = $gemini->quotaExceededMessage();
+                }
+            }
+        } elseif (!empty($result['quota_exceeded'])) {
+            $quotaExceeded = true;
+            $quotaMessage = (string) ($result['quota_message'] ?? '');
+        }
+
         if ($result === null) {
             $result = $this->localHardwareTriage($payload);
         }
@@ -57,24 +100,26 @@ class AISummaryService
         $result['latency_ms'] = $latencyMs;
         $result['generated_at'] = now()->toIso8601String();
 
-        $updates = [
-            'ai_summary' => $result['summary'],
-        ];
-        if (Schema::hasColumn('repair_requests', 'ai_triage_json')) {
-            $updates['ai_triage_json'] = [
-                'provider' => $result['provider'],
-                'model_name' => $result['model_name'],
-                'suspected_faults' => $result['suspected_faults'],
-                'suggested_parts' => $result['suggested_parts'],
-                'risk_level' => $result['risk_level'],
-                'estimated_bench_hours' => $result['estimated_bench_time_hours'],
-                'estimated_cost_min' => $result['estimated_cost_min'],
-                'estimated_cost_max' => $result['estimated_cost_max'],
-                'latency_ms' => $latencyMs,
-                'generated_at' => $result['generated_at'],
+        if (!$quotaExceeded) {
+            $updates = [
+                'ai_summary' => $result['summary'],
             ];
+            if (Schema::hasColumn('repair_requests', 'ai_triage_json')) {
+                $updates['ai_triage_json'] = [
+                    'provider' => $result['provider'],
+                    'model_name' => $result['model_name'],
+                    'suspected_faults' => $result['suspected_faults'],
+                    'suggested_parts' => $result['suggested_parts'],
+                    'risk_level' => $result['risk_level'],
+                    'estimated_bench_hours' => $result['estimated_bench_time_hours'],
+                    'estimated_cost_min' => $result['estimated_cost_min'],
+                    'estimated_cost_max' => $result['estimated_cost_max'],
+                    'latency_ms' => $latencyMs,
+                    'generated_at' => $result['generated_at'],
+                ];
+            }
+            $repairRequest->update($updates);
         }
-        $repairRequest->update($updates);
 
         if (Schema::hasTable('ai_summary_logs')) {
             AISummaryLog::create([
@@ -91,6 +136,11 @@ class AISummaryService
                 'estimated_cost_max' => $result['estimated_cost_max'],
                 'latency_ms' => $latencyMs,
             ]);
+        }
+
+        if ($quotaExceeded) {
+            $result['quota_exceeded'] = true;
+            $result['quota_message'] = $quotaMessage ?: 'Daily Gemini AI API quota reached (HTTP 429).';
         }
 
         return $result;
@@ -126,6 +176,8 @@ class AISummaryService
                 'estimated_bench_time_hours' => (float) ($data['estimated_bench_time_hours'] ?? 2.0),
                 'estimated_cost_min' => (float) ($data['estimated_cost_min'] ?? 1000),
                 'estimated_cost_max' => (float) ($data['estimated_cost_max'] ?? 3800),
+                'quota_exceeded' => !empty($data['quota_exceeded']),
+                'quota_message' => $data['quota_message'] ?? null,
             ];
         } catch (\Throwable $e) {
             Log::info('[AISummaryService] FastAPI microservice unreachable, engaging built-in hardware triage fallback: ' . $e->getMessage());
@@ -144,7 +196,7 @@ class AISummaryService
 
         $rules = [
             [
-                'keys' => ['screen', 'display', 'oled', 'lcd', 'crack', 'shatter', 'flicker', 'green line', 'touch', 'digitizer', 'black screen', 'panel'],
+                'keys' => ['screen', 'display', 'oled', 'lcd', 'crack', 'shatter', 'flicker', 'green line', 'touch', 'digitizer', 'black screen', 'panel', 'bhengeche', 'dag'],
                 'fault' => 'Display Panel / Digitizer Flex or Backlight IC Degradation',
                 'part' => 'OEM OLED/IPS Display & Digitizer Assembly + Frame Seal',
                 'hours' => 2.0,
@@ -162,7 +214,7 @@ class AISummaryService
                 'max' => 4200,
             ],
             [
-                'keys' => ['charg', 'usb', 'type-c', 'lightning', 'not charging', 'slow charg', 'dc jack', 'adapter'],
+                'keys' => ['charg', 'usb', 'type-c', 'lightning', 'not charging', 'slow charg', 'dc jack', 'adapter', 'charge hoy na'],
                 'fault' => 'Charging Daughterboard Wear / USB-C PD Controller (PMIC) Fault',
                 'part' => 'Charging Port Flex Assembly / USB-C PD Controller IC',
                 'hours' => 1.8,
@@ -171,7 +223,7 @@ class AISummaryService
                 'max' => 3200,
             ],
             [
-                'keys' => ['water', 'liquid', 'rain', 'spill', 'tea', 'coffee', 'corrosion', 'wet', 'moisture'],
+                'keys' => ['water', 'liquid', 'rain', 'spill', 'tea', 'coffee', 'corrosion', 'wet', 'moisture', 'pani'],
                 'fault' => 'Multi-Rail PCB Liquid Ingress, Trace Oxidation & Electrolytic Short',
                 'part' => 'Ultrasonic Isopropyl Treatment + SMD Passives Rework',
                 'hours' => 4.0,
@@ -189,7 +241,7 @@ class AISummaryService
                 'max' => 9500,
             ],
             [
-                'keys' => ['overheat', 'thermal', 'fan', 'loud', 'throttl', 'hot', 'cooling'],
+                'keys' => ['overheat', 'thermal', 'fan', 'loud', 'throttl', 'hot', 'cooling', 'garam'],
                 'fault' => 'Heatsink Fin Obstruction, Dried Thermal Paste, or Fan Bearing Wear',
                 'part' => 'High-Conductivity Thermal Paste/Pads + Cooling Fan Assembly',
                 'hours' => 1.5,

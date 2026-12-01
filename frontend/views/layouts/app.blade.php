@@ -3825,6 +3825,7 @@
                 'vouchers': 'ভাউচার',
                 'free_delivery_filter': 'ফ্রি ডেলিভারি',
                 'deals_filter': 'ডিল',
+                'sale_filter': 'সেল অফার',
                 'reset_short': 'রিসেট',
                 'free_courier': 'ফ্রি কুরিয়ার',
                 'new_no_reviews': 'নতুন · কোনো রিভিউ নেই',
@@ -3989,5 +3990,227 @@
         document.addEventListener('DOMContentLoaded', function () { window.MeramotI18n.apply(); });
         window.addEventListener('meramot-softnav-complete', function () { window.MeramotI18n.apply(); });
     </script>
+
+    @php
+        $currentFloatingPath = '/' . ltrim((string) request()->path(), '/');
+        $floatingAllowed = request()->is('/')
+            || str_starts_with($currentFloatingPath, '/shops')
+            || str_starts_with($currentFloatingPath, '/spare-parts')
+            || str_starts_with($currentFloatingPath, '/packages')
+            || str_starts_with($currentFloatingPath, '/cart')
+            || str_starts_with($currentFloatingPath, '/orders')
+            || str_starts_with($currentFloatingPath, '/requests')
+            || str_starts_with($currentFloatingPath, '/profile')
+            || str_starts_with($currentFloatingPath, '/checkout');
+        $floatingBlocked = str_starts_with($currentFloatingPath, '/ai-consultant')
+            || str_starts_with($currentFloatingPath, '/login')
+            || str_starts_with($currentFloatingPath, '/register')
+            || str_starts_with($currentFloatingPath, '/admin')
+            || str_starts_with($currentFloatingPath, '/vendor')
+            || str_starts_with($currentFloatingPath, '/delivery');
+    @endphp
+    @if($floatingAllowed && !$floatingBlocked)
+        <div
+            x-data="{
+                x: 0,
+                y: 0,
+                mounted: false,
+                dragging: false,
+                moved: false,
+                startX: 0,
+                startY: 0,
+                origX: 0,
+                origY: 0,
+                margin: 16,
+                btnSize() {
+                    return window.innerWidth < 640 ? { w: 56, h: 56 } : { w: 218, h: 64 };
+                },
+                clamp(val, min, max) {
+                    return Math.min(Math.max(val, min), Math.max(min, max));
+                },
+                init() {
+                    const size = this.btnSize();
+                    try {
+                        const saved = localStorage.getItem('meramot-ai-chat-position');
+                        if (saved) {
+                            const p = JSON.parse(saved);
+                            if (typeof p.x === 'number' && typeof p.y === 'number') {
+                                this.x = this.clamp(p.x, this.margin, window.innerWidth - size.w - this.margin);
+                                this.y = this.clamp(p.y, this.margin, window.innerHeight - size.h - this.margin);
+                                this.mounted = true;
+                            }
+                        }
+                    } catch (e) {}
+                    if (!this.mounted) {
+                        this.x = Math.max(this.margin, window.innerWidth - size.w - this.margin);
+                        this.y = Math.max(this.margin, window.innerHeight - size.h - this.margin);
+                        this.mounted = true;
+                    }
+                    window.addEventListener('resize', () => {
+                        const s = this.btnSize();
+                        this.x = this.clamp(this.x, this.margin, window.innerWidth - s.w - this.margin);
+                        this.y = this.clamp(this.y, this.margin, window.innerHeight - s.h - this.margin);
+                    });
+                    window.addEventListener('mousemove', (e) => {
+                        if (!this.dragging) return;
+                        this.moveTo(e.clientX, e.clientY);
+                    });
+                    window.addEventListener('mouseup', () => this.stopDrag());
+                    window.addEventListener('touchmove', (e) => {
+                        if (!this.dragging || !e.touches.length) return;
+                        this.moveTo(e.touches[0].clientX, e.touches[0].clientY);
+                    }, { passive: true });
+                    window.addEventListener('touchend', () => this.stopDrag());
+                },
+                startDrag(cx, cy) {
+                    this.dragging = true;
+                    this.moved = false;
+                    this.startX = cx;
+                    this.startY = cy;
+                    this.origX = this.x;
+                    this.origY = this.y;
+                },
+                moveTo(cx, cy) {
+                    if (Math.abs(cx - this.startX) > 4 || Math.abs(cy - this.startY) > 4) {
+                        this.moved = true;
+                    }
+                    const s = this.btnSize();
+                    this.x = this.clamp(this.origX + (cx - this.startX), this.margin, window.innerWidth - s.w - this.margin);
+                    this.y = this.clamp(this.origY + (cy - this.startY), this.margin, window.innerHeight - s.h - this.margin);
+                },
+                stopDrag() {
+                    if (!this.dragging) return;
+                    this.dragging = false;
+                    try {
+                        localStorage.setItem('meramot-ai-chat-position', JSON.stringify({ x: this.x, y: this.y }));
+                    } catch (e) {}
+                }
+            }"
+            x-show="mounted"
+            x-cloak
+            class="fixed z-[90]"
+            :style="`left: ${x}px; top: ${y}px;`"
+        >
+            <a
+                href="/ai-consultant/chat"
+                aria-label="Open AI Help Chat"
+                draggable="false"
+                @click="if (moved) { $event.preventDefault(); moved = false; }"
+                @mousedown="if ($event.button === 0) startDrag($event.clientX, $event.clientY)"
+                @touchstart="if ($event.touches.length) startDrag($event.touches[0].clientX, $event.touches[0].clientY)"
+                :class="dragging ? 'cursor-grabbing select-none' : 'cursor-grab hover:-translate-y-1 hover:shadow-2xl'"
+                class="flex items-center gap-2 sm:gap-3 rounded-full bg-[var(--accent-dark)] text-white px-3 py-2.5 sm:px-4 sm:py-2.5 shadow-xl ring-1 ring-white/15 transition"
+            >
+                <div class="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25 shrink-0">
+                    <i class="fa-solid fa-comment-dots text-base sm:text-lg"></i>
+                </div>
+                <div class="hidden sm:block text-left pr-1">
+                    <p class="text-xs font-bold leading-tight">AI Help Chat</p>
+                    <p class="text-[10px] text-white/80 leading-tight mt-0.5">Ask repair questions</p>
+                </div>
+            </a>
+        </div>
+    @endif
+
+    {{-- Global Daily AI Quota Exceeded (HTTP 429) Pop-Up Modal --}}
+    <script>
+        window.meramotAiQuotaModal = function () {
+            return {
+                open: @json((bool) session('ai_quota_exceeded')),
+                message: @json(session('ai_quota_exceeded') ?: 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier. Please try again after the daily reset or configure a fresh AI Studio key.'),
+                feature: 'Meramot AI',
+                lastShownAt: 0,
+                init() {
+                    window.MeramotShowAiQuotaModal = (detail = {}) => {
+                        this.show(detail);
+                    };
+                },
+                show(detail = {}) {
+                    const now = Date.now();
+                    const isExplicitClick = Boolean(detail.force);
+                    if (!isExplicitClick && this.open) return;
+                    if (!isExplicitClick && this.lastShownAt && (now - this.lastShownAt) < 10000) return;
+
+                    if (detail.message) this.message = String(detail.message);
+                    if (detail.feature) this.feature = String(detail.feature);
+                    this.open = true;
+                    this.lastShownAt = now;
+                },
+                close() {
+                    this.open = false;
+                }
+            };
+        };
+    </script>
+    <div
+        id="meramot-ai-quota-modal"
+        x-data="meramotAiQuotaModal()"
+        @meramot-ai-quota-error.window="show($event.detail || {})"
+        @keydown.escape.window="if (open) close()"
+        x-show="open"
+        x-cloak
+        x-transition.opacity.duration.200ms
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ai-quota-modal-title"
+        class="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
+    >
+        <div
+            @click.away="close()"
+            class="w-full max-w-md rounded-2xl border border-amber-300/40 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl overflow-hidden"
+        >
+            <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-5 py-4 text-white flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 ring-1 ring-white/30">
+                        <i class="fa-solid fa-gauge-high text-lg"></i>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-white/85">HTTP 429 • RESOURCE_EXHAUSTED</p>
+                        <h3 id="ai-quota-modal-title" class="text-base font-extrabold leading-tight">Daily AI Quota Reached</h3>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    @click="close()"
+                    aria-label="Close quota alert"
+                    class="rounded-lg p-1.5 text-white/85 hover:text-white hover:bg-white/15 transition"
+                >
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div class="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 text-sm leading-relaxed text-amber-950 dark:text-amber-100">
+                    <p class="font-semibold mb-1" x-text="`${feature} could not reach live Gemini AI:`"></p>
+                    <p x-text="message"></p>
+                </div>
+
+                <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4">
+                    <li>Google AI Studio Free Tier daily request quotas reset at <strong>Midnight Pacific Time</strong>.</li>
+                    <li>Automatic hardware triage &amp; catalog fallbacks continue keeping core booking flows usable while live Gemini is throttled.</li>
+                    <li>To resume live AI immediately for your demo, generate a fresh Free Tier key under a new Google Cloud project and update <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px]">GEMINI_API_KEY</code>.</li>
+                </ul>
+
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-1">
+                    <a
+                        href="https://aistudio.google.com/rate-limit"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                    >
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+                        View AI Studio Rate Limits
+                    </a>
+                    <button
+                        type="button"
+                        @click="close()"
+                        class="inline-flex items-center justify-center rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition"
+                    >
+                        Got It, Continue
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

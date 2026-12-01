@@ -31,6 +31,16 @@ return [
 
     'ai_microservice' => [
         'url' => env('AI_MICROSERVICE_URL', 'http://127.0.0.1:5000'),
-        'timeout' => (float) env('AI_MICROSERVICE_TIMEOUT', 4.0),
+        'timeout' => (float) env('AI_MICROSERVICE_TIMEOUT', 14.0),
+    ],
+
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY', ''),
+        'model' => env('GEMINI_MODEL', 'gemini-4-hydrogen'),
+        'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash-lite'),
+        'api_version' => env('GEMINI_API_VERSION', 'v1beta'),
+        'thinking_level' => env('GEMINI_THINKING_LEVEL', 'low'),
+        'enable_ai_chat' => filter_var(env('ENABLE_AI_CHAT', true), FILTER_VALIDATE_BOOLEAN),
+        'timeout' => (float) env('GEMINI_TIMEOUT', 7.0),
     ],
 ];

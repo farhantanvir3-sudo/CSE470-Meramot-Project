@@ -10,6 +10,7 @@ use App\Http\Controllers\VendorNotificationController;
 use App\Http\Controllers\VendorAnalyticsController;
 use App\Http\Controllers\ShopDiscoveryController;
 use App\Http\Controllers\AIChatController;
+use App\Http\Controllers\AiFeatureController;
 use App\Http\Controllers\DeliveryJobController;
 use App\Http\Controllers\TrackingController;
 
@@ -36,9 +37,13 @@ Route::prefix('shops')->group(function () {
 });
 Route::get('/geolocation/device-fix', [ShopDiscoveryController::class, 'detectLocalDeviceLocation']);
 
-// Feature R10: AI-Powered Repair Diagnostic Chat
+// Feature R10: AI-Powered Repair Diagnostic Chat & Smart Form Suggestions (Gemini 4 Hydrogen)
 Route::prefix('ai-consultant')->group(function () {
     Route::post('/message', [AIChatController::class, 'sendMessage']);
+});
+Route::prefix('ai')->middleware('throttle:30,1')->group(function () {
+    Route::post('/suggest-model', [AiFeatureController::class, 'suggestModel']);
+    Route::post('/classify-issue', [AiFeatureController::class, 'classifyIssue']);
 });
 
 // Feature R11 & R15: Vendor Onboarding, Dual-Address & Multi-Branch Expansion

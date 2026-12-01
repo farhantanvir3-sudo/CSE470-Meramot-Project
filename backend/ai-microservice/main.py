@@ -1,14 +1,18 @@
 """
-Meramot AI Diagnostic & Summary Microservice
+Meramot AI Diagnostic, Suggestion & Summary Microservice
 CSE 470: Software Engineering (Section 06) — Group 6
-Features: R10 (AI Diagnostic Chatbot) & R13 (Hardware Fault Summarizer)
+Unified Model: Google Gemini 4 Hydrogen (`gemini-4-hydrogen`)
+Features: R10 (AI Diagnostic Chat), R13 (Fault Summarizer), AI Model Match,
+          Banglish/Bengali/English Auto Issue Classifier & Vendor AI Service Suggestions
 Assigned Lead: Farhan Tanvir [22299179]
 """
 
 import json
 import os
 import re
-from typing import List, Optional
+import time
+from typing import Any, Dict, List, Optional, Tuple
+import requests
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -18,8 +22,8 @@ load_dotenv()
 
 app = FastAPI(
     title="Meramot AI Diagnostic Microservice",
-    description="Dedicated FastAPI microservice providing device diagnostic analysis and request summarization for repair vendors.",
-    version="2.0.0",
+    description="Dedicated FastAPI microservice powered by Google Gemini 4 Hydrogen providing diagnostic chat, hardware fault summarization, model matching, issue classification, and vendor service suggestions.",
+    version="3.0.0",
 )
 
 app.add_middleware(
@@ -29,6 +33,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+class ChatTurn(BaseModel):
+    role: str
+    text: str
 
 
 class SummarizeRequest(BaseModel):
@@ -51,19 +60,41 @@ class SummarizeResponse(BaseModel):
     estimated_bench_time_hours: float
     estimated_cost_min: float = 800.0
     estimated_cost_max: float = 3500.0
+    quota_exceeded: bool = False
+    quota_message: Optional[str] = None
 
 
 class DiagnosticChatRequest(BaseModel):
     session_id: Optional[str] = "session-default"
-    device_category: str
+    device_category: str = "Laptop"
     user_message: str
+    history: Optional[List[ChatTurn]] = None
 
 
 class DiagnosticChatResponse(BaseModel):
     status: str
+    provider: str = "fastapi-heuristic"
+    model_name: str = "meramot-hardware-triage-v2"
     reply: str
-    is_repair_booking_recommended: bool
-    possible_causes: List[str]
+    is_repair_booking_recommended: bool = True
+    possible_causes: List[str] = []
+    quota_exceeded: bool = False
+    quota_message: Optional[str] = None
+
+
+class SuggestModelRequest(BaseModel):
+    brand: Optional[str] = ""
+    model: Optional[str] = ""
+    deeperSearch: bool = False
+
+
+class ClassifyIssueRequest(BaseModel):
+    problem: str
+
+
+class SuggestVendorServicesRequest(BaseModel):
+    specialties: List[str] = []
+    existingServiceNames: List[str] = []
 
 
 def _is_real_key(val: Optional[str]) -> bool:
@@ -75,6 +106,172 @@ def _is_real_key(val: Optional[str]) -> bool:
     return len(cleaned) >= 16
 
 
+def _strip_json_fences(raw: str) -> str:
+    text = (raw or "").strip()
+    text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*```$", "", text)
+    return text.strip()
+
+
+DEFAULT_QUOTA_MESSAGE = (
+    "Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier. "
+    "Free-tier RPD limits reset at Midnight Pacific Time; you can retry later or update GEMINI_API_KEY."
+)
+
+
+def _is_quota_error_response(resp: requests.Response) -> bool:
+    if resp.status_code == 429:
+        return True
+    if resp.status_code >= 400:
+        body_lower = (resp.text or "").lower()
+        return "resource_exhausted" in body_lower or "quota" in body_lower or "rate limit" in body_lower
+    return False
+
+
+_PRIMARY_COOLDOWN_UNTIL = 0.0
+_PRIMARY_COOLDOWN_REASON = ""
+
+
+def _call_gemini_with_status(
+    system_prompt: str,
+    contents: List[Dict[str, Any]],
+    expect_json: bool = False,
+    temperature: Optional[float] = None,
+    max_output_tokens: Optional[int] = None,
+) -> Tuple[Optional[Tuple[str, str]], bool]:
+    """
+    Call Google Gemini REST API (`gemini-4-hydrogen` primary with `thinkingLevel`,
+    never sending `thinking_budget`, falling back to `gemini-3.5-flash-lite`)
+    with per-feature `maxOutputTokens` and a cooldown circuit breaker.
+    Returns ((text, model_name), quota_exceeded).
+    """
+    global _PRIMARY_COOLDOWN_UNTIL, _PRIMARY_COOLDOWN_REASON
+
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not _is_real_key(api_key):
+        return None, False
+
+    primary_model = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen"
+    fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    api_version = os.getenv("GEMINI_API_VERSION", "v1beta").strip() or "v1beta"
+    thinking_level = os.getenv("GEMINI_THINKING_LEVEL", "low").strip().lower() or "low"
+    if thinking_level not in {"low", "medium", "high", "xhigh"}:
+        thinking_level = "low"
+
+    now = time.time()
+    skip_primary = bool(fallback_model and fallback_model != primary_model and now < _PRIMARY_COOLDOWN_UNTIL)
+
+    if skip_primary:
+        candidates = [fallback_model]
+    else:
+        candidates = [primary_model]
+        if fallback_model and fallback_model != primary_model:
+            candidates.append(fallback_model)
+
+    saw_quota_exhaustion = False
+
+    for model_name in candidates:
+        is_gen4 = model_name.startswith("gemini-4")
+        attempt_configs: List[Dict[str, Any]] = []
+
+        gen_cfg: Dict[str, Any] = {}
+        if is_gen4:
+            gen_cfg["thinkingConfig"] = {"thinkingLevel": thinking_level}
+        elif temperature is not None:
+            gen_cfg["temperature"] = temperature
+        if expect_json:
+            gen_cfg["responseMimeType"] = "application/json"
+        if max_output_tokens is not None and max_output_tokens > 0:
+            gen_cfg["maxOutputTokens"] = max_output_tokens
+        attempt_configs.append(gen_cfg)
+
+        # If temperature caused issues on non-gen4, retry clean
+        if not is_gen4 and temperature is not None:
+            clean_cfg: Dict[str, Any] = {}
+            if expect_json:
+                clean_cfg["responseMimeType"] = "application/json"
+            if max_output_tokens is not None and max_output_tokens > 0:
+                clean_cfg["maxOutputTokens"] = max_output_tokens
+            attempt_configs.append(clean_cfg)
+
+        req_timeout = 6.5 if is_gen4 else 10.0
+
+        for cfg in attempt_configs:
+            url = f"https://generativelanguage.googleapis.com/{api_version}/models/{model_name}:generateContent"
+            body: Dict[str, Any] = {
+                "systemInstruction": {"parts": [{"text": system_prompt}]},
+                "contents": contents,
+            }
+            if cfg:
+                body["generationConfig"] = cfg
+
+            try:
+                resp = requests.post(
+                    url,
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": api_key,
+                    },
+                    json=body,
+                    timeout=req_timeout,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    parts = (
+                        data.get("candidates", [{}])[0]
+                        .get("content", {})
+                        .get("parts", [])
+                    )
+                    text = "".join(
+                        str(p.get("text", ""))
+                        for p in parts
+                        if isinstance(p, dict) and p.get("text")
+                    ).strip()
+                    if text:
+                        return (text, model_name), False
+                if _is_quota_error_response(resp):
+                    saw_quota_exhaustion = True
+                    if model_name == primary_model:
+                        _PRIMARY_COOLDOWN_UNTIL = time.time() + 180.0
+                        _PRIMARY_COOLDOWN_REASON = "quota"
+                    break
+                if resp.status_code == 400:
+                    continue
+                if resp.status_code in {404, 503}:
+                    if model_name == primary_model:
+                        _PRIMARY_COOLDOWN_UNTIL = time.time() + 90.0
+                        _PRIMARY_COOLDOWN_REASON = "unavailable"
+                    break
+                break
+            except Exception:
+                if model_name == primary_model:
+                    _PRIMARY_COOLDOWN_UNTIL = time.time() + 90.0
+                    _PRIMARY_COOLDOWN_REASON = "unavailable"
+                break
+
+    if skip_primary and saw_quota_exhaustion and _PRIMARY_COOLDOWN_REASON == "quota":
+        return None, True
+
+    return None, saw_quota_exhaustion
+
+
+def _call_gemini(
+    system_prompt: str,
+    contents: List[Dict[str, Any]],
+    expect_json: bool = False,
+    temperature: Optional[float] = None,
+    max_output_tokens: Optional[int] = None,
+) -> Optional[Tuple[str, str]]:
+    result, _ = _call_gemini_with_status(
+        system_prompt,
+        contents,
+        expect_json=expect_json,
+        temperature=temperature,
+        max_output_tokens=max_output_tokens,
+    )
+    return result
+
+
 def _heuristic_triage(payload: SummarizeRequest) -> SummarizeResponse:
     text = f"{payload.issue_title or ''} {payload.issue_description or ''} {payload.issue_category or ''}".lower()
     device = (payload.device_type or "Device").strip()
@@ -83,14 +280,10 @@ def _heuristic_triage(payload: SummarizeRequest) -> SummarizeResponse:
 
     suspected: List[str] = []
     parts: List[str] = []
-    bench_hours = 1.5
-    risk = "LOW"
-    cost_min = 900.0
-    cost_max = 2800.0
 
     rules = [
         (
-            ["screen", "display", "oled", "lcd", "crack", "shatter", "flicker", "green line", "touch", "digitizer", "black screen"],
+            ["screen", "display", "oled", "lcd", "crack", "shatter", "flicker", "green line", "touch", "digitizer", "black screen", "bhengeche", "dag"],
             "Display Panel / Digitizer Flex or Backlight Driver Degradation",
             "OEM OLED/IPS Display & Digitizer Assembly + Frame Adhesive Seal",
             2.0, "MEDIUM", 2200.0, 8500.0,
@@ -102,13 +295,13 @@ def _heuristic_triage(payload: SummarizeRequest) -> SummarizeResponse:
             1.2, "LOW", 1200.0, 4200.0,
         ),
         (
-            ["charg", "port", "usb", "type-c", "lightning", "not charging", "slow charg", "cable"],
+            ["charg", "port", "usb", "type-c", "lightning", "not charging", "slow charg", "cable", "charge hoy na"],
             "Charging Daughterboard Wear / USB-C PD Controller (Tristar/PMIC) Fault",
             "Charging Port Flex Assembly / USB-C PD Controller IC",
             1.8, "MEDIUM", 950.0, 3200.0,
         ),
         (
-            ["water", "liquid", "rain", "spill", "tea", "coffee", "corrosion", "submerg", "wet"],
+            ["water", "liquid", "rain", "spill", "tea", "coffee", "corrosion", "submerg", "wet", "pani"],
             "Multi-Rail PCB Liquid Ingress, Electrolytic Trace Corrosion & Short",
             "Ultrasonic Isopropyl Bath + Corroded SMD Capacitor/Resistor Array",
             4.0, "HIGH", 2500.0, 7500.0,
@@ -120,13 +313,13 @@ def _heuristic_triage(payload: SummarizeRequest) -> SummarizeResponse:
             4.5, "HIGH", 3000.0, 9500.0,
         ),
         (
-            ["overheat", "thermal", "fan", "loud", "throttl", "hot"],
+            ["overheat", "thermal", "fan", "loud", "throttl", "hot", "garam"],
             "Heatsink Fin Obstruction, Dried TIM Paste, or Cooling Fan Bearing Wear",
             "High-Conductivity Thermal Paste/Pads + Cooling Fan Module",
             1.5, "LOW", 800.0, 2600.0,
         ),
         (
-            ["keyboard", "key", "trackpad", "touchpad", "typing", "sticky"],
+            ["keyboard", "key", "trackpad", "touchpad", "typing", "sticky", "button kaj kore na"],
             "Keyboard Membrane Matrix Oxidation / Trackpad Ribbon Fault",
             "Palmrest/Scissor-Switch Keyboard Assembly + Trackpad Flex",
             2.2, "MEDIUM", 1800.0, 5200.0,
@@ -138,7 +331,7 @@ def _heuristic_triage(payload: SummarizeRequest) -> SummarizeResponse:
             2.5, "MEDIUM", 1600.0, 4500.0,
         ),
         (
-            ["speaker", "mic", "audio", "sound", "earpiece", "no voice", "crackling"],
+            ["speaker", "mic", "audio", "sound", "earpiece", "no voice", "crackling", "awaz"],
             "Acoustic Transducer Torn Diaphragm or Audio Codec IC Cold Joint",
             "Earpiece/Loudspeaker Module + MEMS Microphone Flex",
             1.5, "LOW", 850.0, 2900.0,
@@ -156,7 +349,7 @@ def _heuristic_triage(payload: SummarizeRequest) -> SummarizeResponse:
             2.5, "MEDIUM", 1200.0, 5800.0,
         ),
         (
-            ["hdmi", "port", "no signal", "console", "ps5", "xbox", "gpu", "artifact"],
+            ["hdmi", "no signal", "console", "ps5", "xbox", "gpu", "artifact"],
             "HDMI 2.1 Port Pin Shear / Display Retimer IC Failure",
             "HDMI 2.1 Connector Socket + Display Retimer IC",
             3.0, "HIGH", 2200.0, 6500.0,
@@ -212,76 +405,6 @@ def _heuristic_triage(payload: SummarizeRequest) -> SummarizeResponse:
     )
 
 
-def _try_llm_triage(payload: SummarizeRequest) -> Optional[SummarizeResponse]:
-    groq_key = os.getenv("GROQ_API_KEY", "")
-    gemini_key = os.getenv("GEMINI_API_KEY", "")
-    primary = os.getenv("PRIMARY_AI_PROVIDER", "groq").lower()
-
-    prompt = (
-        "You are a senior electronics micro-soldering & repair triage engineer in Bangladesh. "
-        "Return STRICT JSON ONLY with keys: summary (2 concise sentences), suspected_faults (array of 2-3 strings), "
-        "suggested_parts (array of 1-3 strings), risk_level (LOW|MEDIUM|HIGH), estimated_bench_time_hours (number), "
-        "estimated_cost_min (BDT number), estimated_cost_max (BDT number).\n"
-        f"Device: {payload.brand} {payload.model_name} ({payload.device_type})\n"
-        f"Issue Title: {payload.issue_title}\n"
-        f"Symptom Details: {payload.issue_description}"
-    )
-
-    providers = ["groq", "gemini"] if primary == "groq" else ["gemini", "groq"]
-
-    for p in providers:
-        try:
-            if p == "groq" and _is_real_key(groq_key):
-                from groq import Groq
-                client = Groq(api_key=groq_key.strip())
-                completion = client.chat.completions.create(
-                    model="llama-3.3-70b-versatile",
-                    messages=[{"role": "user", "content": prompt}],
-                    temperature=0.2,
-                    response_format={"type": "json_object"},
-                )
-                raw = completion.choices[0].message.content or "{}"
-                data = json.loads(raw)
-                return SummarizeResponse(
-                    status="success",
-                    provider="groq",
-                    model_name="llama-3.3-70b-versatile",
-                    summary=str(data.get("summary", "")).strip() or _heuristic_triage(payload).summary,
-                    suspected_faults=list(data.get("suspected_faults") or ["Hardware fault requires bench check"]),
-                    suggested_parts=list(data.get("suggested_parts") or ["Diagnostic inspection"]),
-                    risk_level=str(data.get("risk_level", "MEDIUM")).upper(),
-                    estimated_bench_time_hours=float(data.get("estimated_bench_time_hours", 2.0)),
-                    estimated_cost_min=float(data.get("estimated_cost_min", 1000.0)),
-                    estimated_cost_max=float(data.get("estimated_cost_max", 4000.0)),
-                )
-            if p == "gemini" and _is_real_key(gemini_key):
-                from google import genai
-                client = genai.Client(api_key=gemini_key.strip())
-                resp = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=prompt,
-                )
-                raw = (resp.text or "").strip()
-                raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
-                data = json.loads(raw)
-                return SummarizeResponse(
-                    status="success",
-                    provider="gemini",
-                    model_name="gemini-2.5-flash",
-                    summary=str(data.get("summary", "")).strip() or _heuristic_triage(payload).summary,
-                    suspected_faults=list(data.get("suspected_faults") or ["Hardware fault requires bench check"]),
-                    suggested_parts=list(data.get("suggested_parts") or ["Diagnostic inspection"]),
-                    risk_level=str(data.get("risk_level", "MEDIUM")).upper(),
-                    estimated_bench_time_hours=float(data.get("estimated_bench_time_hours", 2.0)),
-                    estimated_cost_min=float(data.get("estimated_cost_min", 1000.0)),
-                    estimated_cost_max=float(data.get("estimated_cost_max", 4000.0)),
-                )
-        except Exception:
-            continue
-
-    return None
-
-
 @app.get("/")
 def health_check():
     return {
@@ -289,30 +412,123 @@ def health_check():
         "status": "operational",
         "course": "CSE 470 Software Engineering",
         "lead_developer": "Farhan Tanvir [22299179]",
-        "groq_configured": _is_real_key(os.getenv("GROQ_API_KEY")),
+        "primary_model": os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+        "fallback_model": os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"),
+        "thinking_level": os.getenv("GEMINI_THINKING_LEVEL", "low"),
         "gemini_configured": _is_real_key(os.getenv("GEMINI_API_KEY")),
-        "supported_features": ["R10 (Diagnostic Chat)", "R13 (Fault Summarization)"],
+        "supported_features": [
+            "R10 (Multi-Turn AI Diagnostic Chat)",
+            "R13 (Banglish/Bengali/English Hardware Fault Summarizer)",
+            "Live Device Model Match & Spec Auto-Fill",
+            "Auto Issue Category Classifier",
+            "Vendor AI Service Suggestions",
+        ],
     }
 
 
 @app.post("/api/ai/summarize-request", response_model=SummarizeResponse)
 def summarize_repair_request(payload: SummarizeRequest):
     """
-    Feature R13: FastAPI GROQ/Gemini AI Request Summary Microservice
-    Uses Groq / Gemini LLM when keys are configured, with deterministic hardware-engineering fallback.
+    Feature R13: Gemini 4 Hydrogen AI Request Summary & Hardware Triage
+    Translates Banglish / Bengali / English descriptions into technician-ready English summary + JSON triage.
     """
-    llm_result = _try_llm_triage(payload)
-    if llm_result is not None:
-        return llm_result
-    return _heuristic_triage(payload)
+    system_prompt = (
+        "You are a senior electronics repair & micro-soldering triage engineer in Bangladesh. "
+        "Customers frequently describe faults in English, Bengali script, or Banglish (Bengali in Latin script). "
+        "Translate and synthesize their report into crisp, professional English technical triage.\n"
+        "Return STRICT JSON ONLY with these exact keys:\n"
+        "- summary (string: concise technical summary including '**Device:** ...', '**Category:** ...', and '**Reported Problem:** ...')\n"
+        "- suspected_faults (array of 2-3 specific component fault strings)\n"
+        "- suggested_parts (array of 1-3 replacement parts/diagnostic steps)\n"
+        "- risk_level ('LOW' | 'MEDIUM' | 'HIGH')\n"
+        "- estimated_bench_time_hours (number)\n"
+        "- estimated_cost_min (number in BDT)\n"
+        "- estimated_cost_max (number in BDT)"
+    )
+    user_prompt = (
+        f"Device Type: {payload.device_type}\n"
+        f"Brand: {payload.brand}\n"
+        f"Model: {payload.model_name}\n"
+        f"Issue Category: {payload.issue_category}\n"
+        f"Issue Title: {payload.issue_title}\n"
+        f"User Description: {payload.issue_description}"
+    )
+
+    gem, quota_exceeded = _call_gemini_with_status(
+        system_prompt,
+        [{"role": "user", "parts": [{"text": user_prompt}]}],
+        expect_json=True,
+        temperature=0.2,
+        max_output_tokens=360,
+    )
+    if gem is not None:
+        raw_text, used_model = gem
+        try:
+            data = json.loads(_strip_json_fences(raw_text))
+            fallback = _heuristic_triage(payload)
+            return SummarizeResponse(
+                status="success",
+                provider="gemini-hydrogen",
+                model_name=used_model,
+                summary=str(data.get("summary", "")).strip() or fallback.summary,
+                suspected_faults=list(data.get("suspected_faults") or fallback.suspected_faults),
+                suggested_parts=list(data.get("suggested_parts") or fallback.suggested_parts),
+                risk_level=str(data.get("risk_level", fallback.risk_level)).upper(),
+                estimated_bench_time_hours=float(data.get("estimated_bench_time_hours", fallback.estimated_bench_time_hours)),
+                estimated_cost_min=float(data.get("estimated_cost_min", fallback.estimated_cost_min)),
+                estimated_cost_max=float(data.get("estimated_cost_max", fallback.estimated_cost_max)),
+            )
+        except Exception:
+            pass
+
+    fallback = _heuristic_triage(payload)
+    if quota_exceeded:
+        fallback.quota_exceeded = True
+        fallback.quota_message = DEFAULT_QUOTA_MESSAGE
+    return fallback
 
 
 @app.post("/api/ai/chat", response_model=DiagnosticChatResponse)
 def diagnostic_chat(payload: DiagnosticChatRequest):
     """
-    Feature R10: AI-Powered Repair Diagnostic Conversational Consultant
+    Feature R10: Multi-turn AI-Powered Repair Diagnostic Conversational Consultant
     """
     user_query = payload.user_message.strip()
+    system_prompt = (
+        "You are Meramot AI, a repair assistant for a Bangladesh-based electronics repair platform.\n\n"
+        "Your job:\n"
+        "- Help users describe device issues clearly\n"
+        "- Suggest likely causes in simple language\n"
+        "- Suggest safe next steps\n"
+        "- Recommend when the user should stop using the device\n"
+        "- Encourage booking a repair request when appropriate\n\n"
+        "Rules:\n"
+        "- Do not claim certainty when diagnosis is uncertain\n"
+        "- Do not give dangerous repair instructions\n"
+        "- If there is smoke, sparks, swelling battery, burning smell, or electric shock risk, tell the user to stop using the device immediately\n"
+        "- Keep replies concise, practical, and user-friendly\n"
+        "- Do not use Markdown headings (#) or backticks\n"
+        "- Use structured numbered sections:\n"
+        "  1. **Likely issue:** [short description of issue]\n"
+        "  2. **What you can try now:**\n  - [safe step bullet list]\n"
+        "  3. **When to seek repair:** [clear guidance to post a Repair Request on Meramot]"
+    )
+
+    contents: List[Dict[str, Any]] = []
+    if payload.history:
+        for turn in payload.history[-20:]:
+            text = (turn.text or "").strip()
+            if not text:
+                continue
+            role = "model" if turn.role.lower() in {"assistant", "ai", "model"} else "user"
+            contents.append({"role": role, "parts": [{"text": text}]})
+
+    if not contents or contents[-1]["role"] != "user" or contents[-1]["parts"][0]["text"] != user_query:
+        contents.append({
+            "role": "user",
+            "parts": [{"text": f"[Device Category: {payload.device_category}]\n{user_query}"}],
+        })
+
     triage = _heuristic_triage(
         SummarizeRequest(
             device_type=payload.device_category,
@@ -323,23 +539,257 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
         )
     )
 
+    gem, quota_exceeded = _call_gemini_with_status(
+        system_prompt,
+        contents,
+        expect_json=False,
+        temperature=0.4,
+        max_output_tokens=420,
+    )
+    if gem is not None:
+        reply_text, used_model = gem
+        return DiagnosticChatResponse(
+            status="success",
+            provider="gemini-hydrogen",
+            model_name=used_model,
+            reply=reply_text,
+            is_repair_booking_recommended=True,
+            possible_causes=triage.suspected_faults,
+        )
+
     reply = (
-        f"For your {payload.device_category} ('{user_query}'): initial symptom analysis points toward "
-        f"{', '.join(triage.suspected_faults[:2])}. "
-        f"Estimated workshop time is ~{triage.estimated_bench_time_hours} hrs (typical range BDT {int(triage.estimated_cost_min)}–{int(triage.estimated_cost_max)}). "
-        f"We recommend avoiding forced charging if heat or liquid is involved and posting a Repair Request so verified technicians can bid."
+        f"1. **Likely issue:** For your {payload.device_category}, symptoms suggest "
+        f"{', '.join(triage.suspected_faults[:2])}.\n"
+        f"2. **What you can try now:**\n"
+        f"- Avoid forced charging if overheating, swelling, or liquid exposure is present.\n"
+        f"- Back up critical data if the device still powers on stably.\n"
+        f"3. **When to seek repair:** Estimated workshop window is ~{triage.estimated_bench_time_hours} hrs "
+        f"(typical range BDT {int(triage.estimated_cost_min)}–{int(triage.estimated_cost_max)}). "
+        f"Post a Repair Request on Meramot so verified technicians can submit itemized bids."
     )
 
     return DiagnosticChatResponse(
         status="success",
+        provider="fastapi-heuristic",
+        model_name="meramot-hardware-triage-v2",
         reply=reply,
         is_repair_booking_recommended=True,
         possible_causes=triage.suspected_faults,
+        quota_exceeded=quota_exceeded,
+        quota_message=DEFAULT_QUOTA_MESSAGE if quota_exceeded else None,
     )
+
+
+def _detect_appliance_local(combined: str) -> bool:
+    text = combined.lower()
+    return any(
+        kw in text
+        for kw in (
+            "refrigerator", "fridge", "washing machine", "air conditioner",
+            "microwave", "oven", "freezer", "dishwasher", "water heater", "geyser",
+        )
+    )
+
+
+def _detect_rubbish_local(brand: str, model: str) -> bool:
+    combined = f"{brand} {model}".strip().lower()
+    if not combined:
+        return False
+    if any(m in combined for m in ("asdfgh", "qwerty", "zxcvbn", "rubbish", "gibberish", "nonsense")):
+        return True
+    if re.search(r"(.)\1{4,}", combined.replace(" ", "")):
+        return True
+    shorthand_allow = {
+        "mbp", "mba", "xps", "rtx", "gtx", "ssd", "hdd", "lcd", "led",
+        "crt", "ups", "tv", "pc", "hp", "lg", "msi", "rog", "ps5", "ps4",
+        "s24", "s23", "m1", "m2", "m3", "m4",
+    }
+    for tok in combined.split():
+        alpha = re.sub(r"[^a-z]", "", tok)
+        if len(alpha) >= 6 and not re.search(r"\d", tok) and not re.search(r"[aeiouy]", alpha) and tok not in shorthand_allow:
+            return True
+    return False
+
+
+@app.post("/api/ai/suggest-model")
+def suggest_device_model(payload: SuggestModelRequest):
+    """
+    Live AI Device Model Match & Spec Extractor (token-efficient, shorthand & typo aware)
+    """
+    brand = (payload.brand or "").strip()
+    model = (payload.model or "").strip()
+    if not brand and not model:
+        return {"ok": False, "suggestions": [], "isAppliance": False, "isRubbish": False}
+
+    if _detect_appliance_local(f"{brand} {model}"):
+        return {
+            "ok": True,
+            "provider": "zero-token-guard",
+            "model_name": "local-guard",
+            "suggestions": [],
+            "isAppliance": True,
+            "isRubbish": False,
+            "quota_exceeded": False,
+        }
+
+    if _detect_rubbish_local(brand, model):
+        return {
+            "ok": True,
+            "provider": "zero-token-guard",
+            "model_name": "local-guard",
+            "suggestions": [],
+            "isAppliance": False,
+            "isRubbish": True,
+            "quota_exceeded": False,
+        }
+
+    max_items = 5 if payload.deeperSearch else 3
+    deeper_note = (
+        "Prior matches rejected: search deeper for phonetic/swapped typos, missing spaces, older/discontinued & regional variants."
+        if payload.deeperSearch
+        else "Identify exact commercial device quickly; fix typos/shorthand aggressively."
+    )
+
+    system_prompt = (
+        f"Identify an electronics repair device from Brand+Model (user may put both in one field). {deeper_note}\n"
+        "Brand typos: Samsang/Samsi=Samsung, Aple=Apple, Huwei=Huawei, Xaomi=Xiaomi, Lnovo=Lenovo, Opop=Oppo, Assu=Asus, Del=Dell, Tosiba=Toshiba, Raelme=Realme, Onne Plus=OnePlus, Sont=Sony, Noka=Nokia, Panasnic=Panasonic.\n"
+        "Shorthand/typos: tabe=Tab E, macbok/mbp=MacBook Pro, mba=MacBook Air, ip15pm=iPhone 15 Pro Max, s24u=Galaxy S24 Ultra, rn13=Redmi Note 13, thinkpd/tpad=ThinkPad, surfce=Surface, swch=Switch, airpd=AirPods, rog g14=ROG Zephyrus G14, 840 g8=EliteBook 840 G8.\n"
+        'Heavy home appliance (fridge/washer/AC/microwave/oven) => "isAppliance":true. Gibberish => "isRubbish":true.\n'
+        f'Return strict JSON {{"isAppliance":bool,"isRubbish":bool,"suggestions":[up to {max_items} items]}}.\n'
+        'Each item: "brand", "model" (FULL variant w/ size, CPU/chip, RAM/storage, panel, "(Year)"), "deviceType" (Laptop, Desktop, Mobile Phone, Tablet, Smartwatch, Fitness Tracker, Headphones/Earbuds, Smart TV, Monitor, Speaker, Printer, Scanner, Camera, Action Camera, Game Console, VR Headset, Router/Modem, Drone, Projector, Power Bank, UPS, E-Reader, External Storage, Keyboard, Streaming Device, Dash Cam, GPS Device, Smart Home Device, or concise Title Case category), "specs" ("[Category] • [Year] • [Key Spec]").'
+    )
+    user_prompt = f"Brand: {brand}\nModel: {model}"
+
+    gem, quota_exceeded = _call_gemini_with_status(
+        system_prompt,
+        [{"role": "user", "parts": [{"text": user_prompt}]}],
+        expect_json=True,
+        temperature=0.55 if payload.deeperSearch else 0.15,
+        max_output_tokens=420 if payload.deeperSearch else 260,
+    )
+    if gem is not None:
+        raw_text, used_model = gem
+        try:
+            parsed = json.loads(_strip_json_fences(raw_text))
+            return {
+                "ok": True,
+                "provider": "gemini-hydrogen",
+                "model_name": used_model,
+                "suggestions": parsed.get("suggestions") or [],
+                "isAppliance": bool(parsed.get("isAppliance")),
+                "isRubbish": bool(parsed.get("isRubbish")),
+                "quota_exceeded": False,
+            }
+        except Exception:
+            pass
+
+    return {
+        "ok": False,
+        "suggestions": [],
+        "isAppliance": False,
+        "isRubbish": False,
+        "quota_exceeded": quota_exceeded,
+        "quota_message": DEFAULT_QUOTA_MESSAGE if quota_exceeded else None,
+    }
+
+
+@app.post("/api/ai/classify-issue")
+def classify_issue_category(payload: ClassifyIssueRequest):
+    """
+    Banglish / Bengali / English Auto Issue Category Classifier (from CSE 471 Meramot)
+    """
+    problem = (payload.problem or "").strip()
+    if len(problem) < 5:
+        return {"ok": False, "issueCategory": None, "isNew": False}
+
+    system_prompt = (
+        "You are an AI assistant for an electronics repair platform in Bangladesh. "
+        "The user's description may be in English, Bengali script, or Banglish (e.g. 'screen ta bhengeche', 'charge hoy na', 'garam hoye jay', 'pani poreche', 'awaz ashche na').\n"
+        "Classify the problem into the BEST matching category from:\n"
+        '"Screen or display", "Battery or charging", "Keyboard or touchpad", "Performance or overheating", '
+        '"Water damage", "Speaker or microphone", "Camera issue", "Software or OS", '
+        '"Network or connectivity", "Data recovery", "Parts replacement", "Other".\n'
+        'If none fit cleanly, create a short 2-4 word Title Case category (e.g. "Hinge or body damage", "Port or connector") and set "isNew": true.\n'
+        'Respond ONLY with valid JSON: {"issueCategory": "...", "isNew": false}'
+    )
+
+    gem, quota_exceeded = _call_gemini_with_status(
+        system_prompt,
+        [{"role": "user", "parts": [{"text": f"Problem description: {problem}"}]}],
+        expect_json=True,
+        temperature=0.1,
+        max_output_tokens=64,
+    )
+    if gem is not None:
+        raw_text, used_model = gem
+        try:
+            parsed = json.loads(_strip_json_fences(raw_text))
+            return {
+                "ok": True,
+                "provider": "gemini-hydrogen",
+                "model_name": used_model,
+                "issueCategory": parsed.get("issueCategory"),
+                "isNew": bool(parsed.get("isNew")),
+                "quota_exceeded": False,
+            }
+        except Exception:
+            pass
+
+    return {
+        "ok": False,
+        "issueCategory": None,
+        "isNew": False,
+        "quota_exceeded": quota_exceeded,
+        "quota_message": DEFAULT_QUOTA_MESSAGE if quota_exceeded else None,
+    }
+
+
+@app.post("/api/ai/suggest-vendor-services")
+def suggest_vendor_services(payload: SuggestVendorServicesRequest):
+    """
+    Vendor Shop AI Service Suggestions (from CSE 471 Meramot)
+    """
+    system_prompt = (
+        "You are a business assistant for electronics repair shops in Bangladesh. "
+        "Based on the shop's specialties and existing services, suggest 3 to 5 new, relevant repair services they do NOT already offer.\n"
+        'Return strict JSON: {"suggestions": [{"suggestedName": "...", "deviceType": "...", "issueCategory": "...", "suggestedDesc": "...", "suggestedPrice": 2500}]}'
+    )
+    specs_str = ", ".join(payload.specialties) or "General Repair"
+    existing_str = ", ".join(payload.existingServiceNames) or "None"
+    user_prompt = f"Specialties: {specs_str}\nExisting Services: {existing_str}"
+
+    gem, quota_exceeded = _call_gemini_with_status(
+        system_prompt,
+        [{"role": "user", "parts": [{"text": user_prompt}]}],
+        expect_json=True,
+        temperature=0.7,
+        max_output_tokens=450,
+    )
+    if gem is not None:
+        raw_text, used_model = gem
+        try:
+            parsed = json.loads(_strip_json_fences(raw_text))
+            return {
+                "ok": True,
+                "provider": "gemini-hydrogen",
+                "model_name": used_model,
+                "suggestions": parsed.get("suggestions") or [],
+                "quota_exceeded": False,
+            }
+        except Exception:
+            pass
+
+    return {
+        "ok": False,
+        "suggestions": [],
+        "quota_exceeded": quota_exceeded,
+        "quota_message": DEFAULT_QUOTA_MESSAGE if quota_exceeded else None,
+    }
 
 
 if __name__ == "__main__":
     import uvicorn
+
     port = int(os.getenv("PORT", "5000"))
     host = os.getenv("HOST", "127.0.0.1")
     uvicorn.run("main:app", host=host, port=port, reload=True)

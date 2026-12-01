@@ -67,6 +67,7 @@ class RepairShop extends Model
         'banner_url',
         'categories',
         'specialties',
+        'ai_suggestions_enabled',
     ];
 
     /**
@@ -104,6 +105,7 @@ class RepairShop extends Model
         'free_delivery' => 'boolean',
         'categories' => 'array',
         'specialties' => 'array',
+        'ai_suggestions_enabled' => 'boolean',
     ];
 
     public function vendorProfile()
@@ -119,6 +121,11 @@ class RepairShop extends Model
     public function services()
     {
         return $this->hasMany(ShopService::class, 'shop_id');
+    }
+
+    public function aiServiceSuggestions()
+    {
+        return $this->hasMany(AiServiceSuggestion::class, 'repair_shop_id');
     }
 
     public function servicePackages()

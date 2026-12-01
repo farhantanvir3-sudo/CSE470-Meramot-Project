@@ -121,8 +121,14 @@ class AISummaryController extends Controller
         $repairRequest = RepairRequest::findOrFail($id);
         $result = $this->summaryService->summarize($repairRequest, $user->id, true);
 
-        return redirect("/vendor/request-details/{$repairRequest->id}")
+        $redirect = redirect("/vendor/request-details/{$repairRequest->id}")
             ->with('success', 'AI fault triage refreshed via ' . ($result['provider'] ?? 'diagnostic engine') . ' (' . ($result['latency_ms'] ?? 0) . ' ms).');
+
+        if (!empty($result['quota_exceeded'])) {
+            $redirect->with('ai_quota_exceeded', $result['quota_message'] ?? 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier.');
+        }
+
+        return $redirect;
     }
 
     /**
@@ -140,6 +146,8 @@ class AISummaryController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'AI Diagnostic summary generated.',
+            'quota_exceeded' => (bool) ($result['quota_exceeded'] ?? false),
+            'quota_message' => $result['quota_message'] ?? null,
             'data' => [
                 'summary' => $result['summary'],
                 'provider' => $result['provider'],
@@ -150,6 +158,8 @@ class AISummaryController extends Controller
                 'estimated_bench_hours' => $result['estimated_bench_time_hours'] ?? 2.0,
                 'estimated_cost_min' => $result['estimated_cost_min'] ?? null,
                 'estimated_cost_max' => $result['estimated_cost_max'] ?? null,
+                'quota_exceeded' => (bool) ($result['quota_exceeded'] ?? false),
+                'quota_message' => $result['quota_message'] ?? null,
             ],
         ]);
     }

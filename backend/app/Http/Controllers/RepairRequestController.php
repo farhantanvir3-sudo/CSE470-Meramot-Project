@@ -281,6 +281,25 @@ class RepairRequestController extends Controller
             ? ($targetShop->address ?: ($targetShop->area . ', ' . $targetShop->city))
             : null;
 
+        $resolvedCategory = trim((string) ($validated['issue_category'] ?? ''));
+        if (
+            ($resolvedCategory === '' || $resolvedCategory === 'Other' || $request->boolean('ai_auto_classify'))
+            && mb_strlen(trim((string) $validated['issue_description'])) >= 10
+            && !app()->environment('testing')
+        ) {
+            try {
+                $gemini = app(\App\Services\GeminiHydrogenService::class);
+                if ($gemini->isConfigured()) {
+                    $cls = $gemini->classifyIssueCategory((string) $validated['issue_description']);
+                    if (!empty($cls['ok']) && !empty($cls['issueCategory'])) {
+                        $resolvedCategory = trim((string) $cls['issueCategory']);
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Keep submitted category on classification timeout/error
+            }
+        }
+
         $repairRequest = RepairRequest::create([
             'customer_id' => $customerId,
             'source' => $requestedShopId ? 'DIRECT_CUSTOM_SHOP' : 'MARKETPLACE',
@@ -292,7 +311,7 @@ class RepairRequestController extends Controller
             'brand' => $validated['brand'],
             'model_name' => $validated['model_name'],
             'serial_number' => $validated['serial_number'] ?? null,
-            'issue_category' => $validated['issue_category'] ?? 'General Hardware Diagnostics',
+            'issue_category' => $resolvedCategory !== '' ? $resolvedCategory : 'General Hardware Diagnostics',
             'image_urls' => $photoPaths,
             'mode' => 'CHECKUP_AND_REPAIR',
             'status' => RepairRequest::STATUS_BIDDING,

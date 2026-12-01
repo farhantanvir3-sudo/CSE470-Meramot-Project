@@ -619,6 +619,7 @@
                     <p class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider font-bold mb-1">Issue / Order Details</p>
                     <h3 class="text-base font-bold text-[var(--foreground)] mb-2">{{ $repairRequest->issue_title }}</h3>
                     <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed whitespace-pre-line">{{ $repairRequest->issue_description }}</p>
+                    @include('partials.ai-summary-card', ['repairRequest' => $repairRequest, 'allowRegenerate' => ($viewerRole === 'vendor' || $viewerRole === 'admin')])
                 </div>
 
                 @if($repairRequest->photos && count($repairRequest->photos) > 0)

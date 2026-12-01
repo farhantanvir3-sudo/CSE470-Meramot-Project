@@ -1,0 +1,612 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AIChatMessage;
+use App\Models\AIChatSession;
+use App\Models\AiServiceSuggestion;
+use App\Models\RepairRequest;
+use App\Models\RepairShop;
+use App\Models\ShopService;
+use App\Models\User;
+use App\Models\VendorProfile;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * End-to-End Integration Suite for Unified Google Gemini 4 Hydrogen AI Architecture:
+ *   1. REST payload compliance (v1beta/models/gemini-4-hydrogen:generateContent, x-goog-api-key,
+ *      generationConfig.thinkingConfig.thinkingLevel=low, NEVER sending thinking_budget)
+ *   2. 429 rate-limit failover from gemini-4-hydrogen -> gemini-3.5-flash-lite
+ *   3. Multi-Turn AI Chat & Session History CRUD (with direct Hydrogen HTTPS fallback)
+ *   4. Live Device Model Match (deeperSearch, isAppliance, isRubbish, dynamic deviceType)
+ *   5. Banglish / Bengali / English Auto Issue Classification (+ offline Banglish fallback)
+ *   6. Cached DB-Backed AI Problem Summary (zero duplicate calls when cached)
+ *   7. Vendor AI Service Suggestions Lifecycle (generate, dedupe, accept -> ShopService, reject, toggle)
+ */
+class GeminiHydrogenAiSuiteTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function enableHydrogenKey(): void
+    {
+        Config::set('services.gemini.api_key', 'AIzaSyTestHydrogenKey1234567890');
+        Config::set('services.gemini.model', 'gemini-4-hydrogen');
+        Config::set('services.gemini.fallback_model', 'gemini-3.5-flash-lite');
+        Config::set('services.gemini.api_version', 'v1beta');
+        Config::set('services.gemini.thinking_level', 'low');
+        Config::set('services.gemini.enable_ai_chat', true);
+    }
+
+    /** @test */
+    public function multi_turn_chat_falls_back_to_gemini_hydrogen_and_persists_session_history()
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'parts' => [
+                                [
+                                    'text' => "1. **Likely issue:** Display backlight or flex cable fault.\n2. **What you can try now:**\n- Connect an external monitor via HDMI.\n3. **When to seek repair:** Post a Repair Request on Meramot.",
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+
+        // 1. Create persistent session
+        $createRes = $this->actingAs($user)->postJson('/ai-consultant/sessions', [
+            'title' => 'New Chat',
+            'device_category' => 'Laptop',
+        ]);
+        $createRes->assertStatus(201);
+        $sessionId = $createRes->json('id');
+
+        // 2. Send multi-turn message (FastAPI fails -> falls back to direct Gemini 4 Hydrogen HTTPS)
+        $msgRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Laptop',
+            'user_message' => 'My MacBook powers on but the display stays completely black',
+            'session_id' => $sessionId,
+            'history' => [
+                ['role' => 'assistant', 'text' => 'Hi, I am Meramot AI.'],
+                ['role' => 'user', 'text' => 'My MacBook powers on but the display stays completely black'],
+            ],
+        ]);
+
+        $msgRes->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'provider' => 'gemini-hydrogen',
+                'model_name' => 'gemini-4-hydrogen',
+                'session_id' => $sessionId,
+            ]);
+
+        // Verify strict Gemini 4 Hydrogen request format (no thinking_budget!)
+        Http::assertSent(function ($request) {
+            if (!str_contains($request->url(), 'gemini-4-hydrogen:generateContent')) {
+                return false;
+            }
+            $body = $request->data();
+            $hasHeader = $request->hasHeader('x-goog-api-key', 'AIzaSyTestHydrogenKey1234567890');
+            $level = $body['generationConfig']['thinkingConfig']['thinkingLevel'] ?? null;
+            $hasBudget = isset($body['generationConfig']['thinkingConfig']['thinking_budget'])
+                || isset($body['generationConfig']['thinkingConfig']['thinkingBudget']);
+
+            return $hasHeader && $level === 'low' && !$hasBudget;
+        });
+
+        // Session auto-titled from first user prompt and messages saved
+        $session = AIChatSession::findOrFail($sessionId);
+        $this->assertStringStartsWith('My MacBook powers on', $session->title);
+        $this->assertEquals(2, AIChatMessage::where('ai_chat_session_id', $sessionId)->count());
+
+        // 3. List and delete session
+        $this->actingAs($user)->getJson('/ai-consultant/sessions')
+            ->assertStatus(200)
+            ->assertJsonFragment(['id' => $sessionId]);
+
+        $this->actingAs($user)->deleteJson("/ai-consultant/sessions/{$sessionId}")
+            ->assertStatus(200);
+        $this->assertDatabaseMissing('ai_chat_sessions', ['id' => $sessionId]);
+    }
+
+    /** @test */
+    public function gemini_hydrogen_429_rate_limit_fails_over_cleanly_to_flash_lite()
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'error' => ['code' => 429, 'message' => 'Resource exhausted'],
+            ], 429),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response([
+                'candidates' => [
+                    ['content' => ['parts' => [['text' => '1. **Likely issue:** Thermal throttling.']]]],
+                ],
+            ], 200),
+        ]);
+
+        $res = $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Laptop',
+            'user_message' => 'Fan runs loudly and laptop shuts down',
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'model_name' => 'gemini-3.5-flash-lite',
+            ]);
+    }
+
+    /** @test */
+    public function suggest_model_endpoint_supports_specs_deeper_search_appliance_and_rubbish_guards()
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [[
+                            'text' => json_encode([
+                                'isAppliance' => false,
+                                'isRubbish' => false,
+                                'suggestions' => [
+                                    [
+                                        'brand' => 'Apple',
+                                        'model' => 'MacBook Pro 14 M3 Pro 18GB (2023)',
+                                        'deviceType' => 'Laptop',
+                                        'specs' => 'Laptop • 2023 • M3 Pro 18GB Mini-LED',
+                                    ],
+                                ],
+                            ]),
+                        ]]],
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [[
+                            'text' => json_encode([
+                                'isAppliance' => true,
+                                'isRubbish' => false,
+                                'suggestions' => [],
+                            ]),
+                        ]]],
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [[
+                            'text' => json_encode([
+                                'isAppliance' => false,
+                                'isRubbish' => true,
+                                'suggestions' => [],
+                            ]),
+                        ]]],
+                    ]],
+                ], 200),
+        ]);
+
+        $this->postJson('/api/ai/suggest-model', [
+            'brand' => 'Aple',
+            'model' => 'macbok pro m3',
+            'deeperSearch' => false,
+        ])->assertStatus(200)
+            ->assertJson([
+                'ok' => true,
+                'isAppliance' => false,
+                'isRubbish' => false,
+            ])
+            ->assertJsonFragment(['brand' => 'Apple']);
+
+        $this->postJson('/api/ai/suggest-model', [
+            'brand' => 'LG',
+            'model' => 'Refrigerator Inverter',
+        ])->assertStatus(200)
+            ->assertJson(['ok' => true, 'isAppliance' => true]);
+
+        $this->postJson('/api/ai/suggest-model', [
+            'brand' => 'asdfgh',
+            'model' => 'zzzzxx',
+        ])->assertStatus(200)
+            ->assertJson(['ok' => true, 'isRubbish' => true]);
+    }
+
+    /** @test */
+    public function classify_issue_supports_banglish_via_gemini_and_offline_fallback()
+    {
+        // Offline Banglish keyword fallback when GEMINI_API_KEY is not configured
+        Config::set('services.gemini.api_key', '');
+        $offline = $this->postJson('/api/ai/classify-issue', [
+            'problem' => 'Amar phone er screen ta bhengeche ar touch kaj kore na',
+        ]);
+        $offline->assertStatus(200)
+            ->assertJson([
+                'ok' => true,
+                'issueCategory' => 'Screen or display',
+                'isNew' => false,
+            ]);
+
+        // Live Gemini Hydrogen classification including dynamic category creation
+        $this->enableHydrogenKey();
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode([
+                            'issueCategory' => 'Hinge or body damage',
+                            'isNew' => true,
+                        ]),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $live = $this->postJson('/api/ai/classify-issue', [
+            'problem' => 'Laptop er left hinge ta bhenge geche kholte parchi na',
+        ]);
+        $live->assertStatus(200)
+            ->assertJson([
+                'ok' => true,
+                'issueCategory' => 'Hinge or body damage',
+                'isNew' => true,
+            ]);
+    }
+
+    /** @test */
+    public function summarize_issue_uses_gemini_hydrogen_and_caches_in_database()
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode([
+                            'summary' => "**Device:** Samsung Galaxy S23 (Mobile Phone)\n**Category:** Screen or display\n**Reported Problem:** Display glass is cracked and green vertical lines appear after impact.",
+                            'suspected_faults' => ['Damaged AMOLED Panel', 'Loose Display Flex Ribbon'],
+                            'suggested_parts' => ['OEM AMOLED Display Assembly'],
+                            'risk_level' => 'MEDIUM',
+                            'estimated_bench_time_hours' => 2.0,
+                            'estimated_cost_min' => 4500,
+                            'estimated_cost_max' => 9500,
+                        ]),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $customer = User::factory()->create(['role' => 'customer']);
+        $req = RepairRequest::factory()->create([
+            'customer_id' => $customer->id,
+            'device_type' => 'Mobile Phone',
+            'brand' => 'Samsung',
+            'model_name' => 'Galaxy S23',
+            'issue_category' => 'Screen or display',
+            'title' => 'Screen problem',
+            'problem' => 'Phone haat theke pore screen e green line ashche',
+            'description' => 'Phone haat theke pore screen e green line ashche',
+            'ai_summary' => null,
+            'ai_triage_json' => null,
+        ]);
+
+        // First call generates & saves to DB
+        $first = $this->actingAs($customer)->postJson('/ai/summarize-issue', [
+            'request_id' => $req->id,
+        ]);
+        $first->assertStatus(200)
+            ->assertJson([
+                'ok' => true,
+                'cached' => false,
+                'provider' => 'gemini-hydrogen',
+            ]);
+
+        $req->refresh();
+        $this->assertStringContainsString('Samsung Galaxy S23', (string) $req->ai_summary);
+
+        // Second call returns cached DB summary without triggering another Gemini request
+        $second = $this->actingAs($customer)->postJson('/ai/summarize-issue', [
+            'request_id' => $req->id,
+        ]);
+        $second->assertStatus(200)
+            ->assertJson([
+                'ok' => true,
+                'cached' => true,
+            ]);
+
+        Http::assertSentCount(1);
+    }
+
+    /** @test */
+    public function vendor_ai_service_suggestions_full_lifecycle_works()
+    {
+        $this->enableHydrogenKey();
+
+        $vendorUser = User::factory()->create(['role' => 'vendor']);
+        $vp = VendorProfile::create([
+            'user_id' => $vendorUser->id,
+            'shop_name' => 'Dhaka Micro Lab',
+            'brand_name' => 'Dhaka Micro Lab',
+            'business_license_no' => 'TRAD/DNCC/991122',
+            'nid_number' => '1994112233445',
+            'verification_status' => 'approved',
+            'shop_address' => 'Road 11, Banani, Dhaka',
+            'gps_address' => 'Banani, Dhaka',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'shop_latitude' => 23.7937,
+            'shop_longitude' => 90.4066,
+            'categories' => ['Mobile Phone', 'Laptop'],
+            'specialties' => ['Mobile Phone', 'Laptop'],
+        ]);
+        $shop = RepairShop::factory()->create([
+            'vendor_profile_id' => $vp->id,
+            'name' => 'Dhaka Micro Lab',
+            'slug' => 'dhaka-micro-lab',
+            'specialties' => ['Mobile Phone', 'Laptop'],
+            'ai_suggestions_enabled' => true,
+        ]);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode([
+                            'suggestions' => [
+                                [
+                                    'suggestedName' => 'MacBook Logic Board Ultrasonic Cleaning',
+                                    'deviceType' => 'Laptop',
+                                    'issueCategory' => 'Water damage',
+                                    'suggestedDesc' => 'Full motherboard ultrasonic bath and corrosion removal.',
+                                    'suggestedPrice' => 3200,
+                                ],
+                                [
+                                    'suggestedName' => 'iPhone OLED TrueTone Transfer',
+                                    'deviceType' => 'Mobile Phone',
+                                    'issueCategory' => 'Screen or display',
+                                    'suggestedDesc' => 'OEM screen swap with TrueTone IC programming.',
+                                    'suggestedPrice' => 4500,
+                                ],
+                            ],
+                        ]),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        // 1. Generate suggestions
+        $gen = $this->actingAs($vendorUser)->postJson('/vendor/ai-suggestions/generate', [
+            'shop_id' => $shop->id,
+        ]);
+        $gen->assertStatus(200)->assertJson(['ok' => true]);
+        $this->assertEquals(2, AiServiceSuggestion::where('repair_shop_id', $shop->id)->where('status', 'PENDING')->count());
+
+        // 2. Calling generate again deduplicates existing pending suggestions
+        $this->actingAs($vendorUser)->postJson('/vendor/ai-suggestions/generate', ['shop_id' => $shop->id])
+            ->assertStatus(200);
+        $this->assertEquals(2, AiServiceSuggestion::where('repair_shop_id', $shop->id)->count());
+
+        $suggestions = AiServiceSuggestion::where('repair_shop_id', $shop->id)->orderBy('id')->get();
+        $firstSug = $suggestions[0];
+        $secondSug = $suggestions[1];
+
+        // 3. Accept first suggestion with custom price -> creates ShopService
+        $this->actingAs($vendorUser)->postJson("/vendor/ai-suggestions/{$firstSug->id}/accept", [
+            'shop_id' => $shop->id,
+            'price' => 3500,
+        ])->assertStatus(200)->assertJson(['ok' => true]);
+
+        $this->assertEquals('ACCEPTED', $firstSug->fresh()->status);
+        $this->assertTrue(ShopService::where('shop_id', $shop->id)->where('name', 'MacBook Logic Board Ultrasonic Cleaning')->where('base_price', 3500)->exists());
+
+        // 4. Reject second suggestion
+        $this->actingAs($vendorUser)->postJson("/vendor/ai-suggestions/{$secondSug->id}/reject", [
+            'shop_id' => $shop->id,
+        ])->assertStatus(200)->assertJson(['ok' => true]);
+        $this->assertEquals('REJECTED', $secondSug->fresh()->status);
+
+        // 5. Disable AI suggestions blocks further generation
+        $this->actingAs($vendorUser)->patchJson('/vendor/ai-suggestions/preferences', [
+            'shop_id' => $shop->id,
+            'ai_suggestions_enabled' => false,
+        ])->assertStatus(200)->assertJson(['ai_suggestions_enabled' => false]);
+
+        $this->actingAs($vendorUser)->postJson('/vendor/ai-suggestions/generate', ['shop_id' => $shop->id])
+            ->assertStatus(422);
+    }
+
+    /** @test */
+    public function all_ai_endpoints_return_clear_quota_exceeded_signal_when_both_models_hit_429()
+    {
+        $this->enableHydrogenKey();
+
+        $quotaBody = [
+            'error' => [
+                'code' => 429,
+                'message' => 'Resource has been exhausted (e.g. check quota).',
+                'status' => 'RESOURCE_EXHAUSTED',
+            ],
+        ];
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response(['detail' => 'offline'], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response($quotaBody, 429),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response($quotaBody, 429),
+        ]);
+
+        // 1. AI Consultant chat returns HTTP 429 + clear quota payload
+        $chatRes = $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Laptop',
+            'user_message' => 'My laptop screen flickers when plugged in.',
+        ]);
+        $chatRes->assertStatus(429)
+            ->assertJson([
+                'status' => 'error',
+                'error_code' => 'AI_QUOTA_EXCEEDED',
+                'quota_exceeded' => true,
+            ]);
+        $this->assertStringContainsString('HTTP 429', (string) $chatRes->json('quota_message'));
+
+        // 2. Live Device Model Match propagates quota_exceeded
+        $suggestRes = $this->postJson('/api/ai/suggest-model', [
+            'brand' => 'Aple',
+            'model' => 'Macbok Pro',
+        ]);
+        $suggestRes->assertStatus(200)
+            ->assertJson([
+                'quota_exceeded' => true,
+            ]);
+        $this->assertNotEmpty($suggestRes->json('quota_message'));
+
+        // 3. Issue Classifier keeps local Banglish fallback AND signals quota_exceeded for modal alert
+        $classifyRes = $this->postJson('/api/ai/classify-issue', [
+            'problem' => 'Phone haat theke pore screen fete geche',
+        ]);
+        $classifyRes->assertStatus(200)
+            ->assertJson([
+                'ok' => true,
+                'issueCategory' => 'Screen or display',
+                'quota_exceeded' => true,
+            ]);
+        $this->assertNotEmpty($classifyRes->json('quota_message'));
+
+        // 4. AI Problem Summary keeps local triage fallback, signals quota_exceeded, and skips DB caching
+        $customer = User::factory()->create(['role' => 'customer']);
+        $req = RepairRequest::factory()->create([
+            'customer_id' => $customer->id,
+            'device_type' => 'Laptop',
+            'brand' => 'Lenovo',
+            'model_name' => 'ThinkPad T14',
+            'issue_category' => 'Battery or charging',
+            'title' => 'Charging port loose',
+            'problem' => 'USB-C charging port is loose and disconnects',
+            'description' => 'USB-C charging port is loose and disconnects',
+            'ai_summary' => null,
+            'ai_triage_json' => null,
+        ]);
+
+        $summaryRes = $this->actingAs($customer)->postJson('/ai/summarize-issue', [
+            'request_id' => $req->id,
+        ]);
+        $summaryRes->assertStatus(200)
+            ->assertJson([
+                'ok' => true,
+                'quota_exceeded' => true,
+            ]);
+        $this->assertNotEmpty($summaryRes->json('summary'));
+        $this->assertNotEmpty($summaryRes->json('quota_message'));
+        $this->assertNull($req->fresh()->ai_summary);
+
+        // 5. Vendor AI Service Suggestions flashes ai_quota_exceeded on form POST & modal renders open
+        $vendorUser = User::factory()->create(['role' => 'vendor']);
+        $vp = VendorProfile::create([
+            'user_id' => $vendorUser->id,
+            'shop_name' => 'Banani Tech Clinic',
+            'brand_name' => 'Banani Tech Clinic',
+            'business_license_no' => 'TRAD/DNCC/551100',
+            'nid_number' => '1995112233446',
+            'verification_status' => 'approved',
+            'shop_address' => 'Road 12, Banani, Dhaka',
+            'gps_address' => 'Banani, Dhaka',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'shop_latitude' => 23.7937,
+            'shop_longitude' => 90.4066,
+            'categories' => ['Laptop'],
+            'specialties' => ['Laptop'],
+        ]);
+        $shop = RepairShop::factory()->create([
+            'vendor_profile_id' => $vp->id,
+            'name' => 'Banani Tech Clinic',
+            'slug' => 'banani-tech-clinic',
+            'specialties' => ['Laptop'],
+            'ai_suggestions_enabled' => true,
+        ]);
+
+        $vendorPost = $this->actingAs($vendorUser)->post('/vendor/ai-suggestions/generate', [
+            'shop_id' => $shop->id,
+        ]);
+        $vendorPost->assertRedirect();
+        $vendorPost->assertSessionHas('ai_quota_exceeded');
+
+        $home = $this->withSession([
+            'ai_quota_exceeded' => 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier.',
+        ])->get('/');
+        $home->assertStatus(200);
+        $home->assertSee('meramot-ai-quota-modal', false);
+        $home->assertSee('Daily AI Quota Reached', false);
+        $home->assertSee('open: true', false);
+    }
+
+    /** @test */
+    public function suggest_model_uses_zero_token_guards_and_server_cache_to_save_tokens()
+    {
+        $this->enableHydrogenKey();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode([
+                            'isAppliance' => false,
+                            'isRubbish' => false,
+                            'suggestions' => [[
+                                'brand' => 'Apple',
+                                'model' => 'MacBook Pro 14 M3 Pro 18GB (2023)',
+                                'deviceType' => 'Laptop',
+                                'specs' => 'Laptop • 2023 • M3 Pro 18GB',
+                            ]],
+                        ]),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        // 1. Appliance & gibberish consume ZERO Gemini tokens (Http::assertNothingSent)
+        $this->postJson('/api/ai/suggest-model', [
+            'brand' => 'LG',
+            'model' => 'Refrigerator Inverter',
+        ])->assertStatus(200)->assertJson(['ok' => true, 'isAppliance' => true, 'provider' => 'zero-token-guard']);
+
+        $this->postJson('/api/ai/suggest-model', [
+            'brand' => 'asdfgh',
+            'model' => 'rubbish',
+        ])->assertStatus(200)->assertJson(['ok' => true, 'isRubbish' => true, 'provider' => 'zero-token-guard']);
+
+        Http::assertNothingSent();
+
+        // 2. Repeating the same shorthand lookup hits Gemini ONCE and returns cached=true on second call
+        $first = $this->postJson('/api/ai/suggest-model', [
+            'brand' => 'Aple',
+            'model' => 'mbp m3',
+        ])->assertStatus(200)->assertJson(['ok' => true, 'provider' => 'gemini-hydrogen']);
+        $first->assertJsonMissing(['cached' => true]);
+
+        $second = $this->postJson('/api/ai/suggest-model', [
+            'brand' => 'aple',
+            'model' => '  mbp   m3 ',
+        ])->assertStatus(200)->assertJson(['ok' => true, 'cached' => true]);
+
+        Http::assertSentCount(1);
+        Http::assertSent(function ($request) {
+            $body = $request->data();
+            $cfg = $body['generationConfig'] ?? [];
+            return ($cfg['maxOutputTokens'] ?? null) === 260
+                && ($cfg['thinkingConfig']['thinkingLevel'] ?? null) === 'low'
+                && !isset($cfg['thinkingConfig']['thinkingBudget'])
+                && !isset($cfg['thinking_budget']);
+        });
+    }
+}

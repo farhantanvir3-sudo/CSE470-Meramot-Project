@@ -22,6 +22,7 @@ use App\Http\Controllers\ReviewController;             // R9 - Shanid
 use App\Http\Controllers\WarrantyClaimController;      // Separate Warranty Registry, Claims & Admin Arbitration
 use App\Http\Controllers\VoucherManagementController;  // Featured Vouchers Stack & Vendor Branch Vouchers
 use App\Http\Controllers\AIChatController;             // R10 - Shanid
+use App\Http\Controllers\AiFeatureController;          // Gemini 4 Hydrogen AI Suggestions & Summary - Farhan
 
 use App\Http\Controllers\VendorOnboardingController;   // R11 - Farhan
 use App\Http\Controllers\VendorBranchController;       // R11/R12/R15 Multi-Branch, Bidding & Workbench - Farhan
@@ -184,6 +185,10 @@ Route::put('/reviews/{id}', [ReviewController::class, 'update'])->name('reviews.
 Route::delete('/reviews/{id}', [ReviewController::class, 'destroy'])->name('reviews.destroy');         // R9 Delete own review
 Route::post('/reviews/bulk-delete', [ReviewController::class, 'bulkDestroy'])->name('reviews.bulk-destroy'); // R9 Bulk delete own reviews
 Route::get('/ai-consultant/chat', [AIChatController::class, 'index'])->name('ai-consultant.chat');     // R10
+Route::get('/ai-consultant/sessions', [AIChatController::class, 'sessions'])->name('ai-consultant.sessions.index');
+Route::post('/ai-consultant/sessions', [AIChatController::class, 'createSession'])->name('ai-consultant.sessions.store');
+Route::delete('/ai-consultant/sessions/{sessionId}', [AIChatController::class, 'deleteSession'])->name('ai-consultant.sessions.destroy');
+Route::post('/ai/summarize-issue', [AiFeatureController::class, 'summarizeIssue'])->middleware('throttle:20,1')->name('ai.summarize-issue');
 
 // -------------------------------------------------------------
 // MODULE: Vendor Onboarding, Bidding, AI Triage & Alerts (Assigned: Farhan Tanvir - Lead)
@@ -231,6 +236,12 @@ Route::prefix('vendor')->group(function () {
     Route::put('/vouchers/{voucher}', [VoucherManagementController::class, 'vendorUpdate'])->name('vendor.vouchers.update');
     Route::post('/vouchers/{voucher}/toggle', [VoucherManagementController::class, 'vendorToggle'])->name('vendor.vouchers.toggle');
     Route::delete('/vouchers/{voucher}', [VoucherManagementController::class, 'vendorDestroy'])->name('vendor.vouchers.destroy');
+
+    // Vendor AI Service Suggestions (Gemini 4 Hydrogen)
+    Route::patch('/ai-suggestions/preferences', [AiFeatureController::class, 'updateVendorAiPreferences'])->name('vendor.ai-suggestions.preferences');
+    Route::post('/ai-suggestions/generate', [AiFeatureController::class, 'generateVendorServiceSuggestions'])->name('vendor.ai-suggestions.generate');
+    Route::post('/ai-suggestions/{suggestion}/accept', [AiFeatureController::class, 'acceptVendorServiceSuggestion'])->name('vendor.ai-suggestions.accept');
+    Route::post('/ai-suggestions/{suggestion}/reject', [AiFeatureController::class, 'rejectVendorServiceSuggestion'])->name('vendor.ai-suggestions.reject');
 });
 
 // -------------------------------------------------------------

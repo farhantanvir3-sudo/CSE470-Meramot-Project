@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiServiceSuggestion;
 use App\Models\Bid;
 use App\Models\FinancialLedger;
 use App\Models\Invoice;
@@ -229,6 +230,14 @@ class VendorBranchController extends Controller
                 ->get()
             : collect();
 
+        $aiShop = $activeBranch ?? $branches->first();
+        $vendorAiSuggestions = ($aiShop && \Illuminate\Support\Facades\Schema::hasTable('ai_service_suggestions'))
+            ? AiServiceSuggestion::where('repair_shop_id', $aiShop->id)
+                ->where('status', 'PENDING')
+                ->orderByDesc('id')
+                ->get()
+            : collect();
+
         return view('vendor.dashboard', compact(
             'vendorProfile',
             'branches',
@@ -248,7 +257,9 @@ class VendorBranchController extends Controller
             'spFilter',
             'vendorAnalytics',
             'vendorVouchers',
-            'platformFeaturedVouchers'
+            'platformFeaturedVouchers',
+            'aiShop',
+            'vendorAiSuggestions'
         ));
     }
 
