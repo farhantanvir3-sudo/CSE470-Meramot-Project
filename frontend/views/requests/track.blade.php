@@ -20,22 +20,12 @@
         <span class="text-[var(--foreground)] font-semibold">Track Request #{{ $repairRequest->id }}</span>
     </div>
 
-    <!-- Feature Badge -->
-    <div class="mb-4">
-        <span class="dev-only-badge text-[10px] font-semibold uppercase px-2.5 py-1 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] inline-block">
-            Feature R7 • Shanid Sajjatuz Islam [23201465]
-        </span>
-    </div>
-
     <!-- Page Header -->
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]">
                 Track Your Repair Request
             </h1>
-            <p class="text-xs text-[var(--muted-foreground)] mt-1">
-                Monitor live repair status and workshop quotes.
-            </p>
         </div>
 
         @php
@@ -162,18 +152,9 @@
                     ? $repairRequest->repairJob->final_quote_items
                     : [];
                 $needsCourierOrder = $repairRequest->requiresCourierLogistics();
+                $orderBreakdown = \App\Services\OrderPricingEngine::forRepairRequest($repairRequest);
             @endphp
             @if(!empty($bookedItems))
-                @php
-                    $bookedSubtotal = collect($bookedItems)->sum(fn ($it) => ((float) ($it['price'] ?? 0)) * ((int) ($it['quantity'] ?? 1)));
-                    $bookedCourierFee = $needsCourierOrder
-                        ? (($repairRequest->delivery_type === 'EXPRESS') ? 150 : 80)
-                        : 0.0;
-                    $bookedEscrowFee = (float) ($repairRequest->commission_amount ?? $repairRequest->checkup_fee ?? 0);
-                    $bookedRatePct = $bookedSubtotal > 0 && $bookedEscrowFee > 0
-                        ? rtrim(rtrim(number_format(($bookedEscrowFee / $bookedSubtotal) * 100, 2), '0'), '.')
-                        : rtrim(rtrim(number_format(\App\Http\Controllers\ServicePackageController::resolveCommissionRatePct($repairRequest->requestedShop), 2), '0'), '.');
-                @endphp
                 <div class="meramot-card p-5 sm:p-6 shadow-sm space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
@@ -215,26 +196,12 @@
                         @endforeach
                     </div>
 
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/80 px-4 py-3 text-xs space-y-1.5">
-                        <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
-                            <span>Services &amp; Parts Subtotal</span>
-                            <span class="font-semibold text-[var(--foreground)] shrink-0">৳{{ number_format($bookedSubtotal, 2) }}</span>
-                        </div>
-                        <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
-                            <span>Service &amp; Protection Fee</span>
-                            <span class="font-semibold text-[var(--foreground)] shrink-0">৳{{ number_format($bookedEscrowFee, 2) }}</span>
-                        </div>
-                        @if($needsCourierOrder)
-                            <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
-                                <span>Doorstep Pickup &amp; Delivery ({{ $repairRequest->delivery_type === 'EXPRESS' ? 'Express' : 'Regular' }})</span>
-                                <span class="font-semibold text-[var(--foreground)] shrink-0">৳{{ number_format($bookedCourierFee, 2) }}</span>
-                            </div>
-                        @else
-                            <div class="flex justify-between gap-2 text-emerald-800 font-semibold">
-                                <span>In-Shop Walk-In (No Delivery Needed)</span>
-                                <span class="shrink-0">৳0.00</span>
-                            </div>
-                        @endif
+                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/80 px-4 py-3">
+                        @include('partials.order-price-breakdown', [
+                            'breakdown' => $orderBreakdown,
+                            'voucherCode' => $repairRequest->voucher_code ?? null,
+                            'compact' => true,
+                        ])
                     </div>
                 </div>
             @endif
@@ -253,8 +220,8 @@
                                 Itemized Repair Breakdown
                             </h3>
                         </div>
-                        <span class="text-lg font-bold text-[var(--accent-dark)] shrink-0">
-                            ৳{{ number_format($activeJob->final_quoted_amount ?? $repairRequest->quoted_final_amount ?? 0, 2) }}
+                        <span class="text-lg font-bold text-[var(--accent-dark)] shrink-0 tabular-nums">
+                            Total Payable: ৳{{ number_format($orderBreakdown['total_payable'] ?? 0, 2) }}
                         </span>
                     </div>
                     @include('requests.partials.quote-breakdown-list', [
@@ -264,6 +231,14 @@
                         'hasWarranty' => $activeJob->hasWarrantyCoverage(),
                         'warrantyDays' => $activeJob->resolvedWarrantyDays(),
                     ])
+                    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)]/90 px-4 py-3">
+                        @include('partials.order-price-breakdown', [
+                            'breakdown' => $orderBreakdown,
+                            'voucherCode' => $repairRequest->voucher_code ?? null,
+                            'itemLabel' => 'Approved Workshop Quote',
+                            'compact' => true,
+                        ])
+                    </div>
                 </div>
             @endif
 

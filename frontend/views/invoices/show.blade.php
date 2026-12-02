@@ -162,35 +162,28 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                 </div>
 
                 <div class="md:col-span-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 space-y-2">
-                    <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
-                        <span>Services &amp; Parts Subtotal:</span>
-                        <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($invSubtotal, 2) }}</span>
-                    </div>
-                    <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
-                        <span>Service &amp; Buyer Protection Fee:</span>
-                        <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($invCommission, 2) }}</span>
-                    </div>
-                    @if($req && !$req->requiresCourierLogistics() && $invDelivery <= 0)
-                        <div class="flex justify-between gap-2 text-emerald-800 font-semibold">
-                            <span>In-Shop Walk-In (No Delivery):</span>
-                            <span class="shrink-0">৳0.00</span>
-                        </div>
-                    @else
-                        <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
-                            <span>Doorstep Pickup &amp; Delivery:</span>
-                            <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($invDelivery, 2) }}</span>
-                        </div>
-                    @endif
-                    @if($invDiscount > 0)
-                        <div class="flex justify-between gap-2 text-emerald-800 font-bold">
-                            <span>Promo Discount {{ !empty($req?->voucher_code) ? '(' . $req->voucher_code . ')' : '' }}:</span>
-                            <span class="shrink-0">- ৳{{ number_format($invDiscount, 2) }}</span>
-                        </div>
-                    @endif
-                    <div class="border-t border-[var(--border)] pt-2.5 flex justify-between text-base font-bold text-[var(--accent-dark)]">
-                        <span>Grand Total:</span>
-                        <span>৳{{ number_format((float) $invoice->total_amount, 2) }}</span>
-                    </div>
+                    @php
+                        $invOrderSubtotal = round($invSubtotal + $invCommission + $invDelivery, 2);
+                        $invBreakdown = [
+                            'items_subtotal' => $invSubtotal,
+                            'logistics_total' => $invDelivery,
+                            'logistics_label' => $req ? $req->handoverSummaryLabel() : 'Logistics',
+                            'pickup_method' => $req ? $req->resolvedPickupMethod() : 'IN_SHOP',
+                            'return_method' => $req ? $req->resolvedReturnMethod() : 'IN_SHOP',
+                            'pickup_fee' => $req?->pickup_fee ?? ($invDelivery > 0 ? round($invDelivery / 2, 2) : 0),
+                            'return_fee' => $req?->return_fee ?? ($invDelivery > 0 ? round($invDelivery / 2, 2) : 0),
+                            'platform_fee' => $invCommission,
+                            'subtotal_amount' => $invOrderSubtotal,
+                            'discount_amount' => $invDiscount,
+                            'total_payable' => (float) $invoice->total_amount,
+                        ];
+                    @endphp
+                    @include('partials.order-price-breakdown', [
+                        'breakdown' => $invBreakdown,
+                        'voucherCode' => $req?->voucher_code ?? null,
+                        'itemLabel' => 'Services & Parts Price',
+                        'compact' => true,
+                    ])
                     @if(!$isPaid && $req)
                         <a href="{{ route('payment.checkout', $req->id) }}" class="mt-2 block w-full text-center rounded-md bg-[var(--accent-dark)] py-2.5 px-4 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition print:hidden">
                             Pay Now Securely Online

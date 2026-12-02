@@ -1211,13 +1211,16 @@
                 @forelse($directOrders ?? [] as $order)
                     @php
                         $orderNeedsCourier = $order->requiresCourierLogistics();
+                        $orderPricing = \App\Services\OrderPricingEngine::forRepairRequest($order);
+                        $hasPickupCourier = $order->hasPickupCourierLeg();
+                        $hasReturnCourier = $order->hasReturnCourierLeg();
                     @endphp
                     <div class="p-3.5 sm:p-4 rounded-lg bg-[var(--mint-100)] border-2 border-emerald-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="rounded bg-emerald-800 text-white font-bold text-[10px] px-2 py-0.5 uppercase whitespace-nowrap">Direct Order #{{ $order->id }}</span>
                                 <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap {{ $orderNeedsCourier ? 'bg-sky-100 text-sky-900' : 'bg-emerald-200/80 text-emerald-950' }}">
-                                    {{ $orderNeedsCourier ? 'Courier Pickup' : 'In-Shop Walk-In' }}
+                                    {{ $order->handoverSummaryLabel() }}
                                 </span>
                                 <span class="text-[11px] font-bold text-[var(--accent-dark)] break-words">
                                     {{ $order->requestedShop->name ?? 'Assigned Workshop' }}{{ optional($order->requestedShop)->display_branch_tag ? ' [' . $order->requestedShop->display_branch_tag . ']' : '' }}
@@ -1230,17 +1233,26 @@
                                 @if($orderNeedsCourier)
                                     • {{ $order->pickup_address ?? 'Dhaka' }} • {{ strtoupper((string) ($order->delivery_type ?? 'REGULAR')) === 'EXPRESS' ? 'Express Courier' : 'Standard Courier' }}
                                 @else
-                                    • In-Shop Walk-In (৳0 Delivery — No Courier)
+                                    • {{ $order->handoverSummaryLabel() }} (৳0 Courier)
                                 @endif
                             </p>
-                            <span class="font-semibold text-[var(--accent-dark)] text-sm">৳{{ number_format($order->quoted_final_amount ?? 0, 2) }}</span>
+                            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
+                                <span class="font-semibold text-[var(--accent-dark)] text-sm">Workshop Earning: ৳{{ number_format($orderPricing['items_subtotal'], 2) }}</span>
+                                <span class="text-[11px] text-[var(--muted-foreground)]">Customer Total: ৳{{ number_format($orderPricing['total_payable'], 2) }}</span>
+                            </div>
                         </div>
                         <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                             <form method="POST" action="{{ route('vendor.direct-orders.respond', $order->id) }}" class="w-full sm:w-auto">
                                 @csrf
                                 <input type="hidden" name="decision" value="accept">
                                 <button type="submit" class="w-full sm:w-auto rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold px-3 sm:px-4 py-2 hover:opacity-90 shadow-sm transition whitespace-nowrap text-[11px] sm:text-xs">
-                                    {{ $orderNeedsCourier ? 'Accept & Dispatch Rider' : 'Accept Walk-In Order' }}
+                                    @if($hasPickupCourier)
+                                        Accept &amp; Dispatch Rider
+                                    @elseif($order->resolvedPickupMethod() === 'NONE' && $hasReturnCourier)
+                                        Accept &amp; Dispatch Delivery
+                                    @else
+                                        Accept Walk-In Order
+                                    @endif
                                 </button>
                             </form>
                             <form method="POST" action="{{ route('vendor.direct-orders.respond', $order->id) }}" class="w-full sm:w-auto">
@@ -1281,11 +1293,17 @@
                         $resolvedJobLaborCost = $job->resolvedLaborCost();
                         $resolvedJobHasWarranty = $job->hasWarrantyCoverage();
                         $resolvedJobWarrantyDays = $job->resolvedWarrantyDays();
+                        $jobPricing = $job->repairRequest
+                            ? \App\Services\OrderPricingEngine::forRepairRequest($job->repairRequest)
+                            : null;
+                        $jobWorkshopEarning = $jobPricing
+                            ? round((float) $jobPricing['items_subtotal'], 2)
+                            : round((float) ($job->final_quoted_amount ?? ($resolvedJobPartsCost + $resolvedJobLaborCost)), 2);
                         $savedQuotePayload = [
                             'parts_items' => $resolvedJobParts,
                             'parts_cost' => $resolvedJobPartsCost,
                             'labor_cost' => $resolvedJobLaborCost,
-                            'final_quoted_amount' => round((float) ($job->final_quoted_amount ?? $job->repairRequest?->quoted_final_amount ?? ($resolvedJobPartsCost + $resolvedJobLaborCost)), 2),
+                            'final_quoted_amount' => $jobWorkshopEarning,
                             'has_warranty' => $resolvedJobHasWarranty,
                             'warranty_days' => $resolvedJobWarrantyDays,
                             'diagnosis_notes' => (string) ($job->diagnosis_notes ?? ''),
@@ -1319,7 +1337,10 @@
 
                                     <p class="text-xs text-[var(--muted-foreground)] break-words">
                                         Customer: {{ $job->repairRequest?->customer?->name ?? 'Meramot Customer' }}
-                                        • Quoted: <strong>৳{{ number_format($savedQuotePayload['final_quoted_amount'], 2) }}</strong>
+                                        • Workshop Earning: <strong>৳{{ number_format($jobWorkshopEarning, 2) }}</strong>
+                                        @if($jobPricing)
+                                            • Customer Total: <strong>৳{{ number_format($jobPricing['total_payable'], 2) }}</strong>
+                                        @endif
                                         @if($job->repairRequest)
                                             • <a href="{{ route('requests.track', $job->repairRequest->id) }}" class="font-bold text-[var(--accent-dark)] hover:underline">Track Ticket #{{ $job->repairRequest->id }} &rarr;</a>
                                         @endif

@@ -171,7 +171,9 @@ class RepairRequestController extends Controller
             'issue_category' => 'nullable|string|max:120',
             'issue_title' => 'required|string|max:255',
             'issue_description' => 'required|string',
-            'preferred_service_type' => 'required|in:pickup_dropoff,walk_in,technician_home_visit',
+            'preferred_service_type' => 'required_without_all:pickup_method,return_method|nullable|in:pickup_dropoff,walk_in,technician_home_visit',
+            'pickup_method' => 'nullable|in:IN_SHOP,COURIER',
+            'return_method' => 'nullable|in:IN_SHOP,COURIER',
             'contact_phone' => 'nullable|string|max:30',
             'pickup_address' => 'nullable|string|max:500',
             'area' => 'nullable|string|max:120',
@@ -202,20 +204,43 @@ class RepairRequestController extends Controller
         $requestedShopId = $validated['preferred_shop_id'] ?? null;
         $targetShop = $requestedShopId ? RepairShop::find($requestedShopId) : null;
 
+        $rawPickupMethod = strtoupper(trim((string) ($validated['pickup_method'] ?? '')));
+        $rawReturnMethod = strtoupper(trim((string) ($validated['return_method'] ?? '')));
+        $serviceType = (string) ($validated['preferred_service_type'] ?? '');
+
+        if ($rawPickupMethod !== '' || $rawReturnMethod !== '') {
+            $pickupMethod = $rawPickupMethod !== '' ? $rawPickupMethod : 'IN_SHOP';
+            $returnMethod = $rawReturnMethod !== '' ? $rawReturnMethod : 'IN_SHOP';
+            if ($serviceType === '') {
+                $serviceType = ($pickupMethod === 'COURIER' || $returnMethod === 'COURIER') ? 'pickup_dropoff' : 'walk_in';
+            }
+        } elseif ($serviceType === 'pickup_dropoff') {
+            $pickupMethod = 'COURIER';
+            $returnMethod = 'COURIER';
+        } else {
+            $pickupMethod = 'IN_SHOP';
+            $returnMethod = 'IN_SHOP';
+        }
+
+        $pickupFee = $pickupMethod === 'COURIER' ? \App\Services\OrderPricingEngine::REPAIR_REGULAR_LEG_FEE : 0.00;
+        $returnFee = $returnMethod === 'COURIER' ? \App\Services\OrderPricingEngine::REPAIR_REGULAR_LEG_FEE : 0.00;
+
         if ($targetShop) {
             if ($targetShop->isPureSparePartsWholesaler()) {
                 throw ValidationException::withMessages([
                     'preferred_shop_id' => "{$targetShop->name} operates exclusively as a Spare Parts Store and does not accept repair bookings.",
                 ]);
             }
-            if ($validated['preferred_service_type'] === 'pickup_dropoff' && !$targetShop->supportsCourierPickup()) {
+            if (($pickupMethod === 'COURIER' || $returnMethod === 'COURIER' || $serviceType === 'pickup_dropoff') && !$targetShop->supportsCourierPickup()) {
+                $errKey = $rawPickupMethod !== '' || $rawReturnMethod !== '' ? 'pickup_method' : 'preferred_service_type';
                 throw ValidationException::withMessages([
-                    'preferred_service_type' => "{$targetShop->name} offers In-Shop Walk-In repair only and does not support Courier Pickup.",
+                    $errKey => "{$targetShop->name} offers In-Shop Walk-In repair only and does not support Courier Pickup or Delivery.",
                 ]);
             }
-            if ($validated['preferred_service_type'] === 'walk_in' && !$targetShop->supportsInShopRepair()) {
+            if (($pickupMethod === 'IN_SHOP' || $returnMethod === 'IN_SHOP' || $serviceType === 'walk_in') && !$targetShop->supportsInShopRepair()) {
+                $errKey = $rawPickupMethod !== '' || $rawReturnMethod !== '' ? 'pickup_method' : 'preferred_service_type';
                 throw ValidationException::withMessages([
-                    'preferred_service_type' => "{$targetShop->name} operates via Courier Pickup & Return only and does not accept walk-in drop-offs.",
+                    $errKey => "{$targetShop->name} operates via Courier Pickup & Return only and does not accept walk-in drop-offs or pickups.",
                 ]);
             }
         }
@@ -326,8 +351,12 @@ class RepairRequestController extends Controller
             'image_urls' => $photoPaths,
             'mode' => 'CHECKUP_AND_REPAIR',
             'status' => RepairRequest::STATUS_BIDDING,
-            'preferred_pickup' => $validated['preferred_service_type'] === 'pickup_dropoff',
-            'preferred_service_type' => $validated['preferred_service_type'],
+            'preferred_pickup' => $pickupMethod === 'COURIER',
+            'preferred_service_type' => $serviceType,
+            'pickup_method' => $pickupMethod,
+            'return_method' => $returnMethod,
+            'pickup_fee' => $pickupFee,
+            'return_fee' => $returnFee,
             'contact_phone' => $contactPhone ?: null,
             'pickup_address' => $fullAddress ?: null,
             'dropoff_address' => $dropoffAddress,

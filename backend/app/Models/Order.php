@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\OrderPricingEngine;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
@@ -19,6 +20,12 @@ class Order extends Model
     public const TYPE_SPARE_PART_RETAIL = 'SPARE_PART_RETAIL';
     public const TYPE_VENDOR_BULK_PARTS = 'VENDOR_BULK_PARTS';
 
+    public const SOURCE_SPARE_PARTS = OrderPricingEngine::SOURCE_SPARE_PARTS;
+    public const SOURCE_SPARE_PARTS_WITH_INSTALL = OrderPricingEngine::SOURCE_SPARE_PARTS_WITH_INSTALL;
+    public const SOURCE_FIXED_PACKAGE_QUICKMATCH = OrderPricingEngine::SOURCE_FIXED_PACKAGE_QUICKMATCH;
+    public const SOURCE_SHOP_PROFILE_SERVICE = OrderPricingEngine::SOURCE_SHOP_PROFILE_SERVICE;
+    public const SOURCE_CUSTOM_REPAIR_BID = OrderPricingEngine::SOURCE_CUSTOM_REPAIR_BID;
+
     protected $table = 'orders';
 
     protected $fillable = [
@@ -29,8 +36,20 @@ class Order extends Model
         'seller_shop_id',
         'seller_vendor_user_id',
         'order_type',
+        'order_source_type',
         'status',
         'fulfillment_mode',
+        'pickup_method',
+        'pickup_fee',
+        'return_method',
+        'return_fee',
+        'logistics_total',
+        'items_subtotal',
+        'platform_fee_rate_pct',
+        'platform_fee',
+        'subtotal_amount',
+        'voucher_code',
+        'discount_amount',
         'total_amount',
         'item_summary',
         'is_b2b_vendor_order',
@@ -39,6 +58,14 @@ class Order extends Model
     ];
 
     protected $casts = [
+        'pickup_fee' => 'decimal:2',
+        'return_fee' => 'decimal:2',
+        'logistics_total' => 'decimal:2',
+        'items_subtotal' => 'decimal:2',
+        'platform_fee_rate_pct' => 'decimal:2',
+        'platform_fee' => 'decimal:2',
+        'subtotal_amount' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
         'total_amount' => 'decimal:2',
         'is_b2b_vendor_order' => 'boolean',
         'placed_at' => 'datetime',
@@ -81,7 +108,8 @@ class Order extends Model
     }
 
     /**
-     * Synchronize or create an Order record from a RepairRequest lifecycle entity.
+     * Synchronize or create an Order record from a RepairRequest lifecycle entity
+     * using OrderPricingEngine as the single authoritative math source.
      */
     public static function syncFromRepairRequest(RepairRequest $req, array $overrides = []): ?self
     {
@@ -89,21 +117,18 @@ class Order extends Model
             return null;
         }
 
-        $req->loadMissing(['customer', 'requestedShop.vendorProfile', 'repairJob.shop.vendorProfile']);
+        $req->loadMissing(['customer', 'requestedShop.vendorProfile', 'repairJob.shop.vendorProfile', 'bids.shop.vendorProfile']);
 
         $buyer = $req->customer;
         $buyerRole = strtolower((string) ($overrides['buyer_role'] ?? $buyer?->role ?? 'customer'));
         $shop = $req->requestedShop ?? $req->repairJob?->shop;
         $sellerVendorUserId = $overrides['seller_vendor_user_id'] ?? $shop?->vendorProfile?->user_id;
 
+        $pricing = OrderPricingEngine::forRepairRequest($req);
+
         $isSparePart = (bool) ($overrides['is_spare_part'] ?? false);
-        if (!$isSparePart && $req->repairJob && is_array($req->repairJob->final_quote_items)) {
-            foreach ($req->repairJob->final_quote_items as $qItem) {
-                if (($qItem['source'] ?? '') === 'SPARE_PART' || !empty($qItem['spare_part_id'])) {
-                    $isSparePart = true;
-                    break;
-                }
-            }
+        if (!$isSparePart && in_array($pricing['order_source_type'], [self::SOURCE_SPARE_PARTS, self::SOURCE_SPARE_PARTS_WITH_INSTALL], true)) {
+            $isSparePart = true;
         }
         if (!$isSparePart && Schema::hasTable('spare_part_stock_movements')) {
             $isSparePart = SparePartStockMovement::where('repair_request_id', $req->id)->exists();
@@ -124,29 +149,46 @@ class Order extends Model
 
         $statusUpper = strtoupper((string) ($req->status ?? 'PENDING'));
         $fulfillment = $req->requiresCourierLogistics() ? 'COURIER_PICKUP' : 'IN_SHOP';
-        $totalAmount = round((float) ($overrides['total_amount'] ?? $req->quoted_final_amount ?? $req->repairJob?->final_quoted_amount ?? 0), 2);
+        $totalAmount = round((float) ($overrides['total_amount'] ?? $pricing['total_payable'] ?? 0), 2);
         $year = ($req->created_at ?? now())->format('Y');
         $orderNumber = 'ORD-' . $year . '-' . str_pad((string) $req->id, 6, '0', STR_PAD_LEFT);
 
+        $payload = [
+            'order_number' => $orderNumber,
+            'buyer_user_id' => $req->customer_id,
+            'buyer_role' => $buyerRole,
+            'seller_shop_id' => $shop?->id,
+            'seller_vendor_user_id' => $sellerVendorUserId,
+            'order_type' => $orderType,
+            'status' => $statusUpper,
+            'fulfillment_mode' => $fulfillment,
+            'total_amount' => $totalAmount,
+            'item_summary' => mb_substr((string) ($overrides['item_summary'] ?? $req->title ?? 'Meramot Order'), 0, 250),
+            'is_b2b_vendor_order' => $isB2bVendorOrder,
+            'placed_at' => $req->created_at ?? now(),
+            'completed_at' => in_array($statusUpper, ['COMPLETED', 'RETURNED_TO_CUSTOMER'], true)
+                ? ($req->repairJob?->completed_at ?? now())
+                : null,
+        ];
+
+        if (Schema::hasColumn('orders', 'items_subtotal')) {
+            $payload['order_source_type'] = $overrides['order_source_type'] ?? $pricing['order_source_type'];
+            $payload['items_subtotal'] = $overrides['items_subtotal'] ?? $pricing['items_subtotal'];
+            $payload['pickup_method'] = $pricing['pickup_method'];
+            $payload['pickup_fee'] = $pricing['pickup_fee'];
+            $payload['return_method'] = $pricing['return_method'];
+            $payload['return_fee'] = $pricing['return_fee'];
+            $payload['logistics_total'] = $pricing['logistics_total'];
+            $payload['platform_fee_rate_pct'] = $pricing['platform_fee_rate_pct'];
+            $payload['platform_fee'] = $pricing['platform_fee'];
+            $payload['subtotal_amount'] = $pricing['subtotal_amount'];
+            $payload['voucher_code'] = $req->voucher_code;
+            $payload['discount_amount'] = $pricing['discount_amount'];
+        }
+
         return self::updateOrCreate(
             ['repair_request_id' => $req->id],
-            [
-                'order_number' => $orderNumber,
-                'buyer_user_id' => $req->customer_id,
-                'buyer_role' => $buyerRole,
-                'seller_shop_id' => $shop?->id,
-                'seller_vendor_user_id' => $sellerVendorUserId,
-                'order_type' => $orderType,
-                'status' => $statusUpper,
-                'fulfillment_mode' => $fulfillment,
-                'total_amount' => $totalAmount,
-                'item_summary' => mb_substr((string) ($overrides['item_summary'] ?? $req->title ?? 'Meramot Order'), 0, 250),
-                'is_b2b_vendor_order' => $isB2bVendorOrder,
-                'placed_at' => $req->created_at ?? now(),
-                'completed_at' => in_array($statusUpper, ['COMPLETED', 'RETURNED_TO_CUSTOMER'], true)
-                    ? ($req->repairJob?->completed_at ?? now())
-                    : null,
-            ]
+            $payload
         );
     }
 }

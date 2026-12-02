@@ -39,7 +39,7 @@ class VoucherService
                 'title' => 'Free courier on your first repair',
                 'banner_subtitle' => 'Complimentary doorstep courier and return on eligible first bookings.',
                 'description' => 'One-time welcome voucher covering doorstep courier pickup and return delivery for free on your very first order on Meramot.',
-                'cta_href' => '/shops?sort=distance&freeDelivery=true',
+                'cta_href' => '/shops?sort=distance',
                 'voucher_type' => Voucher::TYPE_USE_ONCE,
                 'issuer_type' => Voucher::ISSUER_ADMIN,
                 'branch_scope' => Voucher::SCOPE_UNIVERSAL,
@@ -223,7 +223,7 @@ class VoucherService
                     ? $defaultCourierVoucher->advertisedBadgeText()
                     : ('Free Courier (1st Order): ' . Voucher::DEFAULT_FREE_COURIER_CODE),
                 'expires_label' => null,
-                'href' => $defaultCourierVoucher?->cta_href ?: '/shops?sort=distance&freeDelivery=true',
+                'href' => $defaultCourierVoucher?->cta_href ?: '/shops?sort=distance',
             ];
         }
 
@@ -800,11 +800,17 @@ class VoucherService
             })
             ->get();
 
-        $adminDiscountVouchers = $activeVouchers->filter(
-            fn (Voucher $v) => $v->issuer_type === Voucher::ISSUER_ADMIN && $v->discount_type !== Voucher::DISCOUNT_FREE_COURIER
+        // Only reflect shop-specific vendor vouchers and explicitly targeted admin vouchers on individual
+        // shop flags so universal platform vouchers do not mark every shop redundantly.
+        $targetedAdminDiscountVouchers = $activeVouchers->filter(
+            fn (Voucher $v) => $v->issuer_type === Voucher::ISSUER_ADMIN
+                && $v->branch_scope === Voucher::SCOPE_SPECIFIC_BRANCHES
+                && $v->discount_type !== Voucher::DISCOUNT_FREE_COURIER
         );
-        $adminFreeCourierVouchers = $activeVouchers->filter(
-            fn (Voucher $v) => $v->issuer_type === Voucher::ISSUER_ADMIN && $v->discount_type === Voucher::DISCOUNT_FREE_COURIER
+        $targetedAdminFreeCourierVouchers = $activeVouchers->filter(
+            fn (Voucher $v) => $v->issuer_type === Voucher::ISSUER_ADMIN
+                && $v->branch_scope === Voucher::SCOPE_SPECIFIC_BRANCHES
+                && $v->discount_type === Voucher::DISCOUNT_FREE_COURIER
         );
         $vendorVouchersByProfile = $activeVouchers
             ->where('issuer_type', Voucher::ISSUER_VENDOR)
@@ -824,8 +830,8 @@ class VoucherService
             $supportsCourier = (bool) $shop->supports_pickup || in_array('COURIER_PICKUP', $cats, true) || in_array('SPARE_PARTS', $cats, true);
 
             $hasDiscountVoucher = false;
-            foreach ($adminDiscountVouchers as $av) {
-                if (!$av->excludedShops->contains('id', $sid)) {
+            foreach ($targetedAdminDiscountVouchers as $av) {
+                if ($av->includedShops->contains('id', $sid) && !$av->excludedShops->contains('id', $sid)) {
                     $hasDiscountVoucher = true;
                     break;
                 }
@@ -833,8 +839,8 @@ class VoucherService
 
             $hasFreeCourier = false;
             if ($supportsCourier) {
-                foreach ($adminFreeCourierVouchers as $fv) {
-                    if (!$fv->excludedShops->contains('id', $sid)) {
+                foreach ($targetedAdminFreeCourierVouchers as $fv) {
+                    if ($fv->includedShops->contains('id', $sid) && !$fv->excludedShops->contains('id', $sid)) {
                         $hasFreeCourier = true;
                         break;
                     }

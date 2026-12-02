@@ -17,15 +17,9 @@
     <div class="meramot-card p-4 sm:p-6 md:p-8 shadow-sm">
         
         <div class="mb-6 border-b border-[var(--border)] pb-4">
-            <span class="dev-only-badge text-[10px] font-semibold uppercase px-2.5 py-1 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] inline-block mb-2">
-                Feature R7 • Shanid Sajjatuz Islam [23201465]
-            </span>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]" data-i18n="post_device_request_heading">
                 Post an Electronic Device Repair Request
             </h1>
-            <p class="text-xs text-[var(--muted-foreground)] mt-1" data-i18n="post_device_request_sub">
-                Submit your device issue to receive repair quotes from verified workshops.
-            </p>
         </div>
 
         <!-- Mistri AI Banner Hook -->
@@ -733,25 +727,86 @@
                 @php
                     $shopCourierOk = !isset($selectedShop) || !$selectedShop || $selectedShop->supportsCourierPickup();
                     $shopWalkInOk = !isset($selectedShop) || !$selectedShop || $selectedShop->supportsInShopRepair();
-                    $defaultReqServiceType = old('preferred_service_type', ($shopCourierOk ? 'pickup_dropoff' : ($shopWalkInOk ? 'walk_in' : 'pickup_dropoff')));
+                    $defaultPickupMethod = old('pickup_method', $shopCourierOk ? 'COURIER' : ($shopWalkInOk ? 'IN_SHOP' : 'COURIER'));
+                    $defaultReturnMethod = old('return_method', $shopCourierOk ? 'COURIER' : ($shopWalkInOk ? 'IN_SHOP' : 'COURIER'));
+                    $hasLockedShop = isset($selectedShop) && $selectedShop;
                 @endphp
-                <div class="space-y-4" x-data="{ serviceType: @js($defaultReqServiceType) }">
+                <div class="space-y-4" x-data="{
+                    pickupMethod: @js($defaultPickupMethod),
+                    returnMethod: @js($defaultReturnMethod),
+                    onSiteMode: @js(old('preferred_service_type') === 'technician_home_visit'),
+                    get needsCourier() {
+                        return !this.onSiteMode && (this.pickupMethod === 'COURIER' || this.returnMethod === 'COURIER');
+                    },
+                    get computedServiceType() {
+                        if (this.onSiteMode) return 'technician_home_visit';
+                        return (this.pickupMethod === 'COURIER' || this.returnMethod === 'COURIER') ? 'pickup_dropoff' : 'walk_in';
+                    },
+                    get addressFieldLabel() {
+                        if (this.onSiteMode) return 'Visit Address *';
+                        if (this.pickupMethod === 'COURIER' && this.returnMethod === 'COURIER') return 'Pickup & Delivery Address *';
+                        if (this.pickupMethod === 'COURIER') return 'Pickup Address *';
+                        return 'Delivery Address *';
+                    }
+                }">
+                    <input type="hidden" name="preferred_service_type" :value="computedServiceType">
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="logistics_mode">How will you submit your device? *</label>
-                            <select name="preferred_service_type" x-model="serviceType" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 font-medium outline-none" required>
-                                @if($shopCourierOk)
-                                    <option value="pickup_dropoff" data-i18n="opt_pickup_dropoff">Courier Pickup &amp; Return (Rider collects &amp; delivers back)</option>
-                                @endif
-                                @if($shopWalkInOk)
-                                    <option value="walk_in" data-i18n="opt_walk_in">In-Shop Walk-In (Drop off in person &amp; pay on Meramot, ৳0 delivery)</option>
-                                @endif
-                                @if(!isset($selectedShop) || !$selectedShop)
-                                    <option value="technician_home_visit" data-i18n="opt_home_visit">Technician On-Site Diagnostic</option>
-                                @endif
-                            </select>
-                            <p class="mt-1 text-[11px] text-[var(--muted-foreground)]" x-text="serviceType === 'walk_in' ? 'No courier needed — visit the workshop directly and settle payment on Meramot.' : 'A verified rider picks up your device and returns it after completion.'"></p>
+                            <label class="block font-bold text-[var(--foreground)] mb-1.5">Device Drop-Off *</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopWalkInOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
+                                       :class="!onSiteMode && pickupMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40'">
+                                    <span class="flex items-center gap-1.5 min-w-0">
+                                        <input type="radio" name="pickup_method" value="IN_SHOP" x-model="pickupMethod" @change="onSiteMode = false" {{ !$shopWalkInOk ? 'disabled' : '' }} class="accent-[#244229]">
+                                        <span class="truncate">Drop off at shop</span>
+                                    </span>
+                                    <span class="text-emerald-700 font-bold shrink-0">৳0</span>
+                                </label>
+                                <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopCourierOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
+                                       :class="!onSiteMode && pickupMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40'">
+                                    <span class="flex items-center gap-1.5 min-w-0">
+                                        <input type="radio" name="pickup_method" value="COURIER" x-model="pickupMethod" @change="onSiteMode = false" {{ !$shopCourierOk ? 'disabled' : '' }} class="accent-[#244229]">
+                                        <span class="truncate">Courier pickup</span>
+                                    </span>
+                                    <span class="text-[var(--accent-dark)] font-bold shrink-0">+৳40</span>
+                                </label>
+                            </div>
                         </div>
+
+                        <div>
+                            <label class="block font-bold text-[var(--foreground)] mb-1.5">Device Return *</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopWalkInOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
+                                       :class="!onSiteMode && returnMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40'">
+                                    <span class="flex items-center gap-1.5 min-w-0">
+                                        <input type="radio" name="return_method" value="IN_SHOP" x-model="returnMethod" @change="onSiteMode = false" {{ !$shopWalkInOk ? 'disabled' : '' }} class="accent-[#244229]">
+                                        <span class="truncate">Pick up at shop</span>
+                                    </span>
+                                    <span class="text-emerald-700 font-bold shrink-0">৳0</span>
+                                </label>
+                                <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopCourierOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
+                                       :class="!onSiteMode && returnMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40'">
+                                    <span class="flex items-center gap-1.5 min-w-0">
+                                        <input type="radio" name="return_method" value="COURIER" x-model="returnMethod" @change="onSiteMode = false" {{ !$shopCourierOk ? 'disabled' : '' }} class="accent-[#244229]">
+                                        <span class="truncate">Courier delivery</span>
+                                    </span>
+                                    <span class="text-[var(--accent-dark)] font-bold shrink-0">+৳40</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if(!$hasLockedShop)
+                        <div class="flex items-center gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs font-medium text-[var(--foreground)] cursor-pointer">
+                                <input type="checkbox" x-model="onSiteMode" class="rounded border-[var(--border)] accent-[#244229]">
+                                <span>Request technician on-site visit instead</span>
+                            </label>
+                        </div>
+                    @endif
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="area_pickup">Area / Neighborhood *</label>
                             <input
@@ -776,16 +831,20 @@
                                 @endforeach
                             </datalist>
                         </div>
+                        <div x-show="needsCourier || onSiteMode" x-cloak>
+                            <label class="block font-bold text-[var(--foreground)] mb-1" x-text="addressFieldLabel">Pickup &amp; Delivery Address *</label>
+                            <input type="text" name="pickup_address" autocomplete="street-address" x-model="pickupAddress" :required="needsCourier || onSiteMode" placeholder="House #, Road #, Block/Sector, Landmarks" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
+                        </div>
                     </div>
 
-                    <!-- 6. Contact Phone, Pickup Address & Expected Budget -->
+                    <!-- 6. Contact Phone & Expected Budget -->
                     @if($errors->has('contact_phone'))
                         <div class="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
                             {{ $errors->first('contact_phone') }}
                         </div>
                     @endif
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <div class="flex items-center justify-between mb-1">
                                 <label class="block font-bold text-[var(--foreground)]" data-i18n="contact_phone">Contact Phone *</label>
@@ -806,10 +865,6 @@
                                 @auth required @endauth
                                 class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none"
                             >
-                        </div>
-                        <div x-show="serviceType !== 'walk_in'" x-cloak>
-                            <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="pickup_address">Full Pickup / Delivery Address</label>
-                            <input type="text" name="pickup_address" autocomplete="street-address" x-model="pickupAddress" placeholder="House #, Road #, Block/Sector, Landmarks" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
                         </div>
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="estimated_budget">Estimated Budget (৳)</label>

@@ -970,8 +970,9 @@ class VendorBranchController extends Controller
             $shopTitle = $job->shop?->name ?? 'The workshop';
             $hub = app(NotificationHubService::class);
 
+            $hasReturnCourier = $freshReq->hasReturnCourierLeg();
             if ($newStatus === 'RETURN_SCHEDULED') {
-                if ($requiresCourier) {
+                if ($hasReturnCourier) {
                     $returnDelivery = app(DeliveryLifecycleService::class)->ensureDeliveryJob(
                         $freshReq,
                         $job->fresh(),
@@ -1041,7 +1042,7 @@ class VendorBranchController extends Controller
             }
         }
 
-        $returnMsg = ($job->repairRequest && !$job->repairRequest->requiresCourierLogistics())
+        $returnMsg = ($job->repairRequest && !$job->repairRequest->hasReturnCourierLeg())
             ? ' — Customer notified that device is ready for in-shop pickup.'
             : ' — Return pickup task queued in courier dispatch pool.';
 
@@ -1085,20 +1086,21 @@ class VendorBranchController extends Controller
      */
     public static function settleCompletedJobFinancials(RepairJob $job): void
     {
-        $job->loadMissing(['repairRequest', 'shop.vendorProfile', 'acceptedBid']);
+        $job->loadMissing(['repairRequest.requestedShop.vendorProfile', 'shop.vendorProfile', 'acceptedBid']);
         if (!$job->repairRequest) {
             return;
         }
 
-        $vendorNet = round((float) ($job->final_quoted_amount ?? $job->repairRequest->quoted_final_amount ?? 2500), 2);
+        $pricing = \App\Services\OrderPricingEngine::forRepairRequest($job->repairRequest);
+        $vendorNet = round((float) $pricing['items_subtotal'], 2);
         if ($vendorNet <= 0) {
             return;
         }
 
         $now = now();
-        $ratePct = ServicePackageController::resolveCommissionRatePct($job->shop);
+        $ratePct = (float) ($pricing['platform_fee_rate_pct'] ?? ServicePackageController::resolveCommissionRatePct($job->shop));
         $rateDecimal = $ratePct / 100.0;
-        $commission = round($vendorNet * $rateDecimal, 2);
+        $commission = round((float) $pricing['platform_fee'], 2);
         $gross = $vendorNet; // Keep local variable `$gross` for invoice line-item sum checks
 
         $existingInvoice = DB::table('invoices')
@@ -1109,15 +1111,15 @@ class VendorBranchController extends Controller
             ->orderByDesc('id')
             ->first();
 
-        $deliveryAmt = 0.0;
+        $deliveryAmt = round((float) ($pricing['logistics_total'] ?? 0), 2);
 
         if ($existingInvoice) {
             $invoiceId = (int) $existingInvoice->id;
             $existingLineSum = (float) DB::table('invoice_line_items')
                 ->where('invoice_id', $invoiceId)
                 ->sum('total_price');
-            $deliveryAmt = (float) ($existingInvoice->delivery_amount ?? 0);
-            $discountAmt = (float) ($existingInvoice->discount_amount ?? 0);
+            $deliveryAmt = (float) ($existingInvoice->delivery_amount ?? $deliveryAmt);
+            $discountAmt = (float) ($existingInvoice->discount_amount ?? $pricing['discount_amount'] ?? 0);
 
             // Preserve pre-paid Direct-Order vendor subtotal if line items already match; otherwise sync line items to $vendorNet
             $effectiveSubtotal = ($existingLineSum > 0 && abs($existingLineSum - (float) $existingInvoice->subtotal_amount) <= 0.02 && $existingInvoice->status === 'PAID')
@@ -1158,10 +1160,8 @@ class VendorBranchController extends Controller
             $vendorNet = $effectiveSubtotal;
             $commission = $effectiveCommission;
         } else {
-            $deliveryAmt = ($job->repairRequest->preferred_pickup ?? false)
-                ? (($job->repairRequest->delivery_type === 'REGULAR') ? 80.0 : 150.0)
-                : 0.0;
-            $reqDiscountAmt = round(max(0.0, (float) ($job->repairRequest->discount_amount ?? 0)), 2);
+            $deliveryAmt = round((float) ($pricing['logistics_total'] ?? 0), 2);
+            $reqDiscountAmt = round((float) ($pricing['discount_amount'] ?? 0), 2);
             $invoiceId = DB::table('invoices')->insertGetId([
                 'repair_request_id' => $job->repairRequest->id,
                 'repair_job_id' => $job->id,

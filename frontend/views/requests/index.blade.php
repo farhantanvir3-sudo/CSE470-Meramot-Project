@@ -29,13 +29,7 @@ Controller: RepairRequestController@index
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
         <div>
-            <span class="dev-only-badge text-[10px] font-semibold uppercase px-2.5 py-1 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] inline-block mb-1.5">
-                Feature R7 • Shanid Sajjatuz Islam [23201465]
-            </span>
             <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]">Track Your Repair Requests &amp; Orders</h1>
-            <p class="text-xs text-[var(--muted-foreground)] mt-1">
-                Compare quotes, approve diagnostics, and track your orders.
-            </p>
         </div>
         @php
             $isBannedViewer = auth()->check() && auth()->user()->isBanned();
@@ -150,6 +144,9 @@ Controller: RepairRequestController@index
                 $assignedShop = $req->repairJob?->shop ?? $req->requestedShop;
                 $activeBidsCount = $req->bids->where('status', '!=', 'WITHDRAWN')->count();
                 $lowestBid = $req->bids->where('status', '!=', 'WITHDRAWN')->min('proposed_cost');
+                $reqPricing = ($req->quoted_final_amount || $req->repairJob?->final_quoted_amount)
+                    ? \App\Services\OrderPricingEngine::forRepairRequest($req)
+                    : null;
             @endphp
             <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 md:p-6 shadow-sm hover:border-[var(--accent-dark)]/50 transition">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -163,7 +160,7 @@ Controller: RepairRequestController@index
                                 {{ ($req->source ?? 'MARKETPLACE') === 'DIRECT_SERVICE' ? 'Workshop Booking' : 'Custom Quote Request' }}
                             </span>
                             <span class="rounded border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)]">
-                                {{ $req->requiresCourierLogistics() ? 'Courier Pickup' : 'In-Shop Walk-In' }}
+                                {{ $req->handoverSummaryLabel() }}
                             </span>
                             @if($assignedShop)
                                 <span class="text-xs font-bold text-[var(--accent-dark)] break-words">
@@ -191,12 +188,13 @@ Controller: RepairRequestController@index
 
                     <div class="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end justify-between gap-3 shrink-0 w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-[var(--border)]">
                         <div class="text-left md:text-right">
-                            @if($req->quoted_final_amount)
-                                <span class="text-[10px] uppercase font-bold text-[var(--muted-foreground)] block">Quoted / Agreed</span>
-                                <span class="text-xl font-bold text-[var(--accent-dark)]">৳{{ number_format($req->quoted_final_amount, 2) }}</span>
+                            @if($reqPricing)
+                                <span class="text-[10px] uppercase font-bold text-[var(--muted-foreground)] block">Total Payable</span>
+                                <span class="text-xl font-bold text-[var(--accent-dark)] tabular-nums">৳{{ number_format($reqPricing['total_payable'], 2) }}</span>
+                                <span class="text-[10px] text-[var(--muted-foreground)] block tabular-nums">Items: ৳{{ number_format($reqPricing['items_subtotal'], 0) }}</span>
                             @elseif($activeBidsCount > 0)
                                 <span class="text-[10px] uppercase font-bold text-emerald-700 block">{{ $activeBidsCount }} Workshop {{ Str::plural('Bid', $activeBidsCount) }}</span>
-                                <span class="text-lg font-bold text-[var(--accent-dark)]">From ৳{{ number_format($lowestBid, 0) }}</span>
+                                <span class="text-lg font-bold text-[var(--accent-dark)] tabular-nums">From ৳{{ number_format($lowestBid, 0) }}</span>
                             @else
                                 <span class="text-xs font-bold text-[var(--muted-foreground)]">Awaiting Workshop Quotes</span>
                             @endif

@@ -253,7 +253,7 @@ class SprintOneDemoReadinessTest extends TestCase
         $this->assertDatabaseHas('escrow_ledgers', [
             'repair_request_id' => $repairRequest->id,
             'action' => 'RELEASE',
-            'amount' => 5010.00,
+            'amount' => 4940.00,
         ]);
 
         // Customer leaves a review -> automatically interconnects `repair_request_id` to the completed order!

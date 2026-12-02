@@ -28,7 +28,15 @@
             this.voucherError = null;
 
             const payload = { voucher_code: cleaned };
-            if (typeof this.fulfillmentMode !== 'undefined') {
+            if (typeof this.pickupMethod !== 'undefined') {
+                payload.pickup_method = this.pickupMethod;
+            }
+            if (typeof this.returnMethod !== 'undefined') {
+                payload.return_method = this.returnMethod;
+            }
+            if (typeof this.isCourierMode !== 'undefined') {
+                payload.fulfillment_mode = this.isCourierMode ? 'COURIER_PICKUP' : 'IN_SHOP';
+            } else if (typeof this.fulfillmentMode !== 'undefined') {
                 payload.fulfillment_mode = this.fulfillmentMode;
             }
             if (typeof this.deliveryType !== 'undefined') {

@@ -353,10 +353,10 @@
                         <span class="text-xs font-semibold text-emerald-900/70" id="spPerUnitHint">per unit</span>
                     </div>
 
-                    @if(!empty($hasActiveSearchQuery) && !$listing->is_best_deal && $bestDealListing)
+                    @if((!empty($hasActiveSearchQuery) || !empty($isPriceLowSort)) && !$listing->is_best_deal && $bestDealListing)
                         <div class="pt-1 text-xs text-amber-900 font-semibold flex flex-wrap items-center gap-2">
-                            <span>Lower landed offer available from <strong>{{ $bestDealListing->shop?->name }}</strong> at <strong>৳{{ number_format($bestDealListing->landed_quote['landed_total'], 0) }}</strong> including delivery.</span>
-                            <a href="{{ route('spare-parts.show', array_filter(['slug' => $bestDealListing->slug, 'q' => $activeSearchQuery ?? null])) }}" class="underline font-semibold text-emerald-900">
+                            <span>Lower Sub Total available from <strong>{{ $bestDealListing->shop?->name }}</strong> at <strong>৳{{ number_format($bestDealListing->landed_quote['subtotal_amount'] ?? $bestDealListing->landed_quote['landed_total'], 0) }}</strong>.</span>
+                            <a href="{{ route('spare-parts.show', array_filter(['slug' => $bestDealListing->slug, 'q' => $activeSearchQuery ?? null, 'sort' => !empty($isPriceLowSort) ? 'lowest_price' : null])) }}" class="underline font-semibold text-emerald-900">
                                 View Best Deal →
                             </a>
                         </div>
@@ -581,7 +581,7 @@
                                 <span class="font-bold text-emerald-950">৳{{ number_format($deliveryFee, 2) }}</span>
                             </div>
                             <div class="flex items-center justify-between pt-1.5 border-t border-emerald-900/10 text-sm">
-                                <span class="font-semibold text-emerald-950">Estimated Checkout Total:</span>
+                                <span class="font-semibold text-emerald-950">Sub Total:</span>
                                 <span class="font-semibold text-emerald-900 text-base" id="spLiveLandedTotal">
                                     ৳{{ number_format($initialCheckoutTotal, 2) }}
                                 </span>
@@ -713,11 +713,11 @@
                         'item_type' => 'spare_part',
                         'part_category' => $sellerListing->part_category,
                     ]);
-                    $cPlatformFee = round($cRaw * ($cRate / 100), 2);
-                    $cCheckoutTotal = round((float) $cQuote['landed_total'] + $cPlatformFee, 2);
+                    $cPlatformFee = round((float) ($cQuote['platform_fee'] ?? ($cRaw * ($cRate / 100))), 2);
+                    $cCheckoutTotal = round((float) ($cQuote['subtotal_amount'] ?? $cQuote['landed_total']), 2);
                 @endphp
                 @php
-                    $showRowBestDeal = !empty($hasActiveSearchQuery) && $sellerListing->is_best_deal && $competingListings->count() > 1;
+                    $showRowBestDeal = (!empty($hasActiveSearchQuery) || !empty($isPriceLowSort)) && $sellerListing->is_best_deal && $competingListings->count() > 1;
                 @endphp
                 <div class="rounded-lg p-3.5 sm:p-4 border transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 {{ $showRowBestDeal ? 'bg-emerald-50/75 border-emerald-700 ring-1 ring-emerald-700/25' : 'bg-white border-emerald-900/15' }}">
                     <div class="space-y-1">
@@ -767,7 +767,7 @@
                                 + Courier: <strong>৳{{ number_format((float) $cQuote['delivery_fee'], 0) }}</strong>
                             </div>
                             <div class="text-base font-semibold text-emerald-950">
-                                Checkout Total: ৳{{ number_format($cCheckoutTotal, 0) }}
+                                Sub Total: ৳{{ number_format($cCheckoutTotal, 0) }}
                             </div>
                         </div>
 
@@ -776,7 +776,7 @@
                                 Selected Seller
                             </span>
                         @else
-                            <a href="{{ route('spare-parts.show', array_filter(['slug' => $sellerListing->slug, 'spec' => $selectedSpec['code'] ?? null, 'q' => $activeSearchQuery ?? null])) }}"
+                            <a href="{{ route('spare-parts.show', array_filter(['slug' => $sellerListing->slug, 'spec' => $selectedSpec['code'] ?? null, 'q' => $activeSearchQuery ?? null, 'sort' => !empty($isPriceLowSort) ? 'lowest_price' : null])) }}"
                                class="px-4 py-2 rounded-md bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-semibold transition shrink-0">
                                 Switch Seller →
                             </a>

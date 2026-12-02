@@ -28,9 +28,9 @@
     $sortOptions = !empty($hasActiveSearchQuery)
         ? [
             'best_match' => 'Best Match (Relevance)',
-            'best_deal' => 'Price + Shipping: lowest first (Best Deal)',
-            'lowest_price' => 'Item Price: lowest first',
-            'highest_price' => 'Price + Shipping: highest first',
+            'best_deal' => 'Sub Total: Low to High (Best Deal)',
+            'lowest_price' => 'Price: Low to High (Sub Total)',
+            'highest_price' => 'Price: High to Low (Sub Total)',
             'distance' => 'Distance: nearest first',
             'fastest_eta' => 'Fastest Delivery',
             'popular' => 'Top Sold',
@@ -39,9 +39,9 @@
         ]
         : (!empty($hasSearchContext)
         ? [
-            'best_deal' => 'Price + Shipping: lowest first (Best Deal)',
-            'lowest_price' => 'Item Price: lowest first',
-            'highest_price' => 'Price + Shipping: highest first',
+            'best_deal' => 'Sub Total: Low to High (Best Deal)',
+            'lowest_price' => 'Price: Low to High (Sub Total)',
+            'highest_price' => 'Price: High to Low (Sub Total)',
             'distance' => 'Distance: nearest first',
             'fastest_eta' => 'Fastest Delivery',
             'popular' => 'Top Sold',
@@ -50,15 +50,15 @@
         ]
         : [
             'alphabetical' => 'Alphabetical: A–Z',
-            'best_deal' => 'Price + Shipping: lowest first (Best Deal)',
-            'lowest_price' => 'Item Price: lowest first',
-            'highest_price' => 'Price + Shipping: highest first',
+            'best_deal' => 'Sub Total: Low to High (Best Deal)',
+            'lowest_price' => 'Price: Low to High (Sub Total)',
+            'highest_price' => 'Price: High to Low (Sub Total)',
             'distance' => 'Distance: nearest first',
             'fastest_eta' => 'Fastest Delivery',
             'popular' => 'Top Sold',
             'wholesale' => 'Best Wholesale',
         ]);
-    $activeSortLabel = $sortOptions[$sort] ?? (!empty($hasActiveSearchQuery) ? 'Best Match (Relevance)' : ($hasSearchContext ? 'Price + Shipping: lowest first (Best Deal)' : 'Alphabetical: A–Z'));
+    $activeSortLabel = $sortOptions[$sort] ?? (!empty($hasActiveSearchQuery) ? 'Best Match (Relevance)' : ($hasSearchContext ? 'Sub Total: Low to High (Best Deal)' : 'Alphabetical: A–Z'));
 
     $authVendorProfileId = null;
     if (auth()->check() && auth()->user()->role === 'vendor') {
@@ -586,8 +586,10 @@
                     $detailUrl = route('spare-parts.show', array_filter([
                         'slug' => $item->slug,
                         'q' => $search !== '' ? $search : null,
+                        'sort' => !empty($isPriceLowSort) ? $sort : null,
                     ]));
-                    $showBestDealBadge = !empty($hasActiveSearchQuery) && $item->is_best_deal && $item->seller_count > 1;
+                    $showBestDealBadge = (!empty($hasActiveSearchQuery) && $item->is_best_deal && $item->seller_count > 1)
+                        || (!empty($isPriceLowSort) && (($item->is_best_deal && $item->seller_count > 1) || !empty($item->is_page_best_deal)));
                 @endphp
 
                 <a href="{{ $detailUrl }}"
@@ -649,16 +651,19 @@
                                 @endif
                             </div>
 
-                            {{-- Minimalistic Unboxed Shipping + Landed Breakdown --}}
+                            {{-- Minimalistic Unboxed Shipping + Fee + Sub Total Breakdown --}}
                             <div class="pt-1.5 border-t border-slate-200/70 dark:border-[var(--border)]/50 space-y-0.5 text-[10px] sm:text-[11px] tabular-nums">
                                 <div class="flex items-center justify-between text-[var(--muted-foreground)] gap-1">
                                     <span>Delivery: ৳{{ number_format((float) $quote['delivery_fee'], 0) }}</span>
                                     <span class="hidden sm:inline truncate">{{ $quote['eta_label'] }}</span>
                                 </div>
+                                <div class="flex items-center justify-between text-[var(--muted-foreground)] gap-1">
+                                    <span>Service Fee: ৳{{ number_format((float) ($quote['platform_fee'] ?? 0), 0) }}</span>
+                                </div>
                                 <div class="flex items-center justify-between text-[11px] sm:text-xs">
-                                    <span class="text-[var(--muted-foreground)]">Est. Total</span>
+                                    <span class="text-[var(--muted-foreground)]">Sub Total</span>
                                     <span class="font-semibold text-[var(--foreground)]">
-                                        {{ ($item->has_specs && $effMax && $effMax > $effBase) ? 'from ' : '' }}৳{{ number_format((float) $quote['landed_total'], 0) }}
+                                        {{ ($item->has_specs && $effMax && $effMax > $effBase) ? 'from ' : '' }}৳{{ number_format((float) ($quote['subtotal_amount'] ?? $quote['landed_total']), 0) }}
                                     </span>
                                 </div>
                             </div>

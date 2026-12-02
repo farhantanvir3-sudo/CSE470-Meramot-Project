@@ -209,13 +209,13 @@ class StatusTransitionController extends Controller
                 ]
             );
 
-            $requiresCourier = $repairRequest->requiresCourierLogistics();
-            if ($requiresCourier) {
+            $hasPickupCourier = $repairRequest->fresh()->hasPickupCourierLeg();
+            if ($hasPickupCourier) {
                 $this->ensureCourierDeliveryJob($repairRequest->fresh(), $job, 'TO_SHOP');
             }
         });
 
-        $requiresCourier = $repairRequest->requiresCourierLogistics();
+        $requiresCourier = $repairRequest->fresh()->hasPickupCourierLeg();
         $orderRecord = Order::syncFromRepairRequest($repairRequest->fresh());
         $trackingRecord = Tracking::recordEvent($repairRequest->fresh(), 'ASSIGNED', 'Estimate accepted', [
             'actor_user_id' => $request->user()?->id,
@@ -296,17 +296,30 @@ class StatusTransitionController extends Controller
             }
 
             $freshRequest = $repairRequest->fresh();
-            $needsCourier = $freshRequest ? $freshRequest->requiresCourierLogistics() : $repairRequest->requiresCourierLogistics();
+            $pickupMethod = $freshRequest ? $freshRequest->resolvedPickupMethod() : $repairRequest->resolvedPickupMethod();
+            $hasPickupCourier = $freshRequest ? $freshRequest->hasPickupCourierLeg() : $repairRequest->hasPickupCourierLeg();
+            $hasReturnCourier = $freshRequest ? $freshRequest->hasReturnCourierLeg() : $repairRequest->hasReturnCourierLeg();
+            $needsCourier = $hasPickupCourier || $hasReturnCourier;
 
-            if ($job && $needsCourier) {
+            if ($job && $hasPickupCourier) {
                 $this->ensureCourierDeliveryJob($freshRequest ?? $repairRequest, $job, 'TO_SHOP');
+            } elseif ($job && $pickupMethod === 'NONE' && $hasReturnCourier) {
+                // Spare parts only (no device drop-off leg): queue direct Vendor -> Customer delivery
+                $this->ensureCourierDeliveryJob($freshRequest ?? $repairRequest, $job, 'TO_CUSTOMER');
             }
 
             $orderRecord = Order::syncFromRepairRequest($freshRequest ?? $repairRequest);
+            $timelineDesc = $hasPickupCourier
+                ? 'Order confirmed & pickup queued'
+                : ($pickupMethod === 'NONE' && $hasReturnCourier
+                    ? 'Order confirmed & delivery queued'
+                    : ($pickupMethod === 'NONE'
+                        ? 'Order confirmed for store pickup'
+                        : 'Order confirmed for in-shop drop-off'));
             $trackingRecord = Tracking::recordEvent(
                 $freshRequest ?? $repairRequest,
                 'ASSIGNED',
-                $needsCourier ? 'Order confirmed & pickup queued' : 'Order confirmed for walk-in',
+                $timelineDesc,
                 ['actor_user_id' => $request->user()?->id]
             );
 
@@ -315,6 +328,13 @@ class StatusTransitionController extends Controller
                 $shopTitle = $repairRequest->requestedShop?->name ?? 'The workshop';
                 if ($buyer) {
                     $isVendorBuyer = $buyer->role === 'vendor';
+                    $custMsg = $hasPickupCourier
+                        ? "{$shopTitle} confirmed your order and queued courier pickup."
+                        : ($pickupMethod === 'NONE' && $hasReturnCourier
+                            ? "{$shopTitle} confirmed your order and queued courier delivery."
+                            : ($pickupMethod === 'NONE'
+                                ? "{$shopTitle} confirmed your order for store counter pickup."
+                                : "{$shopTitle} confirmed your order. Drop off your device at the workshop."));
                     app(NotificationHubService::class)->notify($buyer, [
                         'type' => $isVendorBuyer ? 'vendor_bulk_order_update' : 'direct_order_accepted',
                         'source_key' => $isVendorBuyer ? 'vendor_bulk_purchases' : 'orders',
@@ -325,9 +345,7 @@ class StatusTransitionController extends Controller
                         'tracking_id' => $trackingRecord?->id,
                         'severity' => 'info',
                         'title' => "Order #{$repairRequest->id} Confirmed",
-                        'message' => $needsCourier
-                            ? "{$shopTitle} confirmed your order and queued courier pickup."
-                            : "{$shopTitle} confirmed your in-shop walk-in booking.",
+                        'message' => $custMsg,
                         'action_url' => '/requests/' . $repairRequest->id . '/track',
                         'meta' => ['shop_name' => $shopTitle],
                     ]);
@@ -336,9 +354,11 @@ class StatusTransitionController extends Controller
 
             return back()->with(
                 'success',
-                $needsCourier
+                $hasPickupCourier
                     ? "Order #{$repairRequest->id} confirmed and queued for courier pickup."
-                    : "In-shop walk-in order #{$repairRequest->id} confirmed."
+                    : ($pickupMethod === 'NONE' && $hasReturnCourier
+                        ? "Order #{$repairRequest->id} confirmed and queued for courier delivery."
+                        : "Order #{$repairRequest->id} confirmed for in-shop handover.")
             );
         }
 

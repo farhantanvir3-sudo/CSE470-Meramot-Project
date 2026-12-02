@@ -655,7 +655,7 @@ class SparePartsMarketplaceTest extends TestCase
         $indexResp->assertDontSee('View / Buy');
         $indexResp->assertDontSee('View Now');
         $indexResp->assertSee('Delivery: ৳50');
-        $indexResp->assertSee('Est. Total');
+        $indexResp->assertSee('Sub Total');
 
         $items = $indexResp->viewData('listings')->getCollection()->keyBy('id');
         $this->assertTrue($items[$partA->id]->is_best_deal, 'Lowest landed deal (৳1,799) must be tagged Best Deal.');
@@ -869,9 +869,9 @@ class SparePartsMarketplaceTest extends TestCase
             ->assertSee('CATEGORIES')
             ->assertDontSee('<span>Directory</span>', false)
             ->assertSee('Tools &amp; Soldering', false)
-            ->assertSee('Price + Shipping: lowest first (Best Deal)')
-            ->assertSee('Item Price: lowest first')
-            ->assertSee('Price + Shipping: highest first')
+            ->assertSee('Sub Total: Low to High (Best Deal)')
+            ->assertSee('Price: Low to High (Sub Total)')
+            ->assertSee('Price: High to Low (Sub Total)')
             ->assertDontSee('Live Listings')
             ->assertDontSee('★ 0.0')
             ->assertSee('★ 4.8');

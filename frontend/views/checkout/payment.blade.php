@@ -120,27 +120,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                 </div>
             @endif
 
-            @if($isDirectService)
-                <div class="flex justify-between gap-3 text-[var(--muted-foreground)]">
-                    <span>Services &amp; Parts Subtotal:</span>
-                    <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($servicesSubtotal, 2) }}</span>
-                </div>
-                <div class="flex justify-between gap-3 text-[var(--muted-foreground)]">
-                    <span>Service &amp; Buyer Protection Fee:</span>
-                    <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($escrowFee, 2) }}</span>
-                </div>
-                @if($repairRequest->requiresCourierLogistics())
-                    <div class="flex justify-between gap-3 text-[var(--muted-foreground)]">
-                        <span>Doorstep Pickup &amp; Delivery ({{ $repairRequest->delivery_type === 'EXPRESS' ? 'Express' : 'Regular' }}):</span>
-                        <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($deliveryFee, 2) }}</span>
-                    </div>
-                @else
-                    <div class="flex justify-between gap-3 text-emerald-800 font-semibold">
-                        <span>In-Shop Walk-In (No Delivery):</span>
-                        <span class="shrink-0">৳0.00</span>
-                    </div>
-                @endif
-            @else
+            @if(!$isDirectService)
                 @php
                     $quoteSourceJob = $repairRequest->repairJob;
                     $quoteSourceBid = $repairRequest->bids->firstWhere('id', $repairRequest->selected_bid_id)
@@ -175,43 +155,13 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                         ])
                     </div>
                 @endif
-
-                <div class="flex justify-between gap-3 text-[var(--muted-foreground)]">
-                    <span>Approved Workshop Quote (Parts &amp; Labor):</span>
-                    <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($acceptedBidCost, 2) }}</span>
-                </div>
-                <div class="flex justify-between gap-3 text-[var(--muted-foreground)]">
-                    <span>Service &amp; Buyer Protection Fee:</span>
-                    <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($escrowFee, 2) }}</span>
-                </div>
-                @if($repairRequest->requiresCourierLogistics())
-                    <div class="flex justify-between gap-3 text-[var(--muted-foreground)]">
-                        <span>Doorstep Pickup &amp; Delivery:</span>
-                        <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($deliveryFee, 2) }}</span>
-                    </div>
-                @else
-                    <div class="flex justify-between gap-3 text-emerald-800 font-semibold">
-                        <span>In-Shop Walk-In (No Delivery):</span>
-                        <span class="shrink-0">৳0.00</span>
-                    </div>
-                @endif
-                <div class="flex justify-between gap-3 text-[var(--muted-foreground)]">
-                    <span>Buyer Protection Coverage:</span>
-                    <span class="font-bold text-emerald-700 shrink-0">Included</span>
-                </div>
             @endif
 
-            @if($discountAmount > 0)
-                <div class="flex justify-between gap-3 text-emerald-800 font-bold">
-                    <span>Promo Discount {{ !empty($repairRequest->voucher_code) ? '(' . $repairRequest->voucher_code . ')' : '' }}:</span>
-                    <span class="shrink-0">- ৳{{ number_format($discountAmount, 2) }}</span>
-                </div>
-            @endif
-
-            <div class="border-t border-[var(--border)] pt-2.5 flex justify-between gap-3 font-bold text-base text-[var(--foreground)]">
-                <span>Total Payable:</span>
-                <span class="text-[var(--accent-dark)] shrink-0">৳{{ number_format($totalPayable, 2) }}</span>
-            </div>
+            @include('partials.order-price-breakdown', [
+                'breakdown' => $b,
+                'voucherCode' => $repairRequest->voucher_code ?? null,
+                'itemLabel' => $isDirectService ? 'Services & Parts Price' : 'Approved Workshop Quote (Parts & Labor)',
+            ])
         </div>
 
         @if(!$paidTxn)

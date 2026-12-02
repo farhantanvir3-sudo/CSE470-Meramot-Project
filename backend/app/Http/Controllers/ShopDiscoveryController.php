@@ -221,8 +221,7 @@ class ShopDiscoveryController extends Controller
         switch ($sort) {
             case 'price':
                 $query->orderBy('price_level', 'asc')
-                      ->orderBy('inspection_fee', 'asc')
-                      ->orderBy('base_labor_fee', 'asc')
+                      ->orderByRaw('(COALESCE(inspection_fee, 0) + COALESCE(base_labor_fee, 0)) ASC')
                       ->orderBy('rating', 'desc');
                 break;
             case 'distance':
@@ -246,8 +245,22 @@ class ShopDiscoveryController extends Controller
             if (isset($shop->distance_km) && is_numeric($shop->distance_km)) {
                 $shop->eta_minutes = GeolocationService::estimateTravelTime((float) $shop->distance_km);
             }
+            $baseServiceCost = (float) ($shop->inspection_fee ?? 0) + (float) ($shop->base_labor_fee ?? 0);
+            $defaultLogistics = (!$shop->supportsInShopRepair() && $shop->supportsCourierPickup()) ? 80.0 : 0.0;
+            $shopFee = round($baseServiceCost * ($shop->effectiveCommissionRatePct() / 100.0), 2);
+            $shop->estimated_starting_subtotal = round($baseServiceCost + $defaultLogistics + $shopFee, 2);
             return $shop;
         });
+
+        if ($sort === 'price' && $shops->getCollection()->isNotEmpty()) {
+            $minStartSubtotal = (float) $shops->getCollection()->min('estimated_starting_subtotal');
+            foreach ($shops->getCollection() as $s) {
+                $s->is_best_deal = SparePartListing::isWithinBestDealWindow(
+                    (float) $s->estimated_starting_subtotal,
+                    $minStartSubtotal
+                );
+            }
+        }
 
         $cities = [
             'All', 'Dhaka', 'Chattogram', 'Gazipur', 'Sylhet', 'Mymensingh',
@@ -690,8 +703,7 @@ class ShopDiscoveryController extends Controller
         switch ($sort) {
             case 'price':
                 $query->orderBy('price_level', 'asc')
-                      ->orderBy('inspection_fee', 'asc')
-                      ->orderBy('base_labor_fee', 'asc')
+                      ->orderByRaw('(COALESCE(inspection_fee, 0) + COALESCE(base_labor_fee, 0)) ASC')
                       ->orderBy('rating', 'desc');
                 break;
             case 'distance':

@@ -28,11 +28,6 @@
             <h1 class="text-base sm:text-2xl font-bold text-[var(--foreground)] leading-tight" data-i18n="explore_verified_shops">
                 Explore Verified Repair Shops
             </h1>
-            <p class="dev-only-badge text-[11px] sm:text-xs text-[var(--muted-foreground)] mt-0.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-[10px] border border-emerald-300">
-                    Feature R6 • Lead: Shanid Sajjatuz Islam [23201465]
-                </span>
-            </p>
         </div>
 
         <!-- Quick Action: Make Request Button -->
@@ -184,10 +179,9 @@
                 <div class="space-y-1.5">
                     @php
                         $offers = [
-                            ['label' => 'Vouchers', 'key' => 'voucher', 'alt' => 'has_voucher'],
-                            ['label' => 'Free courier', 'key' => 'freeDelivery', 'alt' => 'free_delivery'],
-                            ['label' => 'Deals', 'key' => 'deals', 'alt' => 'has_deals'],
-                            ['label' => 'Sale', 'key' => 'sale', 'alt' => 'has_sale'],
+                            ['label' => 'Shop vouchers', 'key' => 'voucher', 'alt' => 'has_voucher'],
+                            ['label' => 'Service deals', 'key' => 'deals', 'alt' => 'has_deals'],
+                            ['label' => 'Spare parts on sale', 'key' => 'sale', 'alt' => 'has_sale'],
                         ];
                     @endphp
                     @foreach($offers as $off)
@@ -365,27 +359,21 @@
                             <a href="/shops?{{ http_build_query(array_filter($voucherParams)) }}"
                                class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasVoucher ? 'bg-[var(--accent-dark)] text-white font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
                                 <i class="fa-solid fa-ticket text-[10px] text-amber-600"></i>
-                                <span data-i18n="vouchers">Vouchers</span>
-                            </a>
-
-                            <a href="/shops?{{ http_build_query(array_filter($delParams)) }}"
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasFreeDel ? 'bg-[var(--accent-dark)] text-white font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
-                                <i class="fa-solid fa-truck-fast text-[10px] text-emerald-700"></i>
-                                <span data-i18n="free_delivery_filter">Free Courier</span>
+                                <span>Shop Vouchers</span>
                             </a>
 
                             <a href="/shops?{{ http_build_query(array_filter($dealsParams)) }}"
                                data-filter-chip="deals"
                                class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasDeals ? 'bg-[var(--accent-dark)] text-white font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
                                 <i class="fa-solid fa-fire text-[10px] {{ $hasDeals ? 'text-amber-200' : 'text-amber-600' }}"></i>
-                                <span data-i18n="deals_filter">Deals</span>
+                                <span>Service Deals</span>
                             </a>
 
                             <a href="/shops?{{ http_build_query(array_filter($saleParams)) }}"
                                data-filter-chip="sale"
                                class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasSale ? 'bg-rose-700 text-white font-semibold shadow-xs border-rose-800' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
                                 <i class="fa-solid fa-bolt text-[10px] {{ $hasSale ? 'text-rose-200' : 'text-rose-600' }}"></i>
-                                <span data-i18n="sale_filter">Sale</span>
+                                <span>Parts on Sale</span>
                             </a>
 
                             @if(request()->anyFilled(['q', 'city', 'area', 'branched', 'voucher', 'freeDelivery', 'deals', 'sale', 'has_sale', 'category', 'maxDistanceKm', 'lat']))
@@ -516,6 +504,11 @@
                                                 <span class="inline-flex items-center gap-1 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-foreground)]">
                                                     <i class="fa-solid fa-code-branch text-[8px]"></i>
                                                     <span>{{ $shop->display_branch_tag }}</span>
+                                                </span>
+                                            @endif
+                                            @if($currSort === 'price' && !empty($shop->is_best_deal))
+                                                <span class="inline-flex items-center rounded bg-emerald-800 px-2 py-0.5 text-[10px] font-semibold text-white">
+                                                    Best Deal
                                                 </span>
                                             @endif
                                         </div>

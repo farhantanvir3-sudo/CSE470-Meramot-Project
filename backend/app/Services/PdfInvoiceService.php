@@ -117,23 +117,26 @@ class PdfInvoiceService
         $y -= 12;
         $contentOps[] = '0.82 0.88 0.80 RG 1 w 36 ' . ($y + 10) . ' m 576 ' . ($y + 10) . ' l S';
 
-        $subtotal = (float) ($invoice->subtotal_amount ?? 0);
-        $commissionAmt = (float) ($invoice->commission_amount ?? 0);
-        $delivery = (float) ($invoice->delivery_amount ?? 0);
-        $discount = (float) ($invoice->discount_amount ?? 0);
-        $rateLabelPct = $subtotal > 0 && $commissionAmt > 0
-            ? rtrim(rtrim(number_format(($commissionAmt / $subtotal) * 100, 2), '0'), '.')
-            : rtrim(rtrim(number_format(ServicePackageController::resolveCommissionRatePct($shop), 2), '0'), '.');
-        $grandTotal = (float) ($invoice->total_amount ?? max(0.0, $subtotal + $commissionAmt + $delivery - $discount));
+        $engineBreakdown = $req ? OrderPricingEngine::forRepairRequest($req) : null;
+        $subtotal = (float) ($invoice->subtotal_amount ?? ($engineBreakdown['items_subtotal'] ?? 0));
+        $commissionAmt = (float) ($invoice->commission_amount ?? ($engineBreakdown['platform_fee'] ?? 0));
+        $delivery = (float) ($invoice->delivery_amount ?? ($engineBreakdown['logistics_total'] ?? 0));
+        $discount = (float) ($invoice->discount_amount ?? ($engineBreakdown['discount_amount'] ?? 0));
+        $orderSubTotal = round($subtotal + $delivery + $commissionAmt, 2);
+        $grandTotal = (float) ($invoice->total_amount ?? max(0.0, $orderSubTotal - $discount));
+        $logisticsTitle = $req
+            ? 'Logistics (' . $this->cleanText($req->handoverSummaryLabel()) . '):'
+            : 'Logistics:';
 
         $summaryRows = [
-            ['Services & Parts Subtotal:', 'BDT ' . number_format($subtotal, 2)],
+            ['Items / Services Price:', 'BDT ' . number_format($subtotal, 2)],
+            [$logisticsTitle, 'BDT ' . number_format($delivery, 2)],
             ['Service & Buyer Protection Fee:', 'BDT ' . number_format($commissionAmt, 2)],
-            ['Doorstep Pickup & Delivery:', 'BDT ' . number_format($delivery, 2)],
+            ['Sub Total:', 'BDT ' . number_format($orderSubTotal, 2)],
         ];
         if ($discount > 0) {
             $voucherSuffix = !empty($req?->voucher_code) ? ' (' . $this->cleanText($req->voucher_code) . ')' : '';
-            $summaryRows[] = ['Promo / Voucher Discount' . $voucherSuffix . ':', '- BDT ' . number_format($discount, 2)];
+            $summaryRows[] = ['Voucher Discount' . $voucherSuffix . ':', '- BDT ' . number_format($discount, 2)];
         }
 
         foreach ($summaryRows as [$label, $val]) {

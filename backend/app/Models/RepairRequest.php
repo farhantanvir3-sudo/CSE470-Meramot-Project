@@ -38,6 +38,10 @@ class RepairRequest extends Model
         'preferred_pickup',
         'scheduled_pickup_at',
         'preferred_service_type',
+        'pickup_method',
+        'return_method',
+        'pickup_fee',
+        'return_fee',
         'delivery_type',
         'contact_phone',
         'pickup_address',
@@ -64,6 +68,8 @@ class RepairRequest extends Model
         'ai_triage_json' => 'array',
         'preferred_pickup' => 'boolean',
         'scheduled_pickup_at' => 'datetime',
+        'pickup_fee' => 'decimal:2',
+        'return_fee' => 'decimal:2',
         'checkup_fee' => 'decimal:2',
         'quoted_final_amount' => 'decimal:2',
         'discount_amount' => 'decimal:2',
@@ -269,20 +275,71 @@ class RepairRequest extends Model
         return $this->hasOne(VoucherRedemption::class, 'repair_request_id');
     }
 
-    /**
-     * Whether this order is fulfilled on-site via customer walk-in (no platform rider or delivery fee).
-     */
-    public function isWalkIn(): bool
+    public function resolvedPickupMethod(): string
     {
-        return $this->preferred_service_type === 'walk_in'
-            || ($this->preferred_service_type === null && $this->preferred_pickup === false);
+        if (!empty($this->pickup_method)) {
+            $m = strtoupper(trim((string) $this->pickup_method));
+            if (in_array($m, ['NONE', 'IN_SHOP', 'COURIER'], true)) {
+                return $m;
+            }
+        }
+
+        if ($this->preferred_service_type === 'pickup_dropoff') {
+            return 'COURIER';
+        }
+        if (in_array($this->preferred_service_type, ['walk_in', 'technician_home_visit'], true)) {
+            return 'IN_SHOP';
+        }
+
+        return ($this->preferred_pickup ?? true) ? 'COURIER' : 'IN_SHOP';
+    }
+
+    public function resolvedReturnMethod(): string
+    {
+        if (!empty($this->return_method)) {
+            $m = strtoupper(trim((string) $this->return_method));
+            if (in_array($m, ['IN_SHOP', 'COURIER'], true)) {
+                return $m;
+            }
+        }
+
+        if ($this->preferred_service_type === 'pickup_dropoff') {
+            return 'COURIER';
+        }
+        if (in_array($this->preferred_service_type, ['walk_in', 'technician_home_visit'], true)) {
+            return 'IN_SHOP';
+        }
+
+        return ($this->preferred_pickup ?? true) ? 'COURIER' : 'IN_SHOP';
+    }
+
+    public function hasPickupCourierLeg(): bool
+    {
+        return $this->resolvedPickupMethod() === 'COURIER';
+    }
+
+    public function hasReturnCourierLeg(): bool
+    {
+        return $this->resolvedReturnMethod() === 'COURIER';
     }
 
     /**
-     * Whether this order requires platform rider pickup and return delivery logistics.
+     * Whether this order is fulfilled completely on-site without platform rider logistics.
+     */
+    public function isWalkIn(): bool
+    {
+        return !$this->requiresCourierLogistics();
+    }
+
+    /**
+     * Whether this order requires at least one platform courier leg (pickup or return delivery).
      */
     public function requiresCourierLogistics(): bool
     {
+        if (!empty($this->pickup_method) || !empty($this->return_method)) {
+            return $this->hasPickupCourierLeg() || $this->hasReturnCourierLeg();
+        }
+
         if ($this->preferred_service_type === 'pickup_dropoff') {
             return true;
         }
@@ -292,5 +349,17 @@ class RepairRequest extends Model
         }
 
         return (bool) ($this->preferred_pickup ?? true);
+    }
+
+    public function handoverSummaryLabel(): string
+    {
+        $pickup = $this->resolvedPickupMethod();
+        $return = $this->resolvedReturnMethod();
+
+        return \App\Services\OrderPricingEngine::formatHandoverLabel(
+            $pickup,
+            $return,
+            $pickup !== 'NONE'
+        );
     }
 }

@@ -23,12 +23,6 @@
             <h1 class="text-xl md:text-2xl font-bold text-[var(--foreground)]" data-i18n="fixed_price_packages_heading">
                 Fixed-Price Repair Packages
             </h1>
-            <p class="text-xs text-[var(--muted-foreground)] mt-1 flex flex-wrap items-center gap-2 leading-relaxed">
-                <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-[10px] border border-emerald-300">
-                    Feature R8 • Lead: Shanid Sajjatuz Islam [23201465]
-                </span>
-                <span>Flat-rate software, cleaning, and maintenance services at verified workshops.</span>
-            </p>
         </div>
 
         @php
@@ -121,16 +115,23 @@
         @forelse($packages ?? [] as $pkg)
             <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 min-w-0 shadow-sm hover:border-[var(--accent-dark)]/50 hover:shadow-md transition flex flex-col justify-between group">
                 <div>
-                    <!-- Category & Popularity Badges -->
+                    <!-- Category, Popularity & Best Deal Badges -->
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] whitespace-nowrap">
                             {{ $pkg->device_category }}
                         </span>
-                        @if($pkg->is_popular)
-                            <span class="text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded inline-flex items-center gap-1 whitespace-nowrap">
-                                <i class="fa-solid fa-star text-[9px] text-amber-600"></i> Popular
-                            </span>
-                        @endif
+                        <div class="flex items-center gap-1.5">
+                            @if(!empty($isPriceLowSort) && !empty($pkg->is_best_deal))
+                                <span class="text-[10px] font-semibold bg-emerald-800 text-white px-2 py-0.5 rounded whitespace-nowrap">
+                                    Best Deal
+                                </span>
+                            @endif
+                            @if($pkg->is_popular)
+                                <span class="text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded inline-flex items-center gap-1 whitespace-nowrap">
+                                    <i class="fa-solid fa-star text-[9px] text-amber-600"></i> Popular
+                                </span>
+                            @endif
+                        </div>
                     </div>
 
                     <!-- Title & Optional Description -->
@@ -143,12 +144,20 @@
                         </p>
                     @endif
 
-                    <!-- Fixed Price -->
-                    <div class="mt-2.5 flex flex-wrap items-baseline gap-2 tabular-nums">
-                        <span class="text-2xl font-bold text-[var(--accent-dark)]">
-                            ৳{{ number_format($pkg->fixed_price) }}
-                        </span>
-                        <span class="text-xs text-[var(--muted-foreground)] whitespace-nowrap" data-i18n="fixed_price">Fixed price</span>
+                    <!-- Fixed Price & Estimated Sub Total -->
+                    <div class="mt-2.5 space-y-0.5 tabular-nums">
+                        <div class="flex flex-wrap items-baseline gap-2">
+                            <span class="text-2xl font-bold text-[var(--accent-dark)]">
+                                ৳{{ number_format($pkg->fixed_price) }}
+                            </span>
+                            <span class="text-xs text-[var(--muted-foreground)] whitespace-nowrap" data-i18n="fixed_price">Fixed price</span>
+                        </div>
+                        @if(isset($pkg->estimated_subtotal))
+                            <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">
+                                Sub Total: <span class="text-[var(--foreground)]">৳{{ number_format((float) $pkg->estimated_subtotal, 0) }}</span>
+                                <span class="font-normal">({{ (float) ($pkg->estimated_logistics ?? 0) > 0 ? 'incl. courier & fee' : 'in-shop incl. fee' }})</span>
+                            </div>
+                        @endif
                     </div>
 
                     <!-- Turnaround & Warranty Specs -->

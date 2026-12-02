@@ -2283,7 +2283,7 @@
         </div>
     </footer>
 
-    <!-- Slide-Over Mini-Cart Drawer (Feature R8 E-Commerce Quick Cart) -->
+    <!-- Slide-Over Mini-Cart Drawer -->
     @if(!$isAdminAuth && !$isRiderAuth && !$isBannedCustomer)
         @php
             $miniCartItems = session('cart', []);

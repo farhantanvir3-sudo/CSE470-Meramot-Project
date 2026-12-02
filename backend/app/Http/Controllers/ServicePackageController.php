@@ -19,6 +19,7 @@ use App\Services\GeolocationService;
 use App\Services\MarketplacePricingService;
 use App\Services\MarketplaceSearchEngine;
 use App\Services\NotificationHubService;
+use App\Services\OrderPricingEngine;
 use App\Services\RecentSearchService;
 use App\Support\InputSanitizer;
 use Illuminate\Http\Request;
@@ -117,32 +118,34 @@ class ServicePackageController extends Controller
         $validated = $request->validate([
             'voucher_code' => 'required|string|max:40',
             'fulfillment_mode' => 'nullable|in:COURIER_PICKUP,IN_SHOP',
+            'pickup_method' => 'nullable|in:NONE,IN_SHOP,COURIER',
+            'return_method' => 'nullable|in:IN_SHOP,COURIER',
             'delivery_type' => 'nullable|in:REGULAR,EXPRESS',
             'payment_method' => 'nullable|string|max:24',
         ]);
 
-        $subtotal = array_reduce($cart, fn ($sum, $item) => $sum + ((float) $item['price'] * (int) $item['quantity']), 0.0);
         $requiredPackageIds = $this->extractRequiredPackageIds($cart);
         $activeShop = !empty($cart) ? $this->resolveTargetShop(null, $request, $requiredPackageIds) : null;
         $customerLocation = $this->resolveCustomerLocation($request);
-        $fulfillmentCaps = $this->resolveShopFulfillmentCapabilities($activeShop, $isSparePartCart);
-        $mode = strtoupper((string) ($validated['fulfillment_mode'] ?? $fulfillmentCaps['default_mode']));
-        $isCourierMode = $isSparePartCart || $mode === 'COURIER_PICKUP';
-        $tier = $isCourierMode ? strtoupper((string) ($validated['delivery_type'] ?? 'REGULAR')) : 'REGULAR';
-        $deliveryQuote = $this->resolveCartDeliveryQuote($cart, $activeShop, $customerLocation, $tier, $mode);
-        $commissionRatePct = self::resolveCommissionRatePct($activeShop, $customerLocation, $cart);
 
-        $eval = self::evaluateVoucher(
-            $validated['voucher_code'],
-            (float) $subtotal,
-            (float) $deliveryQuote['delivery_fee'],
+        $pricing = OrderPricingEngine::calculateCartBreakdown(
+            $cart,
             $activeShop,
+            $customerLocation,
+            [
+                'fulfillment_mode' => $validated['fulfillment_mode'] ?? null,
+                'pickup_method' => $validated['pickup_method'] ?? null,
+                'return_method' => $validated['return_method'] ?? null,
+                'delivery_type' => $validated['delivery_type'] ?? 'REGULAR',
+            ],
+            $validated['voucher_code'],
             $request->user(),
-            $commissionRatePct,
             $validated['payment_method'] ?? null,
-            $isCourierMode,
+            false,
             false
         );
+
+        $eval = $pricing['voucher_eval'];
 
         if (!$eval['valid']) {
             if ($request->expectsJson()) {
@@ -949,7 +952,7 @@ class ServicePackageController extends Controller
             }
         }
 
-        // Precompute dropdown labels once per unique shop instead of repeating in Blade loops
+        // Precompute dropdown labels & Sub Total estimates (Service + Default Logistics + Platform Fee) once per unique shop
         $shopOptionLabels = [];
         $formatLabel = static function (RepairShop $vShop): string {
             $locTag = $vShop->display_branch_tag
@@ -971,7 +974,48 @@ class ServicePackageController extends Controller
             }
         }
 
-        return view('packages.catalog', compact('packages', 'categories', 'verifiedShops', 'packageShopsMap', 'shopOptionLabels', 'cartCount', 'customerLocation'));
+        $isPriceLowSort = ($sort === 'price_low');
+        $minPkgSubtotal = PHP_FLOAT_MAX;
+        foreach ($packages->getCollection() as $pkg) {
+            $pkgDefaultShop = $activeShop ?: (($packageShopsMap[$pkg->id] ?? collect())->first() ?? $verifiedShops->first());
+            $pkgFeePct = self::resolveCommissionRatePct($pkgDefaultShop, $customerLocation, [
+                ['item_type' => 'service_package', 'price' => (float) $pkg->fixed_price, 'quantity' => 1],
+            ]);
+            $pkgPlatformFee = round((float) $pkg->fixed_price * ($pkgFeePct / 100.0), 2);
+            $pkgDefaultLogistics = ($pkgDefaultShop && !$pkgDefaultShop->supportsInShopRepair() && $pkgDefaultShop->supportsCourierPickup())
+                ? (OrderPricingEngine::REPAIR_REGULAR_LEG_FEE * 2)
+                : 0.00;
+            $pkgSubTotal = round((float) $pkg->fixed_price + $pkgPlatformFee + $pkgDefaultLogistics, 2);
+
+            $pkg->setAttribute('estimated_platform_fee', $pkgPlatformFee);
+            $pkg->setAttribute('estimated_logistics', $pkgDefaultLogistics);
+            $pkg->setAttribute('estimated_subtotal', $pkgSubTotal);
+
+            if ($pkgSubTotal < $minPkgSubtotal) {
+                $minPkgSubtotal = $pkgSubTotal;
+            }
+        }
+
+        if ($isPriceLowSort) {
+            $sortedCollection = $packages->getCollection()
+                ->sortBy('estimated_subtotal')
+                ->values();
+            $minPkgSubtotal = $sortedCollection->min('estimated_subtotal') ?? 0.0;
+            foreach ($sortedCollection as $pkg) {
+                $pkg->setAttribute(
+                    'is_best_deal',
+                    SparePartListing::isWithinBestDealWindow((float) $pkg->estimated_subtotal, (float) $minPkgSubtotal)
+                );
+            }
+            $packages->setCollection($sortedCollection);
+        } elseif ($sort === 'price_high') {
+            $sortedCollection = $packages->getCollection()
+                ->sortByDesc('estimated_subtotal')
+                ->values();
+            $packages->setCollection($sortedCollection);
+        }
+
+        return view('packages.catalog', compact('packages', 'categories', 'verifiedShops', 'packageShopsMap', 'shopOptionLabels', 'cartCount', 'customerLocation', 'sort', 'isPriceLowSort'));
     }
 
     /**
@@ -1556,34 +1600,45 @@ class ServicePackageController extends Controller
         $customerLocation = $this->resolveCustomerLocation($request);
         $requiredPackageIds = $this->extractRequiredPackageIds($cart);
         $activeShop = !empty($cart) ? $this->resolveTargetShop(null, $request, $requiredPackageIds) : null;
-        $commissionRatePct = self::resolveCommissionRatePct($activeShop, $customerLocation, $cart);
-        $serviceCharge = self::calculateServiceCharge($total, $activeShop, $customerLocation, $cart);
         $shopLocked = (bool) session('cart_shop_locked', false);
         $shopManuallySelected = (bool) session('cart_shop_manual', false);
         $verifiedShops = $this->getLocalSelectableShops($customerLocation, $activeShop, $requiredPackageIds);
-        $fulfillmentCaps = $this->resolveShopFulfillmentCapabilities($activeShop, $isSparePartCart);
-        $canCourierPickup = $fulfillmentCaps['can_courier'];
-        $canInShopRepair = $fulfillmentCaps['can_in_shop'];
-        $defaultFulfillmentMode = $fulfillmentCaps['default_mode'];
 
-        $deliveryQuote = $this->resolveCartDeliveryQuote($cart, $activeShop, $customerLocation, 'REGULAR', $defaultFulfillmentMode);
-        $regularDeliveryFee = (float) $deliveryQuote['regular_delivery_fee'];
-        $expressDeliveryFee = (float) $deliveryQuote['express_delivery_fee'];
+        $caps = OrderPricingEngine::resolveCartCapabilities($cart, $activeShop);
+        $isRepairCart = $caps['is_repair_service'];
+        $hasInstallationInCart = $caps['has_installation'];
+        $canCourierPickup = $caps['can_courier'];
+        $canInShopRepair = $caps['can_in_shop'];
+        $canInShopStorePickup = $caps['can_in_shop_store_pickup'];
+        $defaultPickupMethod = $caps['default_pickup_method'];
+        $defaultReturnMethod = $caps['default_return_method'];
+        $defaultFulfillmentMode = $caps['default_mode'];
 
-        $voucherSvc = app(\App\Services\VoucherService::class);
-        $isDefaultCourier = $isSparePartCart || $defaultFulfillmentMode === 'COURIER_PICKUP';
-
-        $voucherEval = self::evaluateVoucher(
-            session('cart_voucher_code'),
-            (float) $total,
-            (float) $deliveryQuote['delivery_fee'],
+        $engineCart = OrderPricingEngine::calculateCartBreakdown(
+            $cart,
             $activeShop,
+            $customerLocation,
+            ['delivery_type' => 'REGULAR'],
+            session('cart_voucher_code'),
             $request->user(),
-            $commissionRatePct,
             null,
-            $isDefaultCourier,
+            false,
             false
         );
+
+        $commissionRatePct = (float) $engineCart['platform_fee_rate_pct'];
+        $serviceCharge = (float) $engineCart['platform_fee'];
+        $deliveryQuote = $engineCart['logistics'];
+        $regularDeliveryFee = (float) $deliveryQuote['regular_delivery_fee'];
+        $expressDeliveryFee = (float) $deliveryQuote['express_delivery_fee'];
+        $regularLegFee = (float) ($deliveryQuote['regular_leg_fee'] ?? OrderPricingEngine::REPAIR_REGULAR_LEG_FEE);
+        $expressLegFee = (float) ($deliveryQuote['express_leg_fee'] ?? OrderPricingEngine::REPAIR_EXPRESS_LEG_FEE);
+        $regularReturnFee = (float) ($deliveryQuote['regular_return_fee'] ?? $regularDeliveryFee);
+        $expressReturnFee = (float) ($deliveryQuote['express_return_fee'] ?? $expressDeliveryFee);
+        $orderSubtotal = (float) $engineCart['subtotal_amount'];
+
+        $voucherSvc = app(\App\Services\VoucherService::class);
+        $voucherEval = $engineCart['voucher_eval'];
         $appliedVoucher = $voucherEval['valid'] ? $voucherEval['code'] : null;
         $discountAmount = $voucherEval['valid'] ? (float) $voucherEval['discount'] : 0.0;
         $voucherLabel = $voucherEval['valid'] ? $voucherEval['label'] : null;
@@ -1601,8 +1656,8 @@ class ServicePackageController extends Controller
             $activeShop,
             $request->user(),
             (float) $total,
-            (float) $deliveryQuote['delivery_fee'],
-            $isDefaultCourier
+            (float) $deliveryQuote['logistics_total'],
+            (bool) $engineCart['needs_courier']
         );
         $firstShopPromoEligible = MarketplacePricingService::isEligibleForFirstShopOrderPromo($request->user(), $activeShop);
 
@@ -1611,6 +1666,7 @@ class ServicePackageController extends Controller
             'total',
             'serviceCharge',
             'commissionRatePct',
+            'orderSubtotal',
             'activeShop',
             'shopLocked',
             'shopManuallySelected',
@@ -1623,11 +1679,20 @@ class ServicePackageController extends Controller
             'voucherLabel',
             'firstShopPromoEligible',
             'isSparePartCart',
+            'isRepairCart',
+            'hasInstallationInCart',
             'deliveryQuote',
             'regularDeliveryFee',
             'expressDeliveryFee',
+            'regularLegFee',
+            'expressLegFee',
+            'regularReturnFee',
+            'expressReturnFee',
             'canCourierPickup',
             'canInShopRepair',
+            'canInShopStorePickup',
+            'defaultPickupMethod',
+            'defaultReturnMethod',
             'defaultFulfillmentMode'
         ));
     }
@@ -1803,33 +1868,44 @@ class ServicePackageController extends Controller
         $customerLocation = $this->resolveCustomerLocation($request);
         $requiredPackageIds = $this->extractRequiredPackageIds($cart);
         $activeShop = $this->resolveTargetShop(null, $request, $requiredPackageIds);
-        $commissionRatePct = self::resolveCommissionRatePct($activeShop, $customerLocation, $cart);
-        $serviceCharge = self::calculateServiceCharge($total, $activeShop, $customerLocation, $cart);
         $shopLocked = (bool) session('cart_shop_locked', false);
         $verifiedShops = $this->getLocalSelectableShops($customerLocation, $activeShop, $requiredPackageIds);
-        $fulfillmentCaps = $this->resolveShopFulfillmentCapabilities($activeShop, $isSparePartCart);
-        $canCourierPickup = $fulfillmentCaps['can_courier'];
-        $canInShopRepair = $fulfillmentCaps['can_in_shop'];
-        $defaultFulfillmentMode = $fulfillmentCaps['default_mode'];
 
-        $deliveryQuote = $this->resolveCartDeliveryQuote($cart, $activeShop, $customerLocation, 'REGULAR', $defaultFulfillmentMode);
-        $regularDeliveryFee = (float) $deliveryQuote['regular_delivery_fee'];
-        $expressDeliveryFee = (float) $deliveryQuote['express_delivery_fee'];
+        $caps = OrderPricingEngine::resolveCartCapabilities($cart, $activeShop);
+        $isRepairCart = $caps['is_repair_service'];
+        $hasInstallationInCart = $caps['has_installation'];
+        $canCourierPickup = $caps['can_courier'];
+        $canInShopRepair = $caps['can_in_shop'];
+        $canInShopStorePickup = $caps['can_in_shop_store_pickup'];
+        $defaultPickupMethod = $caps['default_pickup_method'];
+        $defaultReturnMethod = $caps['default_return_method'];
+        $defaultFulfillmentMode = $caps['default_mode'];
 
-        $voucherSvc = app(\App\Services\VoucherService::class);
-        $isDefaultCourier = $isSparePartCart || $defaultFulfillmentMode === 'COURIER_PICKUP';
-
-        $voucherEval = self::evaluateVoucher(
-            session('cart_voucher_code'),
-            (float) $total,
-            (float) $deliveryQuote['delivery_fee'],
+        $engineCart = OrderPricingEngine::calculateCartBreakdown(
+            $cart,
             $activeShop,
+            $customerLocation,
+            ['delivery_type' => 'REGULAR'],
+            session('cart_voucher_code'),
             $request->user(),
-            $commissionRatePct,
             null,
-            $isDefaultCourier,
+            false,
             false
         );
+
+        $commissionRatePct = (float) $engineCart['platform_fee_rate_pct'];
+        $serviceCharge = (float) $engineCart['platform_fee'];
+        $deliveryQuote = $engineCart['logistics'];
+        $regularDeliveryFee = (float) $deliveryQuote['regular_delivery_fee'];
+        $expressDeliveryFee = (float) $deliveryQuote['express_delivery_fee'];
+        $regularLegFee = (float) ($deliveryQuote['regular_leg_fee'] ?? OrderPricingEngine::REPAIR_REGULAR_LEG_FEE);
+        $expressLegFee = (float) ($deliveryQuote['express_leg_fee'] ?? OrderPricingEngine::REPAIR_EXPRESS_LEG_FEE);
+        $regularReturnFee = (float) ($deliveryQuote['regular_return_fee'] ?? $regularDeliveryFee);
+        $expressReturnFee = (float) ($deliveryQuote['express_return_fee'] ?? $expressDeliveryFee);
+        $orderSubtotal = (float) $engineCart['subtotal_amount'];
+
+        $voucherSvc = app(\App\Services\VoucherService::class);
+        $voucherEval = $engineCart['voucher_eval'];
         $appliedVoucher = $voucherEval['valid'] ? $voucherEval['code'] : null;
         $discountAmount = $voucherEval['valid'] ? (float) $voucherEval['discount'] : 0.0;
         $voucherLabel = $voucherEval['valid'] ? $voucherEval['label'] : null;
@@ -1847,8 +1923,8 @@ class ServicePackageController extends Controller
             $activeShop,
             $request->user(),
             (float) $total,
-            (float) $deliveryQuote['delivery_fee'],
-            $isDefaultCourier
+            (float) $deliveryQuote['logistics_total'],
+            (bool) $engineCart['needs_courier']
         );
 
         return view('packages.checkout', compact(
@@ -1856,6 +1932,7 @@ class ServicePackageController extends Controller
             'total',
             'serviceCharge',
             'commissionRatePct',
+            'orderSubtotal',
             'activeShop',
             'shopLocked',
             'verifiedShops',
@@ -1866,11 +1943,20 @@ class ServicePackageController extends Controller
             'discountAmount',
             'voucherLabel',
             'isSparePartCart',
+            'isRepairCart',
+            'hasInstallationInCart',
             'deliveryQuote',
             'regularDeliveryFee',
             'expressDeliveryFee',
+            'regularLegFee',
+            'expressLegFee',
+            'regularReturnFee',
+            'expressReturnFee',
             'canCourierPickup',
             'canInShopRepair',
+            'canInShopStorePickup',
+            'defaultPickupMethod',
+            'defaultReturnMethod',
             'defaultFulfillmentMode'
         ));
     }
@@ -1896,6 +1982,8 @@ class ServicePackageController extends Controller
         $validated = $request->validate([
             'shop_id' => 'nullable|exists:repair_shops,id',
             'fulfillment_mode' => 'nullable|in:COURIER_PICKUP,IN_SHOP',
+            'pickup_method' => 'nullable|in:NONE,IN_SHOP,COURIER',
+            'return_method' => 'nullable|in:IN_SHOP,COURIER',
             'schedule_type' => 'required|in:NOW,LATER',
             'scheduled_at' => 'nullable|date',
             'delivery_type' => 'nullable|in:REGULAR,EXPRESS',
@@ -1937,28 +2025,26 @@ class ServicePackageController extends Controller
             return back()->with('error', "{$shop->name} operates exclusively as a Spare Parts Store and does not accept repair bookings.");
         }
 
-        $fulfillmentCaps = $this->resolveShopFulfillmentCapabilities($shop, $isSparePartCart);
-        $requestedMode = strtoupper(trim((string) ($validated['fulfillment_mode'] ?? '')));
-        $fulfillmentMode = $requestedMode !== '' ? $requestedMode : $fulfillmentCaps['default_mode'];
+        $logisticsPreview = OrderPricingEngine::resolveAndValidateLogistics(
+            [
+                'fulfillment_mode' => $validated['fulfillment_mode'] ?? null,
+                'pickup_method' => $validated['pickup_method'] ?? null,
+                'return_method' => $validated['return_method'] ?? null,
+                'delivery_type' => $validated['delivery_type'] ?? 'REGULAR',
+            ],
+            $cart,
+            $shop,
+            $customerLocation,
+            true
+        );
 
-        if ($fulfillmentMode === 'COURIER_PICKUP' && !$fulfillmentCaps['can_courier']) {
-            throw ValidationException::withMessages([
-                'fulfillment_mode' => "{$shop->name} offers In-Shop Walk-In repair only and does not support Courier Pickup.",
-            ]);
-        }
-        if ($fulfillmentMode === 'IN_SHOP' && !$fulfillmentCaps['can_in_shop']) {
-            throw ValidationException::withMessages([
-                'fulfillment_mode' => "{$shop->name} operates via Courier Pickup & Return only and does not support walk-in drop-offs.",
-            ]);
-        }
-
-        $isCourierPickup = ($fulfillmentMode === 'COURIER_PICKUP');
+        $isCourierPickup = (bool) $logisticsPreview['needs_courier'];
         if ($isCourierPickup && trim((string) ($validated['address'] ?? '')) === '') {
             throw ValidationException::withMessages([
-                'address' => 'Please enter your doorstep street / house address for Courier Pickup.',
+                'address' => 'Please enter your doorstep street / house address for courier handover.',
             ]);
         }
-        $deliveryType = $isCourierPickup ? strtoupper((string) ($validated['delivery_type'] ?? 'REGULAR')) : 'REGULAR';
+        $deliveryType = $logisticsPreview['delivery_type'];
 
         // Re-verify that a vendor buyer cannot place a Spare Parts order against their own workshop
         if ($request->user() && $request->user()->role === 'vendor') {
@@ -1995,7 +2081,11 @@ class ServicePackageController extends Controller
                     $spListing = SparePartListing::find((int) $cItem['spare_part_id']);
                     if ($spListing) {
                         $b = $spListing->calculatePricingBreakdown((int) $cItem['quantity'], $cItem['spec_code'] ?? null);
-                        $cItem['price'] = (float) $b['effective_unit_price'];
+                        $installUnit = !empty($cItem['include_installation'])
+                            ? round((float) ($cItem['installation_fee_per_unit'] ?? $spListing->assembly_fee ?? 0), 2)
+                            : 0.0;
+                        $cItem['part_unit_price'] = (float) $b['effective_unit_price'];
+                        $cItem['price'] = round((float) $b['effective_unit_price'] + $installUnit, 2);
                         $cItem['wholesale_discount_pct'] = (float) $b['wholesale_discount_pct'];
                         $cItem['wholesale_savings'] = (float) $b['wholesale_savings'];
                     }
@@ -2004,30 +2094,44 @@ class ServicePackageController extends Controller
             unset($cItem);
         }
 
-        $subtotal = array_reduce($cart, fn ($sum, $item) => $sum + ((float) $item['price'] * (int) $item['quantity']), 0);
-        $commissionRatePct = self::resolveCommissionRatePct($shop, $customerLocation, $cart);
-        $serviceCharge = self::calculateServiceCharge($subtotal, $shop, $customerLocation, $cart);
-        $deliveryQuote = $this->resolveCartDeliveryQuote($cart, $shop, $customerLocation, $deliveryType, $fulfillmentMode);
-        $deliveryFee = (float) $deliveryQuote['delivery_fee'];
-
-        // Attach computed delivery fee onto quote items so online checkout & PDF invoices reflect exact courier fee
-        foreach ($cart as &$qItem) {
-            $qItem['delivery_fee'] = $deliveryFee;
-        }
-        unset($qItem);
-
         $requestedVoucher = $validated['voucher_code'] ?? session('cart_voucher_code');
-        $voucherEval = self::evaluateVoucher(
-            $requestedVoucher,
-            (float) $subtotal,
-            (float) $deliveryFee,
+        $orderPricing = OrderPricingEngine::calculateCartBreakdown(
+            $cart,
             $shop,
+            $customerLocation,
+            [
+                'fulfillment_mode' => $validated['fulfillment_mode'] ?? null,
+                'pickup_method' => $validated['pickup_method'] ?? null,
+                'return_method' => $validated['return_method'] ?? null,
+                'delivery_type' => $deliveryType,
+            ],
+            $requestedVoucher,
             $request->user(),
-            $commissionRatePct,
             $validated['payment_method'],
-            $isCourierPickup,
+            true,
             true
         );
+
+        $subtotal = (float) $orderPricing['items_subtotal'];
+        $commissionRatePct = (float) $orderPricing['platform_fee_rate_pct'];
+        $serviceCharge = (float) $orderPricing['platform_fee'];
+        $pickupMethod = (string) $orderPricing['pickup_method'];
+        $returnMethod = (string) $orderPricing['return_method'];
+        $pickupFee = (float) $orderPricing['pickup_fee'];
+        $returnFee = (float) $orderPricing['return_fee'];
+        $deliveryFee = (float) $orderPricing['logistics_total'];
+        $logisticsHandoverLabel = (string) $orderPricing['logistics_label'];
+        $voucherEval = $orderPricing['voucher_eval'];
+
+        // Attach computed per-leg & logistics totals onto quote items so invoice & settlement readers match
+        foreach ($cart as &$qItem) {
+            $qItem['delivery_fee'] = $deliveryFee;
+            $qItem['pickup_method'] = $pickupMethod;
+            $qItem['return_method'] = $returnMethod;
+            $qItem['pickup_fee'] = $pickupFee;
+            $qItem['return_fee'] = $returnFee;
+        }
+        unset($qItem);
 
         if (!empty($requestedVoucher) && !$voucherEval['valid']) {
             if ($request->filled('voucher_code') || !empty($voucherEval['required_payment_method'])) {
@@ -2042,7 +2146,7 @@ class ServicePackageController extends Controller
         $appliedVoucherModel = $voucherEval['valid'] ? $voucherEval['voucher'] : null;
         $appliedVoucherCode = $voucherEval['valid'] ? $voucherEval['code'] : null;
         $discountAmount = $voucherEval['valid'] ? (float) $voucherEval['discount'] : 0.0;
-        $totalAmount = max(0.0, ($subtotal + $serviceCharge + $deliveryFee) - $discountAmount);
+        $totalAmount = (float) $orderPricing['total_payable'];
         $scheduledPickupAt = ($validated['schedule_type'] === 'LATER' && !empty($validated['scheduled_at']))
             ? \Carbon\Carbon::parse($validated['scheduled_at'])
             : null;
@@ -2079,14 +2183,15 @@ class ServicePackageController extends Controller
         $repairRequest = DB::transaction(function () use (
             $user, $shop, $cart, $firstItem, $validated, $cleanPhone, $title, $serviceLines, $scheduleLabel,
             $subtotal, $commissionRatePct, $serviceCharge, $deliveryFee, $deliveryType, $isCourierPickup,
+            $pickupMethod, $returnMethod, $pickupFee, $returnFee, $logisticsHandoverLabel,
             $totalAmount, $fullAddress, $customerCity, $appliedVoucherId, $appliedVoucherModel, $appliedVoucherCode,
             $discountAmount, $scheduledPickupAt, $isSparePartCart
         ) {
             $requestedServiceId = is_numeric($firstItem['id'] ?? null) ? (int) $firstItem['id'] : null;
             $discountLine = $discountAmount > 0 ? " | Discount ({$appliedVoucherCode}): -৳" . number_format($discountAmount, 2) : '';
             $logisticsSummary = $isCourierPickup
-                ? "Courier Pickup & Return ({$deliveryType} • ৳" . number_format($deliveryFee, 2) . ')'
-                : 'In-Shop Walk-In Repair (No Delivery Needed • ৳0.00)';
+                ? "{$logisticsHandoverLabel} ({$deliveryType} • ৳" . number_format($deliveryFee, 2) . ')'
+                : "{$logisticsHandoverLabel} (৳0.00)";
 
             $req = RepairRequest::create([
                 'customer_id' => $user->id,
@@ -2096,9 +2201,9 @@ class ServicePackageController extends Controller
                 'title' => $title,
                 'description' => "Direct Service Booking ({$shop->name})\n"
                     . "Schedule: {$scheduleLabel}\n"
-                    . "Service Mode: {$logisticsSummary}\n"
+                    . "Handover: {$logisticsSummary}\n"
                     . "Payment: {$validated['payment_method']}\n"
-                    . "Order Subtotal: ৳" . number_format($subtotal, 2) . " | Service & Protection Fee: ৳" . number_format($serviceCharge, 2) . $discountLine . " | Total: ৳" . number_format($totalAmount, 2) . "\n\n"
+                    . "Items Price: ৳" . number_format($subtotal, 2) . " | Service & Protection Fee: ৳" . number_format($serviceCharge, 2) . $discountLine . " | Total Payable: ৳" . number_format($totalAmount, 2) . "\n\n"
                     . "Selected Services:\n{$serviceLines}",
                 'problem' => !empty($validated['problem_note'])
                     ? trim($validated['problem_note']) . "\n\nBooked Services:\n" . $serviceLines
@@ -2110,8 +2215,12 @@ class ServicePackageController extends Controller
                 'mode' => 'DIRECT_REPAIR',
                 // Starts as PENDING in Vendor Dashboard "Direct Orders" queue
                 'status' => RepairRequest::STATUS_PENDING,
-                'preferred_pickup' => $isCourierPickup,
+                'preferred_pickup' => $pickupMethod === 'COURIER',
                 'preferred_service_type' => $isCourierPickup ? 'pickup_dropoff' : 'walk_in',
+                'pickup_method' => $pickupMethod,
+                'return_method' => $returnMethod,
+                'pickup_fee' => $pickupFee,
+                'return_fee' => $returnFee,
                 'delivery_type' => $isCourierPickup ? $deliveryType : null,
                 'contact_phone' => $cleanPhone ?? $validated['phone'],
                 'pickup_address' => $isCourierPickup ? ($fullAddress !== '' ? $fullAddress : null) : null,

@@ -422,6 +422,7 @@ class SparePartController extends Controller
         $query = SparePartListing::query()
             ->select('spare_part_listings.*')
             ->join('repair_shops', 'repair_shops.id', '=', 'spare_part_listings.shop_id')
+            ->leftJoin('vendor_profiles', 'vendor_profiles.id', '=', 'repair_shops.vendor_profile_id')
             ->where('spare_part_listings.is_active', true)
             ->where('repair_shops.is_active', true);
 
@@ -576,6 +577,8 @@ class SparePartController extends Controller
         $allowedSorts = ['best_match', 'best_deal', 'lowest_price', 'highest_price', 'distance', 'fastest_eta', 'popular', 'wholesale', 'alphabetical'];
         $defaultSort = $hasActiveSearchQuery ? 'best_match' : ($hasSearchContext ? 'best_deal' : 'alphabetical');
         $sort = in_array($requestedSort, $allowedSorts, true) ? $requestedSort : $defaultSort;
+        $isPriceLowSort = in_array($sort, ['lowest_price', 'best_deal'], true);
+        $showBestDealContext = $hasSearchContext || $isPriceLowSort;
 
         if ($searchRelevanceOrder !== null && ($sort === 'best_match' || !($searchRelevanceOrder['all_matched'] ?? true))) {
             $query->orderByRaw($searchRelevanceOrder['sql'], $searchRelevanceOrder['bindings']);
@@ -599,14 +602,16 @@ class SparePartController extends Controller
 
             $feeSql = "(CASE WHEN {$distSql} <= 3.5 THEN 50.0 WHEN {$distSql} <= 8.5 THEN 70.0 WHEN {$distSql} <= 18.0 THEN 95.0 WHEN {$distSql} <= 45.0 THEN 130.0 WHEN {$distSql} <= 150.0 THEN 175.0 ELSE 220.0 END)";
             $etaSql = "(GREATEST(15, COALESCE(spare_part_listings.handling_hours, 1) * 30) + CASE WHEN {$distSql} <= 3.5 THEN 35 WHEN {$distSql} <= 8.5 THEN 55 WHEN {$distSql} <= 18.0 THEN 90 WHEN {$distSql} <= 45.0 THEN 210 WHEN {$distSql} <= 150.0 THEN 720 ELSE 1200 END)";
-            $landedSql = "({$effectivePriceSql} + {$feeSql})";
+            $platformFeeSql = "ROUND({$effectivePriceSql} * (COALESCE(vendor_profiles.commission_rate, 8.0) / 100.0), 2)";
+            $landedSql = "({$effectivePriceSql} + {$feeSql} + {$platformFeeSql})";
 
             if ($sort === 'alphabetical') {
                 $query->orderByRaw('LOWER(TRIM(spare_part_listings.title)) ASC')
                       ->orderBy('spare_part_listings.id', 'asc');
-            } elseif ($sort === 'lowest_price') {
-                $query->orderByRaw("{$effectivePriceSql} ASC")
-                      ->orderByRaw("{$landedSql} ASC");
+            } elseif ($sort === 'lowest_price' || $sort === 'best_deal') {
+                $query->orderByRaw("{$landedSql} ASC")
+                      ->orderByRaw("{$etaSql} ASC")
+                      ->orderBy('spare_part_listings.id', 'asc');
             } elseif ($sort === 'highest_price') {
                 $query->orderByRaw("{$landedSql} DESC")
                       ->orderBy('spare_part_listings.id', 'asc');
@@ -728,34 +733,42 @@ class SparePartController extends Controller
             ];
         }
 
+        $pageQuotes = [];
+        $pageMinSubtotal = PHP_FLOAT_MAX;
         foreach ($pageItems as $item) {
-            $quote = $item->calculateLandedQuote($customerLocation, 1);
+            $q = $item->calculateLandedQuote($customerLocation, 1);
+            $pageQuotes[$item->id] = $q;
+            if ((float) $q['subtotal_amount'] < $pageMinSubtotal) {
+                $pageMinSubtotal = (float) $q['subtotal_amount'];
+            }
+        }
+
+        foreach ($pageItems as $item) {
+            $quote = $pageQuotes[$item->id];
             $bench = $groupBenchmarks[$item->product_group_key] ?? [
                 'seller_count' => 1,
                 'best_listing_id' => $item->id,
                 'best_deal_ids' => [$item->id => true],
-                'best_landed_total' => $quote['landed_total'],
+                'best_landed_total' => $quote['subtotal_amount'],
                 'min_raw_price' => (float) $item->base_price,
                 'cheapest_raw_listing_ids' => [$item->id => true],
             ];
 
-            $isBestDeal = $hasSearchContext && !empty($bench['best_deal_ids'][$item->id]);
-            $isBestRawPrice = $hasSearchContext && !empty($bench['cheapest_raw_listing_ids'][$item->id]);
+            $isBestDeal = $showBestDealContext && !empty($bench['best_deal_ids'][$item->id]);
+            $isBestRawPrice = $showBestDealContext && !empty($bench['cheapest_raw_listing_ids'][$item->id]);
+            $isPageBestDeal = $isPriceLowSort
+                && $pageMinSubtotal < PHP_FLOAT_MAX
+                && SparePartListing::isWithinBestDealWindow((float) $quote['subtotal_amount'], $pageMinSubtotal);
 
             $item->setAttribute('landed_quote', $quote);
             $item->setAttribute('seller_count', $bench['seller_count']);
             $item->setAttribute('is_best_deal', $isBestDeal);
+            $item->setAttribute('is_page_best_deal', $isPageBestDeal);
             $item->setAttribute('is_best_raw_price', $isBestRawPrice);
             $item->setAttribute('best_landed_total', $bench['best_landed_total']);
             $item->setAttribute('min_raw_price', $bench['min_raw_price']);
-            $item->setAttribute('is_cheapest_raw_but_far', ($hasSearchContext && $isBestRawPrice && !$isBestDeal));
-            $item->setAttribute(
-                'commission_rate_pct',
-                MarketplacePricingService::resolveOrderFeeRatePct($item->shop, $customerLocation, [
-                    'item_type' => 'spare_part',
-                    'part_category' => $item->part_category,
-                ])
-            );
+            $item->setAttribute('is_cheapest_raw_but_far', ($showBestDealContext && $isBestRawPrice && !$isBestDeal));
+            $item->setAttribute('commission_rate_pct', $quote['platform_fee_rate_pct']);
         }
 
         // Minimalistic 3-level Hierarchical Folder Directory: Root Group -> Category Folder -> Sub-Categories & Brands
@@ -946,6 +959,7 @@ class SparePartController extends Controller
             'search' => $search,
             'hasSearchContext' => $hasSearchContext,
             'hasActiveSearchQuery' => $hasActiveSearchQuery,
+            'isPriceLowSort' => $isPriceLowSort,
             'wholesaleOnly' => $wholesaleOnly,
             'specsOnly' => $specsOnly,
             'localOnly' => $localOnly,
@@ -1080,6 +1094,7 @@ class SparePartController extends Controller
 
         $activeSearchQuery = trim((string) $request->input('q', ''));
         $hasActiveSearchQuery = ($activeSearchQuery !== '');
+        $isPriceLowSort = in_array(strtolower(trim((string) $request->input('sort', ''))), ['lowest_price', 'price_low', 'best_deal'], true);
 
         $partReviews = (\Illuminate\Support\Facades\Schema::hasTable('shop_reviews') && \Illuminate\Support\Facades\Schema::hasColumn('shop_reviews', 'spare_part_listing_id'))
             ? \App\Models\ShopReview::with(['customer:id,name', 'shop:id,name,slug,branch_name,is_branch'])
@@ -1105,6 +1120,7 @@ class SparePartController extends Controller
             'deviceSegment' => $deviceSegment,
             'activeSearchQuery' => $activeSearchQuery,
             'hasActiveSearchQuery' => $hasActiveSearchQuery,
+            'isPriceLowSort' => $isPriceLowSort,
             'partReviews' => $partReviews,
         ]);
     }

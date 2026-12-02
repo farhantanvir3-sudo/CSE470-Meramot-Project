@@ -11,133 +11,220 @@
 
 @section('content')
 @php
+    $isRepairMode = isset($isRepairCart) ? (bool) $isRepairCart : empty($isSparePartCart);
     $regCourierFee = (float) ($regularDeliveryFee ?? 80);
     $expCourierFee = (float) ($expressDeliveryFee ?? 150);
-    $ratePctLabel = rtrim(rtrim(number_format((float) ($commissionRatePct ?? 8), 2), '0'), '.');
-    $isVendorViewer = auth()->check() && auth()->user()->role === 'vendor';
+    $regLegFee = (float) ($regularLegFee ?? 40);
+    $expLegFee = (float) ($expressLegFee ?? 75);
+    $regReturnFee = (float) ($regularReturnFee ?? $regCourierFee);
+    $expReturnFee = (float) ($expressReturnFee ?? $expCourierFee);
     $allowCourier = (bool) ($canCourierPickup ?? true);
     $allowInShop = (bool) ($canInShopRepair ?? true);
-    $initFulfillment = old('fulfillment_mode', $defaultFulfillmentMode ?? 'COURIER_PICKUP');
-    if ($initFulfillment === 'COURIER_PICKUP' && !$allowCourier && $allowInShop) {
-        $initFulfillment = 'IN_SHOP';
-    } elseif ($initFulfillment === 'IN_SHOP' && !$allowInShop && $allowCourier) {
-        $initFulfillment = 'COURIER_PICKUP';
+    $allowStorePickup = (bool) ($canInShopStorePickup ?? false);
+
+    $initPickup = old('pickup_method', $defaultPickupMethod ?? ($isRepairMode ? ($allowCourier ? 'COURIER' : 'IN_SHOP') : 'NONE'));
+    $initReturn = old('return_method', $defaultReturnMethod ?? ($isRepairMode ? ($allowCourier ? 'COURIER' : 'IN_SHOP') : 'COURIER'));
+    if ($isRepairMode) {
+        if ($initPickup === 'COURIER' && !$allowCourier && $allowInShop) $initPickup = 'IN_SHOP';
+        if ($initPickup === 'IN_SHOP' && !$allowInShop && $allowCourier) $initPickup = 'COURIER';
+        if ($initReturn === 'COURIER' && !$allowCourier && $allowInShop) $initReturn = 'IN_SHOP';
+        if ($initReturn === 'IN_SHOP' && !$allowInShop && $allowCourier) $initReturn = 'COURIER';
+    } else {
+        $initPickup = 'NONE';
+        if ($initReturn === 'IN_SHOP' && !$allowStorePickup) $initReturn = 'COURIER';
     }
+    $isVendorViewer = auth()->check() && auth()->user()->role === 'vendor';
 @endphp
-<div class="mx-auto max-w-6xl px-4 py-6 md:px-6" x-data="{
-    fulfillmentMode: @js($initFulfillment),
+<script>
+window.meramotCartState = function(cfg) {
+    return {
+        isRepairCart: !!cfg.isRepairCart,
+        isSparePartCart: !!cfg.isSparePartCart,
+        canCourierPickup: !!cfg.canCourierPickup,
+        canInShopRepair: !!cfg.canInShopRepair,
+        canInShopStorePickup: !!cfg.canInShopStorePickup,
+        pickupMethod: cfg.initPickup,
+        returnMethod: cfg.initReturn,
+        scheduleType: cfg.scheduleType,
+        deliveryType: cfg.deliveryType,
+        paymentMethod: cfg.paymentMethod,
+        addressMode: 'MAP',
+        locatingGps: false,
+        pinnedLocation: null,
+        pickupAddress: cfg.pickupAddress,
+        selectedArea: cfg.selectedArea,
+        subtotal: Number(cfg.subtotal || 0),
+        serviceCharge: Number(cfg.serviceCharge || 0),
+        regularLegFee: Number(cfg.regularLegFee || 40),
+        expressLegFee: Number(cfg.expressLegFee || 75),
+        regularReturnFee: Number(cfg.regularReturnFee || 80),
+        expressReturnFee: Number(cfg.expressReturnFee || 150),
+        appliedVoucher: cfg.appliedVoucher || '',
+        appliedVoucherMeta: cfg.appliedVoucherMeta || null,
+        baseDiscount: Number(cfg.baseDiscount || 0),
+        get activeLegFee() {
+            return this.deliveryType === 'EXPRESS' ? this.expressLegFee : this.regularLegFee;
+        },
+        get pickupFee() {
+            if (!this.isRepairCart) return 0;
+            return this.pickupMethod === 'COURIER' ? this.activeLegFee : 0;
+        },
+        get returnFee() {
+            if (this.returnMethod !== 'COURIER') return 0;
+            if (!this.isRepairCart) {
+                return this.deliveryType === 'EXPRESS' ? this.expressReturnFee : this.regularReturnFee;
+            }
+            return this.activeLegFee;
+        },
+        get deliveryFee() {
+            return Math.round((this.pickupFee + this.returnFee) * 100) / 100;
+        },
+        get courierLegCount() {
+            let legs = 0;
+            if (this.isRepairCart && this.pickupMethod === 'COURIER') legs++;
+            if (this.returnMethod === 'COURIER') legs++;
+            return legs;
+        },
+        get isCourierMode() {
+            return this.courierLegCount > 0;
+        },
+        get regularCourierPreview() {
+            if (!this.isRepairCart) return this.regularReturnFee;
+            return Math.max(1, this.courierLegCount) * this.regularLegFee;
+        },
+        get expressCourierPreview() {
+            if (!this.isRepairCart) return this.expressReturnFee;
+            return Math.max(1, this.courierLegCount) * this.expressLegFee;
+        },
+        get addressHeading() {
+            if (this.isRepairCart && this.pickupMethod === 'COURIER' && this.returnMethod === 'COURIER') {
+                return 'Pickup & Delivery Address *';
+            }
+            if (this.isRepairCart && this.pickupMethod === 'COURIER') {
+                return 'Pickup Address *';
+            }
+            return 'Delivery Address *';
+        },
+        get logisticsSummaryLabel() {
+            if (!this.isRepairCart) {
+                return this.returnMethod === 'IN_SHOP' ? 'Logistics (Pick up at store)' : 'Doorstep Pickup & Delivery';
+            }
+            if (this.courierLegCount === 0) return 'Logistics (Drop off & pick up at shop)';
+            if (this.courierLegCount === 2) return 'Doorstep Pickup & Delivery';
+            if (this.pickupMethod === 'COURIER') return 'Logistics (Courier pickup → Pick up at shop)';
+            return 'Logistics (Drop off at shop → Courier delivery)';
+        },
+        get orderSubTotal() {
+            return Math.round((this.subtotal + (this.subtotal > 0 ? this.deliveryFee : 0) + this.serviceCharge) * 100) / 100;
+        },
+        get activeDiscount() {
+            if (!this.appliedVoucher) return 0;
+            const m = this.appliedVoucherMeta;
+            if (!m) return this.baseDiscount;
+            if (m.required_payment_method && String(this.paymentMethod).toUpperCase() !== String(m.required_payment_method).toUpperCase()) {
+                return 0;
+            }
+            if (m.min_order_amount && this.subtotal + 0.009 < Number(m.min_order_amount)) {
+                return 0;
+            }
+            if (m.discount_type === 'FREE_COURIER') {
+                if (!this.isCourierMode) return 0;
+                const cap = m.max_discount_amount ? Number(m.max_discount_amount) : null;
+                return cap ? Math.min(this.deliveryFee, cap) : this.deliveryFee;
+            }
+            if (m.discount_type === 'PERCENTAGE') {
+                const raw = Math.round(this.subtotal * (Number(m.discount_value) / 100) * 100) / 100;
+                const cap = m.max_discount_amount ? Number(m.max_discount_amount) : null;
+                return Math.min(this.subtotal, cap ? Math.min(cap, raw) : raw);
+            }
+            return Math.min(this.subtotal, Number(m.discount_value || this.baseDiscount));
+        },
+        get paymentMismatchWarning() {
+            const m = this.appliedVoucherMeta;
+            if (m && m.required_payment_method && String(this.paymentMethod).toUpperCase() !== String(m.required_payment_method).toUpperCase()) {
+                return `Voucher ${this.appliedVoucher} requires paying with ${m.required_payment_method}.`;
+            }
+            return null;
+        },
+        get grandTotal() {
+            return Math.max(0, Math.round((this.orderSubTotal - this.activeDiscount) * 100) / 100);
+        },
+        applyMapLocation(loc) {
+            if (!loc) return;
+            this.pinnedLocation = loc;
+            this.addressMode = 'MAP';
+            if (loc.address) this.pickupAddress = loc.address;
+            if (loc.area) this.selectedArea = loc.area;
+        },
+        useSavedOrOpenMap() {
+            const stored = window.MeramotLocationPicker ? window.MeramotLocationPicker.parseStoredLocation() : null;
+            if (stored) {
+                this.applyMapLocation(stored);
+                window.MeramotToast?.show('Map location attached to this order.', 'success');
+            } else {
+                this.$dispatch('meramot-open-location-modal');
+            }
+        },
+        async fillGpsLocation() {
+            if (!window.MeramotGeolocation || !window.MeramotLocationPicker || this.locatingGps) return;
+            this.locatingGps = true;
+            try {
+                const pos = await window.MeramotGeolocation.getCurrentPosition({ desiredAccuracy: 15, maxWaitMs: 6500 });
+                const resolved = await window.MeramotLocationPicker.reverseGeocode(pos.lat, pos.lng, 'gps');
+                const saved = window.MeramotLocationPicker.saveLocation(resolved);
+                this.applyMapLocation(saved);
+                window.MeramotToast?.show('Current GPS location detected and applied.', 'success');
+            } catch (err) {
+                window.MeramotToast?.show(err.message || 'Unable to read GPS coordinates.', 'warning');
+            } finally {
+                this.locatingGps = false;
+            }
+        },
+        init() {
+            try {
+                const autoPay = sessionStorage.getItem('meramot_auto_payment_method');
+                if (autoPay) {
+                    this.paymentMethod = autoPay;
+                    sessionStorage.removeItem('meramot_auto_payment_method');
+                } else if (this.appliedVoucherMeta && this.appliedVoucherMeta.required_payment_method) {
+                    this.paymentMethod = this.appliedVoucherMeta.required_payment_method;
+                }
+            } catch {}
+            setTimeout(() => {
+                const stored = window.MeramotLocationPicker ? window.MeramotLocationPicker.parseStoredLocation() : null;
+                if (stored) {
+                    this.applyMapLocation(stored);
+                } else {
+                    this.addressMode = 'MANUAL';
+                }
+            }, 60);
+        }
+    };
+};
+</script>
+<div class="mx-auto max-w-6xl px-4 py-6 md:px-6" x-data="window.meramotCartState({
+    isRepairCart: @js($isRepairMode),
     isSparePartCart: @js(!empty($isSparePartCart)),
     canCourierPickup: @js($allowCourier),
     canInShopRepair: @js($allowInShop),
-    scheduleType: '{{ old('schedule_type', 'NOW') }}',
-    deliveryType: '{{ old('delivery_type', 'REGULAR') }}',
-    paymentMethod: '{{ old('payment_method', 'CASH') }}',
-    addressMode: 'MAP',
-    locatingGps: false,
-    pinnedLocation: null,
+    canInShopStorePickup: @js($allowStorePickup),
+    initPickup: @js($initPickup),
+    initReturn: @js($initReturn),
+    scheduleType: @js(old('schedule_type', 'NOW')),
+    deliveryType: @js(old('delivery_type', 'REGULAR')),
+    paymentMethod: @js(old('payment_method', 'CASH')),
     pickupAddress: @js(old('address', auth()->user()->address ?? ($customerLocation['address'] ?? ''))),
     selectedArea: @js(old('area', auth()->user()->area ?? ($customerLocation['area'] ?? 'Banani'))),
     subtotal: {{ (float) ($total ?? 0) }},
     serviceCharge: {{ (float) ($serviceCharge ?? 0) }},
-    regularFee: {{ $regCourierFee }},
-    expressFee: {{ $expCourierFee }},
+    regularLegFee: {{ $regLegFee }},
+    expressLegFee: {{ $expLegFee }},
+    regularReturnFee: {{ $regReturnFee }},
+    expressReturnFee: {{ $expReturnFee }},
     appliedVoucher: @js($appliedVoucher ?? ''),
     appliedVoucherMeta: @js($appliedVoucherMeta ?? null),
-    baseDiscount: {{ (float) ($discountAmount ?? 0) }},
-    get isCourierMode() {
-        return this.isSparePartCart || this.fulfillmentMode === 'COURIER_PICKUP';
-    },
-    get deliveryFee() {
-        if (!this.isCourierMode) return 0;
-        return this.deliveryType === 'EXPRESS' ? this.expressFee : this.regularFee;
-    },
-    get activeDiscount() {
-        if (!this.appliedVoucher) return 0;
-        const m = this.appliedVoucherMeta;
-        if (!m) return this.baseDiscount;
-        if (m.required_payment_method && String(this.paymentMethod).toUpperCase() !== String(m.required_payment_method).toUpperCase()) {
-            return 0;
-        }
-        if (m.min_order_amount && this.subtotal + 0.009 < Number(m.min_order_amount)) {
-            return 0;
-        }
-        if (m.discount_type === 'FREE_COURIER') {
-            if (!this.isCourierMode) return 0;
-            const cap = m.max_discount_amount ? Number(m.max_discount_amount) : null;
-            return cap ? Math.min(this.deliveryFee, cap) : this.deliveryFee;
-        }
-        if (m.discount_type === 'PERCENTAGE') {
-            const raw = Math.round(this.subtotal * (Number(m.discount_value) / 100) * 100) / 100;
-            const cap = m.max_discount_amount ? Number(m.max_discount_amount) : null;
-            return Math.min(this.subtotal, cap ? Math.min(cap, raw) : raw);
-        }
-        return Math.min(this.subtotal, Number(m.discount_value || this.baseDiscount));
-    },
-    get paymentMismatchWarning() {
-        const m = this.appliedVoucherMeta;
-        if (m && m.required_payment_method && String(this.paymentMethod).toUpperCase() !== String(m.required_payment_method).toUpperCase()) {
-            return `Voucher ${this.appliedVoucher} requires paying with ${m.required_payment_method}.`;
-        }
-        return null;
-    },
-    get grandTotal() {
-        return Math.max(0, this.subtotal + this.serviceCharge + (this.subtotal > 0 ? this.deliveryFee : 0) - this.activeDiscount);
-    },
-    applyMapLocation(loc) {
-        if (!loc) return;
-        this.pinnedLocation = loc;
-        this.addressMode = 'MAP';
-        if (loc.address) {
-            this.pickupAddress = loc.address;
-        }
-        if (loc.area) {
-            this.selectedArea = loc.area;
-        }
-    },
-    useSavedOrOpenMap() {
-        const stored = window.MeramotLocationPicker ? window.MeramotLocationPicker.parseStoredLocation() : null;
-        if (stored) {
-            this.applyMapLocation(stored);
-            window.MeramotToast?.show('Map location attached to this order.', 'success');
-        } else {
-            this.$dispatch('meramot-open-location-modal');
-        }
-    },
-    async fillGpsLocation() {
-        if (!window.MeramotGeolocation || !window.MeramotLocationPicker || this.locatingGps) return;
-        this.locatingGps = true;
-        try {
-            const pos = await window.MeramotGeolocation.getCurrentPosition({ desiredAccuracy: 15, maxWaitMs: 6500 });
-            const resolved = await window.MeramotLocationPicker.reverseGeocode(pos.lat, pos.lng, 'gps');
-            const saved = window.MeramotLocationPicker.saveLocation(resolved);
-            this.applyMapLocation(saved);
-            window.MeramotToast?.show('Current GPS location detected and applied.', 'success');
-        } catch (err) {
-            window.MeramotToast?.show(err.message || 'Unable to read GPS coordinates.', 'warning');
-        } finally {
-            this.locatingGps = false;
-        }
-    },
-    init() {
-        try {
-            const autoPay = sessionStorage.getItem('meramot_auto_payment_method');
-            if (autoPay) {
-                this.paymentMethod = autoPay;
-                sessionStorage.removeItem('meramot_auto_payment_method');
-            } else if (this.appliedVoucherMeta && this.appliedVoucherMeta.required_payment_method) {
-                this.paymentMethod = this.appliedVoucherMeta.required_payment_method;
-            }
-        } catch {}
-        setTimeout(() => {
-            const stored = window.MeramotLocationPicker ? window.MeramotLocationPicker.parseStoredLocation() : null;
-            if (stored) {
-                this.applyMapLocation(stored);
-            } else {
-                this.addressMode = 'MANUAL';
-            }
-        }, 60);
-    }
-}" @meramot-location-changed.window="applyMapLocation($event.detail)">
+    baseDiscount: {{ (float) ($discountAmount ?? 0) }}
+})" @meramot-location-changed.window="applyMapLocation($event.detail)">
 
     <!-- Header -->
     <div class="mb-6 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
@@ -152,12 +239,6 @@
             <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]" data-i18n="your_service_cart">
                 Your Service Cart
             </h1>
-            <p class="text-xs text-[var(--muted-foreground)] mt-1 flex flex-wrap items-center gap-2 leading-relaxed">
-                <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-[10px] border border-emerald-300">
-                    Feature R8 • Shanid Sajjatuz Islam [23201465]
-                </span>
-                <span>Review selected items, workshop assignment, and fulfillment mode.</span>
-            </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
@@ -466,68 +547,23 @@
                         <input type="hidden" name="shop_id" value="{{ $activeShop->id }}">
                     @endif
 
-                    <h2 class="text-base font-bold text-[var(--foreground)] border-b border-[var(--border)] pb-3" x-text="isCourierMode ? 'Pickup Schedule, Courier & Address' : 'Walk-In Schedule & Workshop Details'">
-                        Pickup Schedule, Courier &amp; Address
+                    <h2 class="text-base font-bold text-[var(--foreground)] border-b border-[var(--border)] pb-3">
+                        <span x-text="isCourierMode ? 'Handover, Schedule &amp; Address' : 'Handover &amp; Schedule'">Handover, Schedule &amp; Address</span>
                     </h2>
 
-                    @if(empty($isSparePartCart))
-                        <div>
-                            <label class="block font-bold text-[var(--foreground)] mb-2" data-i18n="how_serviced_label">1. How would you like your device serviced? *</label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <label
-                                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowCourier ? 'opacity-55 cursor-not-allowed bg-slate-50/70' : 'cursor-pointer' }}"
-                                    :class="fulfillmentMode === 'COURIER_PICKUP' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
-                                >
-                                    <div class="flex items-start gap-2.5 min-w-0">
-                                        <input
-                                            type="radio"
-                                            name="fulfillment_mode"
-                                            value="COURIER_PICKUP"
-                                            x-model="fulfillmentMode"
-                                            {{ !$allowCourier ? 'disabled' : '' }}
-                                            class="mt-0.5 accent-[#244229]"
-                                        >
-                                        <div class="min-w-0">
-                                            <span class="font-bold text-[var(--foreground)] block" data-i18n="courier_pickup_return">Courier Pickup &amp; Return</span>
-                                            <span class="text-[11px] text-[var(--muted-foreground)] block leading-snug">
-                                                {{ $allowCourier ? 'A rider collects your device from home and returns it after service.' : 'This workshop accepts in-shop visits only.' }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <span class="font-bold text-xs text-[var(--accent-dark)] shrink-0">
-                                        {{ $allowCourier ? '৳' . number_format($regCourierFee, 0) . '+' : 'N/A' }}
-                                    </span>
-                                </label>
-
-                                <label
-                                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowInShop ? 'opacity-55 cursor-not-allowed bg-slate-50/70' : 'cursor-pointer' }}"
-                                    :class="fulfillmentMode === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
-                                >
-                                    <div class="flex items-start gap-2.5 min-w-0">
-                                        <input
-                                            type="radio"
-                                            name="fulfillment_mode"
-                                            value="IN_SHOP"
-                                            x-model="fulfillmentMode"
-                                            {{ !$allowInShop ? 'disabled' : '' }}
-                                            class="mt-0.5 accent-[#244229]"
-                                        >
-                                        <div class="min-w-0">
-                                            <span class="font-bold text-[var(--foreground)] block" data-i18n="inshop_walkin_repair">In-Shop Walk-In Repair</span>
-                                            <span class="text-[11px] text-[var(--muted-foreground)] block leading-snug">
-                                                {{ $allowInShop ? 'Drop by the workshop in person and pay on Meramot — zero delivery fee.' : 'This workshop operates by courier only.' }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <span class="font-bold text-xs text-emerald-700 shrink-0">
-                                        {{ $allowInShop ? '৳0 Fee' : 'N/A' }}
-                                    </span>
-                                </label>
-                            </div>
-                        </div>
-                    @else
-                        <input type="hidden" name="fulfillment_mode" value="COURIER_PICKUP">
-                    @endif
+                    @include('partials.handover-selector', [
+                        'isRepairCart' => $isRepairMode,
+                        'canCourierPickup' => $allowCourier,
+                        'canInShopRepair' => $allowInShop,
+                        'canInShopStorePickup' => $allowStorePickup,
+                        'regularLegFee' => $regLegFee,
+                        'expressLegFee' => $expLegFee,
+                        'regularReturnFee' => $regReturnFee,
+                        'expressReturnFee' => $expReturnFee,
+                        'regularDeliveryFee' => $regCourierFee,
+                        'expressDeliveryFee' => $expCourierFee,
+                        'deliveryQuote' => $deliveryQuote ?? [],
+                    ])
 
                     <!-- Schedule Type: NOW vs LATER -->
                     <div>
@@ -565,7 +601,7 @@
                         <div x-show="!isCourierMode" x-cloak class="rounded-lg border border-emerald-300 bg-emerald-50/75 p-4 text-xs space-y-1.5">
                             <div class="font-bold text-emerald-950 flex items-center gap-2">
                                 <i class="fa-solid fa-store text-emerald-700"></i>
-                                <span>In-Shop Service Counter (No Courier Needed)</span>
+                                <span>In-Shop Walk-In Service Counter (No Courier Needed)</span>
                             </div>
                             <p class="font-bold text-[var(--foreground)]">{{ $activeShop->name }}{{ $activeShop->display_branch_tag ? ' [' . $activeShop->display_branch_tag . ']' : '' }}</p>
                             <p class="text-[var(--muted-foreground)]">{{ $activeShop->public_address }}</p>
@@ -577,11 +613,11 @@
                         </div>
                     @endif
 
-                    <!-- Delivery Type: REGULAR vs EXPRESS -->
+                    <!-- Delivery Speed: REGULAR vs EXPRESS -->
                     <div x-show="isCourierMode" x-cloak>
                         <label class="block font-bold text-[var(--foreground)] mb-2">
-                            3. {{ !empty($isSparePartCart) ? 'Distance-Based Courier Delivery *' : 'Two-Way Courier Tier *' }}
-                            @if(!empty($isSparePartCart) && !empty($deliveryQuote['distance_formatted']))
+                            Delivery Speed *
+                            @if(!$isRepairMode && !empty($deliveryQuote['distance_formatted']))
                                 <span class="font-normal text-[var(--muted-foreground)]">
                                     ({{ $deliveryQuote['distance_formatted'] }} • ETA {{ $deliveryQuote['eta_label'] ?? 'Same day' }})
                                 </span>
@@ -592,22 +628,22 @@
                                 <div class="flex items-start gap-2.5 min-w-0">
                                     <input type="radio" name="delivery_type" value="REGULAR" x-model="deliveryType" :disabled="!isCourierMode" class="mt-0.5 accent-[#244229]">
                                     <div class="min-w-0">
-                                        <span class="font-bold text-[var(--foreground)] block" data-i18n="regular_courier">Regular Courier</span>
-                                        <span class="text-[11px] text-[var(--muted-foreground)]">{{ !empty($isSparePartCart) ? ($deliveryQuote['eta_label'] ?? 'Standard insured dispatch') : 'Standard insured pickup & return' }}</span>
+                                        <span class="font-bold text-[var(--foreground)] block">Standard Courier</span>
+                                        <span class="text-[11px] text-[var(--muted-foreground)]">{{ !$isRepairMode ? ($deliveryQuote['eta_label'] ?? 'Standard insured dispatch') : '৳' . number_format($regLegFee, 0) . ' per courier leg' }}</span>
                                     </div>
                                 </div>
-                                <span class="font-bold text-sm text-[var(--accent-dark)] shrink-0">৳{{ number_format($regCourierFee, 0) }}</span>
+                                <span class="font-bold text-sm text-[var(--accent-dark)] shrink-0">৳<span x-text="regularCourierPreview">{{ number_format($regCourierFee, 0) }}</span></span>
                             </label>
 
                             <label class="cursor-pointer rounded-lg border-2 p-3.5 transition flex items-center justify-between gap-3" :class="deliveryType === 'EXPRESS' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'">
                                 <div class="flex items-start gap-2.5 min-w-0">
                                     <input type="radio" name="delivery_type" value="EXPRESS" x-model="deliveryType" :disabled="!isCourierMode" class="mt-0.5 accent-[#244229]">
                                     <div class="min-w-0">
-                                        <span class="font-bold text-[var(--foreground)] block" data-i18n="express_courier">Express Courier</span>
-                                        <span class="text-[11px] text-[var(--muted-foreground)]" data-i18n="priority_dispatch">Priority direct dispatch</span>
+                                        <span class="font-bold text-[var(--foreground)] block">Express Courier</span>
+                                        <span class="text-[11px] text-[var(--muted-foreground)]">{{ !$isRepairMode ? 'Priority direct dispatch' : '৳' . number_format($expLegFee, 0) . ' per courier leg' }}</span>
                                     </div>
                                 </div>
-                                <span class="font-bold text-sm text-[var(--accent-dark)] shrink-0">৳{{ number_format($expCourierFee, 0) }}</span>
+                                <span class="font-bold text-sm text-[var(--accent-dark)] shrink-0">৳<span x-text="expressCourierPreview">{{ number_format($expCourierFee, 0) }}</span></span>
                             </label>
                         </div>
                     </div>
@@ -629,7 +665,7 @@
                             >
                         </div>
                         <div x-show="isCourierMode" x-cloak>
-                            <label for="cart-pickup-area" class="block font-bold text-[var(--foreground)] mb-1" data-i18n="pickup_area">Pickup Area</label>
+                            <label for="cart-pickup-area" class="block font-bold text-[var(--foreground)] mb-1">Area</label>
                             <input
                                 id="cart-pickup-area"
                                 type="text"
@@ -648,10 +684,10 @@
                         </div>
                     </div>
 
-                    <!-- Pickup Address Location Mode Selector (Only when Courier mode) -->
+                    <!-- Address Location Mode Selector (Only when Courier leg is active) -->
                     <div x-show="isCourierMode" x-cloak class="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label for="cart-pickup-address" class="font-bold text-[var(--foreground)]" data-i18n="pickup_address_req">Pickup Address *</label>
+                            <label for="cart-pickup-address" class="font-bold text-[var(--foreground)]" x-text="addressHeading">Pickup &amp; Delivery Address *</label>
                             <div class="flex items-center gap-2">
                                 <button
                                     type="button"
@@ -760,36 +796,32 @@
                     </div>
                 </template>
 
-                <div class="space-y-2.5 text-xs border-y border-[var(--border)] py-4">
+                <div class="space-y-2 text-xs border-y border-[var(--border)] py-4">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-[var(--muted-foreground)]">{{ !empty($isSparePartCart) ? 'Parts Subtotal' : 'Services Subtotal' }}</span>
-                        <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($total, 2) }}</span>
+                        <span class="text-[var(--muted-foreground)]">{{ $isRepairMode ? 'Services & Parts Price' : 'Items Price' }}</span>
+                        <span class="font-bold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($total, 2) }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[var(--muted-foreground)]" x-text="logisticsSummaryLabel">Doorstep Pickup &amp; Delivery</span>
+                        <span class="font-bold shrink-0 tabular-nums" :class="deliveryFee > 0 ? 'text-[var(--foreground)]' : 'text-emerald-700'">৳<span x-text="deliveryFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })">{{ number_format($deliveryQuote['logistics_total'] ?? $regCourierFee, 2) }}</span></span>
                     </div>
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[var(--muted-foreground)]" data-i18n="buyer_protection_fee">Service &amp; Buyer Protection Fee</span>
-                        <span class="font-bold text-[var(--foreground)] shrink-0">৳{{ number_format($serviceCharge ?? 0, 2) }}</span>
+                        <span class="font-bold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($serviceCharge ?? 0, 2) }}</span>
                     </div>
-                    <template x-if="isCourierMode">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[var(--muted-foreground)]">Doorstep Pickup &amp; Delivery &middot; <span x-text="deliveryType === 'EXPRESS' ? 'Express' : 'Standard'">Standard</span></span>
-                            <span class="font-bold text-[var(--foreground)] shrink-0">৳<span x-text="deliveryFee">{{ number_format($regCourierFee, 0) }}</span></span>
-                        </div>
-                    </template>
-                    <template x-if="!isCourierMode">
-                        <div class="flex items-center justify-between gap-2 text-emerald-800 font-semibold">
-                            <span>In-Shop Walk-In (No Delivery Needed)</span>
-                            <span class="shrink-0">৳0</span>
-                        </div>
-                    </template>
+                    <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]/70">
+                        <span class="font-semibold text-[var(--foreground)]">Sub Total</span>
+                        <span class="font-semibold text-[var(--foreground)] shrink-0 tabular-nums">৳<span x-text="orderSubTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })">{{ number_format($orderSubtotal ?? ($total + ($serviceCharge ?? 0) + ($deliveryQuote['logistics_total'] ?? $regCourierFee)), 2) }}</span></span>
+                    </div>
                     <template x-if="activeDiscount > 0">
                         <div class="flex items-center justify-between gap-2 text-emerald-800 font-bold">
                             <span>Voucher Savings (<span class="font-mono" x-text="appliedVoucher"></span>)</span>
-                            <span class="shrink-0">-৳<span x-text="activeDiscount.toLocaleString()"></span></span>
+                            <span class="shrink-0 tabular-nums">-৳<span x-text="activeDiscount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })"></span></span>
                         </div>
                     </template>
                     <div class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2 text-base">
                         <span class="font-bold text-[var(--foreground)]" data-i18n="total_payable">Total Payable</span>
-                        <span class="text-2xl font-bold text-[var(--accent-dark)] shrink-0">৳<span x-text="grandTotal.toLocaleString()">{{ number_format(max(0, $total + ($serviceCharge ?? 0) + ($initFulfillment === 'IN_SHOP' && empty($isSparePartCart) ? 0 : $regCourierFee) - ($discountAmount ?? 0))) }}</span></span>
+                        <span class="text-2xl font-bold text-[var(--accent-dark)] shrink-0 tabular-nums">৳<span x-text="grandTotal.toLocaleString()">{{ number_format(max(0, ($orderSubtotal ?? ($total + ($serviceCharge ?? 0) + ($deliveryQuote['logistics_total'] ?? $regCourierFee))) - ($discountAmount ?? 0))) }}</span></span>
                     </div>
                 </div>
 

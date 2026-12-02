@@ -603,17 +603,31 @@ class SparePartListing extends Model
         ?string $specCode = null,
         string $deliveryType = 'REGULAR'
     ): array {
+        $shop = $this->relationLoaded('shop')
+            ? $this->shop
+            : $this->shop()->with('vendorProfile')->first();
         $pricing = $this->calculatePricingBreakdown($quantity, $specCode);
         $delivery = self::calculateDeliveryQuote(
-            $this->relationLoaded('shop') ? $this->shop : $this->shop()->first(),
+            $shop,
             $customerLocation,
             $deliveryType,
             (int) ($this->handling_hours ?: 1)
         );
+        $feeRatePct = \App\Services\MarketplacePricingService::resolveOrderFeeRatePct($shop, $customerLocation, [
+            'item_type' => 'spare_part',
+            'part_category' => $this->part_category,
+        ]);
+        $platformFee = round($pricing['subtotal'] * ($feeRatePct / 100.0), 2);
+        $itemsPlusDelivery = round($pricing['subtotal'] + $delivery['delivery_fee'], 2);
+        $subtotalAmount = round($pricing['subtotal'] + $delivery['delivery_fee'] + $platformFee, 2);
 
         return array_merge($pricing, $delivery, [
-            'landed_total' => round($pricing['subtotal'] + $delivery['delivery_fee'], 2),
-            'landed_unit_equivalent' => round(($pricing['subtotal'] + $delivery['delivery_fee']) / max(1, $quantity), 2),
+            'platform_fee_rate_pct' => $feeRatePct,
+            'platform_fee' => $platformFee,
+            'items_plus_delivery' => $itemsPlusDelivery,
+            'subtotal_amount' => $subtotalAmount,
+            'landed_total' => $subtotalAmount,
+            'landed_unit_equivalent' => round($subtotalAmount / max(1, $quantity), 2),
         ]);
     }
 
