@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\NotificationHubService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -26,6 +27,20 @@ class FinancialLedger extends Model
     public static function boot()
     {
         parent::boot();
+
+        static::created(function ($entry) {
+            if (NotificationHubService::$suppressAutoLedgerHook) {
+                return;
+            }
+            if (app()->runningInConsole() && !app()->runningUnitTests()) {
+                return;
+            }
+            try {
+                NotificationHubService::notifyAdminsLedgerEntry($entry);
+            } catch (\Throwable $e) {
+                // Non-blocking notification dispatch
+            }
+        });
 
         static::updating(function ($entry) {
             // Immutable ledger entries cannot be altered after creation

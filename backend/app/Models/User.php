@@ -67,6 +67,26 @@ class User extends Authenticatable
         return $this->hasMany(UserNotification::class, 'user_id');
     }
 
+    public function notifications()
+    {
+        return $this->hasMany(Notification::class, 'user_id');
+    }
+
+    public function notificationMutes()
+    {
+        return $this->hasMany(NotificationMute::class, 'user_id');
+    }
+
+    public function buyerOrders()
+    {
+        return $this->hasMany(Order::class, 'buyer_user_id');
+    }
+
+    public function sellerOrders()
+    {
+        return $this->hasMany(Order::class, 'seller_vendor_user_id');
+    }
+
     public function vendorProfile()
     {
         return $this->hasOne(VendorProfile::class);

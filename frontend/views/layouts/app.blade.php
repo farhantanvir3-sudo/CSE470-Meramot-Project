@@ -794,11 +794,9 @@
         $isCustomerAuth = $navAuthUser && $navUserRole === 'customer';
         $isBannedCustomer = $isCustomerAuth && method_exists($navAuthUser, 'isBanned') && $navAuthUser->isBanned();
 
-        $userNotifications = $navAuthUser
-            ? \App\Models\UserNotification::where('user_id', $navAuthUser->id)->latest()->take(8)->get()
-            : collect();
-        $unreadNotifCount = $userNotifications->where('is_read', false)->count();
-        $unseenPopupNotif = $userNotifications->first(fn ($n) => !$n->is_read && $n->popup_shown_at === null);
+        $initialNotifFeed = app(\App\Services\NotificationHubService::class)->buildFeedPayload($navAuthUser);
+        $unreadNotifCount = (int) ($initialNotifFeed['unread_count'] ?? 0);
+        $unseenPopupNotif = !empty($initialNotifFeed['has_unseen_popup']);
 
         $navVendorProfile = $isVendorAuth
             ? \App\Models\VendorProfile::with('shops')->where('user_id', $navAuthUser->id)->first()
@@ -823,6 +821,192 @@
                     ? 'Application Status'
                     : ($navVendorReady ? 'Vendor Dashboard' : 'Complete Shop Setup')));
     @endphp
+    <script>
+        window.__MERAMOT_NOTIF_STATE__ = @json($initialNotifFeed);
+        window.meramotNotificationPanel = function (mode) {
+            const seed = window.__MERAMOT_NOTIF_STATE__ || {
+                authenticated: false,
+                role: 'guest',
+                unread_count: 0,
+                total_count: 0,
+                has_unseen_popup: false,
+                items: [],
+                sources: [],
+                entity_mutes: []
+            };
+            return {
+                mode: mode || 'dropdown',
+                notifOpen: Boolean(mode === 'dropdown' && seed.has_unseen_popup),
+                view: 'feed',
+                tab: 'all',
+                openMenuId: null,
+                busy: false,
+                authenticated: Boolean(seed.authenticated),
+                role: seed.role || 'guest',
+                unreadCount: Number(seed.unread_count || 0),
+                items: Array.isArray(seed.items) ? seed.items : [],
+                sources: Array.isArray(seed.sources) ? seed.sources : [],
+                entityMutes: Array.isArray(seed.entity_mutes) ? seed.entity_mutes : [],
+
+                init() {
+                    if (this.mode === 'dropdown' && seed.has_unseen_popup) {
+                        this.$dispatch('meramot-open-notif-modal');
+                        this.postJson('/notifications/mark-read', { popup_only: true }, false);
+                    }
+                    window.addEventListener('meramot-notifs-synced', (ev) => {
+                        if (ev && ev.detail) {
+                            this.applyFeed(ev.detail);
+                        }
+                    });
+                },
+
+                csrfToken() {
+                    return document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                },
+
+                applyFeed(feed) {
+                    if (!feed || typeof feed !== 'object') return;
+                    if (typeof feed.authenticated === 'boolean') this.authenticated = feed.authenticated;
+                    if (typeof feed.unread_count === 'number') this.unreadCount = feed.unread_count;
+                    if (Array.isArray(feed.items)) this.items = feed.items;
+                    if (Array.isArray(feed.sources)) this.sources = feed.sources;
+                    if (Array.isArray(feed.entity_mutes)) this.entityMutes = feed.entity_mutes;
+                },
+
+                emitSync(feed) {
+                    this.applyFeed(feed);
+                    window.__MERAMOT_NOTIF_STATE__ = feed;
+                    window.dispatchEvent(new CustomEvent('meramot-notifs-synced', { detail: feed }));
+                },
+
+                async postJson(url, body = {}, sync = true) {
+                    if (!this.authenticated) return null;
+                    this.busy = true;
+                    try {
+                        const res = await fetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': this.csrfToken()
+                            },
+                            body: JSON.stringify(body)
+                        });
+                        const data = await res.json().catch(() => null);
+                        if (sync && data && data.feed) {
+                            this.emitSync(data.feed);
+                        }
+                        return data;
+                    } catch (e) {
+                        return null;
+                    } finally {
+                        this.busy = false;
+                    }
+                },
+
+                async refreshFeed() {
+                    if (!this.authenticated) return;
+                    try {
+                        const res = await fetch('/notifications/feed', { headers: { 'Accept': 'application/json' } });
+                        const feed = await res.json().catch(() => null);
+                        if (feed && feed.authenticated) {
+                            this.emitSync(feed);
+                        }
+                    } catch (e) {}
+                },
+
+                toggleDropdown() {
+                    this.notifOpen = !this.notifOpen;
+                    this.openMenuId = null;
+                    if (this.notifOpen) {
+                        this.view = 'feed';
+                        this.refreshFeed();
+                    }
+                },
+
+                closeContainer() {
+                    this.openMenuId = null;
+                    if (this.mode === 'modal') {
+                        this.notifModalOpen = false;
+                    } else {
+                        this.notifOpen = false;
+                    }
+                },
+
+                setTab(nextTab) {
+                    this.tab = nextTab;
+                    this.openMenuId = null;
+                },
+
+                filteredItems() {
+                    if (this.tab === 'unread') {
+                        return this.items.filter((i) => !i.is_read);
+                    }
+                    return this.items;
+                },
+
+                mutedCount() {
+                    const catMuted = this.sources.filter((s) => s.muted).length;
+                    return catMuted + this.entityMutes.length;
+                },
+
+                toggleItemMenu(id) {
+                    this.openMenuId = this.openMenuId === id ? null : id;
+                },
+
+                openItem(item) {
+                    this.openMenuId = null;
+                    if (!item) return;
+                    if (!item.is_read && this.authenticated) {
+                        this.postJson('/notifications/mark-read', { notification_id: item.id });
+                    }
+                    if (item.action_url) {
+                        this.closeContainer();
+                        window.location.href = item.action_url;
+                    }
+                },
+
+                toggleRead(item) {
+                    this.openMenuId = null;
+                    this.postJson('/notifications/' + item.id + '/toggle-read', {});
+                },
+
+                dismissItem(id) {
+                    this.openMenuId = null;
+                    this.postJson('/notifications/' + id + '/dismiss', {});
+                },
+
+                markAllRead() {
+                    this.openMenuId = null;
+                    this.postJson('/notifications/mark-read', {});
+                },
+
+                clearAll() {
+                    this.openMenuId = null;
+                    this.postJson('/notifications/clear', {});
+                },
+
+                muteSource(sourceKey, sourceLabel) {
+                    this.openMenuId = null;
+                    this.postJson('/notifications/mute', { source_key: sourceKey, source_label: sourceLabel });
+                },
+
+                unmuteSource(sourceKey) {
+                    this.openMenuId = null;
+                    this.postJson('/notifications/unmute', { source_key: sourceKey });
+                },
+
+                toggleSourceMute(src) {
+                    if (!src || !src.can_mute) return;
+                    if (src.muted) {
+                        this.unmuteSource(src.key);
+                    } else {
+                        this.muteSource(src.key, src.label);
+                    }
+                }
+            };
+        };
+    </script>
 
     <!-- Top Academic Defense / Role Switcher Ribbon (Dev Mode Only) -->
     @if($isDevMode)
@@ -902,119 +1086,32 @@
                     <!-- Notification Bell Dropdown (Desktop Only; Mobile uses Drawer Notification Tile) -->
                     <div
                         class="relative hidden md:block"
-                        x-data="{ notifOpen: {{ $unseenPopupNotif ? 'true' : 'false' }} }"
-                        x-init="if ({{ $unseenPopupNotif ? 'true' : 'false' }}) { $dispatch('meramot-open-notif-modal'); fetch('/notifications/mark-read', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify({ popup_only: true }) }).catch(() => {}); }"
+                        x-data="meramotNotificationPanel('dropdown')"
                     >
                         <button
                             type="button"
-                            @click="notifOpen = !notifOpen"
+                            @click="toggleDropdown()"
                             class="relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition hover:bg-[var(--mint-300)]"
                             title="Notifications"
                             aria-label="Notifications"
                         >
                             <i class="fa-regular fa-bell text-sm"></i>
-                            @if($unreadNotifCount > 0)
-                                <span class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-semibold text-white shadow">
-                                    {{ $unreadNotifCount }}
-                                </span>
-                            @else
-                                <span class="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-600"></span>
-                            @endif
+                            <span
+                                x-show="unreadCount > 0"
+                                x-cloak
+                                x-text="unreadCount"
+                                class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-semibold text-white shadow"
+                            >{{ $unreadNotifCount }}</span>
                         </button>
 
                         <div
                             x-show="notifOpen"
-                            @click.away="notifOpen = false"
+                            @click.away="notifOpen = false; openMenuId = null"
+                            @keydown.escape.window="if (notifOpen) { notifOpen = false; openMenuId = null; }"
                             x-cloak
-                            class="absolute right-0 z-40 mt-2 w-96 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-xl text-xs"
+                            class="absolute right-0 z-40 mt-2 w-96 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xl text-xs"
                         >
-                            <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5 mb-2.5">
-                                <span class="font-bold text-sm text-[var(--foreground)]">Notifications &amp; Alerts</span>
-                                <div class="flex items-center gap-2">
-                                    @if($unreadNotifCount > 0)
-                                        <form method="POST" action="{{ route('notifications.mark-read') }}" class="inline">
-                                            @csrf
-                                            <button type="submit" class="rounded-md bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                                                Mark all read
-                                            </button>
-                                        </form>
-                                    @endif
-                                    <span class="rounded {{ $unreadNotifCount > 0 ? 'bg-rose-600 text-white' : 'bg-[var(--mint-100)] text-[var(--accent-dark)]' }} px-2 py-0.5 text-[10px] font-semibold">
-                                        {{ $unreadNotifCount > 0 ? $unreadNotifCount . ' New' : 'Live' }}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div class="space-y-2 max-h-80 overflow-y-auto pr-0.5">
-                                @foreach($userNotifications as $notif)
-                                    @php
-                                        $notifDanger = ($notif->severity ?? '') === 'danger';
-                                        $notifWarn = ($notif->severity ?? '') === 'warning';
-                                        $notifCardCls = $notifDanger
-                                            ? 'border border-rose-300 bg-rose-50/90 dark:bg-rose-950/40'
-                                            : ($notifWarn
-                                                ? 'border border-amber-300 bg-amber-50/90 dark:bg-amber-950/40'
-                                                : 'border border-[var(--border)] bg-[var(--mint-100)]/90');
-                                    @endphp
-                                    <div class="rounded-lg p-3 {{ $notifCardCls }}">
-                                        <div class="font-semibold flex items-center justify-between gap-2 {{ $notifDanger ? 'text-rose-900 dark:text-rose-200' : 'text-[var(--foreground)]' }}">
-                                            <span class="flex items-center gap-1.5">
-                                                <i class="fa-solid {{ $notifDanger ? 'fa-ban text-rose-600' : ($notifWarn ? 'fa-triangle-exclamation text-amber-600' : 'fa-circle-check text-emerald-600') }}"></i>
-                                                <span>{{ $notif->title }}</span>
-                                            </span>
-                                            @if(!$notif->is_read)
-                                                <span class="rounded bg-rose-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">New</span>
-                                            @endif
-                                        </div>
-                                        <p class="mt-1 text-[11px] leading-relaxed {{ $notifDanger ? 'text-rose-800 dark:text-rose-300' : 'text-[var(--muted-foreground)]' }}">
-                                            {{ $notif->message }}
-                                        </p>
-                                        <div class="mt-1.5 flex items-center justify-between text-[10px] text-[var(--muted-foreground)]">
-                                            <span>{{ $notif->created_at ? $notif->created_at->diffForHumans() : 'Just now' }}</span>
-                                            @if($notif->action_url)
-                                                <a href="{{ $notif->action_url }}" @click="notifOpen = false" class="font-bold text-[var(--accent-dark)] hover:underline">
-                                                    Open &rarr;
-                                                </a>
-                                            @endif
-                                        </div>
-                                    </div>
-                                @endforeach
-
-                                @php
-                                    $notifQuoteUrl = $isAdminAuth ? '/admin' : ($isVendorAuth ? $vendorWorkspaceUrl : ($isRiderAuth ? '/delivery' : (auth()->check() ? '/requests' : '/login')));
-                                @endphp
-                                <a href="{{ $notifQuoteUrl }}" @click="notifOpen = false" class="block rounded-lg bg-[var(--mint-100)]/70 p-3 hover:bg-[var(--mint-200)] transition">
-                                    <div class="font-bold text-[var(--foreground)] flex items-center gap-1.5">
-                                        <i class="fa-solid fa-gavel text-amber-600"></i>
-                                        <span>Live Estimates &amp; Diagnostics Active</span>
-                                    </div>
-                                    <p class="mt-0.5 text-[11px] text-[var(--muted-foreground)]">Compare incoming workshop estimates and review bench diagnostics in real time.</p>
-                                </a>
-
-                                <a href="/shops?branched=true" @click="notifOpen = false" class="block rounded-lg bg-[var(--mint-100)]/70 p-3 hover:bg-[var(--mint-200)] transition">
-                                    <div class="font-bold text-[var(--foreground)] flex items-center gap-1.5">
-                                        <i class="fa-solid fa-map-location-dot text-[var(--accent-dark)]"></i>
-                                        <span>Nationwide Workshop Network</span>
-                                    </div>
-                                    <p class="mt-0.5 text-[11px] text-[var(--muted-foreground)]">Browse verified repair centers and multi-branch specialists across Bangladesh.</p>
-                                </a>
-                            </div>
-
-                            <div class="mt-3 pt-2.5 border-t border-[var(--border)] flex items-center justify-between">
-                                @if($isVendorAuth)
-                                    <a href="{{ $vendorWorkspaceUrl }}" @click="notifOpen = false" class="font-bold text-[var(--accent-dark)] hover:underline">{{ $vendorWorkspaceLabel }}</a>
-                                    <a href="/vendor/alert-settings" @click="notifOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">SMS Alert Settings &rarr;</a>
-                                @elseif($isRiderAuth)
-                                    <a href="/delivery" @click="notifOpen = false" class="font-bold text-[var(--accent-dark)] hover:underline">Rider Dashboard</a>
-                                    <a href="/delivery/map" @click="notifOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Live Delivery Map &rarr;</a>
-                                @elseif($isAdminAuth)
-                                    <a href="/admin" @click="notifOpen = false" class="font-bold text-[var(--accent-dark)] hover:underline">Admin Console</a>
-                                    <a href="/admin/moderation" @click="notifOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Moderation Desk &rarr;</a>
-                                @else
-                                    <a href="{{ auth()->check() ? '/requests' : '/login' }}" @click="notifOpen = false" class="font-bold text-[var(--accent-dark)] hover:underline">{{ auth()->check() ? ($isBannedCustomer ? 'Ongoing & Past Orders' : 'My Requests') : 'Sign in to Track Orders' }}</a>
-                                    <a href="/shops/explore" @click="notifOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Explore Workshops &rarr;</a>
-                                @endif
-                            </div>
+                            @include('partials.notification-panel', ['mode' => 'dropdown'])
                         </div>
                     </div>
 
@@ -1438,17 +1535,20 @@
             <div class="mb-4 flex items-center gap-4">
                 <button
                     type="button"
+                    x-data="{ unread: {{ $unreadNotifCount }} }"
+                    @meramot-notifs-synced.window="unread = Number($event.detail?.unread_count || 0)"
                     @click="mobileMenuOpen = false; notifModalOpen = true"
                     class="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition hover:bg-[var(--mint-300)]"
                     title="Notifications"
                     aria-label="Notifications"
                 >
                     <i class="fa-regular fa-bell text-sm"></i>
-                    @if($unreadNotifCount > 0)
-                        <span class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-semibold text-white shadow">{{ $unreadNotifCount }}</span>
-                    @else
-                        <span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-600"></span>
-                    @endif
+                    <span
+                        x-show="unread > 0"
+                        x-cloak
+                        x-text="unread"
+                        class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-semibold text-white shadow"
+                    >{{ $unreadNotifCount }}</span>
                 </button>
                 <button
                     type="button"
@@ -1955,104 +2055,16 @@
 
         <div
             x-show="notifModalOpen"
+            x-data="meramotNotificationPanel('modal')"
             x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="opacity-0 scale-95 translate-y-2"
             x-transition:enter-end="opacity-100 scale-100 translate-y-0"
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="relative z-[111] w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl text-xs"
+            class="relative z-[111] w-full max-w-md overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-2xl text-xs"
         >
-            <div class="flex items-center justify-between border-b border-[var(--border)] pb-3 mb-3">
-                <div class="flex items-center gap-2.5">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--mint-200)] text-[var(--accent-dark)]">
-                        <i class="fa-regular fa-bell text-sm"></i>
-                    </span>
-                    <div>
-                        <h2 id="meramot-notif-modal-title" class="font-bold text-base text-[var(--foreground)]">Notifications &amp; Alerts</h2>
-                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold {{ $unreadNotifCount > 0 ? 'text-rose-600' : 'text-emerald-700' }}">
-                            <span class="h-1.5 w-1.5 rounded-full {{ $unreadNotifCount > 0 ? 'bg-rose-600' : 'bg-emerald-600' }}"></span>
-                            {{ $unreadNotifCount > 0 ? $unreadNotifCount . ' Unread' : 'Live' }}
-                        </span>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2">
-                    @if($unreadNotifCount > 0)
-                        <form method="POST" action="{{ route('notifications.mark-read') }}" class="inline">
-                            @csrf
-                            <button type="submit" class="rounded-md bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                                Mark read
-                            </button>
-                        </form>
-                    @endif
-                    <button
-                        type="button"
-                        @click="notifModalOpen = false"
-                        class="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"
-                        aria-label="Close notifications"
-                    >
-                        ✕
-                    </button>
-                </div>
-            </div>
-
-            <div class="space-y-2.5 max-h-80 overflow-y-auto">
-                @foreach($userNotifications as $notif)
-                    @php
-                        $notifDanger = ($notif->severity ?? '') === 'danger';
-                        $notifWarn = ($notif->severity ?? '') === 'warning';
-                        $notifCardCls = $notifDanger
-                            ? 'border border-rose-300 bg-rose-50/90 dark:bg-rose-950/40'
-                            : ($notifWarn
-                                ? 'border border-amber-300 bg-amber-50/90 dark:bg-amber-950/40'
-                                : 'border border-[var(--border)] bg-[var(--mint-100)]/90');
-                    @endphp
-                    <div class="rounded-lg p-3.5 {{ $notifCardCls }}">
-                        <div class="font-semibold flex items-center justify-between gap-2 {{ $notifDanger ? 'text-rose-900 dark:text-rose-200' : 'text-[var(--foreground)]' }}">
-                            <span class="flex items-center gap-1.5">
-                                <i class="fa-solid {{ $notifDanger ? 'fa-ban text-rose-600' : ($notifWarn ? 'fa-triangle-exclamation text-amber-600' : 'fa-circle-check text-emerald-600') }}"></i>
-                                <span>{{ $notif->title }}</span>
-                            </span>
-                            @if(!$notif->is_read)
-                                <span class="rounded bg-rose-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">New</span>
-                            @endif
-                        </div>
-                        <p class="mt-1 text-[11px] leading-relaxed {{ $notifDanger ? 'text-rose-800 dark:text-rose-300' : 'text-[var(--muted-foreground)]' }}">{{ $notif->message }}</p>
-                    </div>
-                @endforeach
-
-                <a href="{{ $isAdminAuth ? '/admin' : ($isVendorAuth ? $vendorWorkspaceUrl : ($isRiderAuth ? '/delivery' : (auth()->check() ? '/requests' : '/login'))) }}" @click="notifModalOpen = false" class="block rounded-lg bg-[var(--mint-100)]/70 p-3.5 hover:bg-[var(--mint-200)] transition">
-                    <div class="font-bold text-[var(--foreground)] flex items-center gap-2">
-                        <i class="fa-solid fa-gavel text-amber-600"></i>
-                        <span>Live Estimates &amp; Diagnostics Active</span>
-                    </div>
-                    <p class="mt-1 text-[11px] leading-relaxed text-[var(--muted-foreground)]">Compare incoming workshop estimates and review bench diagnostics in real time.</p>
-                </a>
-
-                <a href="/shops?branched=true" @click="notifModalOpen = false" class="block rounded-lg bg-[var(--mint-100)]/70 p-3.5 hover:bg-[var(--mint-200)] transition">
-                    <div class="font-bold text-[var(--foreground)] flex items-center gap-2">
-                        <i class="fa-solid fa-map-location-dot text-[var(--accent-dark)]"></i>
-                        <span>Nationwide Workshop Network</span>
-                    </div>
-                    <p class="mt-1 text-[11px] leading-relaxed text-[var(--muted-foreground)]">Browse verified repair centers and multi-branch specialists across Bangladesh.</p>
-                </a>
-            </div>
-
-            <div class="mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between">
-                @if($isVendorAuth)
-                    <a href="{{ $vendorWorkspaceUrl }}" @click="notifModalOpen = false" class="font-bold text-[var(--accent-dark)] hover:underline">{{ $vendorWorkspaceLabel }}</a>
-                    <a href="/vendor/alert-settings" @click="notifModalOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">SMS Alert Settings &rarr;</a>
-                @elseif($isRiderAuth)
-                    <a href="/delivery" @click="notifModalOpen = false" class="font-bold text-[var(--accent-dark)] hover:underline">Rider Dashboard</a>
-                    <a href="/delivery/map" @click="notifModalOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Live Delivery Map &rarr;</a>
-                @elseif($isAdminAuth)
-                    <a href="/admin" @click="notifModalOpen = false" class="font-bold text-[var(--accent-dark)] hover:underline">Admin Console</a>
-                    <a href="/admin/moderation" @click="notifModalOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Moderation Desk &rarr;</a>
-                @else
-                    <a href="{{ auth()->check() ? '/requests' : '/login' }}" @click="notifModalOpen = false" class="font-bold text-[var(--accent-dark)] hover:underline">{{ auth()->check() ? ($isBannedCustomer ? 'Ongoing & Past Orders' : 'My Requests') : 'Sign in to Track Orders' }}</a>
-                    <a href="/shops/explore" @click="notifModalOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Explore Workshops &rarr;</a>
-                @endif
-            </div>
+            @include('partials.notification-panel', ['mode' => 'modal'])
         </div>
     </div>
 

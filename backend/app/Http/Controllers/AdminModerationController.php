@@ -179,6 +179,8 @@ class AdminModerationController extends Controller
                 UserNotification::create([
                     'user_id' => $author->id,
                     'type' => $banUser ? 'ACCOUNT_BANNED' : 'REVIEW_REMOVED',
+                    'source_key' => 'account_moderation',
+                    'source_label' => 'Account Notice',
                     'severity' => $banUser ? 'danger' : 'warning',
                     'title' => $notifTitle,
                     'message' => $notifMsg,
@@ -283,6 +285,8 @@ class AdminModerationController extends Controller
             UserNotification::create([
                 'user_id' => $target->id,
                 'type' => 'ACCOUNT_BANNED',
+                'source_key' => 'account_moderation',
+                'source_label' => 'Account Notice',
                 'severity' => 'danger',
                 'title' => $notifTitle,
                 'message' => $notifMsg,
@@ -343,6 +347,8 @@ class AdminModerationController extends Controller
             UserNotification::create([
                 'user_id' => $target->id,
                 'type' => 'ACCOUNT_UNBANNED',
+                'source_key' => 'account_moderation',
+                'source_label' => 'Account Notice',
                 'severity' => 'success',
                 'title' => 'Account Restrictions Lifted',
                 'message' => 'Your Meramot service ordering and repair request privileges have been fully restored.',

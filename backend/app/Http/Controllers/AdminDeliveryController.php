@@ -326,6 +326,14 @@ class AdminDeliveryController extends Controller
             }
         }
 
+        app(\App\Services\NotificationHubService::class)->notifyAdmins(
+            sourceKey: 'user_signups',
+            type: 'RIDER_APPLICATION',
+            title: 'New Delivery Partner Application',
+            message: "{$applicantName} ({$vehicleType}) applied for rider verification.",
+            actionUrl: '/admin/delivery-agents/pending'
+        );
+
         if ($isJsonApi) {
             return response()->json([
                 'status' => 'success',

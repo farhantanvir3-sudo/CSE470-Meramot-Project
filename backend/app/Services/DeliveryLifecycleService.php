@@ -5,11 +5,13 @@ namespace App\Services;
 use App\Http\Controllers\VendorBranchController;
 use App\Models\DeliveryAgent;
 use App\Models\DeliveryJob;
+use App\Models\Order;
 use App\Models\RepairJob;
 use App\Models\RepairRequest;
 use App\Models\RepairShop;
 use App\Models\RiderChatMessage;
 use App\Models\RiderEarnings;
+use App\Models\Tracking;
 use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Support\Facades\DB;
@@ -622,9 +624,17 @@ class DeliveryLifecycleService
             return;
         }
 
-        $vendorUserId = $rJob?->shop?->vendorProfile?->user_id;
-        $shopName = $rJob?->shop?->name ?? 'the workshop';
+        $req->loadMissing(['customer', 'requestedShop.vendorProfile']);
+        $vendorUserId = $rJob?->shop?->vendorProfile?->user_id ?? $req->requestedShop?->vendorProfile?->user_id;
+        $shopId = $rJob?->shop?->id ?? $req->requested_shop_id;
+        $shopName = $rJob?->shop?->name ?? $req->requestedShop?->name ?? 'the workshop';
         $code = $delivery->tracking_code ?: ('Trip #' . $delivery->id);
+        $buyerUser = $req->customer;
+        $isVendorBuyer = $buyerUser && strtolower((string) $buyerUser->role) === 'vendor';
+        $buyerSourceKey = $isVendorBuyer ? 'vendor_bulk_purchases' : 'tracking';
+        $buyerSourceLabel = $isVendorBuyer ? 'Bulk Parts Purchases' : 'Tracking Updates';
+        $sellerSourceKey = $isVendorBuyer ? 'vendor_b2b_incoming' : 'job_tracking';
+        $sellerSourceLabel = $isVendorBuyer ? 'Vendor Orders Received' : 'Job & Courier Tracking';
 
         if (!$isToCustomer) {
             if (in_array($next, ['SCHEDULED', 'DISPATCHED'], true) && strtoupper((string) $req->status) === 'ASSIGNED') {
@@ -632,11 +642,26 @@ class DeliveryLifecycleService
                 if ($rJob && in_array(strtoupper((string) $rJob->status), ['CREATED', 'ASSIGNED'], true)) {
                     $rJob->update(['status' => 'PICKUP_SCHEDULED']);
                 }
+                Tracking::recordEvent($req->fresh(), 'PICKUP_SCHEDULED', 'Courier dispatched for pickup', [
+                    'delivery_job_id' => $delivery->id,
+                    'tracking_code' => $code,
+                    'location_text' => $delivery->pickup_address,
+                ]);
             } elseif (in_array($next, ['PICKED_UP', 'IN_TRANSIT'], true)) {
                 $req->update(['status' => 'PICKED_UP']);
                 if ($rJob) {
                     $rJob->update(['status' => 'PICKED_UP']);
                 }
+                $trackingRow = Tracking::recordEvent(
+                    $req->fresh(),
+                    $next,
+                    $next === 'PICKED_UP' ? 'Device picked up by courier' : 'Courier in transit to workshop',
+                    [
+                        'delivery_job_id' => $delivery->id,
+                        'tracking_code' => $code,
+                        'location_text' => $delivery->dropoff_address,
+                    ]
+                );
                 if ($next === 'PICKED_UP') {
                     $this->notifyUser(
                         $req->customer_id,
@@ -644,7 +669,14 @@ class DeliveryLifecycleService
                         'info',
                         'Device Picked Up',
                         "Courier picked up your device ({$code}) and is heading to {$shopName}.",
-                        '/requests/' . $req->id . '/track'
+                        '/requests/' . $req->id . '/track',
+                        $buyerSourceKey,
+                        $buyerSourceLabel,
+                        $trackingRow?->order_id,
+                        $trackingRow?->id,
+                        $shopId ? 'shop' : null,
+                        $shopId,
+                        $shopId ? ['shop_name' => $shopName] : []
                     );
                 }
             } elseif ($next === 'DELIVERED') {
@@ -652,6 +684,11 @@ class DeliveryLifecycleService
                 if ($rJob) {
                     $rJob->update(['status' => 'AT_SHOP']);
                 }
+                $trackingRow = Tracking::recordEvent($req->fresh(), 'AT_SHOP', 'Checked in at workshop', [
+                    'delivery_job_id' => $delivery->id,
+                    'tracking_code' => $code,
+                    'location_text' => $shopName,
+                ]);
 
                 $this->notifyUser(
                     $req->customer_id,
@@ -659,7 +696,14 @@ class DeliveryLifecycleService
                     'success',
                     'Device Arrived at Shop',
                     "Your device ({$code}) has safely checked in at {$shopName} for inspection.",
-                    '/requests/' . $req->id . '/track'
+                    '/requests/' . $req->id . '/track',
+                    $buyerSourceKey,
+                    $buyerSourceLabel,
+                    $trackingRow?->order_id,
+                    $trackingRow?->id,
+                    $shopId ? 'shop' : null,
+                    $shopId,
+                    $shopId ? ['shop_name' => $shopName] : []
                 );
 
                 $this->notifyUser(
@@ -668,7 +712,11 @@ class DeliveryLifecycleService
                     'info',
                     'Device Checked In at Shop',
                     "Courier handed over Request #{$req->id} ({$req->title}) at your reception bench.",
-                    '/vendor/dashboard?tab=assigned_jobs'
+                    '/vendor/dashboard?tab=assigned_jobs',
+                    $sellerSourceKey,
+                    $sellerSourceLabel,
+                    $trackingRow?->order_id,
+                    $trackingRow?->id
                 );
             }
 
@@ -680,11 +728,26 @@ class DeliveryLifecycleService
             if ($rJob) {
                 $rJob->update(['status' => 'READY_TO_RETURN']);
             }
+            Tracking::recordEvent($req->fresh(), 'RETURN_SCHEDULED', 'Return delivery scheduled', [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->dropoff_address,
+            ]);
         } elseif (in_array($next, ['DISPATCHED', 'PICKED_UP', 'IN_TRANSIT'], true)) {
             $req->update(['status' => 'RETURNING']);
             if ($rJob) {
                 $rJob->update(['status' => 'RETURNING']);
             }
+            $trackingRow = Tracking::recordEvent(
+                $req->fresh(),
+                'RETURNING',
+                $next === 'IN_TRANSIT' ? 'Out for delivery' : 'Return courier dispatched',
+                [
+                    'delivery_job_id' => $delivery->id,
+                    'tracking_code' => $code,
+                    'location_text' => $delivery->dropoff_address,
+                ]
+            );
 
             if ($next === 'IN_TRANSIT') {
                 $this->notifyUser(
@@ -693,7 +756,14 @@ class DeliveryLifecycleService
                     'info',
                     'Out for Delivery',
                     "Your repaired device ({$code}) is out for delivery. Share code {$delivery->dropoff_otp} on arrival.",
-                    '/requests/' . $req->id . '/track'
+                    '/requests/' . $req->id . '/track',
+                    $buyerSourceKey,
+                    $buyerSourceLabel,
+                    $trackingRow?->order_id,
+                    $trackingRow?->id,
+                    $shopId ? 'shop' : null,
+                    $shopId,
+                    $shopId ? ['shop_name' => $shopName] : []
                 );
             }
         } elseif ($next === 'DELIVERED') {
@@ -713,6 +783,17 @@ class DeliveryLifecycleService
                 }
             }
 
+            $trackingRow = Tracking::recordEvent(
+                $req->fresh(),
+                $wasDeclinedQuote2 ? 'RETURNED_TO_CUSTOMER' : 'COMPLETED',
+                $wasDeclinedQuote2 ? 'Returned to customer' : 'Delivered & completed',
+                [
+                    'delivery_job_id' => $delivery->id,
+                    'tracking_code' => $code,
+                    'location_text' => $delivery->dropoff_address,
+                ]
+            );
+
             $this->notifyUser(
                 $req->customer_id,
                 'delivery_milestone',
@@ -721,7 +802,14 @@ class DeliveryLifecycleService
                 $wasDeclinedQuote2
                     ? "Your un-repaired device ({$code}) has been returned and signed off."
                     : "Your repaired device ({$code}) has been delivered and your warranty & invoice are ready.",
-                '/requests/' . $req->id . '/track'
+                '/requests/' . $req->id . '/track',
+                $buyerSourceKey,
+                $buyerSourceLabel,
+                $trackingRow?->order_id,
+                $trackingRow?->id,
+                $shopId ? 'shop' : null,
+                $shopId,
+                $shopId ? ['shop_name' => $shopName] : []
             );
 
             $this->notifyUser(
@@ -730,13 +818,30 @@ class DeliveryLifecycleService
                 'success',
                 'Return Delivery Completed',
                 "Request #{$req->id} ({$code}) was delivered to the customer and order records updated.",
-                '/vendor/dashboard?tab=assigned_jobs'
+                '/vendor/dashboard?tab=assigned_jobs',
+                $sellerSourceKey,
+                $sellerSourceLabel,
+                $trackingRow?->order_id,
+                $trackingRow?->id
             );
         }
     }
 
-    private function notifyUser(?int $userId, string $type, string $severity, string $title, string $message, string $actionUrl): void
-    {
+    private function notifyUser(
+        ?int $userId,
+        string $type,
+        string $severity,
+        string $title,
+        string $message,
+        string $actionUrl,
+        ?string $sourceKey = null,
+        ?string $sourceLabel = null,
+        ?int $orderId = null,
+        ?int $trackingId = null,
+        ?string $entityType = null,
+        ?int $entityId = null,
+        array $meta = []
+    ): void {
         if (!$userId) {
             return;
         }
@@ -749,7 +854,14 @@ class DeliveryLifecycleService
                 title: $title,
                 message: $message,
                 actionUrl: $actionUrl,
-                severity: $severity
+                severity: $severity,
+                sourceKey: $sourceKey,
+                sourceLabel: $sourceLabel,
+                orderId: $orderId,
+                trackingId: $trackingId,
+                sourceEntityType: $entityType,
+                sourceEntityId: $entityId,
+                meta: $meta
             );
             return;
         }
@@ -757,10 +869,17 @@ class DeliveryLifecycleService
         UserNotification::create([
             'user_id' => $userId,
             'type' => $type,
+            'source_key' => $sourceKey,
+            'source_label' => $sourceLabel,
+            'source_entity_type' => $entityType,
+            'source_entity_id' => $entityId,
+            'order_id' => $orderId,
+            'tracking_id' => $trackingId,
             'severity' => $severity,
             'title' => $title,
             'message' => $message,
             'action_url' => $actionUrl,
+            'meta' => $meta ?: null,
             'is_read' => false,
         ]);
     }

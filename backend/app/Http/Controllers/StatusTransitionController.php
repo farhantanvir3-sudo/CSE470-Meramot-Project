@@ -3,11 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\DeliveryJob;
+use App\Models\Order;
 use App\Models\RepairJob;
 use App\Models\RepairRequest;
 use App\Models\SparePartStockMovement;
+use App\Models\Tracking;
+use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\VendorProfile;
+use App\Services\NotificationHubService;
 use App\Services\SparePartInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -100,6 +104,11 @@ class StatusTransitionController extends Controller
                     $request->user()?->id
                 );
             }
+
+            Tracking::recordEvent($repairRequest->fresh(), $validated['status'], 'Status updated to ' . str_replace('_', ' ', ucfirst(strtolower($validated['status']))), [
+                'actor_user_id' => $request->user()?->id,
+                'notes' => $validated['notes'] ?? null,
+            ]);
 
             Log::info('Repair request status updated', [
                 'request_id' => $repairRequest->id,
@@ -207,6 +216,11 @@ class StatusTransitionController extends Controller
         });
 
         $requiresCourier = $repairRequest->requiresCourierLogistics();
+        $orderRecord = Order::syncFromRepairRequest($repairRequest->fresh());
+        $trackingRecord = Tracking::recordEvent($repairRequest->fresh(), 'ASSIGNED', 'Estimate accepted', [
+            'actor_user_id' => $request->user()?->id,
+            'location_text' => $bid->shop?->area ?: $bid->shop?->city,
+        ]);
 
         if ($bid->shop?->vendorProfile?->user) {
             app(\App\Services\MultiChannelNotificationService::class)->notifyUser(
@@ -218,7 +232,11 @@ class StatusTransitionController extends Controller
                     : "Customer accepted your ৳" . number_format((float) $bid->proposed_cost, 0) . " estimate for {$repairRequest->title} (In-Shop Walk-In). Customer will visit the workshop directly.",
                 actionUrl: '/vendor/dashboard?tab=assigned_jobs',
                 repairRequestId: $repairRequest->id,
-                severity: 'info'
+                severity: 'info',
+                sourceKey: 'incoming_orders',
+                sourceLabel: 'Incoming Orders',
+                orderId: $orderRecord?->id,
+                trackingId: $trackingRecord?->id
             );
         }
 
@@ -284,19 +302,36 @@ class StatusTransitionController extends Controller
                 $this->ensureCourierDeliveryJob($freshRequest ?? $repairRequest, $job, 'TO_SHOP');
             }
 
+            $orderRecord = Order::syncFromRepairRequest($freshRequest ?? $repairRequest);
+            $trackingRecord = Tracking::recordEvent(
+                $freshRequest ?? $repairRequest,
+                'ASSIGNED',
+                $needsCourier ? 'Order confirmed & pickup queued' : 'Order confirmed for walk-in',
+                ['actor_user_id' => $request->user()?->id]
+            );
+
             if ($repairRequest->customer_id && Schema::hasTable('user_notifications')) {
+                $buyer = User::find($repairRequest->customer_id);
                 $shopTitle = $repairRequest->requestedShop?->name ?? 'The workshop';
-                UserNotification::create([
-                    'user_id' => $repairRequest->customer_id,
-                    'type' => 'direct_order_accepted',
-                    'severity' => 'info',
-                    'title' => "Order #{$repairRequest->id} Confirmed",
-                    'message' => $needsCourier
-                        ? "{$shopTitle} confirmed your booking and queued doorstep courier pickup."
-                        : "{$shopTitle} confirmed your in-shop walk-in booking. Bring your device to the workshop when ready.",
-                    'action_url' => '/requests/' . $repairRequest->id . '/track',
-                    'is_read' => false,
-                ]);
+                if ($buyer) {
+                    $isVendorBuyer = $buyer->role === 'vendor';
+                    app(NotificationHubService::class)->notify($buyer, [
+                        'type' => $isVendorBuyer ? 'vendor_bulk_order_update' : 'direct_order_accepted',
+                        'source_key' => $isVendorBuyer ? 'vendor_bulk_purchases' : 'orders',
+                        'source_label' => $isVendorBuyer ? 'Bulk Parts Purchases' : 'Orders & Quotes',
+                        'source_entity_type' => $repairRequest->requested_shop_id ? 'shop' : null,
+                        'source_entity_id' => $repairRequest->requested_shop_id,
+                        'order_id' => $orderRecord?->id,
+                        'tracking_id' => $trackingRecord?->id,
+                        'severity' => 'info',
+                        'title' => "Order #{$repairRequest->id} Confirmed",
+                        'message' => $needsCourier
+                            ? "{$shopTitle} confirmed your order and queued courier pickup."
+                            : "{$shopTitle} confirmed your in-shop walk-in booking.",
+                        'action_url' => '/requests/' . $repairRequest->id . '/track',
+                        'meta' => ['shop_name' => $shopTitle],
+                    ]);
+                }
             }
 
             return back()->with(
@@ -327,20 +362,36 @@ class StatusTransitionController extends Controller
             $request->user()?->id
         );
 
+        $orderRecord = Order::syncFromRepairRequest($repairRequest->fresh());
+        $trackingRecord = Tracking::recordEvent($repairRequest->fresh(), 'REJECTED', 'Order declined by workshop', [
+            'actor_user_id' => $request->user()?->id,
+            'notes' => $validated['reason'] ?? null,
+        ]);
+
         if ($repairRequest->customer_id && Schema::hasTable('user_notifications')) {
             $reasonSuffix = !empty($validated['reason'])
                 ? ' Reason: ' . trim((string) $validated['reason']) . '.'
                 : '';
+            $buyer = User::find($repairRequest->customer_id);
+            $shopTitle = $repairRequest->requestedShop?->name ?? 'The workshop';
 
-            UserNotification::create([
-                'user_id' => $repairRequest->customer_id,
-                'type' => 'direct_order_declined',
-                'severity' => 'warning',
-                'title' => "Direct Order #{$repairRequest->id} Declined",
-                'message' => ($repairRequest->requestedShop?->name ?? 'The workshop') . " could not accept this booking.{$reasonSuffix} Any payment hold has been refunded.",
-                'action_url' => '/requests/' . $repairRequest->id . '/track',
-                'is_read' => false,
-            ]);
+            if ($buyer) {
+                $isVendorBuyer = $buyer->role === 'vendor';
+                app(NotificationHubService::class)->notify($buyer, [
+                    'type' => $isVendorBuyer ? 'vendor_bulk_order_update' : 'direct_order_declined',
+                    'source_key' => $isVendorBuyer ? 'vendor_bulk_purchases' : 'orders',
+                    'source_label' => $isVendorBuyer ? 'Bulk Parts Purchases' : 'Orders & Quotes',
+                    'source_entity_type' => $repairRequest->requested_shop_id ? 'shop' : null,
+                    'source_entity_id' => $repairRequest->requested_shop_id,
+                    'order_id' => $orderRecord?->id,
+                    'tracking_id' => $trackingRecord?->id,
+                    'severity' => 'warning',
+                    'title' => "Direct Order #{$repairRequest->id} Declined",
+                    'message' => "{$shopTitle} could not accept this order.{$reasonSuffix} Any payment hold has been refunded.",
+                    'action_url' => '/requests/' . $repairRequest->id . '/track',
+                    'meta' => ['shop_name' => $shopTitle],
+                ]);
+            }
         }
 
         return back()->with('success', "Direct Order #{$repairRequest->id} declined and any payment hold refunded.");
@@ -380,6 +431,10 @@ class StatusTransitionController extends Controller
                         'started_at' => $repairRequest->repairJob->started_at ?? now(),
                     ]);
                 }
+                $orderRecord = Order::syncFromRepairRequest($repairRequest->fresh());
+                $trackingRecord = Tracking::recordEvent($repairRequest->fresh(), 'REPAIRING', 'Final quote approved — repair started', [
+                    'actor_user_id' => $request->user()?->id,
+                ]);
                 if ($repairRequest->repairJob?->shop?->vendorProfile?->user) {
                     app(\App\Services\MultiChannelNotificationService::class)->notifyUser(
                         user: $repairRequest->repairJob->shop->vendorProfile->user,
@@ -387,7 +442,11 @@ class StatusTransitionController extends Controller
                         title: "Final Quote Approved (#{$repairRequest->id})",
                         message: "Customer approved the final bench quote of ৳" . number_format((float) ($finalAmount ?? 0), 0) . ". Proceed with repair.",
                         actionUrl: '/vendor/dashboard?tab=assigned_jobs',
-                        repairRequestId: $repairRequest->id
+                        repairRequestId: $repairRequest->id,
+                        sourceKey: 'incoming_orders',
+                        sourceLabel: 'Incoming Orders',
+                        orderId: $orderRecord?->id,
+                        trackingId: $trackingRecord?->id
                     );
                 }
                 return redirect()
@@ -412,6 +471,23 @@ class StatusTransitionController extends Controller
                     'Final quote declined — returned',
                     $request->user()?->id
                 );
+                $orderRecord = Order::syncFromRepairRequest($repairRequest->fresh());
+                $trackingRecord = Tracking::recordEvent($repairRequest->fresh(), 'RETURN_SCHEDULED', 'Final quote declined — return queued', [
+                    'actor_user_id' => $request->user()?->id,
+                ]);
+                if ($repairRequest->repairJob?->shop?->vendorProfile?->user) {
+                    app(NotificationHubService::class)->notify($repairRequest->repairJob->shop->vendorProfile->user, [
+                        'type' => 'FINAL_QUOTE_DECLINED',
+                        'source_key' => 'incoming_orders',
+                        'source_label' => 'Incoming Orders',
+                        'order_id' => $orderRecord?->id,
+                        'tracking_id' => $trackingRecord?->id,
+                        'severity' => 'warning',
+                        'title' => "Final Quote Declined (#{$repairRequest->id})",
+                        'message' => 'Customer declined the final diagnostic quote and requested device return.',
+                        'action_url' => '/vendor/dashboard?tab=assigned_jobs',
+                    ]);
+                }
                 return redirect()
                     ->route('requests.track', $repairRequest->id)
                     ->with(
@@ -485,6 +561,10 @@ class StatusTransitionController extends Controller
             );
 
             app(\App\Services\VoucherService::class)->releaseRedemptionForCancelledOrder($repairRequest);
+            Tracking::recordEvent($repairRequest->fresh(), 'CANCELLED', 'Order cancelled', [
+                'actor_user_id' => $request->user()?->id,
+                'notes' => $validated['reason'] ?? null,
+            ]);
 
             return redirect()
                 ->route('requests.track', $repairRequest->id)

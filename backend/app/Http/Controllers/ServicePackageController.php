@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Cart;
 use App\Models\CartItem;
+use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Models\RepairJob;
 use App\Models\RepairRequest;
@@ -11,12 +12,13 @@ use App\Models\RepairShop;
 use App\Models\ServicePackage;
 use App\Models\ShopService;
 use App\Models\SparePartListing;
+use App\Models\Tracking;
 use App\Models\User;
-use App\Models\UserNotification;
 use App\Models\VendorProfile;
 use App\Services\GeolocationService;
 use App\Services\MarketplacePricingService;
 use App\Services\MarketplaceSearchEngine;
+use App\Services\NotificationHubService;
 use App\Services\RecentSearchService;
 use App\Support\InputSanitizer;
 use Illuminate\Http\Request;
@@ -2177,18 +2179,57 @@ class ServicePackageController extends Controller
                 app(\App\Services\SparePartInventoryService::class)->reserveForOrder($req, $cart, $user->id);
             }
 
-            if ($shop->vendorProfile?->user_id && Schema::hasTable('user_notifications')) {
+            $orderRecord = Order::syncFromRepairRequest($req, [
+                'is_spare_part' => $isSparePartCart,
+                'item_summary' => $title,
+                'total_amount' => $totalAmount,
+            ]);
+
+            $trackingRecord = Tracking::recordEvent($req, 'ORDER_PLACED', 'Order placed', [
+                'actor_user_id' => $user->id,
+                'location_text' => $shop->area ?: $customerCity,
+                'order_overrides' => [
+                    'is_spare_part' => $isSparePartCart,
+                    'item_summary' => $title,
+                    'total_amount' => $totalAmount,
+                ],
+            ]);
+
+            $isVendorBuyer = $user->role === 'vendor';
+            $hub = app(NotificationHubService::class);
+
+            if ($shop->vendorProfile?->user && Schema::hasTable('user_notifications')) {
                 $actionNote = $isCourierPickup
                     ? 'Review and confirm courier pickup.'
                     : 'Review and confirm in-shop walk-in booking.';
-                UserNotification::create([
-                    'user_id' => $shop->vendorProfile->user_id,
-                    'type' => 'direct_order_new',
+
+                $hub->notify($shop->vendorProfile->user, [
+                    'type' => $isVendorBuyer ? 'vendor_b2b_order_received' : 'direct_order_new',
+                    'source_key' => $isVendorBuyer ? 'vendor_b2b_incoming' : 'incoming_orders',
+                    'source_label' => $isVendorBuyer ? 'Vendor Orders Received' : 'Incoming Orders',
+                    'order_id' => $orderRecord?->id,
+                    'tracking_id' => $trackingRecord?->id,
                     'severity' => 'info',
-                    'title' => "New Direct Order #{$req->id}",
+                    'title' => $isVendorBuyer ? "Vendor Bulk Order #{$req->id}" : "New Direct Order #{$req->id}",
                     'message' => "{$user->name} booked {$title} (৳" . number_format($totalAmount, 0) . "). {$actionNote}",
                     'action_url' => '/vendor/dashboard?tab=direct_orders',
-                    'is_read' => false,
+                ]);
+            }
+
+            if (Schema::hasTable('user_notifications')) {
+                $hub->notify($user, [
+                    'type' => $isVendorBuyer ? 'vendor_bulk_order_placed' : 'direct_order_placed',
+                    'source_key' => $isVendorBuyer ? 'vendor_bulk_purchases' : 'orders',
+                    'source_label' => $isVendorBuyer ? 'Bulk Parts Purchases' : 'Orders & Quotes',
+                    'source_entity_type' => 'shop',
+                    'source_entity_id' => $shop->id,
+                    'order_id' => $orderRecord?->id,
+                    'tracking_id' => $trackingRecord?->id,
+                    'severity' => 'info',
+                    'title' => $isVendorBuyer ? "Bulk Parts Order #{$req->id} Placed" : "Order #{$req->id} Placed",
+                    'message' => "Placed with {$shop->name} for {$title} (৳" . number_format($totalAmount, 0) . ").",
+                    'action_url' => '/requests/' . $req->id . '/track',
+                    'meta' => ['shop_name' => $shop->name],
                 ]);
             }
 

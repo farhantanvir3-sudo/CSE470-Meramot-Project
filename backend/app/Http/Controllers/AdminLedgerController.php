@@ -831,6 +831,14 @@ class AdminLedgerController extends Controller
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
+        app(\App\Services\NotificationHubService::class)->notifyAdmins(
+            sourceKey: 'ledger_changes',
+            type: 'COMMISSION_UPDATED',
+            title: "Commission Rate Updated: {$shop->name}",
+            message: "Platform fee rate adjusted from {$oldRate}% to {$newRate}% for {$shop->name}.",
+            actionUrl: '/admin/financial-overview'
+        );
+
         return redirect()->back()->with(
             'success',
             "Updated platform fee rate for {$shop->name} to " . rtrim(rtrim(number_format($newRate, 2), '0'), '.') . "% (applied on workshop earnings, excluding pickup & delivery)."
@@ -1136,32 +1144,53 @@ class AdminLedgerController extends Controller
         $rateLabel = rtrim(rtrim(number_format($ratePct, 2), '0'), '.');
         $noteSuffix = $customNote ? " — Note: {$customNote}" : '';
 
-        // 1. Credit customer settlement payment into platform account (vendor earning + platform fee, excl. delivery)
-        $paymentEntry = self::logEntry(
-            'CUSTOMER_PAYMENT',
-            'CREDIT',
-            $customerSettlement,
-            "Customer settlement payment received (Vendor ৳{$vendorEarning} + {$rateLabel}% Fee ৳{$commissionAmount}; Shop #{$shopId}){$noteSuffix}",
-            ['shop_id' => $shopId, 'payment_id' => $paymentId, 'invoice_id' => $invoiceId]
-        );
+        $wasAlreadySuppressed = \App\Services\NotificationHubService::$suppressAutoLedgerHook;
 
-        // 2. Credit dynamic 5%–10% platform commission
-        $commissionEntry = self::logEntry(
-            'PLATFORM_COMMISSION',
-            'CREDIT',
-            $commissionAmount,
-            "{$rateLabel}% platform fee on vendor earning ৳{$vendorEarning} (excl. pickup & delivery){$noteSuffix}",
-            ['shop_id' => $shopId, 'payment_id' => $paymentId, 'invoice_id' => $invoiceId]
-        );
+        // Suppress individual row hooks when settling a single multi-entry order bundle
+        $entries = \App\Services\NotificationHubService::withoutAutoLedgerNotifications(function () use (
+            $customerSettlement, $vendorEarning, $commissionAmount, $rateLabel, $shopId, $paymentId, $invoiceId, $noteSuffix
+        ) {
+            // 1. Credit customer settlement payment into platform account (vendor earning + platform fee, excl. delivery)
+            $paymentEntry = self::logEntry(
+                'CUSTOMER_PAYMENT',
+                'CREDIT',
+                $customerSettlement,
+                "Customer settlement payment received (Vendor ৳{$vendorEarning} + {$rateLabel}% Fee ৳{$commissionAmount}; Shop #{$shopId}){$noteSuffix}",
+                ['shop_id' => $shopId, 'payment_id' => $paymentId, 'invoice_id' => $invoiceId]
+            );
 
-        // 3. Allocate 100% of vendor listed price to vendor escrow liability
-        $vendorEntry = self::logEntry(
-            'VENDOR_EARNING',
-            'DEBIT',
-            $vendorEarning,
-            "100% vendor earning allocated to workshop escrow (৳{$vendorEarning}){$noteSuffix}",
-            ['shop_id' => $shopId, 'payment_id' => $paymentId, 'invoice_id' => $invoiceId]
-        );
+            // 2. Credit dynamic 5%–10% platform commission
+            $commissionEntry = self::logEntry(
+                'PLATFORM_COMMISSION',
+                'CREDIT',
+                $commissionAmount,
+                "{$rateLabel}% platform fee on vendor earning ৳{$vendorEarning} (excl. pickup & delivery){$noteSuffix}",
+                ['shop_id' => $shopId, 'payment_id' => $paymentId, 'invoice_id' => $invoiceId]
+            );
+
+            // 3. Allocate 100% of vendor listed price to vendor escrow liability
+            $vendorEntry = self::logEntry(
+                'VENDOR_EARNING',
+                'DEBIT',
+                $vendorEarning,
+                "100% vendor earning allocated to workshop escrow (৳{$vendorEarning}){$noteSuffix}",
+                ['shop_id' => $shopId, 'payment_id' => $paymentId, 'invoice_id' => $invoiceId]
+            );
+
+            return [$paymentEntry, $commissionEntry, $vendorEntry];
+        });
+
+        [$paymentEntry, $commissionEntry, $vendorEntry] = $entries;
+
+        if (!$wasAlreadySuppressed && (!app()->runningInConsole() || app()->runningUnitTests())) {
+            app(\App\Services\NotificationHubService::class)->notifyAdmins(
+                sourceKey: 'ledger_changes',
+                type: 'LEDGER_SETTLEMENT',
+                title: "Order Settlement Recorded (Shop #{$shopId})",
+                message: "Customer payment ৳" . number_format($customerSettlement, 2) . " settled ({$rateLabel}% fee ৳" . number_format($commissionAmount, 2) . ").",
+                actionUrl: '/admin/financial-overview'
+            );
+        }
 
         return [
             'payment_entry'       => $paymentEntry,

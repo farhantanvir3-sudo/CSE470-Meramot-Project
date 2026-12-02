@@ -428,6 +428,16 @@ class VendorOnboardingController extends Controller
             return $savedProfile;
         });
 
+        app(\App\Services\NotificationHubService::class)->notifyAdmins(
+            sourceKey: 'vendor_applications',
+            type: 'VENDOR_APPLICATION',
+            title: $isEditMode
+                ? "Vendor Application Updated: {$profile->shop_name}"
+                : "New Vendor Application: {$profile->shop_name}",
+            message: "{$profile->owner_name} ({$profile->area}, {$profile->city}) submitted workshop verification.",
+            actionUrl: '/admin/vendors/pending'
+        );
+
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
                 'message' => $isEditMode
@@ -1214,6 +1224,14 @@ class VendorOnboardingController extends Controller
                 'created_at' => now(),
                 'updated_at' => now(),
             ]
+        );
+
+        app(\App\Services\NotificationHubService::class)->notifyAdmins(
+            sourceKey: 'vendor_applications',
+            type: 'VENDOR_APPLICATION',
+            title: "New Vendor Application: {$profile->shop_name}",
+            message: "{$profile->owner_name} ({$city}, {$area}) submitted workshop verification.",
+            actionUrl: '/admin/vendors/pending'
         );
 
         if ($request->expectsJson() || $request->is('api/*')) {

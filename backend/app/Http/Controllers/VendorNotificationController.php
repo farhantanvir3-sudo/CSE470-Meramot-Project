@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Notification;
 use App\Models\NotificationLog;
 use App\Models\RepairRequest;
 use App\Models\UserNotification;
 use App\Models\VendorProfile;
 use App\Services\MultiChannelNotificationService;
+use App\Services\NotificationHubService;
 use App\Services\SmsService;
 use Illuminate\Http\Request;
 
@@ -141,7 +143,7 @@ class VendorNotificationController extends Controller
      * Unified In-App & Multi-Channel Notification Center for all authenticated users.
      * Route: GET /notifications
      */
-    public function notificationCenter(Request $request)
+    public function notificationCenter(Request $request, NotificationHubService $hub)
     {
         $user = $request->user();
         if (!$user) {
@@ -149,21 +151,46 @@ class VendorNotificationController extends Controller
         }
 
         if ($request->boolean('mark_all_read')) {
-            UserNotification::where('user_id', $user->id)
+            Notification::where('user_id', $user->id)
+                ->visible()
                 ->where('is_read', false)
-                ->update(['is_read' => true, 'read_at' => now()]);
+                ->update(['is_read' => true, 'read_at' => now(), 'popup_shown_at' => now()]);
         }
 
         $channelFilter = strtoupper((string) $request->query('filter', 'ALL'));
-        $notificationsQuery = UserNotification::where('user_id', $user->id)->orderByDesc('id');
+        $sourceFilter = trim((string) $request->query('source', ''));
+
+        $notificationsQuery = Notification::where('user_id', $user->id)
+            ->visible()
+            ->excludingMutedFor($user)
+            ->orderByDesc('id');
+
         if ($channelFilter === 'UNREAD') {
             $notificationsQuery->where('is_read', false);
         }
+        if ($sourceFilter !== '') {
+            $notificationsQuery->where('source_key', $sourceFilter);
+        }
 
         $notifications = $notificationsQuery->paginate(15)->withQueryString();
-        $unreadCount = UserNotification::where('user_id', $user->id)->where('is_read', false)->count();
+        $unreadCount = Notification::where('user_id', $user->id)
+            ->visible()
+            ->excludingMutedFor($user)
+            ->where('is_read', false)
+            ->count();
 
-        return view('notifications.index', compact('notifications', 'unreadCount', 'channelFilter'));
+        $feedMeta = $hub->buildFeedPayload($user, 'all', 1);
+        $sources = $feedMeta['sources'] ?? [];
+        $entityMutes = $feedMeta['entity_mutes'] ?? [];
+
+        return view('notifications.index', compact(
+            'notifications',
+            'unreadCount',
+            'channelFilter',
+            'sourceFilter',
+            'sources',
+            'entityMutes'
+        ));
     }
 
     /**

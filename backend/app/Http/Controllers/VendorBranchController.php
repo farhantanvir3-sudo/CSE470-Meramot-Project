@@ -7,6 +7,7 @@ use App\Models\Bid;
 use App\Models\FinancialLedger;
 use App\Models\Invoice;
 use App\Models\InvoiceLineItem;
+use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Models\RepairJob;
 use App\Models\RepairRequest;
@@ -14,12 +15,14 @@ use App\Models\RepairShop;
 use App\Models\ShopReview;
 use App\Models\ShopService;
 use App\Models\SparePartListing;
+use App\Models\Tracking;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\VendorProfile;
 use App\Services\BangladeshLocationResolver;
 use App\Services\DeliveryLifecycleService;
 use App\Services\MarketplaceSearchEngine;
+use App\Services\NotificationHubService;
 use App\Support\InputSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -776,6 +779,27 @@ class VendorBranchController extends Controller
             $repairRequest->update(['status' => 'BIDDING']);
         }
 
+        if ($repairRequest->customer_id) {
+            $customerUser = User::find($repairRequest->customer_id);
+            if ($customerUser) {
+                app(NotificationHubService::class)->notify($customerUser, [
+                    'type' => 'BID_SUBMITTED',
+                    'source_key' => 'orders',
+                    'source_label' => 'Orders & Quotes',
+                    'source_entity_type' => 'shop',
+                    'source_entity_id' => $shop->id,
+                    'order_id' => Order::syncFromRepairRequest($repairRequest->fresh())?->id,
+                    'severity' => 'info',
+                    'title' => $wasUpdate
+                        ? "Updated Estimate from {$shop->name}"
+                        : "New Estimate from {$shop->name}",
+                    'message' => "{$shop->name} submitted a ৳" . number_format($proposedCost, 0) . " estimate ({$validated['estimated_days']} day turnaround) for Request #{$repairRequest->id}.",
+                    'action_url' => '/requests/' . $repairRequest->id . '/track',
+                    'meta' => ['shop_name' => $shop->name],
+                ]);
+            }
+        }
+
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
                 'status' => 'success',
@@ -922,37 +946,93 @@ class VendorBranchController extends Controller
             $job->repairRequest->update($reqUpdates);
 
             $requiresCourier = $job->repairRequest->requiresCourierLogistics();
+            $freshReq = $job->repairRequest->fresh();
+            $orderRecord = Order::syncFromRepairRequest($freshReq);
+            $stageLabel = match ($newStatus) {
+                'AT_SHOP' => 'Device checked in at workshop',
+                'DIAGNOSING' => 'Bench diagnostics underway',
+                'WAITING_APPROVAL' => 'Final diagnostic quote ready',
+                'REPAIRING' => 'Repair in progress',
+                'RETURN_SCHEDULED' => $requiresCourier ? 'Ready for return courier' : 'Ready for in-shop pickup',
+                'COMPLETED' => 'Repair completed & settled',
+                default => 'Workshop status updated',
+            };
+            $trackingRecord = Tracking::recordEvent($freshReq, $newStatus, $stageLabel, [
+                'actor_user_id' => $request->user()?->id,
+                'location_text' => $job->shop?->name,
+                'notes' => $validated['diagnosis_notes'] ?? null,
+            ]);
+
+            $buyerUser = $freshReq->customer_id ? User::find($freshReq->customer_id) : null;
+            $isVendorBuyer = $buyerUser && strtolower((string) $buyerUser->role) === 'vendor';
+            $buyerSourceKey = $isVendorBuyer ? 'vendor_bulk_purchases' : 'tracking';
+            $buyerSourceLabel = $isVendorBuyer ? 'Bulk Parts Purchases' : 'Tracking Updates';
+            $shopTitle = $job->shop?->name ?? 'The workshop';
+            $hub = app(NotificationHubService::class);
 
             if ($newStatus === 'RETURN_SCHEDULED') {
                 if ($requiresCourier) {
                     $returnDelivery = app(DeliveryLifecycleService::class)->ensureDeliveryJob(
-                        $job->repairRequest->fresh(),
+                        $freshReq,
                         $job->fresh(),
                         'TO_CUSTOMER'
                     );
 
-                    if ($job->repairRequest->customer_id) {
-                        UserNotification::create([
-                            'user_id' => $job->repairRequest->customer_id,
+                    if ($buyerUser) {
+                        $hub->notify($buyerUser, [
                             'type' => 'delivery_milestone',
+                            'source_key' => $buyerSourceKey,
+                            'source_label' => $buyerSourceLabel,
+                            'source_entity_type' => $job->shop_id ? 'shop' : null,
+                            'source_entity_id' => $job->shop_id,
+                            'order_id' => $orderRecord?->id,
+                            'tracking_id' => $trackingRecord?->id,
                             'severity' => 'info',
                             'title' => 'Ready for Return Delivery',
-                            'message' => ($job->shop?->name ?? 'The workshop') . " completed bench service for #{$job->repairRequest->id} and queued a return courier ({$returnDelivery->tracking_code}).",
-                            'action_url' => '/requests/' . $job->repairRequest->id . '/track',
-                            'is_read' => false,
+                            'message' => "{$shopTitle} completed bench service for #{$freshReq->id} and queued a return courier ({$returnDelivery->tracking_code}).",
+                            'action_url' => '/requests/' . $freshReq->id . '/track',
+                            'meta' => ['shop_name' => $shopTitle],
                         ]);
                     }
-                } elseif ($job->repairRequest->customer_id) {
-                    UserNotification::create([
-                        'user_id' => $job->repairRequest->customer_id,
+                } elseif ($buyerUser) {
+                    $hub->notify($buyerUser, [
                         'type' => 'delivery_milestone',
+                        'source_key' => $buyerSourceKey,
+                        'source_label' => $buyerSourceLabel,
+                        'source_entity_type' => $job->shop_id ? 'shop' : null,
+                        'source_entity_id' => $job->shop_id,
+                        'order_id' => $orderRecord?->id,
+                        'tracking_id' => $trackingRecord?->id,
                         'severity' => 'info',
                         'title' => 'Device Ready for In-Shop Pickup',
-                        'message' => ($job->shop?->name ?? 'The workshop') . " finished servicing order #{$job->repairRequest->id}. Pick up your device at the shop and complete payment via Meramot.",
-                        'action_url' => '/requests/' . $job->repairRequest->id . '/track',
-                        'is_read' => false,
+                        'message' => "{$shopTitle} finished servicing order #{$freshReq->id}. Pick up your device at the shop and complete payment via Meramot.",
+                        'action_url' => '/requests/' . $freshReq->id . '/track',
+                        'meta' => ['shop_name' => $shopTitle],
                     ]);
                 }
+            } elseif ($buyerUser && in_array($newStatus, ['AT_SHOP', 'DIAGNOSING', 'WAITING_APPROVAL', 'REPAIRING', 'COMPLETED'], true)) {
+                $statusMessages = [
+                    'AT_SHOP' => ["Device Checked In (#{$freshReq->id})", "{$shopTitle} checked in your device for inspection."],
+                    'DIAGNOSING' => ["Bench Diagnostics Started (#{$freshReq->id})", "{$shopTitle} started diagnostic testing on your device."],
+                    'WAITING_APPROVAL' => ["Final Quote Ready (#{$freshReq->id})", "{$shopTitle} published the final diagnostic quote of ৳" . number_format((float) ($freshReq->quoted_final_amount ?? 0), 0) . ' for your review.'],
+                    'REPAIRING' => ["Repair Underway (#{$freshReq->id})", "{$shopTitle} is actively repairing your order."],
+                    'COMPLETED' => ["Order #{$freshReq->id} Completed", "{$shopTitle} marked order #{$freshReq->id} completed. Invoice & warranty details are ready."],
+                ];
+                [$notifTitle, $notifBody] = $statusMessages[$newStatus];
+                $hub->notify($buyerUser, [
+                    'type' => $newStatus === 'WAITING_APPROVAL' ? 'FINAL_QUOTE_READY' : 'delivery_milestone',
+                    'source_key' => $newStatus === 'WAITING_APPROVAL' && !$isVendorBuyer ? 'orders' : $buyerSourceKey,
+                    'source_label' => $newStatus === 'WAITING_APPROVAL' && !$isVendorBuyer ? 'Orders & Quotes' : $buyerSourceLabel,
+                    'source_entity_type' => $job->shop_id ? 'shop' : null,
+                    'source_entity_id' => $job->shop_id,
+                    'order_id' => $orderRecord?->id,
+                    'tracking_id' => $trackingRecord?->id,
+                    'severity' => $newStatus === 'COMPLETED' ? 'success' : 'info',
+                    'title' => $notifTitle,
+                    'message' => $notifBody,
+                    'action_url' => '/requests/' . $freshReq->id . '/track',
+                    'meta' => ['shop_name' => $shopTitle],
+                ]);
             }
 
             // When repair completes, generate Invoice + Warranty + Escrow Release + 10%/90% Double-Entry Ledger
@@ -1280,40 +1360,64 @@ class VendorBranchController extends Controller
         $displayPct = rtrim(rtrim(number_format($effectiveRateDecimal * 100, 2), '0'), '.');
 
         if (!$hasCustomerPayment) {
-            AdminLedgerController::settleOrderWithCommission(
-                $vendorNet,
-                (int) $job->shop_id,
-                (int) $payment->id,
-                $invoiceId,
-                $effectiveRateDecimal,
-                "Repair Job #{$job->id} ({$job->repairRequest->title})"
-            );
+            NotificationHubService::withoutAutoLedgerNotifications(function () use ($vendorNet, $job, $payment, $invoiceId, $effectiveRateDecimal, $deliveryAmt) {
+                AdminLedgerController::settleOrderWithCommission(
+                    $vendorNet,
+                    (int) $job->shop_id,
+                    (int) $payment->id,
+                    $invoiceId,
+                    $effectiveRateDecimal,
+                    "Repair Job #{$job->id} ({$job->repairRequest->title})"
+                );
 
-            if ($deliveryAmt > 0.009) {
-                AdminLedgerController::logEntry(
-                    'DELIVERY_FEE',
-                    'CREDIT',
-                    $deliveryAmt,
-                    "Platform pickup & delivery logistics fee for Repair Job #{$job->id}",
-                    ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
+                if ($deliveryAmt > 0.009) {
+                    AdminLedgerController::logEntry(
+                        'DELIVERY_FEE',
+                        'CREDIT',
+                        $deliveryAmt,
+                        "Platform pickup & delivery logistics fee for Repair Job #{$job->id}",
+                        ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
+                    );
+                }
+            });
+
+            if (!app()->runningInConsole() || app()->runningUnitTests()) {
+                app(NotificationHubService::class)->notifyAdmins(
+                    sourceKey: 'ledger_changes',
+                    type: 'LEDGER_SETTLEMENT',
+                    title: "Ledger Settled: Job #{$job->id}",
+                    message: "Recorded ৳" . number_format($vendorNet + $commission + $deliveryAmt, 2) . " settlement (Fee ৳" . number_format($commission, 2) . ") for " . ($job->shop?->name ?? "Shop #{$job->shop_id}") . '.',
+                    actionUrl: '/admin/financial-overview'
                 );
             }
         } elseif (!$hasVendorEarning) {
-            $noteSuffix = " — Note: Repair Job #{$job->id} ({$job->repairRequest->title})";
-            AdminLedgerController::logEntry(
-                'PLATFORM_COMMISSION',
-                'CREDIT',
-                $commission,
-                "{$displayPct}% platform fee on vendor earning ৳{$vendorNet} (excl. delivery){$noteSuffix}",
-                ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
-            );
-            AdminLedgerController::logEntry(
-                'VENDOR_EARNING',
-                'DEBIT',
-                $vendorNet,
-                "100% vendor listed price allocated to workshop escrow (৳{$vendorNet}){$noteSuffix}",
-                ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
-            );
+            NotificationHubService::withoutAutoLedgerNotifications(function () use ($job, $commission, $vendorNet, $displayPct, $payment, $invoiceId) {
+                $noteSuffix = " — Note: Repair Job #{$job->id} ({$job->repairRequest->title})";
+                AdminLedgerController::logEntry(
+                    'PLATFORM_COMMISSION',
+                    'CREDIT',
+                    $commission,
+                    "{$displayPct}% platform fee on vendor earning ৳{$vendorNet} (excl. delivery){$noteSuffix}",
+                    ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
+                );
+                AdminLedgerController::logEntry(
+                    'VENDOR_EARNING',
+                    'DEBIT',
+                    $vendorNet,
+                    "100% vendor listed price allocated to workshop escrow (৳{$vendorNet}){$noteSuffix}",
+                    ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
+                );
+            });
+
+            if (!app()->runningInConsole() || app()->runningUnitTests()) {
+                app(NotificationHubService::class)->notifyAdmins(
+                    sourceKey: 'ledger_changes',
+                    type: 'LEDGER_SETTLEMENT',
+                    title: "Ledger Commission Allocated: Job #{$job->id}",
+                    message: "Allocated ৳" . number_format($vendorNet, 2) . " vendor earning & ৳" . number_format($commission, 2) . " platform fee.",
+                    actionUrl: '/admin/financial-overview'
+                );
+            }
         }
     }
 

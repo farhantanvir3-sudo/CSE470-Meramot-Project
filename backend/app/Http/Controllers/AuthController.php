@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\VendorProfile;
 use App\Services\GmailApiService;
+use App\Services\NotificationHubService;
 use App\Services\RecentSearchService;
 use App\Services\SmsService;
 use App\Support\InputSanitizer;
@@ -245,6 +246,14 @@ class AuthController extends Controller
         self::clearTransientAuthSession($request);
         Auth::login($user);
         $request->session()->regenerate();
+
+        app(NotificationHubService::class)->notifyAdmins(
+            sourceKey: 'user_signups',
+            type: 'USER_SIGNUP',
+            title: 'New Customer Sign-Up',
+            message: "{$user->name} ({$user->email}) created an account.",
+            actionUrl: '/admin/moderation'
+        );
 
         $gmailService->sendVerificationOtpEmail($user->email, $user->name ?? 'Meramot User', $otp);
 
@@ -696,6 +705,14 @@ class AuthController extends Controller
                     'status' => 'active',
                     'is_active' => true,
                 ]);
+
+                app(NotificationHubService::class)->notifyAdmins(
+                    sourceKey: 'user_signups',
+                    type: 'USER_SIGNUP',
+                    title: 'New Google Sign-Up',
+                    message: "{$user->name} ({$user->email}) joined via Google sign-in.",
+                    actionUrl: '/admin/moderation'
+                );
             }
 
             self::clearTransientAuthSession($request);

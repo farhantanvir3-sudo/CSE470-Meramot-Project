@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Order;
 use App\Models\RepairRequest;
 use App\Models\User;
-use App\Models\UserNotification;
 use App\Models\VendorProfile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -61,34 +61,57 @@ class MultiChannelNotificationService
         string $severity = 'info',
         bool $sendEmail = true,
         bool $sendSms = true,
-        ?string $overridePhone = null
+        ?string $overridePhone = null,
+        ?string $sourceKey = null,
+        ?string $sourceLabel = null,
+        ?int $orderId = null,
+        ?int $trackingId = null,
+        ?string $sourceEntityType = null,
+        ?int $sourceEntityId = null,
+        array $meta = []
     ): array {
         $vendorProfile = $user->role === 'vendor'
             ? VendorProfile::where('user_id', $user->id)->first()
             : null;
 
+        [$inferredKey, $inferredLabel] = NotificationHubService::inferSourceMetadata($eventType, $user->role);
+        $resolvedSourceKey = $sourceKey ?: $inferredKey;
+        $resolvedSourceLabel = $sourceLabel ?: $inferredLabel;
+        $entityKey = ($sourceEntityType && $sourceEntityId) ? "{$sourceEntityType}:{$sourceEntityId}" : null;
+        $isSourceMuted = NotificationHubService::isMutedForUser($user, $resolvedSourceKey, $entityKey);
+
+        if (!$orderId && $repairRequestId && Schema::hasTable('orders')) {
+            $orderId = Order::where('repair_request_id', $repairRequestId)->value('id');
+        }
+
         $inAppEnabled = $vendorProfile ? (bool) ($vendorProfile->notify_in_app_enabled ?? true) : true;
-        $emailEnabled = $sendEmail && ($vendorProfile ? (bool) ($vendorProfile->notify_email_enabled ?? true) : true);
-        $smsEnabled = $sendSms && ($vendorProfile ? (bool) ($vendorProfile->notify_sms_enabled ?? true) : true);
+        $emailEnabled = !$isSourceMuted && $sendEmail && ($vendorProfile ? (bool) ($vendorProfile->notify_email_enabled ?? true) : true);
+        $smsEnabled = !$isSourceMuted && $sendSms && ($vendorProfile ? (bool) ($vendorProfile->notify_sms_enabled ?? true) : true);
 
         $results = [
             'in_app' => false,
             'email' => ['sent' => false, 'simulated' => false],
             'sms' => ['sent' => false, 'simulated' => false],
+            'muted' => $isSourceMuted,
         ];
 
         // 1. In-App Notification Bell + Audit Log
         if ($inAppEnabled) {
             try {
                 if (Schema::hasTable('user_notifications')) {
-                    UserNotification::create([
-                        'user_id' => $user->id,
+                    app(NotificationHubService::class)->notify($user, [
                         'type' => $eventType,
+                        'source_key' => $resolvedSourceKey,
+                        'source_label' => $resolvedSourceLabel,
+                        'source_entity_type' => $sourceEntityType,
+                        'source_entity_id' => $sourceEntityId,
+                        'order_id' => $orderId,
+                        'tracking_id' => $trackingId,
                         'severity' => $severity,
-                        'title' => mb_substr($title, 0, 180),
-                        'message' => mb_substr($message, 0, 900),
+                        'title' => $title,
+                        'message' => $message,
                         'action_url' => $actionUrl,
-                        'is_read' => false,
+                        'meta' => $meta ?: null,
                     ]);
                 }
 
@@ -241,7 +264,9 @@ class MultiChannelNotificationService
                     actionUrl: "/vendor/request-details/{$repairRequest->id}",
                     repairRequestId: $repairRequest->id,
                     severity: 'info',
-                    overridePhone: $vendor->alert_phone ?: $vendor->phone
+                    overridePhone: $vendor->alert_phone ?: $vendor->phone,
+                    sourceKey: 'incoming_orders',
+                    sourceLabel: 'Incoming Orders'
                 );
                 $dispatched++;
             }

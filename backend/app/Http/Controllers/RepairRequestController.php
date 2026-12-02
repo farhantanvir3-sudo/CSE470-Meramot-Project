@@ -333,8 +333,28 @@ class RepairRequestController extends Controller
             'dropoff_address' => $dropoffAddress,
         ]);
 
-        // Feature R13 + R14: Auto-generate AI fault triage & notify matching verified workshops
+        // Feature R13 + R14: Auto-generate AI fault triage, Order/Tracking timeline & workshop alerts
         try {
+            $orderRecord = \App\Models\Order::syncFromRepairRequest($repairRequest);
+            $trackingRecord = \App\Models\Tracking::recordEvent($repairRequest, 'ORDER_PLACED', 'Repair request published', [
+                'actor_user_id' => (int) $customerId,
+                'location_text' => $fullAddress ?: $cityName,
+            ]);
+
+            if ($authUser) {
+                app(\App\Services\NotificationHubService::class)->notify($authUser, [
+                    'type' => 'repair_request_created',
+                    'source_key' => 'orders',
+                    'source_label' => 'Orders & Quotes',
+                    'order_id' => $orderRecord?->id,
+                    'tracking_id' => $trackingRecord?->id,
+                    'severity' => 'info',
+                    'title' => "Repair Request #{$repairRequest->id} Posted",
+                    'message' => "{$validated['brand']} {$validated['model_name']} ({$validated['issue_title']}) is open for workshop estimates.",
+                    'action_url' => '/requests/' . $repairRequest->id . '/track',
+                ]);
+            }
+
             app(\App\Services\AISummaryService::class)->summarize(
                 $repairRequest,
                 (int) $customerId,

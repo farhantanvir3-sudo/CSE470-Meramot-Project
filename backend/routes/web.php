@@ -39,6 +39,7 @@ use App\Http\Controllers\AuditLogController;           // R20 - Nawshad
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ComingSoonController;
 use App\Http\Controllers\FrontendAssetController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 
 /*
@@ -330,7 +331,13 @@ Route::put('/api/profile', [ProfileController::class, 'update']);
 Route::delete('/api/profile', [ProfileController::class, 'destroy']);
 
 Route::get('/notifications', [VendorNotificationController::class, 'notificationCenter'])->name('notifications.index');   // R14
-Route::post('/notifications/mark-read', [ProfileController::class, 'markNotificationsRead'])->name('notifications.mark-read');
+Route::get('/notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
+Route::post('/notifications/mark-read', [NotificationController::class, 'markRead'])->name('notifications.mark-read');
+Route::post('/notifications/clear', [NotificationController::class, 'clearAll'])->name('notifications.clear');
+Route::post('/notifications/{id}/dismiss', [NotificationController::class, 'dismiss'])->whereNumber('id')->name('notifications.dismiss');
+Route::post('/notifications/{id}/toggle-read', [NotificationController::class, 'toggleRead'])->whereNumber('id')->name('notifications.toggle-read');
+Route::post('/notifications/mute', [NotificationController::class, 'muteSource'])->name('notifications.mute');
+Route::post('/notifications/unmute', [NotificationController::class, 'unmuteSource'])->name('notifications.unmute');
 
 Route::get('/support', [AdminModerationController::class, 'supportDesk'])->name('support.index');                         // R19
 Route::get('/help', [AdminModerationController::class, 'supportDesk'])->name('support.help');                             // R19
