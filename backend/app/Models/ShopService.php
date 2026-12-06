@@ -145,6 +145,56 @@ class ShopService extends Model
     }
 
     /**
+     * Current lifecycle status of this service's deal: inactive|scheduled|expired|active.
+     */
+    public function dealStatus(?Carbon $at = null): string
+    {
+        if (!$this->deal_enabled) {
+            return 'inactive';
+        }
+
+        $now = $at ?: now();
+        $normal = $this->resolvedNormalPrice();
+        $hasValidPricing = ($this->deal_price !== null && (float) $this->deal_price > 0 && ($normal <= 0 || (float) $this->deal_price < $normal))
+            || ($this->deal_discount_pct !== null && (int) $this->deal_discount_pct > 0 && $normal > 0);
+
+        if (!$hasValidPricing) {
+            return 'inactive';
+        }
+
+        if ($this->deal_starts_at && $now->lt($this->deal_starts_at)) {
+            return 'scheduled';
+        }
+
+        if ($this->deal_ends_at && $now->gt($this->deal_ends_at)) {
+            return 'expired';
+        }
+
+        return 'active';
+    }
+
+    /**
+     * Concise display label describing deal validity.
+     */
+    public function dealWindowLabel(?Carbon $at = null): ?string
+    {
+        return match ($this->dealStatus($at)) {
+            'active' => $this->deal_ends_at ? ('Ends ' . $this->deal_ends_at->format('M j')) : 'Ongoing deal',
+            'scheduled' => $this->deal_starts_at ? ('Starts ' . $this->deal_starts_at->format('M j')) : 'Scheduled',
+            'expired' => $this->deal_ends_at ? ('Ended ' . $this->deal_ends_at->format('M j')) : 'Expired',
+            default => null,
+        };
+    }
+
+    /**
+     * Normalized deal state structure shared with fixed-package pivot deals.
+     */
+    public function dealState(?Carbon $at = null): array
+    {
+        return ServicePackage::resolvePivotDealState($this->resolvedNormalPrice(), $this, $at);
+    }
+
+    /**
      * Scope to only services with an active promotional deal.
      */
     public function scopeActiveDeals(Builder $query, ?Carbon $at = null): Builder

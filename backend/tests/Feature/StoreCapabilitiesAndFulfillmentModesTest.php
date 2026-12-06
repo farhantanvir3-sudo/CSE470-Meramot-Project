@@ -105,6 +105,7 @@ class StoreCapabilitiesAndFulfillmentModesTest extends TestCase
             'provides_fixed_packages' => '0',
             'notes' => 'Store capabilities application test.',
             'logo' => UploadedFile::fake()->createWithContent('logo.png', $tinyPng),
+            'accept_warranty_agreement' => '1',
         ], $overrides);
     }
 

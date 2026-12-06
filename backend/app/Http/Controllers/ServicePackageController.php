@@ -865,6 +865,23 @@ class ServicePackageController extends Controller
             $query->where('fixed_price', '<=', (float) $request->input('max_price'));
         }
 
+        $dealsOnly = $request->boolean('deals') || $request->boolean('has_deals');
+        $hasPivotDealCols = Schema::hasTable('repair_shop_service_package')
+            && Schema::hasColumn('repair_shop_service_package', 'deal_enabled');
+
+        if ($dealsOnly) {
+            if ($hasPivotDealCols) {
+                $nowFilter = now();
+                $query->whereHas('shops', function ($sQ) use ($nowFilter) {
+                    $sQ->where('repair_shops.is_active', true)
+                        ->where('repair_shops.is_public', true);
+                    RepairShop::applyPackageDealPivotCondition($sQ, $nowFilter);
+                });
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+
         $searchRelevanceOrder = MarketplaceSearchEngine::applySearch(
             $query,
             $request->input('q'),
@@ -921,18 +938,25 @@ class ServicePackageController extends Controller
 
         $strictMode = $this->isStrictPackageCapabilityActive();
         $packageShopsMap = [];
+        $pivotDealMap = [];
         $pkgIds = $packages->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all();
         if (!empty($pkgIds)) {
+            $selectCols = $hasPivotDealCols
+                ? ['repair_shop_id', 'service_package_id', 'deal_enabled', 'deal_price', 'deal_discount_pct', 'deal_starts_at', 'deal_ends_at']
+                : ['repair_shop_id', 'service_package_id'];
+            $pivotRows = DB::table('repair_shop_service_package')
+                ->whereIn('service_package_id', $pkgIds)
+                ->get($selectCols);
+
+            $pivotByPkg = [];
+            foreach ($pivotRows as $row) {
+                $pId = (int) $row->service_package_id;
+                $sId = (int) $row->repair_shop_id;
+                $pivotByPkg[$pId][$sId] = true;
+                $pivotDealMap[$pId][$sId] = $row;
+            }
+
             if ($strictMode) {
-                $pivotRows = DB::table('repair_shop_service_package')
-                    ->whereIn('service_package_id', $pkgIds)
-                    ->get(['repair_shop_id', 'service_package_id']);
-
-                $pivotByPkg = [];
-                foreach ($pivotRows as $row) {
-                    $pivotByPkg[(int) $row->service_package_id][(int) $row->repair_shop_id] = true;
-                }
-
                 foreach ($pkgIds as $pkgId) {
                     $allowedShopIds = $pivotByPkg[$pkgId] ?? [];
                     $matched = array_values(array_filter(
@@ -974,25 +998,103 @@ class ServicePackageController extends Controller
             }
         }
 
+        $nowDeals = now();
+        $packageShopPricingMap = [];
+        $packageShopOptionLabels = [];
         $isPriceLowSort = ($sort === 'price_low');
         $minPkgSubtotal = PHP_FLOAT_MAX;
+
         foreach ($packages->getCollection() as $pkg) {
-            $pkgDefaultShop = $activeShop ?: (($packageShopsMap[$pkg->id] ?? collect())->first() ?? $verifiedShops->first());
-            $pkgFeePct = self::resolveCommissionRatePct($pkgDefaultShop, $customerLocation, [
-                ['item_type' => 'service_package', 'price' => (float) $pkg->fixed_price, 'quantity' => 1],
-            ]);
-            $pkgPlatformFee = round((float) $pkg->fixed_price * ($pkgFeePct / 100.0), 2);
-            $pkgDefaultLogistics = ($pkgDefaultShop && !$pkgDefaultShop->supportsInShopRepair() && $pkgDefaultShop->supportsCourierPickup())
-                ? (OrderPricingEngine::REPAIR_REGULAR_LEG_FEE * 2)
-                : 0.00;
-            $pkgSubTotal = round((float) $pkg->fixed_price + $pkgPlatformFee + $pkgDefaultLogistics, 2);
+            $pkgId = (int) $pkg->id;
+            $pkgShops = $packageShopsMap[$pkgId] ?? $verifiedShops;
+            $pkgDefaultLogisticsForShop = static function (?RepairShop $s): float {
+                return ($s && !$s->supportsInShopRepair() && $s->supportsCourierPickup())
+                    ? (OrderPricingEngine::REPAIR_REGULAR_LEG_FEE * 2)
+                    : 0.00;
+            };
 
-            $pkg->setAttribute('estimated_platform_fee', $pkgPlatformFee);
-            $pkg->setAttribute('estimated_logistics', $pkgDefaultLogistics);
-            $pkg->setAttribute('estimated_subtotal', $pkgSubTotal);
+            $bestDealState = null;
+            $bestDealShop = null;
+            $activeDealShopCount = 0;
 
-            if ($pkgSubTotal < $minPkgSubtotal) {
-                $minPkgSubtotal = $pkgSubTotal;
+            foreach ($pkgShops as $vShop) {
+                $sid = (int) $vShop->id;
+                $pivotRow = $pivotDealMap[$pkgId][$sid] ?? null;
+                $dealState = ServicePackage::resolvePivotDealState((float) $pkg->fixed_price, $pivotRow, $nowDeals);
+
+                $eff = (float) $dealState['effective_price'];
+                $feePct = self::resolveCommissionRatePct($vShop, $customerLocation, [
+                    ['item_type' => 'service_package', 'price' => $eff, 'quantity' => 1],
+                ]);
+                $platformFee = round($eff * ($feePct / 100.0), 2);
+                $logistics = $pkgDefaultLogisticsForShop($vShop);
+                $subTotal = round($eff + $platformFee + $logistics, 2);
+
+                $packageShopPricingMap[$pkgId][$sid] = [
+                    'effective_price' => $eff,
+                    'normal_price' => (float) $dealState['normal_price'],
+                    'has_deal' => (bool) $dealState['is_deal_active'],
+                    'discount_pct' => $dealState['discount_pct'],
+                    'window_label' => $dealState['window_label'],
+                    'platform_fee' => $platformFee,
+                    'logistics' => $logistics,
+                    'subtotal' => $subTotal,
+                ];
+
+                $baseLabel = $shopOptionLabels[$sid] ?? $formatLabel($vShop);
+                $packageShopOptionLabels[$pkgId][$sid] = $dealState['is_deal_active']
+                    ? ($baseLabel . ' • Deal ৳' . number_format($eff) . ($dealState['discount_pct'] ? ' (-' . $dealState['discount_pct'] . '%)' : ''))
+                    : $baseLabel;
+
+                if ($dealState['is_deal_active']) {
+                    $activeDealShopCount++;
+                    if ($bestDealState === null || $eff < (float) $bestDealState['effective_price']) {
+                        $bestDealState = $dealState;
+                        $bestDealShop = $vShop;
+                    }
+                }
+            }
+
+            $pkgDefaultShop = $activeShop ?: (($dealsOnly && $bestDealShop) ? $bestDealShop : ($pkgShops->first() ?? $verifiedShops->first()));
+            $defaultPricing = $pkgDefaultShop ? ($packageShopPricingMap[$pkgId][(int) $pkgDefaultShop->id] ?? null) : null;
+
+            if (!$defaultPricing) {
+                $fallbackDeal = $bestDealState ?? ServicePackage::resolvePivotDealState((float) $pkg->fixed_price, null, $nowDeals);
+                $eff = (float) $fallbackDeal['effective_price'];
+                $pkgFeePct = self::resolveCommissionRatePct($pkgDefaultShop, $customerLocation, [
+                    ['item_type' => 'service_package', 'price' => $eff, 'quantity' => 1],
+                ]);
+                $pkgPlatformFee = round($eff * ($pkgFeePct / 100.0), 2);
+                $pkgDefaultLogistics = $pkgDefaultLogisticsForShop($pkgDefaultShop);
+                $defaultPricing = [
+                    'effective_price' => $eff,
+                    'normal_price' => (float) $pkg->fixed_price,
+                    'has_deal' => (bool) $fallbackDeal['is_deal_active'],
+                    'discount_pct' => $fallbackDeal['discount_pct'],
+                    'window_label' => $fallbackDeal['window_label'],
+                    'platform_fee' => $pkgPlatformFee,
+                    'logistics' => $pkgDefaultLogistics,
+                    'subtotal' => round($eff + $pkgPlatformFee + $pkgDefaultLogistics, 2),
+                ];
+            }
+
+            // Aggregate nearest-shop baseline pricing for the package default "Nearest Verified Workshop" option
+            $pkg->setAttribute('effective_price', $defaultPricing['effective_price']);
+            $pkg->setAttribute('has_active_deal', $defaultPricing['has_deal']);
+            $pkg->setAttribute('deal_discount_pct', $defaultPricing['discount_pct']);
+            $pkg->setAttribute('deal_window_label', $defaultPricing['window_label']);
+            $pkg->setAttribute('best_deal_price', $bestDealState['effective_price'] ?? null);
+            $pkg->setAttribute('best_deal_discount_pct', $bestDealState['discount_pct'] ?? null);
+            $pkg->setAttribute('best_deal_shop_id', $bestDealShop?->id);
+            $pkg->setAttribute('best_deal_shop_name', $bestDealShop ? ($bestDealShop->name . ($bestDealShop->display_branch_tag ? ' [' . $bestDealShop->display_branch_tag . ']' : '')) : null);
+            $pkg->setAttribute('active_deal_shop_count', $activeDealShopCount);
+            $pkg->setAttribute('estimated_platform_fee', $defaultPricing['platform_fee']);
+            $pkg->setAttribute('estimated_logistics', $defaultPricing['logistics']);
+            $pkg->setAttribute('estimated_subtotal', $defaultPricing['subtotal']);
+            $pkg->setAttribute('default_shop_id', $pkgDefaultShop?->id);
+
+            if ($defaultPricing['subtotal'] < $minPkgSubtotal) {
+                $minPkgSubtotal = $defaultPricing['subtotal'];
             }
         }
 
@@ -1015,7 +1117,20 @@ class ServicePackageController extends Controller
             $packages->setCollection($sortedCollection);
         }
 
-        return view('packages.catalog', compact('packages', 'categories', 'verifiedShops', 'packageShopsMap', 'shopOptionLabels', 'cartCount', 'customerLocation', 'sort', 'isPriceLowSort'));
+        return view('packages.catalog', compact(
+            'packages',
+            'categories',
+            'verifiedShops',
+            'packageShopsMap',
+            'shopOptionLabels',
+            'packageShopPricingMap',
+            'packageShopOptionLabels',
+            'cartCount',
+            'customerLocation',
+            'sort',
+            'isPriceLowSort',
+            'dealsOnly'
+        ));
     }
 
     /**
@@ -1282,16 +1397,26 @@ class ServicePackageController extends Controller
 
         if (!empty($validated['package_id'])) {
             $package = ServicePackage::findOrFail($validated['package_id']);
+            $deal = $package->dealStateForShop($shop);
             $itemKey = $package->id;
 
             if (isset($cart[$itemKey])) {
                 $cart[$itemKey]['quantity'] = min(10, $cart[$itemKey]['quantity'] + $quantity);
+                $cart[$itemKey]['price'] = (float) $deal['effective_price'];
+                $cart[$itemKey]['normal_unit_price'] = (float) $deal['normal_price'];
+                $cart[$itemKey]['has_active_offer'] = (bool) $deal['is_deal_active'];
+                $cart[$itemKey]['offer_discount_pct'] = $deal['discount_pct'];
+                $cart[$itemKey]['deal_window_label'] = $deal['window_label'];
             } else {
                 $cart[$itemKey] = [
                     'id' => $package->id,
                     'title' => $package->title,
                     'description' => $package->description ?? implode(', ', array_slice($package->inclusions ?? [], 0, 2)),
-                    'price' => (float) $package->fixed_price,
+                    'price' => (float) $deal['effective_price'],
+                    'normal_unit_price' => (float) $deal['normal_price'],
+                    'has_active_offer' => (bool) $deal['is_deal_active'],
+                    'offer_discount_pct' => $deal['discount_pct'],
+                    'deal_window_label' => $deal['window_label'],
                     'category' => $package->device_category,
                     'duration' => $package->estimated_turnaround_hours,
                     'warranty_months' => $package->warranty_months,
@@ -1301,17 +1426,32 @@ class ServicePackageController extends Controller
             }
         } else {
             $serviceTitle = $publishedService->name;
+            $svcEffPrice = $publishedService->effectivePrice();
+            $svcNormPrice = $publishedService->resolvedNormalPrice();
+            $svcDealActive = $publishedService->isDealActive();
+            $svcDealPct = $publishedService->effectiveDiscountPct();
+            $svcDealWindow = $publishedService->dealWindowLabel();
             $itemKey = 'svc_' . md5(($shop?->id ?? 0) . '_' . strtolower($serviceTitle));
 
             if (isset($cart[$itemKey])) {
                 $cart[$itemKey]['quantity'] = min(10, $cart[$itemKey]['quantity'] + $quantity);
-                $cart[$itemKey]['price'] = (float) $publishedService->base_price;
+                $cart[$itemKey]['shop_service_id'] = (int) $publishedService->id;
+                $cart[$itemKey]['price'] = $svcEffPrice;
+                $cart[$itemKey]['normal_unit_price'] = $svcNormPrice;
+                $cart[$itemKey]['has_active_offer'] = $svcDealActive;
+                $cart[$itemKey]['offer_discount_pct'] = $svcDealPct;
+                $cart[$itemKey]['deal_window_label'] = $svcDealWindow;
             } else {
                 $cart[$itemKey] = [
                     'id' => $itemKey,
+                    'shop_service_id' => (int) $publishedService->id,
                     'title' => $serviceTitle,
                     'description' => $publishedService->short_description ?: ($publishedService->description ?: 'Fixed-price workshop service'),
-                    'price' => (float) $publishedService->base_price,
+                    'price' => $svcEffPrice,
+                    'normal_unit_price' => $svcNormPrice,
+                    'has_active_offer' => $svcDealActive,
+                    'offer_discount_pct' => $svcDealPct,
+                    'deal_window_label' => $svcDealWindow,
                     'category' => 'Shop Direct Service',
                     'duration' => $shop ? max(2, (int) round(($shop->eta_minutes ?: 120) / 60)) : 4,
                     'warranty_months' => 3,
@@ -1321,6 +1461,7 @@ class ServicePackageController extends Controller
             }
         }
 
+        $cart = $this->refreshServiceCartItemPrices($cart, $shop);
         session()->put('cart', $cart);
         $this->syncDatabaseCart($request->user(), $shop, $cart);
 
@@ -1569,6 +1710,8 @@ class ServicePackageController extends Controller
                 ->with('warning', "{$shop->name} does not offer all fixed-price packages currently in your cart.");
         }
 
+        $cart = $this->refreshServiceCartItemPrices($cart, $shop);
+        session()->put('cart', $cart);
         session()->put('cart_shop_id', $shop->id);
         session()->put('cart_shop_manual', true);
         $this->syncDatabaseCart($request->user(), $shop, $cart);
@@ -1578,6 +1721,53 @@ class ServicePackageController extends Controller
             : ($shop->area ? " ({$shop->area})" : '');
 
         return redirect()->route('cart.view')->with('success', "Workshop updated to {$shop->name}{$locationTag}.");
+    }
+
+    /**
+     * Refresh active deal pricing on fixed packages and workshop services in cart.
+     */
+    private function refreshServiceCartItemPrices(array $cart, ?RepairShop $shop): array
+    {
+        if (empty($cart)) {
+            return $cart;
+        }
+
+        $now = now();
+        foreach ($cart as $key => &$item) {
+            $source = (string) ($item['source'] ?? '');
+            if ($source === 'QUICKMATCH_PACKAGE' && !empty($item['id'])) {
+                $pkg = ServicePackage::find((int) $item['id']);
+                if ($pkg) {
+                    $deal = $pkg->dealStateForShop($shop, $now);
+                    $item['price'] = (float) $deal['effective_price'];
+                    $item['normal_unit_price'] = (float) $deal['normal_price'];
+                    $item['has_active_offer'] = (bool) $deal['is_deal_active'];
+                    $item['offer_discount_pct'] = $deal['discount_pct'];
+                    $item['deal_window_label'] = $deal['window_label'];
+                }
+            } elseif ($source === 'SHOP_SERVICE' && $shop) {
+                $svc = !empty($item['shop_service_id'])
+                    ? ShopService::where('shop_id', $shop->id)->where('id', (int) $item['shop_service_id'])->where('is_active', true)->first()
+                    : null;
+                if (!$svc && !empty($item['title'])) {
+                    $svc = ShopService::where('shop_id', $shop->id)
+                        ->where('is_active', true)
+                        ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim((string) $item['title']))])
+                        ->first();
+                }
+                if ($svc) {
+                    $item['shop_service_id'] = (int) $svc->id;
+                    $item['price'] = $svc->effectivePrice($now);
+                    $item['normal_unit_price'] = $svc->resolvedNormalPrice();
+                    $item['has_active_offer'] = $svc->isDealActive($now);
+                    $item['offer_discount_pct'] = $svc->effectiveDiscountPct($now);
+                    $item['deal_window_label'] = $svc->dealWindowLabel($now);
+                }
+            }
+        }
+        unset($item);
+
+        return $cart;
     }
 
     /**
@@ -1593,13 +1783,18 @@ class ServicePackageController extends Controller
             return $resp;
         }
 
-        $total = array_reduce($cart, function ($sum, $item) {
-            return $sum + ((float) $item['price'] * (int) $item['quantity']);
-        }, 0);
-
         $customerLocation = $this->resolveCustomerLocation($request);
         $requiredPackageIds = $this->extractRequiredPackageIds($cart);
         $activeShop = !empty($cart) ? $this->resolveTargetShop(null, $request, $requiredPackageIds) : null;
+
+        if (!empty($cart) && !$isSparePartCart) {
+            $cart = $this->refreshServiceCartItemPrices($cart, $activeShop);
+            session()->put('cart', $cart);
+        }
+
+        $total = array_reduce($cart, function ($sum, $item) {
+            return $sum + ((float) $item['price'] * (int) $item['quantity']);
+        }, 0);
         $shopLocked = (bool) session('cart_shop_locked', false);
         $shopManuallySelected = (bool) session('cart_shop_manual', false);
         $verifiedShops = $this->getLocalSelectableShops($customerLocation, $activeShop, $requiredPackageIds);
@@ -1861,13 +2056,18 @@ class ServicePackageController extends Controller
                 ->with('error', 'Your cart is empty');
         }
 
-        $total = array_reduce($cart, function ($sum, $item) {
-            return $sum + ((float) $item['price'] * (int) $item['quantity']);
-        }, 0);
-
         $customerLocation = $this->resolveCustomerLocation($request);
         $requiredPackageIds = $this->extractRequiredPackageIds($cart);
         $activeShop = $this->resolveTargetShop(null, $request, $requiredPackageIds);
+
+        if (!$isSparePartCart) {
+            $cart = $this->refreshServiceCartItemPrices($cart, $activeShop);
+            session()->put('cart', $cart);
+        }
+
+        $total = array_reduce($cart, function ($sum, $item) {
+            return $sum + ((float) $item['price'] * (int) $item['quantity']);
+        }, 0);
         $shopLocked = (bool) session('cart_shop_locked', false);
         $verifiedShops = $this->getLocalSelectableShops($customerLocation, $activeShop, $requiredPackageIds);
 
@@ -1969,6 +2169,25 @@ class ServicePackageController extends Controller
      */
     public function placeDirectOrder(Request $request)
     {
+        if (!$request->user()) {
+            $refererPath = (string) (parse_url((string) $request->headers->get('referer', ''), PHP_URL_PATH) ?? '');
+            $intendedPath = str_starts_with($refererPath, '/cart/checkout')
+                ? route('cart.checkout', [], false)
+                : route('cart.view', [], false);
+            $request->session()->put('url.intended', $intendedPath);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'You need to sign in first to confirm your order.',
+                    'login_url' => route('login', ['intended' => $intendedPath]),
+                ], 401);
+            }
+
+            return redirect()
+                ->route('login', ['intended' => $intendedPath])
+                ->with('warning', 'You need to sign in first to confirm your order.');
+        }
+
         $cart = session()->get('cart', []);
         $isSparePartCart = $this->cartHasSpareParts($cart);
         if ($resp = $this->guardCustomerOrdering($request, $isSparePartCart)) {
@@ -2057,8 +2276,8 @@ class ServicePackageController extends Controller
             }
         }
 
-        $user = $request->user() ?? User::where('role', 'customer')->firstOrFail();
-        if ($request->user()) {
+        $user = $request->user();
+        if ($user) {
             $syncProfile = [];
             if (empty($request->user()->phone) && $cleanPhone !== null) {
                 $syncProfile['phone'] = $cleanPhone;
@@ -2074,7 +2293,7 @@ class ServicePackageController extends Controller
             }
         }
 
-        // Recompute authoritative server-side pricing for Spare Parts (active offers + wholesale discounts)
+        // Recompute authoritative server-side pricing for Spare Parts & Service/Package Deals
         if ($isSparePartCart) {
             foreach ($cart as $cKey => &$cItem) {
                 if (($cItem['source'] ?? '') === 'SPARE_PART' && !empty($cItem['spare_part_id'])) {
@@ -2092,6 +2311,8 @@ class ServicePackageController extends Controller
                 }
             }
             unset($cItem);
+        } else {
+            $cart = $this->refreshServiceCartItemPrices($cart, $shop);
         }
 
         $requestedVoucher = $validated['voucher_code'] ?? session('cart_voucher_code');

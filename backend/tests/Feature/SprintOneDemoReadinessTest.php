@@ -53,6 +53,7 @@ class SprintOneDemoReadinessTest extends TestCase
             'city' => 'Dhaka',
             'area' => 'Mirpur',
             'categories' => ['Laptop', 'Phone'],
+            'accept_warranty_agreement' => '1',
         ])->assertRedirect(route('vendor.onboarding'));
 
         $profile = VendorProfile::where('shop_name', 'Orbit Logic Rework')->firstOrFail();

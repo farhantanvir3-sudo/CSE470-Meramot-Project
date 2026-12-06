@@ -797,7 +797,7 @@
                             <!-- Direction Badge -->
                             <td class="px-5 py-3.5 text-center whitespace-nowrap">
                                 @if(!empty($entry->is_allocation))
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700 uppercase tracking-wider" title="Internal sub-ledger allocation (does not double-count cash)">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-[var(--mint-100)] dark:text-[var(--foreground)] border border-slate-300/60 dark:border-[var(--border)] uppercase tracking-wider" title="Internal sub-ledger allocation (does not double-count cash)">
                                         <i class="fa-solid fa-layer-group mr-1 text-[9px]"></i> ALLOC
                                     </span>
                                 @elseif($entry->direction === 'CREDIT')
@@ -842,7 +842,7 @@
                                         <i class="fa-solid fa-trash-can text-[11px]"></i>
                                     </button>
                                 @else
-                                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-400" title="Immutable system entry">
+                                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 dark:border-[var(--border)] bg-slate-50 dark:bg-[var(--mint-100)] text-slate-400" title="Immutable system entry">
                                         <i class="fa-solid fa-shield-halved text-[11px]"></i>
                                     </span>
                                 @endif

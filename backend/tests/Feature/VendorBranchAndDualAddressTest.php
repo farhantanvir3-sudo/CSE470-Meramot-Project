@@ -39,6 +39,7 @@ class VendorBranchAndDualAddressTest extends TestCase
             'city' => 'Dhaka',
             'area' => 'Banani',
             'categories' => ['Laptop', 'Phone'],
+            'accept_warranty_agreement' => true,
         ]);
 
         $response->assertStatus(201);
@@ -71,6 +72,7 @@ class VendorBranchAndDualAddressTest extends TestCase
             'city' => 'Sylhet',
             'area' => 'Zindabazar',
             'categories' => ['Phone'],
+            'accept_warranty_agreement' => true,
         ])->assertStatus(201);
 
         $shop = RepairShop::where('name', 'Sylhet Tech Corner')->firstOrFail();

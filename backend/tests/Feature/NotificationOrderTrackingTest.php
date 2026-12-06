@@ -310,6 +310,7 @@ class NotificationOrderTrackingTest extends TestCase
             'specialties' => ['Laptop'],
             'courier_pickup' => '1',
             'in_shop_repair' => '1',
+            'accept_warranty_agreement' => '1',
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertTrue(

@@ -37,6 +37,8 @@ class VendorProfile extends Model
         'business_license_no',
         'nid_number',
         'verification_status', // 'pending', 'under_review', 'approved', 'rejected'
+        'warranty_agreement_accepted',
+        'warranty_agreement_accepted_at',
         'rejection_reason',
         'rejected_at',
         'rejection_visible_until',
@@ -78,6 +80,8 @@ class VendorProfile extends Model
         'categories' => 'array',
         'specialties' => 'array',
         'is_branched' => 'boolean',
+        'warranty_agreement_accepted' => 'boolean',
+        'warranty_agreement_accepted_at' => 'datetime',
         'same_as_gps_location' => 'boolean',
         'courier_pickup' => 'boolean',
         'in_shop_repair' => 'boolean',

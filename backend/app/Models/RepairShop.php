@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * ============================================================================
@@ -130,7 +131,19 @@ class RepairShop extends Model
 
     public function servicePackages()
     {
-        return $this->belongsToMany(ServicePackage::class, 'repair_shop_service_package')->withTimestamps();
+        $relation = $this->belongsToMany(ServicePackage::class, 'repair_shop_service_package')->withTimestamps();
+
+        if (Schema::hasTable('repair_shop_service_package') && Schema::hasColumn('repair_shop_service_package', 'deal_enabled')) {
+            $relation->withPivot([
+                'deal_enabled',
+                'deal_price',
+                'deal_discount_pct',
+                'deal_starts_at',
+                'deal_ends_at',
+            ]);
+        }
+
+        return $relation;
     }
 
     public function carts()
@@ -421,34 +434,129 @@ class RepairShop extends Model
     }
 
     /**
-     * Whether this workshop has active promotional deals on any listed services.
+     * Reusable condition for active service deals on fixed-price package pivot rows.
      */
-    public function hasActiveServiceDeals(?\Illuminate\Support\Carbon $at = null): bool
+    public static function applyPackageDealPivotCondition($query, ?\Illuminate\Support\Carbon $at = null): void
     {
-        if (isset($this->attributes['has_active_service_deals'])) {
-            return (bool) $this->attributes['has_active_service_deals'];
-        }
-
-        if ($this->relationLoaded('services')) {
-            return $this->services->contains(function ($service) use ($at) {
-                return (bool) $service->is_active && $service->isDealActive($at);
-            });
-        }
-
-        return $this->services()
-            ->where(function ($sQ) use ($at) {
-                static::applyServiceDealCondition($sQ, $at);
+        $now = $at ?: now();
+        $query->where('repair_shop_service_package.deal_enabled', true)
+            ->where(function ($w) use ($now) {
+                $w->whereNull('repair_shop_service_package.deal_starts_at')
+                    ->orWhere('repair_shop_service_package.deal_starts_at', '<=', $now);
             })
-            ->exists();
+            ->where(function ($w) use ($now) {
+                $w->whereNull('repair_shop_service_package.deal_ends_at')
+                    ->orWhere('repair_shop_service_package.deal_ends_at', '>=', $now);
+            })
+            ->where(function ($w) {
+                $w->where(function ($p) {
+                    $p->whereNotNull('repair_shop_service_package.deal_price')
+                        ->where('repair_shop_service_package.deal_price', '>', 0);
+                })->orWhere(function ($pct) {
+                    $pct->whereNotNull('repair_shop_service_package.deal_discount_pct')
+                        ->where('repair_shop_service_package.deal_discount_pct', '>', 0);
+                });
+            });
     }
 
     /**
-     * Scope query to only shops that have active service deals.
+     * Whether this workshop has active promotional deals on any listed services or fixed packages.
+     */
+    public function hasActiveServiceDeals(?\Illuminate\Support\Carbon $at = null): bool
+    {
+        $hasDirectAttr = array_key_exists('has_active_service_deals', $this->attributes);
+        $hasPkgAttr = array_key_exists('has_active_package_deals', $this->attributes);
+
+        if ($hasDirectAttr && (bool) $this->attributes['has_active_service_deals']) {
+            return true;
+        }
+        if ($hasPkgAttr && (bool) $this->attributes['has_active_package_deals']) {
+            return true;
+        }
+        if ($hasDirectAttr && $hasPkgAttr) {
+            return false;
+        }
+
+        $hasServiceDeal = null;
+        if ($this->relationLoaded('services')) {
+            $hasServiceDeal = $this->services->contains(function ($service) use ($at) {
+                return (bool) $service->is_active && $service->isDealActive($at);
+            });
+            if ($hasServiceDeal) {
+                return true;
+            }
+        }
+
+        $hasPackageDeal = null;
+        if ($this->relationLoaded('servicePackages')) {
+            $hasPackageDeal = $this->servicePackages->contains(function ($pkg) use ($at) {
+                return (bool) $pkg->is_active && $pkg->dealStateForPivot($pkg->pivot, $at)['is_deal_active'];
+            });
+            if ($hasPackageDeal) {
+                return true;
+            }
+        }
+
+        if ($hasServiceDeal === null && $this->services()
+            ->where(function ($sQ) use ($at) {
+                static::applyServiceDealCondition($sQ, $at);
+            })
+            ->exists()) {
+            return true;
+        }
+
+        if (
+            $hasPackageDeal === null
+            && Schema::hasTable('repair_shop_service_package')
+            && Schema::hasColumn('repair_shop_service_package', 'deal_enabled')
+        ) {
+            return $this->servicePackages()
+                ->where('service_packages.is_active', true)
+                ->where(function ($pQ) use ($at) {
+                    static::applyPackageDealPivotCondition($pQ, $at);
+                })
+                ->exists();
+        }
+
+        return false;
+    }
+
+    /**
+     * Scope query to only shops that have active service deals (shop services or fixed packages).
      */
     public function scopeHasActiveServiceDeals(\Illuminate\Database\Eloquent\Builder $query, ?\Illuminate\Support\Carbon $at = null): \Illuminate\Database\Eloquent\Builder
     {
-        return $query->whereHas('services', function ($sQ) use ($at) {
-            static::applyServiceDealCondition($sQ, $at);
+        $hasPkgDealsCol = Schema::hasTable('repair_shop_service_package')
+            && Schema::hasColumn('repair_shop_service_package', 'deal_enabled');
+
+        return $query->where(function ($q) use ($at, $hasPkgDealsCol) {
+            $q->whereHas('services', function ($sQ) use ($at) {
+                static::applyServiceDealCondition($sQ, $at);
+            });
+
+            if ($hasPkgDealsCol) {
+                $q->orWhereHas('servicePackages', function ($pQ) use ($at) {
+                    $pQ->where('service_packages.is_active', true);
+                    static::applyPackageDealPivotCondition($pQ, $at);
+                });
+            }
         });
+    }
+
+    /**
+     * Synchronize the persisted `has_deals` flag from active service & fixed-package deals.
+     */
+    public function syncHasDealsFlag(): bool
+    {
+        $fresh = $this->fresh();
+        if (!$fresh) {
+            return false;
+        }
+        $hasDeals = $fresh->hasActiveServiceDeals();
+        if ((bool) $fresh->has_deals !== $hasDeals) {
+            static::where('id', $fresh->id)->update(['has_deals' => $hasDeals]);
+        }
+
+        return $hasDeals;
     }
 }

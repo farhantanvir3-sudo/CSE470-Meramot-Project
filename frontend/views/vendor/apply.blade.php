@@ -61,6 +61,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
         capSpareParts: {{ old('spare_parts', $profile->spare_parts ?? false) ? 'true' : 'false' }},
         capFixedPackages: {{ old('provides_fixed_packages', $profile->provides_fixed_packages ?? false) ? 'true' : 'false' }},
         capError: '',
+        acceptedWarrantyAgreement: {{ old('accept_warranty_agreement', ($isEditMode && ($profile?->warranty_agreement_accepted ?? false)) ? '1' : '') ? 'true' : 'false' }},
         get hasAnyCapability() {
             return this.capCourier || this.capInShop || this.capSpareParts || this.capFixedPackages;
         },
@@ -790,9 +791,14 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                 <div x-show="capError" x-cloak class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800" x-text="capError"></div>
             </div>
 
+            @include('vendor.partials.warranty-protection-agreement', [
+                'isChecked' => $isEditMode && ($profile?->warranty_agreement_accepted ?? false),
+                'xModel' => 'acceptedWarrantyAgreement',
+            ])
+
             <button
                 type="submit"
-                :disabled="(!isEditMode && passwordsMismatch) || Boolean(emailTakenMsg)"
+                :disabled="(!isEditMode && passwordsMismatch) || Boolean(emailTakenMsg) || !acceptedWarrantyAgreement"
                 class="w-full rounded-lg bg-[#244229] px-5 py-3.5 text-sm font-semibold text-white shadow-md transition hover:opacity-95 disabled:opacity-60"
             >
                 {{ $isEditMode ? 'Update submitted information' : 'Submit vendor application' }}

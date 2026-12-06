@@ -103,7 +103,7 @@
                         <i class="fa-solid fa-box text-[11px]"></i> My Orders
                     </a>
                     <a href="{{ route('vendor.dashboard', ['tab' => 'spare_parts']) }}" data-no-soft-nav="true"
-                       class="inline-flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 rounded-md text-[11px] sm:text-xs font-semibold bg-emerald-900 text-white hover:bg-emerald-800 transition shadow-xs">
+                       class="inline-flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 rounded-md text-[11px] sm:text-xs font-semibold bg-emerald-900 text-white hover:bg-emerald-800 dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 transition shadow-xs">
                         + List My Parts
                     </a>
                 </div>
@@ -510,9 +510,9 @@
                                                                         $isBrandSelected = $isSubSelected && strcasecmp($selectedBrand, $bName) === 0;
                                                                     @endphp
                                                                     <a href="{{ $buildFilterUrl(['device_type' => null, 'part_category' => $catName, 'sub_category' => $subKey, 'brand' => $isBrandSelected ? null : $bName]) }}"
-                                                                       class="flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] transition {{ $isBrandSelected ? 'bg-emerald-900 text-white font-semibold' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-100/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5' }}">
+                                                                       class="flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] transition {{ $isBrandSelected ? 'bg-emerald-900 text-white dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] font-semibold' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-100/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5' }}">
                                                                         <span class="truncate">{{ $bName }}</span>
-                                                                        <span class="text-[10px] {{ $isBrandSelected ? 'text-emerald-100' : 'text-slate-400' }} tabular-nums shrink-0">{{ number_format($brandNode['count']) }}</span>
+                                                                        <span class="text-[10px] {{ $isBrandSelected ? 'text-emerald-100 dark:text-[var(--accent-foreground)]/80' : 'text-slate-400' }} tabular-nums shrink-0">{{ number_format($brandNode['count']) }}</span>
                                                                     </a>
                                                                 @endforeach
                                                             </div>
@@ -568,7 +568,7 @@
             <div class="text-2xl text-[var(--muted-foreground)] mb-2"><i class="fa-solid fa-screwdriver-wrench"></i></div>
             <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">No spare part listings matched your filters</h2>
             <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1 mb-4">Try adjusting your search keywords, clearing active filters, or expanding to nationwide delivery.</p>
-            <a href="{{ url('/spare-parts') }}" class="inline-flex items-center px-5 py-2 rounded-md bg-emerald-900 text-white text-xs font-semibold hover:bg-emerald-800 transition">
+            <a href="{{ url('/spare-parts') }}" class="inline-flex items-center px-5 py-2 rounded-md bg-emerald-900 text-white hover:bg-emerald-800 dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 text-xs font-semibold transition">
                 Browse All Spare Parts
             </a>
         </div>
@@ -596,7 +596,7 @@
                    data-no-soft-nav="true"
                    class="group rounded-lg bg-white/95 dark:bg-[var(--card)] border {{ $showBestDealBadge ? 'border-emerald-700/60' : 'border-[var(--border)]' }} hover:border-emerald-700 hover:shadow-md transition flex flex-col overflow-hidden min-w-0">
                     {{-- Product Image with Compact Red "Sale!" Tag & Search-Only Best Deal Tag --}}
-                    <div class="relative aspect-square bg-white border-b border-slate-100 dark:border-[var(--border)]/40 overflow-hidden p-2.5 sm:p-3">
+                    <div data-keep-light class="relative aspect-square bg-white dark:bg-[#edf5ed] border-b border-slate-100 dark:border-[var(--border)]/40 overflow-hidden p-2.5 sm:p-3">
                         @if($offerActive)
                             <span class="absolute top-2 left-2 z-10 rounded px-1.5 py-0.5 bg-red-600 text-white text-[10px] font-semibold tracking-tight leading-none shadow-xs select-none"
                                   title="{{ $item->offerWindowLabel() }}">

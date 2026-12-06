@@ -583,13 +583,13 @@
                         <!-- Capability Badges -->
                         <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-[var(--accent-dark)] md:text-[11px]">
                             @if($shop->supportsCourierPickup())
-                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-emerald-950" data-i18n="nav_courier_pickup">Courier Pickup</span>
+                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-emerald-950 dark:text-emerald-200" data-i18n="nav_courier_pickup">Courier Pickup</span>
                             @endif
                             @if($shop->supportsInShopRepair())
-                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-teal-950" data-i18n="in_shop_walk_in">In-Shop Repair</span>
+                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-teal-950 dark:text-teal-200" data-i18n="in_shop_walk_in">In-Shop Repair</span>
                             @endif
                             @if($shop->supportsSpareParts())
-                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-sky-950" data-i18n="nav_spare_parts">Spare Parts</span>
+                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-sky-950 dark:text-sky-200" data-i18n="nav_spare_parts">Spare Parts</span>
                             @endif
                             @if($shop->hasActiveServiceDeals())
                                 <span class="rounded bg-rose-100 border border-rose-300 px-2 py-0.5 font-bold text-rose-800" data-shop-deal-badge>
@@ -615,7 +615,7 @@
                                 @foreach($tileVouchers->take(3) as $tv)
                                     <span
                                         data-shop-voucher-badge="{{ $tv->code }}"
-                                        class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-white px-2.5 py-1 text-[10px] md:text-[11px] font-bold text-[var(--accent-dark)] shadow-2xs max-w-full"
+                                        class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-1 text-[10px] md:text-[11px] font-bold text-[var(--accent-dark)] shadow-2xs max-w-full"
                                     >
                                         <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
                                         <span class="truncate">{{ $tv->advertisedBadgeText() }}</span>

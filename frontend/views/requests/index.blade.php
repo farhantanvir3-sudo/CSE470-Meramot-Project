@@ -251,14 +251,16 @@ Controller: RepairRequestController@index
 
                             @if(in_array($st, ['COMPLETED', 'RETURNED_TO_CUSTOMER'], true) && $req->issuedWarranties->isNotEmpty())
                                 @php
-                                    $orderHasActiveW = $req->issuedWarranties->contains(fn ($iw) => $iw->isCurrentlyActive());
+                                    $activeWarranties = $req->issuedWarranties->filter(fn ($iw) => $iw->isCurrentlyActive());
+                                    $orderHasActiveW = $activeWarranties->isNotEmpty();
+                                    $onlyPlatformActiveW = $orderHasActiveW && $activeWarranties->every(fn ($iw) => $iw->isPlatformProtection());
                                 @endphp
                                 <a
                                     href="{{ route('requests.track', $req->id) }}#warranty-section"
-                                    class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border {{ $orderHasActiveW ? 'border-emerald-700/35 bg-[var(--mint-100)] text-[var(--accent-dark)] hover:bg-[var(--mint-200)]' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]' }} px-4 py-2 text-xs font-bold shadow-2xs transition"
+                                    class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border {{ $onlyPlatformActiveW ? 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100' : ($orderHasActiveW ? 'border-emerald-700/35 bg-[var(--mint-100)] text-[var(--accent-dark)] hover:bg-[var(--mint-200)]' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]') }} px-4 py-2 text-xs font-bold shadow-2xs transition"
                                 >
-                                    <i class="fa-solid fa-shield-halved text-[11px]"></i>
-                                    <span>{{ $orderHasActiveW ? 'Claim Warranty' : 'Warranty History' }}</span>
+                                    <i class="fa-solid fa-shield-halved text-[11px] {{ $onlyPlatformActiveW ? 'text-amber-600' : '' }}"></i>
+                                    <span>{{ $onlyPlatformActiveW ? '7-Day Platform Claim' : ($orderHasActiveW ? 'Claim Warranty' : 'Warranty History') }}</span>
                                 </a>
                             @endif
 

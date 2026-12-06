@@ -1361,6 +1361,10 @@ class SparePartController extends Controller
         }
 
         $payload = $this->validateVendorListingPayload($request, $vendorProfile);
+        $hasWarranty = $request->has('has_warranty')
+            ? $request->boolean('has_warranty')
+            : ((int) $payload['warranty_days'] > 0);
+        $warrantyConfig = $this->resolveVendorWarrantyConfig($request, $hasWarranty);
 
         /** @var RepairShop $shop */
         $shop = $vendorProfile->shops()->where('id', $payload['shop_id'])->firstOrFail();
@@ -1382,15 +1386,15 @@ class SparePartController extends Controller
             'slug' => $slug,
             'is_active' => true,
         ]));
-        $hasWarranty = $request->has('has_warranty')
-            ? $request->boolean('has_warranty')
-            : ((int) $listing->warranty_days > 0);
         app(\App\Services\WarrantyLifecycleService::class)->syncListingWarranty(
             $listing,
             $hasWarranty,
             $hasWarranty ? max(1, (int) ($listing->warranty_days ?: 90)) : 0,
-            (string) $request->input('warranty_coverage_type', \App\Models\SparePartWarranty::COVERAGE_FULL_PROTECTION),
-            $request->input('warranty_terms')
+            $warrantyConfig['coverage_type'],
+            $request->input('warranty_terms'),
+            $warrantyConfig['covers_replacement'],
+            $warrantyConfig['covers_free_repair'],
+            $warrantyConfig['covers_refund']
         );
         self::flushCatalogCache();
 
@@ -1424,16 +1428,21 @@ class SparePartController extends Controller
         $prevStock = (int) $listing->stock_quantity;
 
         $payload = $this->validateVendorListingPayload($request, $vendorProfile, $listing);
-        $listing->update($payload);
         $hasWarranty = $request->has('has_warranty')
             ? $request->boolean('has_warranty')
-            : ((int) $listing->warranty_days > 0);
+            : ((int) $payload['warranty_days'] > 0);
+        $warrantyConfig = $this->resolveVendorWarrantyConfig($request, $hasWarranty);
+
+        $listing->update($payload);
         app(\App\Services\WarrantyLifecycleService::class)->syncListingWarranty(
             $listing->fresh(),
             $hasWarranty,
             $hasWarranty ? max(1, (int) ($listing->warranty_days ?: 90)) : 0,
-            (string) $request->input('warranty_coverage_type', \App\Models\SparePartWarranty::COVERAGE_FULL_PROTECTION),
-            $request->input('warranty_terms')
+            $warrantyConfig['coverage_type'],
+            $request->input('warranty_terms'),
+            $warrantyConfig['covers_replacement'],
+            $warrantyConfig['covers_free_repair'],
+            $warrantyConfig['covers_refund']
         );
         app(\App\Services\SparePartInventoryService::class)->recordVendorAdjustment(
             $listing->fresh(),
@@ -1613,7 +1622,11 @@ class SparePartController extends Controller
             'assembly_fee' => 'nullable|numeric|min:0|max:50000',
             'has_warranty' => 'nullable|boolean',
             'warranty_days' => 'nullable|integer|min:0|max:1095',
-            'warranty_coverage_type' => 'nullable|string|in:FULL_PROTECTION,REPLACEMENT_OR_REPAIR,REPLACEMENT_ONLY,REFUND_OR_REPLACEMENT,REPAIR_ONLY',
+            'warranty_remedies_submitted' => 'nullable|boolean',
+            'covers_replacement' => 'nullable|boolean',
+            'covers_free_repair' => 'nullable|boolean',
+            'covers_refund' => 'nullable|boolean',
+            'warranty_coverage_type' => 'nullable|string|in:FULL_PROTECTION,REPLACEMENT_OR_REPAIR,REPLACEMENT_ONLY,REFUND_OR_REPLACEMENT,REPAIR_ONLY,REFUND_OR_REPAIR,REFUND_ONLY',
             'warranty_terms' => 'nullable|string|max:1000',
             'stock_quantity' => 'required|integer|min:0|max:100000',
             'handling_hours' => 'nullable|integer|min:1|max:72',
@@ -1956,6 +1969,59 @@ class SparePartController extends Controller
 
         return VendorProfile::where('shop_name', 'ProTech Solutions')->first()
             ?? VendorProfile::orderBy('id')->firstOrFail();
+    }
+
+    /**
+     * Resolve and enforce at least one covered remedy when vendor enables warranty.
+     *
+     * @return array{coverage_type: string, covers_replacement: bool, covers_free_repair: bool, covers_refund: bool}
+     */
+    private function resolveVendorWarrantyConfig(Request $request, bool $hasWarranty): array
+    {
+        if (!$hasWarranty) {
+            return [
+                'coverage_type' => \App\Models\SparePartWarranty::COVERAGE_FULL_PROTECTION,
+                'covers_replacement' => false,
+                'covers_free_repair' => false,
+                'covers_refund' => false,
+            ];
+        }
+
+        $hasExplicitFlags = $request->boolean('warranty_remedies_submitted')
+            || $request->has('covers_replacement')
+            || $request->has('covers_free_repair')
+            || $request->has('covers_refund');
+
+        if ($hasExplicitFlags) {
+            $rep = $request->boolean('covers_replacement');
+            $fix = $request->boolean('covers_free_repair');
+            $ref = $request->boolean('covers_refund');
+            $covType = \App\Models\SparePartWarranty::coverageTypeFromFlags($rep, $fix, $ref);
+            if ($covType === null) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'warranty_remedies' => ['Select at least one covered remedy (Replacement, Free Repair, or Refund) when setting a warranty window.'],
+                ]);
+            }
+
+            return [
+                'coverage_type' => $covType,
+                'covers_replacement' => $rep,
+                'covers_free_repair' => $fix,
+                'covers_refund' => $ref,
+            ];
+        }
+
+        $normType = \App\Models\SparePartWarranty::normalizeCoverageType(
+            (string) $request->input('warranty_coverage_type', \App\Models\SparePartWarranty::COVERAGE_FULL_PROTECTION)
+        );
+        $meta = \App\Models\SparePartWarranty::metaForType($normType);
+
+        return [
+            'coverage_type' => $normType,
+            'covers_replacement' => $meta['covers_replacement'],
+            'covers_free_repair' => $meta['covers_free_repair'],
+            'covers_refund' => $meta['covers_refund'],
+        ];
     }
 
     private function ensureUniqueSlug(string $baseSlug): string

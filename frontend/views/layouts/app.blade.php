@@ -103,6 +103,10 @@
             --accent-foreground: #ffffff;
         }
 
+        html.dark {
+            color-scheme: dark;
+        }
+
         .dark {
             --background: #0f1512;
             --foreground: #f0fde8;
@@ -181,16 +185,20 @@
         .dark [class*="bg-[var(--accent-dark)]"].text-white {
             color: var(--accent-foreground) !important;
         }
-        .dark input.bg-white,
-        .dark select.bg-white,
-        .dark textarea.bg-white,
+        .dark input.bg-white:not([data-keep-light]),
+        .dark select.bg-white:not([data-keep-light]),
+        .dark textarea.bg-white:not([data-keep-light]) {
+            color: var(--foreground);
+        }
+        .dark input.bg-white:not([data-keep-light])::placeholder,
+        .dark textarea.bg-white:not([data-keep-light])::placeholder {
+            color: var(--muted-foreground);
+        }
         .dark input[class*="bg-[#f"],
         .dark select[class*="bg-[#f"],
         .dark textarea[class*="bg-[#f"] {
             color: #163625;
         }
-        .dark input.bg-white::placeholder,
-        .dark textarea.bg-white::placeholder,
         .dark input[class*="bg-[#f"]::placeholder,
         .dark textarea[class*="bg-[#f"]::placeholder {
             color: #64748b;
@@ -1470,6 +1478,12 @@
                     >
                         Fixed Packages
                     </a>
+                    <a
+                        href="{{ route('about') }}"
+                        class="inline-flex border-b-2 pb-1 transition {{ request()->routeIs('about') ? 'border-[var(--accent-dark)] text-[var(--accent-dark)] font-semibold' : 'border-transparent text-[var(--foreground)] hover:border-[var(--accent-dark)]/40' }}"
+                    >
+                        About Us
+                    </a>
                 </div>
 
                 <form action="{{ $headerSearchAction }}"
@@ -1663,6 +1677,9 @@
                         </a>
                     @endif
                 @endif
+                <a href="{{ route('about') }}" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                    About Us
+                </a>
                 <div class="my-2 border-t border-[var(--border)]"></div>
                 @auth
                     @if(!$isRiderAuth)
@@ -2250,6 +2267,7 @@
                             @endif
                             <li><a href="/ai-consultant/chat" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="ai_fault_diagnostics">AI Fault Diagnostics</a></li>
                             <li><a href="/packages/catalog" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="fixed_price_packages">Fixed-Price Packages</a></li>
+                            <li><a href="{{ route('about') }}" class="hover:text-[var(--foreground)] hover:underline transition">About Us</a></li>
                             @if($isVendorAuth)
                                 <li><a href="{{ $vendorWorkspaceUrl }}" class="font-semibold text-[var(--accent-dark)] hover:underline">{{ $vendorWorkspaceLabel }}</a></li>
                             @elseif($isRiderAuth)
@@ -2274,6 +2292,7 @@
                         <a href="/requests/create" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="request_repair_short">Request Repair</a>
                     @endif
                     <a href="/ai-consultant/chat" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="ai_diagnostics">AI Diagnostics</a>
+                    <a href="{{ route('about') }}" class="hover:text-[var(--foreground)] hover:underline transition">About Us</a>
                     <a href="/support" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="support_disputes">Support &amp; Disputes</a>
                     <a href="{{ request()->fullUrlWithQuery(['dev' => $isDevMode ? '0' : '1']) }}" class="text-[10px] text-[var(--muted-foreground)] opacity-40 hover:opacity-100 transition" title="Toggle developer presentation mode (Ctrl+Shift+D)">
                         <i class="fa-solid fa-code"></i> {{ $isDevMode ? 'Dev Mode (ON)' : 'Dev' }}
@@ -3939,7 +3958,7 @@
                 'ssl_online_payment': 'SSLCommerz অনলাইন পেমেন্ট (সব মাধ্যম)',
                 'bkash_online_payment': 'বিকাশ অনলাইন পেমেন্ট',
                 'nagad_online_payment': 'নগদ অনলাইন পেমেন্ট',
-                'confirm_booking': 'বুকিং নিশ্চিত করুন',
+                'confirm_booking': 'নিশ্চিত করুন',
                 'back_to_cart': '← কার্টে ফিরে যান',
                 'booking_checkout': 'বুকিং চেকআউট',
                 'booking_checkout_sub': 'ডেলিভারি ধরন, সময়সূচি ও পেমেন্ট নিশ্চিত করুন।',
@@ -4207,24 +4226,24 @@
                 @mousedown="if ($event.button === 0) startDrag($event.clientX, $event.clientY)"
                 @touchstart="if ($event.touches.length) startDrag($event.touches[0].clientX, $event.touches[0].clientY)"
                 :class="dragging ? 'cursor-grabbing select-none scale-[0.98]' : 'cursor-grab hover:-translate-y-1'"
-                class="group flex items-center gap-2.5 sm:gap-3 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-[var(--foreground)] dark:text-slate-100 p-1.5 sm:pl-2 sm:pr-4 sm:py-1.5 border border-[var(--accent-dark)]/20 dark:border-emerald-400/25 shadow-[0_10px_28px_-6px_rgba(18,52,35,0.28)] hover:shadow-[0_16px_36px_-6px_rgba(18,52,35,0.38)] hover:border-[var(--accent-dark)]/45 transition-all duration-200"
+                class="group flex items-center gap-2.5 sm:gap-3 rounded-full bg-white/95 dark:bg-gradient-to-r dark:from-[#4ade80] dark:via-[#6ee787] dark:to-[#9ef09a] backdrop-blur-md text-[var(--foreground)] dark:text-[#071a0e] p-1.5 sm:pl-2 sm:pr-4 sm:py-1.5 border border-[var(--accent-dark)]/25 dark:border-[#bbf7d0]/75 shadow-[0_10px_28px_-6px_rgba(18,52,35,0.28)] dark:shadow-[0_10px_30px_-4px_rgba(74,222,128,0.45)] hover:shadow-[0_16px_36px_-6px_rgba(18,52,35,0.38)] dark:hover:shadow-[0_16px_40px_-4px_rgba(74,222,128,0.68)] hover:border-[var(--accent-dark)]/50 dark:hover:brightness-105 transition-all duration-200"
             >
-                <div class="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#e7f8ec] to-[#d0f0da] ring-1 ring-[var(--accent-dark)]/15 shadow-inner shrink-0">
+                <div class="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#e7f8ec] to-[#d0f0da] dark:bg-none dark:bg-[#0d2215] ring-1 ring-[var(--accent-dark)]/15 dark:ring-[#071a0e]/25 shadow-inner shrink-0">
                     <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" draggable="false" class="h-9 w-9 object-contain transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
                     <span
-                        :class="aiOnline ? 'bg-emerald-500' : 'bg-rose-500'"
-                        class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 transition-colors"
+                        :class="aiOnline ? 'bg-emerald-500 dark:bg-[#4ade80]' : 'bg-rose-500'"
+                        class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#0d2215] transition-colors"
                     ></span>
                 </div>
                 <div class="hidden sm:block text-left">
-                    <p class="text-[13px] font-bold tracking-tight leading-none text-[var(--foreground)] dark:text-white">Mistri AI</p>
+                    <p class="text-[13px] font-bold tracking-tight leading-none text-[var(--foreground)] dark:text-[#071a0e]">Mistri AI</p>
                     <p
-                        class="text-[10.5px] font-medium leading-none mt-1 transition-colors"
-                        :class="aiOnline ? 'text-[var(--muted-foreground)] dark:text-slate-400' : 'text-rose-700 dark:text-rose-400'"
+                        class="text-[10.5px] font-medium dark:font-semibold leading-none mt-1 transition-colors"
+                        :class="aiOnline ? 'text-[var(--muted-foreground)] dark:text-[#0c2e19]' : 'text-rose-700 dark:text-[#7f1d1d]'"
                         x-text="aiOnline ? 'Repair Assistant' : (aiEta ? ('Back in ' + aiEta) : 'Temporarily Offline')"
                     >Repair Assistant</p>
                 </div>
-                <i class="hidden sm:inline-flex fa-solid fa-chevron-right text-[10px] text-[var(--accent-dark)]/55 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--accent-dark)]"></i>
+                <i class="hidden sm:inline-flex fa-solid fa-chevron-right text-[10px] text-[var(--accent-dark)]/60 dark:text-[#071a0e]/75 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--accent-dark)] dark:group-hover:text-[#071a0e]"></i>
             </a>
         </div>
     @endif
@@ -4308,11 +4327,11 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="ai-quota-modal-title"
-        class="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
+        class="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
     >
         <div
             @click.away="close()"
-            class="w-full max-w-md rounded-2xl border border-amber-300/40 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl overflow-hidden"
+            class="w-full max-w-md rounded-2xl border border-amber-300/40 bg-white dark:bg-[var(--card)] text-[var(--foreground)] shadow-2xl overflow-hidden"
         >
             <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-5 py-4 text-white flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3">
@@ -4341,17 +4360,17 @@
                     <div
                         x-show="countdownText"
                         x-cloak
-                        class="inline-flex items-center gap-2 rounded-lg border border-amber-300/70 bg-white/80 dark:bg-slate-900/70 px-2.5 py-1 text-xs font-bold text-amber-900 dark:text-amber-200"
+                        class="inline-flex items-center gap-2 rounded-lg border border-amber-300/70 bg-white/80 dark:bg-[var(--mint-100)] px-2.5 py-1 text-xs font-bold text-amber-900 dark:text-amber-200"
                     >
                         <i class="fa-regular fa-clock"></i>
                         <span x-text="`Mistri AI will be back in ${countdownText}` + (localResetText ? ` (~${localResetText})` : '')"></span>
                     </div>
                 </div>
 
-                <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc pl-4">
+                <ul class="text-xs text-[var(--muted-foreground)] space-y-1.5 list-disc pl-4">
                     <li>Google AI Studio Free Tier daily request quotas reset at <strong>Midnight Pacific Time</strong>.</li>
                     <li>Automatic hardware triage &amp; catalog fallbacks continue keeping core booking flows usable while live Gemini is throttled.</li>
-                    <li>To resume live AI immediately for your demo, generate a fresh Free Tier key under a new Google Cloud project and update <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px]">GEMINI_API_KEY</code>.</li>
+                    <li>To resume live AI immediately for your demo, generate a fresh Free Tier key under a new Google Cloud project and update <code class="px-1 py-0.5 rounded bg-[var(--mint-100)] font-mono text-[11px] text-[var(--foreground)]">GEMINI_API_KEY</code>.</li>
                 </ul>
 
                 <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-1">
@@ -4359,7 +4378,7 @@
                         href="https://aistudio.google.com/rate-limit"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] px-3.5 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition"
                     >
                         <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
                         View AI Studio Rate Limits

@@ -103,6 +103,30 @@ class IssuedWarranty extends Model
         return (int) min(100, max(0, round(($elapsed / $totalSec) * 100)));
     }
 
+    public function isPlatformProtection(): bool
+    {
+        return strtoupper((string) $this->coverage_type) === SparePartWarranty::COVERAGE_PLATFORM_BUYER_PROTECTION;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function allowedRemedyCodes(): array
+    {
+        $meta = SparePartWarranty::metaForType($this->coverage_type);
+        $codes = [];
+        if ($meta['covers_replacement']) {
+            $codes[] = 'REPLACEMENT';
+        }
+        if ($meta['covers_free_repair']) {
+            $codes[] = 'FREE_REPAIR';
+        }
+        if ($meta['covers_refund']) {
+            $codes[] = 'REFUND';
+        }
+        return $codes;
+    }
+
     /**
      * @return array<int, string>
      */

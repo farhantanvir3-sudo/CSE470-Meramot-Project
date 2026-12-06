@@ -244,17 +244,36 @@
                                class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 font-bold text-[var(--foreground)]">
                     </div>
                     <div class="md:col-span-4">
-                        <label for="vspWarrantyType" class="block font-semibold text-[var(--foreground)] mb-1">
-                            Authorized Coverage Remedies
-                        </label>
-                        <select name="warranty_coverage_type" id="vspWarrantyType"
-                                class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 font-semibold text-[var(--foreground)]">
-                            <option value="FULL_PROTECTION">Full Protection (Replacement, Free Repair or Refund)</option>
-                            <option value="REPLACEMENT_OR_REPAIR">Replacement or Free Repair</option>
-                            <option value="REPLACEMENT_ONLY">Replacement Only</option>
-                            <option value="REFUND_OR_REPLACEMENT">Replacement or Refund</option>
-                            <option value="REPAIR_ONLY">Free Repair Only</option>
-                        </select>
+                        <input type="hidden" name="warranty_remedies_submitted" value="1">
+                        <span class="block font-semibold text-[var(--foreground)] mb-1">
+                            Covered Remedies (Select at least one) <span class="text-red-600">*</span>
+                        </span>
+                        <div class="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border)] bg-white px-2.5 py-2">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-[var(--foreground)]">
+                                <input type="checkbox" name="covers_replacement" id="vspCovReplacement" value="1"
+                                       {{ old('covers_replacement', true) ? 'checked' : '' }}
+                                       onchange="window.vspValidateWarrantyRemedies()"
+                                       class="w-3.5 h-3.5 rounded text-emerald-800 focus:ring-emerald-800">
+                                <span>Replacement</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-[var(--foreground)]">
+                                <input type="checkbox" name="covers_free_repair" id="vspCovFreeRepair" value="1"
+                                       {{ old('covers_free_repair', true) ? 'checked' : '' }}
+                                       onchange="window.vspValidateWarrantyRemedies()"
+                                       class="w-3.5 h-3.5 rounded text-emerald-800 focus:ring-emerald-800">
+                                <span>Free Repair</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-[var(--foreground)]">
+                                <input type="checkbox" name="covers_refund" id="vspCovRefund" value="1"
+                                       {{ old('covers_refund', false) ? 'checked' : '' }}
+                                       onchange="window.vspValidateWarrantyRemedies()"
+                                       class="w-3.5 h-3.5 rounded text-emerald-800 focus:ring-emerald-800">
+                                <span>Refund</span>
+                            </label>
+                        </div>
+                        <p id="vspRemedyError" class="hidden text-[10px] font-bold text-rose-700 mt-1">
+                            Select at least one covered remedy when setting a warranty window.
+                        </p>
                     </div>
                     <div class="md:col-span-5">
                         <label for="vspWarrantyTerms" class="block font-semibold text-[var(--foreground)] mb-1">
@@ -266,6 +285,11 @@
                                placeholder="e.g. Covers factory & functional faults within warranty window"
                                class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[var(--foreground)]">
                     </div>
+                </div>
+
+                <div id="vspPlatformFallbackNotice" class="hidden rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950">
+                    <i class="fa-solid fa-shield-halved text-amber-600 mr-1"></i>
+                    No vendor warranty set — Meramot 7-Day Platform Buyer Protection (yellow badge) applies automatically for this listing.
                 </div>
             </div>
 
@@ -615,6 +639,9 @@
                             'has_warranty' => $vHasWarranty,
                             'warranty_days' => $vWarrantyDaysVal ?: 90,
                             'warranty_coverage_type' => $vWarrantyCov?->coverage_type ?? 'FULL_PROTECTION',
+                            'covers_replacement' => $vWarrantyCov ? (bool) $vWarrantyCov->covers_replacement : true,
+                            'covers_free_repair' => $vWarrantyCov ? (bool) $vWarrantyCov->covers_free_repair : true,
+                            'covers_refund' => $vWarrantyCov ? (bool) $vWarrantyCov->covers_refund : false,
                             'warranty_terms' => $vWarrantyCov?->terms ?? \App\Services\WarrantyLifecycleService::DEFAULT_SPARE_PART_TERMS,
                             'assembly_fee' => (float) $vItem->assembly_fee,
                             'base_price' => (float) $vNormBase,
@@ -686,9 +713,12 @@
                                     <span>• Sold: <strong>{{ number_format((int) $vItem->sold_count) }}</strong></span>
                                     <span>• Returned: <strong>{{ number_format((int) ($vItem->returned_count ?? 0)) }}</strong></span>
                                     @if($vHasWarranty && $vWarrantyDaysVal > 0)
-                                        <span class="text-emerald-800 font-bold">• 🛡️ {{ $vWarrantyDaysVal }}d Warranty</span>
+                                        @php
+                                            $vCardRemedies = $vWarrantyCov ? $vWarrantyCov->remedyBadges() : ['Replacement', 'Free Repair', 'Refund'];
+                                        @endphp
+                                        <span class="text-emerald-800 font-bold">• 🛡️ {{ $vWarrantyDaysVal }}d Vendor Warranty ({{ implode(' / ', $vCardRemedies) }})</span>
                                     @else
-                                        <span class="text-slate-500">• No Warranty</span>
+                                        <span class="text-amber-800 font-bold">• 🛡️ 7d Platform Protection</span>
                                     @endif
                                     @if($vItem->has_specs)
                                         <span class="text-emerald-800 font-bold">• {{ count($vItem->spec_options ?? []) }} Specs</span>
@@ -853,24 +883,47 @@
         }
     };
 
+    window.vspValidateWarrantyRemedies = function () {
+        const hasW = document.getElementById('vspHasWarranty')?.checked;
+        const errEl = document.getElementById('vspRemedyError');
+        if (!hasW) {
+            errEl?.classList.add('hidden');
+            return true;
+        }
+        const anyChecked = ['vspCovReplacement', 'vspCovFreeRepair', 'vspCovRefund']
+            .some(id => document.getElementById(id)?.checked);
+        errEl?.classList.toggle('hidden', anyChecked);
+        return anyChecked;
+    };
+
     window.vspSyncWarrantyBox = function () {
         const enabled = document.getElementById('vspHasWarranty')?.checked;
         const box = document.getElementById('vspWarrantyConfigBox');
+        const notice = document.getElementById('vspPlatformFallbackNotice');
         const daysInput = document.getElementById('vspWarranty');
+        const covInputs = ['vspCovReplacement', 'vspCovFreeRepair', 'vspCovRefund']
+            .map(id => document.getElementById(id))
+            .filter(Boolean);
+
         if (enabled) {
             box?.classList.remove('hidden');
+            notice?.classList.add('hidden');
             if (daysInput) {
                 daysInput.disabled = false;
                 if (!daysInput.value || Number(daysInput.value) <= 0) {
                     daysInput.value = 90;
                 }
             }
+            covInputs.forEach(el => { el.disabled = false; });
         } else {
             box?.classList.add('hidden');
+            notice?.classList.remove('hidden');
             if (daysInput) {
                 daysInput.disabled = true;
             }
+            covInputs.forEach(el => { el.disabled = true; });
         }
+        window.vspValidateWarrantyRemedies();
     };
 
     window.vspUpdatePromoPreview = function () {
@@ -948,6 +1001,12 @@
         document.getElementById('vspWholesaleEnabled').checked = true;
         const hwEl = document.getElementById('vspHasWarranty');
         if (hwEl) hwEl.checked = true;
+        const repCreate = document.getElementById('vspCovReplacement');
+        const fixCreate = document.getElementById('vspCovFreeRepair');
+        const refCreate = document.getElementById('vspCovRefund');
+        if (repCreate) repCreate.checked = true;
+        if (fixCreate) fixCreate.checked = true;
+        if (refCreate) refCreate.checked = false;
         window.vspSyncPricingMode();
         window.vspSyncOfferBox();
         window.vspSyncWholesaleBox();
@@ -980,8 +1039,12 @@
         const hwEdit = document.getElementById('vspHasWarranty');
         if (hwEdit) hwEdit.checked = data.has_warranty !== undefined ? !!data.has_warranty : ((data.warranty_days ?? 0) > 0);
         document.getElementById('vspWarranty').value = data.warranty_days ?? 90;
-        const wtEl = document.getElementById('vspWarrantyType');
-        if (wtEl) wtEl.value = data.warranty_coverage_type || 'FULL_PROTECTION';
+        const repEdit = document.getElementById('vspCovReplacement');
+        const fixEdit = document.getElementById('vspCovFreeRepair');
+        const refEdit = document.getElementById('vspCovRefund');
+        if (repEdit) repEdit.checked = data.covers_replacement !== undefined ? !!data.covers_replacement : true;
+        if (fixEdit) fixEdit.checked = data.covers_free_repair !== undefined ? !!data.covers_free_repair : true;
+        if (refEdit) refEdit.checked = data.covers_refund !== undefined ? !!data.covers_refund : false;
         const wTermsEl = document.getElementById('vspWarrantyTerms');
         if (wTermsEl) wTermsEl.value = data.warranty_terms || '';
         window.vspSyncWarrantyBox();
@@ -1025,6 +1088,13 @@
     window.vspCloseForm = function () {
         document.getElementById('vspFormWrapper')?.classList.add('hidden');
     };
+
+    document.getElementById('vspBuilderForm')?.addEventListener('submit', function (e) {
+        if (!window.vspValidateWarrantyRemedies()) {
+            e.preventDefault();
+            document.getElementById('vspWarrantyConfigBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    });
 
     window.vspSyncPricingMode();
     window.vspSyncOfferBox();

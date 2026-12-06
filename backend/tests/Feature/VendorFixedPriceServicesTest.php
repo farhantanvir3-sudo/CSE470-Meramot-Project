@@ -314,6 +314,7 @@ class VendorFixedPriceServicesTest extends TestCase
             'in_shop_repair' => '1',
             'provides_fixed_packages' => '1',
             'service_package_ids' => [$pkgA->id, $pkgB->id],
+            'accept_warranty_agreement' => '1',
         ]);
         $applyResp->assertRedirect();
 

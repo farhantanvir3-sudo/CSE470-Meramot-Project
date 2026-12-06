@@ -1,9 +1,11 @@
 @php
     /** @var \App\Models\IssuedWarranty $w */
     $isActive = $w->isCurrentlyActive();
+    $isPlatform = $w->isPlatformProtection();
     $daysLeft = $w->daysRemaining();
     $pctElapsed = $w->progressPercent();
     $remedies = $w->remedyBadges();
+    $allowedRemedies = $w->allowedRemedyCodes();
     $canClaim = $canActAsCustomer ?? (auth()->check() && (int) auth()->id() === (int) $w->customer_id);
     $showOrderLink = $showOrderLink ?? true;
     $claimsList = $w->claims ?? collect();
@@ -24,14 +26,20 @@
             });
         }
     }"
-    class="rounded-lg border {{ $isActive ? 'border-emerald-600/35 bg-[var(--card)]' : 'border-[var(--border)] bg-[var(--card)]/85' }} p-4 sm:p-5 shadow-xs space-y-3.5"
+    class="rounded-lg border {{ $isActive ? ($isPlatform ? 'border-amber-400/75 bg-amber-50/25' : 'border-emerald-600/35 bg-[var(--card)]') : 'border-[var(--border)] bg-[var(--card)]/85' }} p-4 sm:p-5 shadow-xs space-y-3.5"
     data-issued-warranty-id="{{ $w->id }}"
+    data-warranty-tier="{{ $isPlatform ? 'platform' : 'vendor' }}"
 >
     {{-- Top Header Row --}}
     <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div class="space-y-1 min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
-                @if($isActive)
+                @if($isActive && $isPlatform)
+                    <span class="inline-flex items-center gap-1 rounded bg-amber-100 border border-amber-300 px-2.5 py-0.5 font-bold text-amber-950">
+                        <i class="fa-solid fa-shield-halved text-amber-600 text-[10px]"></i>
+                        7-DAY PLATFORM PROTECTION • {{ $daysLeft }} {{ \Illuminate\Support\Str::plural('Day', $daysLeft) }} Left
+                    </span>
+                @elseif($isActive)
                     <span class="inline-flex items-center gap-1 rounded bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 font-bold text-emerald-900">
                         <i class="fa-solid fa-shield-halved text-[10px]"></i>
                         ACTIVE WARRANTY • {{ $daysLeft }} {{ \Illuminate\Support\Str::plural('Day', $daysLeft) }} Left
@@ -43,12 +51,12 @@
                     </span>
                 @else
                     <span class="inline-flex items-center gap-1 rounded bg-slate-100 border border-slate-300 px-2.5 py-0.5 font-bold text-slate-700">
-                        WARRANTY EXPIRED ({{ $w->expires_at?->format('M j, Y') }})
+                        {{ $isPlatform ? '7-DAY PROTECTION EXPIRED' : 'WARRANTY EXPIRED' }} ({{ $w->expires_at?->format('M j, Y') }})
                     </span>
                 @endif
 
-                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 font-semibold text-[var(--accent-dark)]">
-                    {{ $w->item_type === 'SPARE_PART' ? 'Spare Part Coverage' : 'Workshop Repair Coverage' }}
+                <span class="rounded {{ $isPlatform ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--accent-dark)]' }} border px-2 py-0.5 font-semibold">
+                    {{ $isPlatform ? 'Platform Buyer Protection (No Vendor Warranty)' : ($w->item_type === 'SPARE_PART' ? 'Vendor Spare Part Coverage' : 'Workshop Repair Coverage') }}
                 </span>
 
                 @if($w->claims_count > 0)
@@ -106,7 +114,7 @@
                         class="inline-flex items-center justify-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition cursor-pointer whitespace-nowrap">
                     <i class="fa-solid fa-shield-halved text-[11px]"></i>
                     <span x-show="!claimOpen">
-                        {{ $w->claims_count > 0 ? ('Submit Another Claim (#' . ($w->claims_count + 1) . ')') : 'Claim Warranty' }}
+                        {{ $w->claims_count > 0 ? ('Submit Another Claim (#' . ($w->claims_count + 1) . ')') : ($isPlatform ? 'Submit Platform Claim' : 'Claim Warranty') }}
                     </span>
                     <span x-show="claimOpen" x-cloak>Close Claim Form</span>
                 </button>
@@ -153,10 +161,16 @@
                     <label class="block font-bold text-[var(--foreground)] mb-1">Requested Resolution</label>
                     <select name="preferred_remedy"
                             class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--foreground)]">
-                        <option value="AUTO">Let Admin Assess (Refund / Replacement / Free Repair)</option>
-                        <option value="REPLACEMENT">Replacement Part</option>
-                        <option value="FREE_REPAIR">Free Workshop Repair</option>
-                        <option value="REFUND">Full / Partial Refund</option>
+                        <option value="AUTO">Let Admin Assess</option>
+                        @if(in_array('REPLACEMENT', $allowedRemedies, true))
+                            <option value="REPLACEMENT">Replacement Part</option>
+                        @endif
+                        @if(in_array('FREE_REPAIR', $allowedRemedies, true))
+                            <option value="FREE_REPAIR">Free Workshop Repair</option>
+                        @endif
+                        @if(in_array('REFUND', $allowedRemedies, true))
+                            <option value="REFUND">Full / Partial Refund</option>
+                        @endif
                     </select>
                 </div>
 
@@ -186,12 +200,19 @@
 
             <div>
                 <label class="block font-bold text-[var(--foreground)] mb-1">
-                    Upload Fault Evidence Photos <span class="font-normal text-[var(--muted-foreground)]">(Up to 5 images: JPG/PNG/WEBP)</span>
+                    Upload Fault Evidence Photos
+                    @if($isPlatform)
+                        <span class="text-rose-600">*</span>
+                        <span class="font-normal text-[var(--muted-foreground)]">(Required — at least 1 proof photo for Admin settlement)</span>
+                    @else
+                        <span class="font-normal text-[var(--muted-foreground)]">(Up to 5 images: JPG/PNG/WEBP)</span>
+                    @endif
                 </label>
                 <input type="file"
                        name="evidence_images[]"
                        accept="image/*"
                        multiple
+                       @if($isPlatform) required @endif
                        @change="handleFiles($event)"
                        class="block w-full rounded-md border border-dashed border-[var(--border)] bg-white px-3 py-2 text-xs text-[var(--foreground)] file:mr-3 file:rounded file:border-0 file:bg-[var(--mint-100)] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[var(--accent-dark)]">
 

@@ -328,7 +328,7 @@
                     <button
                         type="button"
                         @click="$dispatch('meramot-open-location-modal')"
-                        class="inline-flex items-center gap-2 rounded-lg bg-[#e4fcd5] border border-[var(--border)] px-4 py-2.5 text-xs font-bold text-[#1f3a2d] hover:bg-[#c8e7c5] transition"
+                        class="inline-flex items-center gap-2 rounded-lg bg-[#e4fcd5] dark:bg-[var(--accent-dark)] border border-[var(--border)] px-4 py-2.5 text-xs font-bold text-[#1f3a2d] dark:text-[var(--accent-foreground)] hover:bg-[#c8e7c5] dark:hover:opacity-90 transition"
                     >
                         <i class="fa-solid fa-location-dot"></i>
                         <span x-text="lat && lng ? 'Update location on map' : 'Pin exact location on map'"></span>

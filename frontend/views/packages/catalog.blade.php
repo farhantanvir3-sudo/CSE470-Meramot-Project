@@ -62,7 +62,7 @@
 
     <!-- Search & Multi-Parameter Filter Bar -->
     <div class="mb-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 md:p-4 shadow-sm">
-        <form method="GET" action="{{ route('packages.catalog') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-2.5 items-center text-xs">
+        <form method="GET" action="{{ route('packages.catalog') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] gap-2.5 items-center text-xs">
             <input type="hidden" name="src" value="search">
             <div class="relative sm:col-span-2 lg:col-span-1">
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"></i>
@@ -97,11 +97,22 @@
                 <option value="price_high" {{ request('sort') == 'price_high' ? 'selected' : '' }} data-i18n="price_high_low">Price: High to Low</option>
             </select>
 
+            <label class="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] cursor-pointer select-none whitespace-nowrap">
+                <input
+                    type="checkbox"
+                    name="deals"
+                    value="1"
+                    {{ !empty($dealsOnly) ? 'checked' : '' }}
+                    class="w-3.5 h-3.5 rounded text-red-600 focus:ring-red-600"
+                >
+                <span>Deals Only</span>
+            </label>
+
             <div class="sm:col-span-2 lg:col-span-1 flex items-center gap-2">
                 <button type="submit" class="flex-1 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition whitespace-nowrap" data-i18n="apply_filters">
                     Apply Filters
                 </button>
-                @if(request()->hasAny(['q', 'category', 'max_price', 'sort']))
+                @if(request()->hasAny(['q', 'category', 'max_price', 'sort', 'deals', 'has_deals']))
                     <a href="{{ route('packages.catalog') }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition shrink-0" title="Reset filters">
                         ✕
                     </a>
@@ -113,14 +124,28 @@
     <!-- Package Cards Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         @forelse($packages ?? [] as $pkg)
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 min-w-0 shadow-sm hover:border-[var(--accent-dark)]/50 hover:shadow-md transition flex flex-col justify-between group">
+            @php
+                $pkgId = (int) $pkg->id;
+                $pkgHasDeal = !empty($pkg->has_active_deal);
+                $pkgEffectivePrice = (float) ($pkg->effective_price ?? $pkg->fixed_price);
+                $pkgNormalPrice = (float) $pkg->fixed_price;
+                $pkgDiscountPct = $pkg->deal_discount_pct ?? null;
+                $pkgWindowLabel = $pkg->deal_window_label ?? null;
+                $pkgPricingForShops = ($packageShopPricingMap ?? [])[$pkgId] ?? [];
+                $pkgLabelsForShops = ($packageShopOptionLabels ?? [])[$pkgId] ?? [];
+                $pkgOtherDealCount = (int) ($pkg->active_deal_shop_count ?? 0);
+            @endphp
+            <div data-package-card="{{ $pkgId }}" class="relative rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 min-w-0 shadow-sm hover:border-[var(--accent-dark)]/50 hover:shadow-md transition flex flex-col justify-between group">
                 <div>
-                    <!-- Category, Popularity & Best Deal Badges -->
+                    <!-- Category, Deal, Popularity & Best Deal Badges -->
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] whitespace-nowrap">
                             {{ $pkg->device_category }}
                         </span>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                            <span data-pkg-deal-badge class="{{ $pkgHasDeal ? '' : 'hidden' }} inline-flex items-center gap-1 text-[10px] font-bold bg-red-600 text-white px-2 py-0.5 rounded whitespace-nowrap">
+                                Deal!{{ $pkgDiscountPct ? ' • ' . $pkgDiscountPct . '% OFF' : '' }}
+                            </span>
                             @if(!empty($isPriceLowSort) && !empty($pkg->is_best_deal))
                                 <span class="text-[10px] font-semibold bg-emerald-800 text-white px-2 py-0.5 rounded whitespace-nowrap">
                                     Best Deal
@@ -144,18 +169,28 @@
                         </p>
                     @endif
 
-                    <!-- Fixed Price & Estimated Sub Total -->
+                    <!-- Fixed Price, Deal Price & Estimated Sub Total -->
                     <div class="mt-2.5 space-y-0.5 tabular-nums">
                         <div class="flex flex-wrap items-baseline gap-2">
-                            <span class="text-2xl font-bold text-[var(--accent-dark)]">
-                                ৳{{ number_format($pkg->fixed_price) }}
+                            <span data-pkg-normal-price class="{{ ($pkgHasDeal && $pkgNormalPrice > $pkgEffectivePrice) ? '' : 'hidden' }} text-sm line-through text-[var(--muted-foreground)] font-semibold">
+                                ৳{{ number_format($pkgNormalPrice) }}
                             </span>
-                            <span class="text-xs text-[var(--muted-foreground)] whitespace-nowrap" data-i18n="fixed_price">Fixed price</span>
+                            <span data-pkg-effective-price class="text-2xl font-bold {{ $pkgHasDeal ? 'text-red-600' : 'text-[var(--accent-dark)]' }}">
+                                ৳{{ number_format($pkgEffectivePrice) }}
+                            </span>
+                            <span data-pkg-price-caption class="text-xs text-[var(--muted-foreground)] whitespace-nowrap">
+                                {{ $pkgHasDeal ? ($pkgWindowLabel ?: 'Deal price') : 'Fixed price' }}
+                            </span>
                         </div>
+                        @if($pkgOtherDealCount > 0 && !$pkgHasDeal && !empty($pkg->best_deal_price))
+                            <div data-pkg-other-deal-pill class="text-[11px] font-semibold text-red-600">
+                                Deal from ৳{{ number_format((float) $pkg->best_deal_price) }} at {{ $pkgOtherDealCount }} {{ \Illuminate\Support\Str::plural('workshop', $pkgOtherDealCount) }}
+                            </div>
+                        @endif
                         @if(isset($pkg->estimated_subtotal))
                             <div class="text-[11px] font-semibold text-[var(--muted-foreground)]">
-                                Sub Total: <span class="text-[var(--foreground)]">৳{{ number_format((float) $pkg->estimated_subtotal, 0) }}</span>
-                                <span class="font-normal">({{ (float) ($pkg->estimated_logistics ?? 0) > 0 ? 'incl. courier & fee' : 'in-shop incl. fee' }})</span>
+                                Sub Total: <span data-pkg-subtotal class="text-[var(--foreground)]">৳{{ number_format((float) $pkg->estimated_subtotal, 0) }}</span>
+                                <span data-pkg-subtotal-note class="font-normal">({{ (float) ($pkg->estimated_logistics ?? 0) > 0 ? 'incl. courier & fee' : 'in-shop incl. fee' }})</span>
                             </div>
                         @endif
                     </div>
@@ -200,13 +235,38 @@
                         @endphp
                         <select
                             id="shop-select-{{ $pkg->id }}"
+                            data-package-shop-select="{{ $pkg->id }}"
                             class="w-full min-w-0 max-w-full truncate rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-medium text-[var(--foreground)] outline-none"
                         >
                             @if($pkgShops->isNotEmpty())
-                                <option value="">Nearest Verified Workshop ({{ $pkgShops->count() }} available)</option>
+                                <option
+                                    value=""
+                                    data-effective-price="{{ $pkgEffectivePrice }}"
+                                    data-normal-price="{{ $pkgNormalPrice }}"
+                                    data-has-deal="{{ $pkgHasDeal ? '1' : '0' }}"
+                                    data-discount-pct="{{ $pkgDiscountPct ?? '' }}"
+                                    data-window-label="{{ $pkgWindowLabel ?? '' }}"
+                                    data-subtotal="{{ (float) ($pkg->estimated_subtotal ?? $pkgEffectivePrice) }}"
+                                    data-logistics="{{ (float) ($pkg->estimated_logistics ?? 0) }}"
+                                >Nearest Verified Workshop ({{ $pkgShops->count() }} available)</option>
                                 @foreach($pkgShops as $vShop)
-                                    <option value="{{ $vShop->id }}" {{ session('cart_shop_id') == $vShop->id ? 'selected' : '' }}>
-                                        {{ ($shopOptionLabels ?? [])[(int) $vShop->id] ?? (\Illuminate\Support\Str::limit($vShop->name, 26) . ($vShop->display_branch_tag ? ' [' . \Illuminate\Support\Str::limit($vShop->display_branch_tag, 18) . ']' : ' (' . \Illuminate\Support\Str::limit($vShop->area ?: $vShop->city, 18) . ')') . ' • ' . ((float) $vShop->rating > 0 ? '★' . number_format($vShop->rating, 1) : 'Verified') . (isset($vShop->distance_km) ? ' • ' . number_format($vShop->distance_km, 1) . ' km' : '')) }}
+                                    @php
+                                        $vPricing = $pkgPricingForShops[(int) $vShop->id] ?? null;
+                                    @endphp
+                                    <option
+                                        value="{{ $vShop->id }}"
+                                        {{ session('cart_shop_id') == $vShop->id ? 'selected' : '' }}
+                                        @if($vPricing)
+                                            data-effective-price="{{ $vPricing['effective_price'] }}"
+                                            data-normal-price="{{ $vPricing['normal_price'] }}"
+                                            data-has-deal="{{ $vPricing['has_deal'] ? '1' : '0' }}"
+                                            data-discount-pct="{{ $vPricing['discount_pct'] ?? '' }}"
+                                            data-window-label="{{ $vPricing['window_label'] ?? '' }}"
+                                            data-subtotal="{{ $vPricing['subtotal'] }}"
+                                            data-logistics="{{ $vPricing['logistics'] }}"
+                                        @endif
+                                    >
+                                        {{ $pkgLabelsForShops[(int) $vShop->id] ?? ($shopOptionLabels ?? [])[(int) $vShop->id] ?? (\Illuminate\Support\Str::limit($vShop->name, 26) . ($vShop->display_branch_tag ? ' [' . \Illuminate\Support\Str::limit($vShop->display_branch_tag, 18) . ']' : ' (' . \Illuminate\Support\Str::limit($vShop->area ?: $vShop->city, 18) . ')') . ' • ' . ((float) $vShop->rating > 0 ? '★' . number_format($vShop->rating, 1) : 'Verified') . (isset($vShop->distance_km) ? ' • ' . number_format($vShop->distance_km, 1) . ' km' : '')) }}
                                     </option>
                                 @endforeach
                             @else
@@ -256,4 +316,56 @@
     @endif
 
 </div>
+
+<script>
+document.addEventListener('change', function (e) {
+    const sel = e.target.closest('[data-package-shop-select]');
+    if (!sel) return;
+    const card = sel.closest('[data-package-card]');
+    const opt = sel.options[sel.selectedIndex];
+    if (!card || !opt || !opt.hasAttribute('data-effective-price')) return;
+
+    const eff = Number(opt.getAttribute('data-effective-price') || 0);
+    const norm = Number(opt.getAttribute('data-normal-price') || eff);
+    const hasDeal = opt.getAttribute('data-has-deal') === '1';
+    const pct = opt.getAttribute('data-discount-pct') || '';
+    const winLabel = opt.getAttribute('data-window-label') || '';
+    const subtotal = Number(opt.getAttribute('data-subtotal') || eff);
+    const logistics = Number(opt.getAttribute('data-logistics') || 0);
+
+    const dealBadge = card.querySelector('[data-pkg-deal-badge]');
+    const normEl = card.querySelector('[data-pkg-normal-price]');
+    const effEl = card.querySelector('[data-pkg-effective-price]');
+    const captionEl = card.querySelector('[data-pkg-price-caption]');
+    const subEl = card.querySelector('[data-pkg-subtotal]');
+    const subNoteEl = card.querySelector('[data-pkg-subtotal-note]');
+    const otherPill = card.querySelector('[data-pkg-other-deal-pill]');
+
+    if (dealBadge) {
+        dealBadge.textContent = 'Deal!' + (pct ? ' • ' + pct + '% OFF' : '');
+        dealBadge.classList.toggle('hidden', !hasDeal);
+    }
+    if (normEl) {
+        normEl.textContent = '৳' + Math.round(norm).toLocaleString('en-US');
+        normEl.classList.toggle('hidden', !(hasDeal && norm > eff));
+    }
+    if (effEl) {
+        effEl.textContent = '৳' + Math.round(eff).toLocaleString('en-US');
+        effEl.classList.toggle('text-red-600', hasDeal);
+        effEl.classList.toggle('text-[var(--accent-dark)]', !hasDeal);
+    }
+    if (captionEl) {
+        captionEl.textContent = hasDeal ? (winLabel || 'Deal price') : 'Fixed price';
+    }
+    if (subEl) {
+        subEl.textContent = '৳' + Math.round(subtotal).toLocaleString('en-US');
+    }
+    if (subNoteEl) {
+        subNoteEl.textContent = logistics > 0 ? '(incl. courier & fee)' : '(in-shop incl. fee)';
+    }
+    if (otherPill) {
+        otherPill.classList.toggle('hidden', hasDeal);
+    }
+});
+</script>
 @endsection

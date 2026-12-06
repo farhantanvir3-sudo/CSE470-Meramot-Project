@@ -511,6 +511,91 @@ class ServicePackageSeeder extends Seeder
                 ]);
             }
         }
+
+        $this->seedPromotionalPackageDeals();
+    }
+
+    /**
+     * Populate realistic promotional deals on fixed-price packages for workshops with deals enabled.
+     */
+    public function seedPromotionalPackageDeals(bool $onlyIfUnset = false): void
+    {
+        if (!Schema::hasTable('repair_shop_service_package') || !Schema::hasColumn('repair_shop_service_package', 'deal_enabled')) {
+            return;
+        }
+
+        $eligibleShops = RepairShop::query()
+            ->where('is_active', true)
+            ->where('slug', '!=', 'protech-solutions-uttara')
+            ->where(function ($q) {
+                $q->where('has_deals', true)->orWhere('slug', 'protech-solutions');
+            })
+            ->get(['id', 'slug']);
+
+        if ($eligibleShops->isEmpty()) {
+            return;
+        }
+
+        $shopIds = $eligibleShops->pluck('id')->all();
+        $rows = DB::table('repair_shop_service_package as pvt')
+            ->join('service_packages as sp', 'sp.id', '=', 'pvt.service_package_id')
+            ->whereIn('pvt.repair_shop_id', $shopIds)
+            ->where('sp.is_active', true)
+            ->where('sp.fixed_price', '>', 0)
+            ->orderBy('pvt.repair_shop_id')
+            ->orderByDesc('sp.is_popular')
+            ->orderBy('sp.id')
+            ->get([
+                'pvt.repair_shop_id',
+                'pvt.service_package_id',
+                'pvt.deal_enabled',
+                'pvt.deal_ends_at',
+                'sp.fixed_price',
+            ]);
+
+        $now = now();
+        $perShopCount = [];
+        $discounts = [15, 20, 25];
+
+        foreach ($rows as $row) {
+            $sid = (int) $row->repair_shop_id;
+            $idx = $perShopCount[$sid] ?? 0;
+            if ($idx >= 3) {
+                continue;
+            }
+            $perShopCount[$sid] = $idx + 1;
+
+            if ($onlyIfUnset && (bool) $row->deal_enabled) {
+                $notExpired = $row->deal_ends_at === null || \Illuminate\Support\Carbon::parse($row->deal_ends_at)->isFuture();
+                if ($notExpired) {
+                    continue;
+                }
+            }
+
+            $fixedPrice = (float) $row->fixed_price;
+            $pct = $discounts[($sid + $idx) % count($discounts)];
+            $dealPrice = round(($fixedPrice * (1 - ($pct / 100))) / 10) * 10;
+            if ($fixedPrice >= 1000 && $dealPrice < 400) {
+                $dealPrice = 400.0;
+            }
+            if ($dealPrice <= 0 || $dealPrice >= $fixedPrice) {
+                $dealPrice = round(max(10.0, $fixedPrice * 0.85), 2);
+            }
+            $actualPct = round((($fixedPrice - $dealPrice) / $fixedPrice) * 100, 2);
+            $isIndefinite = (($sid + $idx) % 2 === 0);
+
+            DB::table('repair_shop_service_package')
+                ->where('repair_shop_id', $sid)
+                ->where('service_package_id', (int) $row->service_package_id)
+                ->update([
+                    'deal_enabled' => true,
+                    'deal_price' => $dealPrice,
+                    'deal_discount_pct' => $actualPct,
+                    'deal_starts_at' => $now->copy()->subDays(2),
+                    'deal_ends_at' => $isIndefinite ? null : $now->copy()->addDays(30 + (($sid % 4) * 5)),
+                    'updated_at' => $now,
+                ]);
+        }
     }
 
     /**

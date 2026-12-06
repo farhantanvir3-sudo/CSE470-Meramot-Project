@@ -432,7 +432,8 @@ class SparePartSeeder extends Seeder
                     || preg_match('/\b(glue|adhesive|tape|paste|flux|solder wire|solder paste|b-7000|t-7000|e-8000|3m|wick|resin|rosin|cleaner|alcohol|thermal pad|liquid metal)\b/i', $cleanTitle)
                     || preg_match('/\b(sim tray|screw set|screws|pull tab|battery sticker|dust mesh|rubber gasket|jumper wire|rear glass|back glass|camera glass lens)\b/i', $cleanTitle)
                     || preg_match('/\b(power ic|charging ic|audio ic|touch ic|backlight ic|pmic|ic chip|diode|resistor|capacitor|mosfet)\b/i', $cleanTitle)
-                    || ($role === 'alt_competitor' && (($idx + $sIdx) % 6 === 0));
+                    || ($role === 'alt_competitor' && (($idx + $sIdx) % 4 === 0))
+                    || ($role !== 'metro_exact' && (($idx + $sIdx) % 9 === 0));
 
                 $itemWarrantyDays = $isNoWarrantyItem
                     ? 0
@@ -518,35 +519,87 @@ class SparePartSeeder extends Seeder
             });
 
         $normalizedBrandsCount = \App\Models\SparePartListing::normalizeGenericBrandsInDatabase();
-        if (\Illuminate\Support\Facades\Schema::hasTable('spare_part_warranties')) {
-            if (DB::getDriverName() === 'pgsql') {
-                // Delete warranties for items that have no shop/brand warranty
-                DB::statement("
-                    DELETE FROM spare_part_warranties
-                    WHERE spare_part_listing_id IN (
-                        SELECT id FROM spare_part_listings WHERE warranty_days <= 0
-                    )
-                ");
+        $this->syncSeededWarrantyTiers();
+        $this->command?->info("Seeded {$totalSeeded} multi-vendor Mobile & PC spare part listings (from " . count($catalog) . " cloned catalog items; removed {$removedInvalidCount} invalid items; normalized {$normalizedBrandsCount} specific brand names).");
+    }
 
-                DB::statement("
-                    INSERT INTO spare_part_warranties (
-                        spare_part_listing_id, shop_id, vendor_profile_id, duration_days,
-                        coverage_type, covers_refund, covers_replacement, covers_free_repair,
-                        terms, created_at, updated_at
-                    )
-                    SELECT
-                        id, shop_id, vendor_profile_id, warranty_days,
-                        'FULL_PROTECTION', TRUE, TRUE, TRUE,
-                        ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-                    FROM spare_part_listings
-                    WHERE warranty_days > 0
-                    ON CONFLICT (spare_part_listing_id) DO UPDATE
-                    SET duration_days = EXCLUDED.duration_days,
-                        updated_at = CURRENT_TIMESTAMP
-                ", [\App\Services\WarrantyLifecycleService::DEFAULT_SPARE_PART_TERMS]);
+    /**
+     * Synchronize seeded spare-part warranties across varied vendor-chosen remedy tiers
+     * and ensure listings without vendor warranty carry no row in `spare_part_warranties`.
+     * Works identically on both PostgreSQL and SQLite.
+     */
+    public function syncSeededWarrantyTiers(): void
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('spare_part_warranties')) {
+            return;
+        }
+
+        $noWarrantyIds = \App\Models\SparePartListing::where('warranty_days', '<=', 0)->pluck('id')->all();
+        if (!empty($noWarrantyIds)) {
+            foreach (array_chunk($noWarrantyIds, 500) as $idChunk) {
+                DB::table('spare_part_warranties')
+                    ->whereIn('spare_part_listing_id', $idChunk)
+                    ->delete();
             }
         }
-        $this->command?->info("Seeded {$totalSeeded} multi-vendor Mobile & PC spare part listings (from " . count($catalog) . " cloned catalog items; removed {$removedInvalidCount} invalid items; normalized {$normalizedBrandsCount} specific brand names).");
+
+        $now = now();
+        \App\Models\SparePartListing::query()
+            ->where('warranty_days', '>', 0)
+            ->orderBy('id')
+            ->chunkById(500, function ($rows) use ($now) {
+                $upsertRows = [];
+                foreach ($rows as $row) {
+                    $bucket = abs(crc32((string) $row->slug)) % 100;
+                    if ($bucket < 25) {
+                        $covType = \App\Models\SparePartWarranty::COVERAGE_FULL_PROTECTION;
+                    } elseif ($bucket < 50) {
+                        $covType = \App\Models\SparePartWarranty::COVERAGE_REPLACEMENT_OR_REPAIR;
+                    } elseif ($bucket < 70) {
+                        $covType = \App\Models\SparePartWarranty::COVERAGE_REPLACEMENT_ONLY;
+                    } elseif ($bucket < 85) {
+                        $covType = \App\Models\SparePartWarranty::COVERAGE_REFUND_OR_REPLACEMENT;
+                    } elseif ($bucket < 93) {
+                        $covType = \App\Models\SparePartWarranty::COVERAGE_REPAIR_ONLY;
+                    } elseif ($bucket < 97) {
+                        $covType = \App\Models\SparePartWarranty::COVERAGE_REFUND_OR_REPAIR;
+                    } else {
+                        $covType = \App\Models\SparePartWarranty::COVERAGE_REFUND_ONLY;
+                    }
+
+                    $meta = \App\Models\SparePartWarranty::metaForType($covType);
+                    $upsertRows[] = [
+                        'spare_part_listing_id' => $row->id,
+                        'shop_id' => $row->shop_id,
+                        'vendor_profile_id' => $row->vendor_profile_id,
+                        'duration_days' => (int) $row->warranty_days,
+                        'coverage_type' => $covType,
+                        'covers_refund' => $meta['covers_refund'],
+                        'covers_replacement' => $meta['covers_replacement'],
+                        'covers_free_repair' => $meta['covers_free_repair'],
+                        'terms' => \App\Services\WarrantyLifecycleService::DEFAULT_SPARE_PART_TERMS,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
+                if (!empty($upsertRows)) {
+                    DB::table('spare_part_warranties')->upsert(
+                        $upsertRows,
+                        ['spare_part_listing_id'],
+                        [
+                            'shop_id',
+                            'vendor_profile_id',
+                            'duration_days',
+                            'coverage_type',
+                            'covers_refund',
+                            'covers_replacement',
+                            'covers_free_repair',
+                            'updated_at',
+                        ]
+                    );
+                }
+            });
     }
 
     /**

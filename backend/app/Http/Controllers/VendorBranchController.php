@@ -241,6 +241,130 @@ class VendorBranchController extends Controller
                 ->get()
             : collect();
 
+        // Scoped Fixed-Price Packages & Workshop Services for Deal Pricing Management (`tab=services_deals`)
+        $svcSearch = trim((string) $request->query('svc_q', ''));
+        $svcFilter = trim((string) $request->query('svc_filter', 'all'));
+        $svcNeedle = mb_strtolower($svcSearch);
+        $nowDeals = now();
+
+        $scopedBranchesForDeals = ($activeBranch ? collect([$activeBranch]) : $branches);
+        $branchIdsForDeals = $scopedBranchesForDeals->pluck('id')->all();
+
+        $packagesByBranch = RepairShop::with(['servicePackages' => function ($q) {
+            $q->where('service_packages.is_active', true)
+                ->orderByDesc('is_popular')
+                ->orderBy('fixed_price', 'asc')
+                ->orderBy('service_packages.id', 'asc');
+        }])
+            ->whereIn('id', $branchIdsForDeals)
+            ->orderBy('id')
+            ->get()
+            ->keyBy('id');
+
+        $allFixedPackagesRaw = collect();
+        foreach ($scopedBranchesForDeals as $bItem) {
+            $bLoaded = $packagesByBranch->get($bItem->id) ?? $bItem;
+            foreach ($bLoaded->servicePackages ?? [] as $pkg) {
+                $dealState = $pkg->dealStateForPivot($pkg->pivot, $nowDeals);
+                $allFixedPackagesRaw->push([
+                    'shop' => $bLoaded,
+                    'package' => $pkg,
+                    'deal' => $dealState,
+                ]);
+            }
+        }
+
+        $allShopServicesRaw = empty($branchIdsForDeals)
+            ? collect()
+            : ShopService::with('shop:id,name,branch_name,is_branch,area,city,slug')
+                ->whereIn('shop_id', $branchIdsForDeals)
+                ->where('is_active', true)
+                ->where(function ($q) {
+                    $q->where('base_price', '>', 0)->orWhere('regular_price', '>', 0);
+                })
+                ->orderBy('shop_id')
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (ShopService $svc) => [
+                    'shop' => $svc->shop,
+                    'service' => $svc,
+                    'deal' => $svc->dealState($nowDeals),
+                ]);
+
+        $activeDealPcts = collect();
+        $scheduledOrExpiredCount = 0;
+        $activeDealCount = 0;
+
+        foreach ($allFixedPackagesRaw as $entry) {
+            if ($entry['deal']['is_deal_active']) {
+                $activeDealCount++;
+                if (!empty($entry['deal']['discount_pct'])) {
+                    $activeDealPcts->push((float) $entry['deal']['discount_pct']);
+                }
+            } elseif (in_array($entry['deal']['deal_status'], ['scheduled', 'expired'], true)) {
+                $scheduledOrExpiredCount++;
+            }
+        }
+        foreach ($allShopServicesRaw as $entry) {
+            if ($entry['deal']['is_deal_active']) {
+                $activeDealCount++;
+                if (!empty($entry['deal']['discount_pct'])) {
+                    $activeDealPcts->push((float) $entry['deal']['discount_pct']);
+                }
+            } elseif (in_array($entry['deal']['deal_status'], ['scheduled', 'expired'], true)) {
+                $scheduledOrExpiredCount++;
+            }
+        }
+
+        $vendorServiceDealStats = [
+            'package_count' => $allFixedPackagesRaw->count(),
+            'shop_service_count' => $allShopServicesRaw->count(),
+            'total_count' => $allFixedPackagesRaw->count() + $allShopServicesRaw->count(),
+            'active_deal_count' => $activeDealCount,
+            'scheduled_or_expired_count' => $scheduledOrExpiredCount,
+            'avg_discount_pct' => $activeDealPcts->isNotEmpty() ? (int) round($activeDealPcts->avg()) : 0,
+        ];
+
+        $matchesServiceSearch = static function (string $haystack) use ($svcNeedle): bool {
+            if ($svcNeedle === '') {
+                return true;
+            }
+            return str_contains(mb_strtolower($haystack), $svcNeedle);
+        };
+
+        $matchesDealFilter = static function (array $deal, string $kind) use ($svcFilter): bool {
+            return match ($svcFilter) {
+                'active_deals' => (bool) $deal['is_deal_active'],
+                'packages' => $kind === 'package',
+                'shop_services' => $kind === 'shop_service',
+                'scheduled_expired' => in_array($deal['deal_status'], ['scheduled', 'expired'], true),
+                default => true,
+            };
+        };
+
+        $vendorFixedPackages = $allFixedPackagesRaw->filter(function (array $entry) use ($matchesServiceSearch, $matchesDealFilter) {
+            if (!$matchesDealFilter($entry['deal'], 'package')) {
+                return false;
+            }
+            $pkg = $entry['package'];
+            $shop = $entry['shop'];
+            return $matchesServiceSearch(
+                trim($pkg->title . ' ' . $pkg->device_category . ' ' . ($shop->display_branch_tag ?: $shop->area ?: $shop->name))
+            );
+        })->values();
+
+        $vendorShopServices = $allShopServicesRaw->filter(function (array $entry) use ($matchesServiceSearch, $matchesDealFilter) {
+            if (!$matchesDealFilter($entry['deal'], 'shop_service')) {
+                return false;
+            }
+            $svc = $entry['service'];
+            $shop = $entry['shop'];
+            return $matchesServiceSearch(
+                trim($svc->name . ' ' . ($svc->device_type ?? '') . ' ' . ($svc->issue_category ?? '') . ' ' . ($shop?->display_branch_tag ?: $shop?->area ?: $shop?->name ?? ''))
+            );
+        })->values();
+
         return view('vendor.dashboard', compact(
             'vendorProfile',
             'branches',
@@ -262,7 +386,12 @@ class VendorBranchController extends Controller
             'vendorVouchers',
             'platformFeaturedVouchers',
             'aiShop',
-            'vendorAiSuggestions'
+            'vendorAiSuggestions',
+            'vendorFixedPackages',
+            'vendorShopServices',
+            'vendorServiceDealStats',
+            'svcSearch',
+            'svcFilter'
         ));
     }
 

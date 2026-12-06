@@ -164,7 +164,7 @@ class SprintTwoMarketplaceAiAndPaymentTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('voucher_code', 'MERAMOT10');
 
-        $expectedDiscount = min(500.0, round(((float) $pkg->fixed_price) * 0.10, 2));
+        $expectedDiscount = min(500.0, round($pkg->effectivePriceForShop($shop) * 0.10, 2));
         $this->assertEqualsWithDelta($expectedDiscount, (float) $voucherResp->json('discount'), 0.01);
 
         // Remove and apply FREEDELIVERY

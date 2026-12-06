@@ -134,7 +134,7 @@
         </div>
 
         <!-- ── Meramot Sign-In Card ── -->
-        <div class="rounded-lg border border-white/60 bg-white/90 px-8 py-6 shadow-2xl backdrop-blur">
+        <div class="rounded-lg border border-white/60 dark:border-[var(--border)] bg-white/90 dark:bg-[var(--card)] px-8 py-6 shadow-2xl backdrop-blur">
             
             <div class="mb-4 text-center">
                 <h1 class="text-3xl font-bold leading-tight text-[#214c34]">
@@ -232,7 +232,7 @@
 
                 <button
                     type="submit"
-                    class="w-full rounded-full bg-[#163625] py-3.5 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:bg-[#1d4630] hover:shadow-[0_12px_24px_-6px_rgba(22,54,37,0.4)]"
+                    class="w-full rounded-full bg-[#163625] hover:bg-[#1d4630] dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 py-3.5 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:shadow-[0_12px_24px_-6px_rgba(22,54,37,0.4)]"
                 >
                     Sign In
                 </button>
@@ -260,30 +260,30 @@
                 <div class="grid grid-cols-1 gap-2 text-left">
                     <a
                         href="/delivery/login"
-                        class="group flex items-center justify-between gap-3 rounded-lg border border-[#c8dac2] bg-gradient-to-r from-[#f8fbf6] via-white to-[#eef5ea] px-4 py-2.5 shadow-sm transition-all duration-200 hover:border-[#214c34] hover:shadow-md"
+                        class="group flex items-center justify-between gap-3 rounded-lg border border-[#c8dac2] dark:border-[var(--border)] bg-gradient-to-r from-[#f8fbf6] via-white to-[#eef5ea] dark:from-[var(--mint-100)] dark:via-[var(--card)] dark:to-[var(--mint-200)] px-4 py-2.5 shadow-sm transition-all duration-200 hover:border-[#214c34] dark:hover:border-[var(--accent-dark)] hover:shadow-md"
                     >
-                        <span class="flex items-center gap-2.5 font-bold text-[#1b365d]">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#eef5ea] text-[#163625] transition-colors group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                        <span class="flex items-center gap-2.5 font-bold text-[#1b365d] dark:text-[var(--foreground)]">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#eef5ea] dark:bg-[var(--mint-200)] text-[#163625] dark:text-[var(--accent-dark)] transition-colors group-hover:bg-[#163625] dark:group-hover:bg-[var(--accent-dark)] group-hover:text-[#E4FCD5] dark:group-hover:text-[var(--accent-foreground)]">
                                 <i class="fa-solid fa-motorcycle text-xs"></i>
                             </span>
                             <span>Delivery partner login</span>
                         </span>
-                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] dark:border-[var(--border)] bg-white dark:bg-[var(--mint-100)] text-[#163625] dark:text-[var(--accent-dark)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-[#163625] dark:group-hover:bg-[var(--accent-dark)] group-hover:text-[#E4FCD5] dark:group-hover:text-[var(--accent-foreground)]">
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </span>
                     </a>
 
                     <a
                         href="/vendor/apply"
-                        class="group flex items-center justify-between gap-3 rounded-lg border border-[#c8dac2] bg-gradient-to-r from-[#f8fbf6] via-white to-[#eef5ea] px-4 py-2.5 shadow-sm transition-all duration-200 hover:border-[#214c34] hover:shadow-md"
+                        class="group flex items-center justify-between gap-3 rounded-lg border border-[#c8dac2] dark:border-[var(--border)] bg-gradient-to-r from-[#f8fbf6] via-white to-[#eef5ea] dark:from-[var(--mint-100)] dark:via-[var(--card)] dark:to-[var(--mint-200)] px-4 py-2.5 shadow-sm transition-all duration-200 hover:border-[#214c34] dark:hover:border-[var(--accent-dark)] hover:shadow-md"
                     >
-                        <span class="flex items-center gap-2.5 font-bold text-emerald-900">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#eef5ea] text-emerald-800 transition-colors group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                        <span class="flex items-center gap-2.5 font-bold text-emerald-900 dark:text-[var(--foreground)]">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#eef5ea] dark:bg-[var(--mint-200)] text-emerald-800 dark:text-[var(--accent-dark)] transition-colors group-hover:bg-[#163625] dark:group-hover:bg-[var(--accent-dark)] group-hover:text-[#E4FCD5] dark:group-hover:text-[var(--accent-foreground)]">
                                 <i class="fa-solid fa-store text-xs"></i>
                             </span>
                             <span>Apply as a partner repair shop</span>
                         </span>
-                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] dark:border-[var(--border)] bg-white dark:bg-[var(--mint-100)] text-[#163625] dark:text-[var(--accent-dark)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-[#163625] dark:group-hover:bg-[var(--accent-dark)] group-hover:text-[#E4FCD5] dark:group-hover:text-[var(--accent-foreground)]">
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </span>
                     </a>

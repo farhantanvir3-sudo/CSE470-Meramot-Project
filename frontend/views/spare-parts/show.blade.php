@@ -43,7 +43,7 @@
             $hlText = 'Nationwide Courier Delivery Available';
         } elseif (preg_match('/^Warranty\s*:/i', $hlText) === 1) {
             if ($listing->warranty_days <= 0) {
-                $hlText = 'Warranty: No Shop or Brand Warranty';
+                $hlText = 'Warranty: 7-Day Platform Buyer Protection (No Vendor Warranty)';
             } else {
                 $hlText = 'Warranty: ' . $listing->warranty_days . ' Days';
             }
@@ -131,7 +131,7 @@
         </div>
         <button type="button"
                 onclick="if(window.openMeramotLocationModal){window.openMeramotLocationModal();}"
-                class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-900 text-white text-[11px] font-semibold hover:bg-emerald-800 transition">
+                class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-900 text-white hover:bg-emerald-800 dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 text-[11px] font-semibold transition">
             <i class="fa-solid fa-location-dot text-[10px]"></i><span>Change Location</span>
         </button>
     </div>
@@ -142,7 +142,7 @@
         <div class="lg:col-span-5 space-y-4">
             <div class="rounded-lg bg-white border border-emerald-900/15 p-3 sm:p-4 shadow-xs">
                 {{-- Main Image Frame with Compact Red "Sale!" Tag on Top-Left --}}
-                <div class="relative aspect-[4/3] sm:aspect-square rounded-md bg-white border border-emerald-900/10 overflow-hidden flex items-center justify-center p-3 sm:p-4">
+                <div data-keep-light class="relative aspect-[4/3] sm:aspect-square rounded-md bg-white dark:bg-[#edf5ed] border border-emerald-900/10 overflow-hidden flex items-center justify-center p-3 sm:p-4">
                     @if($offerActive)
                         <span id="spSaleCircleBadge"
                               class="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-20 rounded px-2 py-0.5 bg-red-600 text-white text-[11px] font-semibold tracking-tight leading-none shadow-sm select-none"
@@ -170,7 +170,8 @@
                         @foreach($gallery as $gIdx => $gUrl)
                             <button type="button"
                                     onclick="window.spSwitchGalleryImage('{{ e($gUrl) }}', this)"
-                                    class="sp-thumb-btn w-16 h-16 rounded-xl border-2 {{ $gIdx === 0 ? 'border-emerald-800 ring-2 ring-emerald-700/25' : 'border-emerald-900/15 opacity-80 hover:opacity-100' }} bg-white p-1.5 shrink-0 overflow-hidden transition">
+                                    data-keep-light
+                                    class="sp-thumb-btn w-16 h-16 rounded-xl border-2 {{ $gIdx === 0 ? 'border-emerald-800 ring-2 ring-emerald-700/25' : 'border-emerald-900/15 opacity-80 hover:opacity-100' }} bg-white dark:bg-[#edf5ed] p-1.5 shrink-0 overflow-hidden transition">
                                 <img src="{{ $gUrl }}"
                                      alt="Thumbnail {{ $gIdx + 1 }}"
                                      onerror="this.onerror=null;this.src='{{ e($listing->fallbackImageUrl()) }}';"
@@ -284,7 +285,7 @@
 
                 {{-- Sold Count + Stock Pill (LaptopWorld / Etel Style) --}}
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <span class="inline-flex items-center px-3 py-1 rounded-md bg-amber-300/90 text-emerald-950 text-xs font-semibold shadow-xs">
+                    <span class="inline-flex items-center px-3 py-1 rounded-md bg-amber-300/90 dark:bg-amber-500/20 text-emerald-950 dark:text-amber-200 dark:border dark:border-amber-400/40 text-xs font-semibold shadow-xs">
                         Total sold - {{ number_format((int) $listing->sold_count) }}
                     </span>
 
@@ -398,15 +399,35 @@
                                 <span class="rounded bg-white border border-emerald-700/25 px-2 py-0.5 font-bold text-emerald-900">✓ {{ $remLabel }}</span>
                             @endforeach
                         </div>
+                        @if($spWarranty?->terms)
+                            <p class="text-[11px] text-emerald-900/80 leading-snug">
+                                {{ $spWarranty->terms }}
+                            </p>
+                        @endif
                     </div>
                 @else
-                    <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 sm:p-3.5 flex items-start gap-2.5" data-listing-no-warranty-card>
-                        <i class="fa-solid fa-shield-xmark text-slate-400 text-sm mt-0.5 shrink-0"></i>
-                        <div class="space-y-0.5">
-                            <div class="text-xs font-bold text-slate-800">No Shop or Brand Warranty</div>
-                            <p class="text-[11px] text-slate-600 leading-relaxed">
-                                Neither the workshop nor the brand provides warranty for this item; Meramot protection does not apply.
-                            </p>
+                    <div class="rounded-lg bg-amber-50/90 border border-amber-400/75 p-3 sm:p-3.5 space-y-2" data-listing-platform-warranty-card>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                                <i class="fa-solid fa-shield-halved text-amber-600"></i>
+                                <span>Meramot 7-Day Platform Buyer Protection</span>
+                            </div>
+                            <span class="rounded bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                No Vendor Warranty
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-amber-950/90 leading-relaxed">
+                            No extended vendor warranty is offered for this item. Your order is still protected by Meramot for 7 days after delivery — if the item arrives defective or not as described, submit a proof-backed claim from your Past Orders for Admin settlement.
+                        </p>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="rounded bg-white border border-amber-300 px-2 py-0.5 font-bold text-amber-900">✓ 7-Day Window</span>
+                                <span class="rounded bg-white border border-amber-300 px-2 py-0.5 font-bold text-amber-900">✓ Proof-Based Review</span>
+                                <span class="rounded bg-white border border-amber-300 px-2 py-0.5 font-bold text-amber-900">✓ Admin-Settled Claim</span>
+                            </div>
+                            <a href="{{ route('about') }}#buyer-protection" class="font-bold text-amber-900 underline hover:text-amber-700">
+                                How protection works &rarr;
+                            </a>
                         </div>
                     </div>
                 @endif

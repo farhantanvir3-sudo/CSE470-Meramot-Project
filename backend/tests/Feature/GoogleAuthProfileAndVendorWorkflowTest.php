@@ -307,6 +307,7 @@ class GoogleAuthProfileAndVendorWorkflowTest extends TestCase
             'spare_parts' => '0',
             'notes' => 'Authorized BGA rework bench with thermal imaging.',
             'logo' => $logoFile,
+            'accept_warranty_agreement' => '1',
         ]);
 
         $vendorUser = User::where('email', 'quantum.repairs@workshop.bd')->first();

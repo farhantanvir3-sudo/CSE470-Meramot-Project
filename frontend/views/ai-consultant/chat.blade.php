@@ -662,7 +662,7 @@
                     <div class="space-y-2.5">
                         <div :class="m.role === 'assistant' ? 'flex justify-start items-start gap-2.5' : 'flex justify-end'">
                             <template x-if="m.role === 'assistant'">
-                                <div class="h-8 w-8 rounded-full bg-white border border-[var(--border)] shadow-sm p-1 shrink-0 mt-0.5 flex items-center justify-center">
+                                <div class="h-8 w-8 rounded-full bg-white dark:bg-[#19281e] border border-[var(--border)] shadow-sm p-1 shrink-0 mt-0.5 flex items-center justify-center">
                                     <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
                                 </div>
                             </template>
@@ -686,7 +686,7 @@
                         <div
                             x-show="m.role === 'assistant' && (m.repair_draft || (m.recommended_shops && m.recommended_shops.length > 0))"
                             x-cloak
-                            class="max-w-xl sm:ml-10 rounded-xl border border-[var(--border)] bg-white p-3.5 shadow-sm space-y-3"
+                            class="max-w-xl sm:ml-10 rounded-xl border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] p-3.5 shadow-sm space-y-3"
                         >
                             <template x-if="m.repair_draft">
                                 <div class="space-y-2">
@@ -725,7 +725,7 @@
                                     </div>
                                     <div class="grid gap-2 sm:grid-cols-1">
                                         <template x-for="shop in m.recommended_shops" :key="shop.id">
-                                            <div class="rounded-lg border border-[var(--border)] bg-slate-50/70 p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                            <div class="rounded-lg border border-[var(--border)] bg-slate-50/70 dark:bg-[var(--card)] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                                 <div class="min-w-0 space-y-0.5">
                                                     <div class="flex flex-wrap items-center gap-1.5">
                                                         <span class="text-xs font-bold text-[var(--foreground)]" x-text="shop.name"></span>
@@ -740,7 +740,7 @@
                                                 </div>
                                                 <a
                                                     :href="buildDraftUrl(m.repair_draft, shop.id)"
-                                                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white hover:bg-[var(--mint-100)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] text-center transition"
+                                                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white dark:bg-[var(--mint-200)] hover:bg-[var(--mint-100)] dark:hover:bg-[var(--mint-300)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] text-center transition"
                                                 >
                                                     Review &amp; Send to Shop &rarr;
                                                 </a>
@@ -754,7 +754,7 @@
                 </template>
 
                 <div x-show="loading" x-cloak class="flex justify-start items-start gap-2.5">
-                    <div class="h-8 w-8 rounded-full bg-white border border-[var(--border)] shadow-sm p-1 shrink-0 mt-0.5 flex items-center justify-center">
+                    <div class="h-8 w-8 rounded-full bg-white dark:bg-[#19281e] border border-[var(--border)] shadow-sm p-1 shrink-0 mt-0.5 flex items-center justify-center">
                         <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
                     </div>
                     <div class="bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] rounded-lg rounded-tl-none px-4 py-2.5 text-xs italic flex items-center gap-2">

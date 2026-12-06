@@ -882,6 +882,12 @@ Models Touched: User, VendorProfile, RepairShop
                 ])
             </div>
 
+            <div class="pt-2">
+                @include('vendor.partials.warranty-protection-agreement', [
+                    'isChecked' => (bool) ($profile?->warranty_agreement_accepted ?? false),
+                ])
+            </div>
+
             <button type="submit" class="w-full rounded-full bg-[var(--accent-dark)] hover:opacity-95 text-[var(--accent-foreground)] font-bold py-3 text-xs mt-4 shadow-md transition">
                 {{ $profile ? 'Save & Resubmit Application for Verification' : 'Submit Application for Verification' }}
             </button>

@@ -53,9 +53,9 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
     @endif
 
     <!-- Printable Official Invoice Card -->
-    <div class="rounded-lg border border-[var(--border)] bg-white shadow-sm overflow-hidden">
+    <div data-keep-light class="rounded-lg border border-[var(--border)] bg-white text-[#163625] shadow-sm overflow-hidden">
         <!-- Forest Green Brand Header -->
-        <div class="bg-[var(--accent-dark)] text-[var(--accent-foreground)] p-6 md:p-8 flex flex-wrap justify-between items-start gap-4">
+        <div class="bg-[#163625] text-white p-6 md:p-8 flex flex-wrap justify-between items-start gap-4">
             <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-200">Meramot Verified Marketplace</p>
                 <h1 class="text-2xl md:text-3xl font-bold mt-1">OFFICIAL INVOICE</h1>

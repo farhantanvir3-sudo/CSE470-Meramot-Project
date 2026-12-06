@@ -336,6 +336,15 @@
                 $displayServices = [];
 
                 foreach ($dbPackages as $pkg) {
+                    $pkgDeal = method_exists($pkg, 'dealStateForPivot')
+                        ? $pkg->dealStateForPivot($pkg->pivot)
+                        : [
+                            'is_deal_active' => false,
+                            'normal_price' => (float) $pkg->fixed_price,
+                            'effective_price' => (float) $pkg->fixed_price,
+                            'discount_pct' => null,
+                            'window_label' => null,
+                        ];
                     $displayServices[] = [
                         'kind' => 'package',
                         'package_id' => (int) $pkg->id,
@@ -344,7 +353,13 @@
                         'turnaround' => (int) $pkg->estimated_turnaround_hours,
                         'warranty_months' => (int) $pkg->warranty_months,
                         'pricing_type' => 'FIXED_PACKAGE',
-                        'estimate' => (float) $pkg->fixed_price,
+                        'estimate' => (float) $pkgDeal['effective_price'],
+                        'regular_price' => $pkgDeal['is_deal_active'] && $pkgDeal['normal_price'] > $pkgDeal['effective_price']
+                            ? (float) $pkgDeal['normal_price']
+                            : null,
+                        'has_deal' => (bool) $pkgDeal['is_deal_active'],
+                        'deal_discount_pct' => $pkgDeal['discount_pct'],
+                        'deal_window_label' => $pkgDeal['window_label'],
                         'summary' => $pkg->description ?: implode(' · ', array_slice($pkg->inclusions ?? [], 0, 2)),
                     ];
                 }
@@ -367,6 +382,7 @@
                         'regular_price' => ($hasDeal && $normalPrice > $effectivePrice) ? (float) $normalPrice : null,
                         'has_deal' => $hasDeal,
                         'deal_discount_pct' => method_exists($svc, 'effectiveDiscountPct') ? $svc->effectiveDiscountPct() : null,
+                        'deal_window_label' => method_exists($svc, 'dealWindowLabel') ? $svc->dealWindowLabel() : null,
                         'summary' => $svc->short_description ?: ($svc->description ?: ($hasFixedPrice
                             ? 'Certified workshop service with genuine replacement components, bench testing, and repair warranty.'
                             : 'Priced after diagnosis — request a quote from the workshop.')),
@@ -642,12 +658,12 @@
                                                         <div class="text-base md:text-lg font-bold {{ !empty($svcItem['has_deal']) ? 'text-rose-800' : 'text-[var(--accent-dark)]' }}">
                                                             From ৳{{ number_format($svcItem['estimate']) }}
                                                         </div>
-                                                        <div class="text-[10px] text-[var(--muted-foreground)]">{{ !empty($svcItem['has_deal']) ? 'limited-time deal' : 'base estimate' }}</div>
+                                                        <div class="text-[10px] text-[var(--muted-foreground)]">{{ !empty($svcItem['has_deal']) ? ($svcItem['deal_window_label'] ?? 'limited-time deal') : 'base estimate' }}</div>
                                                     @else
                                                         <div class="text-base md:text-lg font-bold {{ !empty($svcItem['has_deal']) ? 'text-rose-800' : 'text-[var(--accent-dark)]' }}">
                                                             ৳{{ number_format($svcItem['estimate']) }}
                                                         </div>
-                                                        <div class="text-[10px] text-[var(--muted-foreground)]">{{ !empty($svcItem['has_deal']) ? 'limited-time deal' : 'fixed price' }}</div>
+                                                        <div class="text-[10px] text-[var(--muted-foreground)]">{{ !empty($svcItem['has_deal']) ? ($svcItem['deal_window_label'] ?? 'limited-time deal') : 'fixed price' }}</div>
                                                     @endif
                                                 @else
                                                     <div class="text-sm font-bold text-[var(--accent-dark)]">Assessed on diagnosis</div>
@@ -1408,7 +1424,7 @@
                                                     <a
                                                         href="{{ route('spare-parts.show', ['slug' => $linkedPart->slug]) }}"
                                                         data-review-spare-part-link="{{ $linkedPart->slug }}"
-                                                        class="group/part inline-flex max-w-full items-center gap-2 rounded-lg border border-emerald-600/35 bg-white/90 hover:bg-emerald-50 hover:border-emerald-700 px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs transition"
+                                                        class="group/part inline-flex max-w-full items-center gap-2 rounded-lg border border-emerald-600/35 dark:border-emerald-400/35 bg-white/90 dark:bg-[#1c2d22] hover:bg-emerald-50 dark:hover:bg-[#233a2c] hover:border-emerald-700 px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs transition"
                                                     >
                                                         <img
                                                             src="{{ $linkedPart->image_url }}"

@@ -6,6 +6,15 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Delivery Workspace | Meramot')</title>
 
+    <!-- Zero-Flicker Dark Mode Initializer -->
+    <script>
+        try {
+            if (localStorage.getItem('meramot_theme') === 'dark') {
+                document.documentElement.classList.add('dark');
+            }
+        } catch (e) {}
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
@@ -25,11 +34,27 @@
             --background: #E4FCD5;
             --foreground: #163625;
             --card: #ffffff;
+            --card-foreground: #163625;
             --border: #d9e5d5;
             --mint-50: #f3faf0;
             --mint-100: #eef4ea;
+            --mint-200: #d5e8cf;
             --muted-foreground: #4c6657;
             --accent-dark: #163625;
+            --accent-foreground: #ffffff;
+        }
+        .dark {
+            --background: #0f1512;
+            --foreground: #f0fde8;
+            --card: #141c16;
+            --card-foreground: #c8e0c2;
+            --border: #2a3d2f;
+            --mint-50: #111814;
+            --mint-100: #1a241e;
+            --mint-200: #263830;
+            --muted-foreground: #b4c9b0;
+            --accent-dark: #b5e4a8;
+            --accent-foreground: #0f1c12;
         }
         html, body {
             background-color: var(--background);
@@ -48,7 +73,7 @@
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col md:flex-row bg-[#E4FCD5] text-[#163625] antialiased" x-data="{ sidebarOpen: false }">
+<body class="min-h-screen flex flex-col md:flex-row bg-[var(--background)] text-[var(--foreground)] antialiased" x-data="{ sidebarOpen: false }">
 
     <!-- Delivery Workspace Sidebar -->
     @php
@@ -72,19 +97,19 @@
     @endphp
 
     <!-- Sticky Mobile Header Bar -->
-    <header class="sticky top-0 z-30 flex items-center justify-between border-b border-[#d9e5d5] bg-white/95 px-4 py-3 shadow-sm backdrop-blur md:hidden">
+    <header class="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--card)]/95 px-4 py-3 shadow-sm backdrop-blur md:hidden">
         <div class="flex items-center gap-3">
             <button
                 type="button"
                 @click="sidebarOpen = !sidebarOpen"
                 aria-label="Toggle Delivery Workspace Menu"
-                class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#d9e5d5] bg-[#f8fbf6] text-[#163625] shadow-sm transition hover:bg-[#eef4ea]"
+                class="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--mint-50)] text-[var(--foreground)] shadow-sm transition hover:bg-[var(--mint-100)]"
             >
                 <i class="fa-solid" :class="sidebarOpen ? 'fa-xmark' : 'fa-bars'"></i>
             </button>
             <a href="/delivery" class="flex items-center gap-2">
                 <img src="/images/meramot.svg" alt="Meramot" class="h-8 w-auto object-contain">
-                <span class="text-xs font-semibold text-[#163625]">Delivery Workspace</span>
+                <span class="text-xs font-semibold text-[var(--foreground)]">Delivery Workspace</span>
             </a>
         </div>
         @auth
@@ -96,20 +121,20 @@
     </header>
 
     <aside
-        class="fixed left-0 top-0 z-40 flex h-screen w-[85vw] max-w-[290px] flex-col border-r border-[#d9e5d5] bg-white transition-transform duration-300 md:sticky md:top-0 md:w-[216px] lg:w-[256px] shrink-0 md:max-w-none md:translate-x-0"
+        class="fixed left-0 top-0 z-40 flex h-screen w-[85vw] max-w-[290px] flex-col border-r border-[var(--border)] bg-[var(--card)] transition-transform duration-300 md:sticky md:top-0 md:w-[216px] lg:w-[256px] shrink-0 md:max-w-none md:translate-x-0"
         :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
     >
-        <div class="border-b border-[#d9e5d5] px-6 py-6 flex items-center justify-between gap-3">
+        <div class="border-b border-[var(--border)] px-6 py-6 flex items-center justify-between gap-3">
             <a href="/delivery" class="block">
                 <img src="/images/meramot.svg" alt="Meramot" class="h-11 w-auto object-contain">
-                <p class="mt-1 text-xs font-semibold text-[#163625]/65">Delivery Workspace</p>
+                <p class="mt-1 text-xs font-semibold text-[var(--muted-foreground)]">Delivery Workspace</p>
             </a>
         </div>
 
         @auth
-            <div class="mx-4 mt-4 rounded-lg border border-[#d9e5d5] bg-[#f8fbf6] px-3.5 py-3">
-                <p class="truncate text-xs font-bold text-[#163625]">{{ auth()->user()->name }}</p>
-                <p class="truncate font-mono text-[11px] text-[#163625]/70">{{ $authRider?->company_email ?: auth()->user()->email }}</p>
+            <div class="mx-4 mt-4 rounded-lg border border-[var(--border)] bg-[var(--mint-50)] px-3.5 py-3">
+                <p class="truncate text-xs font-bold text-[var(--foreground)]">{{ auth()->user()->name }}</p>
+                <p class="truncate font-mono text-[11px] text-[var(--muted-foreground)]">{{ $authRider?->company_email ?: auth()->user()->email }}</p>
                 <span class="mt-1.5 inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200">
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
                     {{ $authRider?->status ?? 'AVAILABLE' }}
@@ -122,14 +147,14 @@
                 <a
                     href="{{ $item['path'] }}"
                     @click="sidebarOpen = false"
-                    class="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 lg:px-3.5 lg:py-3 text-sm font-semibold transition {{ $item['active'] ? 'border border-[#d9e5d5] bg-[#eef4ea] text-[#163625]' : 'text-[#163625]/75 hover:bg-[#f3faf0] hover:text-[#163625]' }}"
+                    class="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 lg:px-3.5 lg:py-3 text-sm font-semibold transition {{ $item['active'] ? 'border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)]' : 'text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] hover:text-[var(--foreground)]' }}"
                 >
                     <span class="flex items-center gap-2.5 min-w-0">
-                        <i class="fa-solid {{ $item['icon'] }} w-5 shrink-0 text-center {{ $item['active'] ? 'text-[#163625]' : 'text-[#163625]/65' }}"></i>
+                        <i class="fa-solid {{ $item['icon'] }} w-5 shrink-0 text-center {{ $item['active'] ? 'text-[var(--accent-dark)]' : 'text-[var(--muted-foreground)]' }}"></i>
                         <span class="truncate">{{ $item['name'] }}</span>
                     </span>
                     @if(!empty($item['badge']))
-                        <span class="shrink-0 rounded bg-[#163625] px-2 py-0.5 text-[10px] font-bold text-[#E4FCD5]">
+                        <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)]">
                             {{ $item['badge'] }}
                         </span>
                     @endif
@@ -137,10 +162,10 @@
             @endforeach
         </nav>
 
-        <div class="border-t border-[#d9e5d5] p-4 space-y-2">
+        <div class="border-t border-[var(--border)] p-4 space-y-2">
             <a
                 href="/"
-                class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[#163625]/70 transition hover:bg-[#f3faf0] hover:text-[#163625]"
+                class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[var(--muted-foreground)] transition hover:bg-[var(--mint-50)] hover:text-[var(--foreground)]"
             >
                 <i class="fa-solid fa-store w-5 text-center"></i>
                 <span>Marketplace Home</span>

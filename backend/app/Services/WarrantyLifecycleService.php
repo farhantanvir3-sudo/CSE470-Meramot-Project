@@ -32,12 +32,19 @@ class WarrantyLifecycleService
 {
     public const DEFAULT_SPARE_PART_TERMS = 'Covers manufacturing defects, premature hardware failure, and functional faults within the warranty window; excludes physical impact or liquid damage.';
 
+    public const PLATFORM_PROTECTION_DAYS = 7;
+
+    public const PLATFORM_PROTECTION_TERMS = 'Meramot 7-Day Platform Buyer Protection: Covers defective, damaged, misrepresented, or non-functional parts and workshop services reported within 7 days of order completion with supporting evidence. Reviewed and settled by Meramot Admin.';
+
     public function syncListingWarranty(
         SparePartListing $listing,
         bool $hasWarranty,
         int $durationDays,
         string $coverageType = SparePartWarranty::COVERAGE_FULL_PROTECTION,
-        ?string $terms = null
+        ?string $terms = null,
+        ?bool $coversReplacement = null,
+        ?bool $coversFreeRepair = null,
+        ?bool $coversRefund = null
     ): ?SparePartWarranty {
         if (!Schema::hasTable('spare_part_warranties')) {
             return null;
@@ -52,7 +59,22 @@ class WarrantyLifecycleService
             return null;
         }
 
-        $normType = SparePartWarranty::normalizeCoverageType($coverageType);
+        if ($coversReplacement !== null || $coversFreeRepair !== null || $coversRefund !== null) {
+            $derived = SparePartWarranty::coverageTypeFromFlags(
+                (bool) $coversReplacement,
+                (bool) $coversFreeRepair,
+                (bool) $coversRefund
+            );
+            if ($derived === null) {
+                throw ValidationException::withMessages([
+                    'warranty_remedies' => ['Select at least one covered remedy (Replacement, Free Repair, or Refund) when setting a warranty window.'],
+                ]);
+            }
+            $normType = $derived;
+        } else {
+            $normType = SparePartWarranty::normalizeCoverageType($coverageType);
+        }
+
         $meta = SparePartWarranty::metaForType($normType);
         $cleanTerms = trim((string) $terms) !== ''
             ? Str::limit(trim((string) $terms), 1000, '')
@@ -130,15 +152,22 @@ class WarrantyLifecycleService
                 $days = 0;
             }
 
-            if ($days <= 0) {
-                continue;
+            if ($days > 0) {
+                $coverageType = SparePartWarranty::normalizeCoverageType(
+                    $item['warranty_coverage_type'] ?? $spWarranty?->coverage_type ?? SparePartWarranty::COVERAGE_FULL_PROTECTION
+                );
+                $terms = trim((string) ($item['warranty_terms'] ?? $spWarranty?->terms ?? self::DEFAULT_SPARE_PART_TERMS));
+                $issuedDays = $days;
+                $spWarrantyId = $spWarranty?->id;
+            } else {
+                // No vendor warranty set -> automatic 7-Day Platform Buyer Protection
+                $coverageType = SparePartWarranty::COVERAGE_PLATFORM_BUYER_PROTECTION;
+                $terms = self::PLATFORM_PROTECTION_TERMS;
+                $issuedDays = self::PLATFORM_PROTECTION_DAYS;
+                $spWarrantyId = null;
             }
 
-            $coverageType = SparePartWarranty::normalizeCoverageType(
-                $item['warranty_coverage_type'] ?? $spWarranty?->coverage_type ?? SparePartWarranty::COVERAGE_FULL_PROTECTION
-            );
-            $terms = trim((string) ($item['warranty_terms'] ?? $spWarranty?->terms ?? self::DEFAULT_SPARE_PART_TERMS));
-            $expiresAt = $startsAt->copy()->addDays($days);
+            $expiresAt = $startsAt->copy()->addDays($issuedDays);
 
             $issued[] = $this->createIssuedWarrantyIfMissing([
                 'repair_request_id' => $req->id,
@@ -146,7 +175,7 @@ class WarrantyLifecycleService
                 'customer_id' => $req->customer_id,
                 'shop_id' => $job->shop_id ?? $req->requested_shop_id,
                 'spare_part_listing_id' => $listing?->id,
-                'spare_part_warranty_id' => $spWarranty?->id,
+                'spare_part_warranty_id' => $spWarrantyId,
                 'line_key' => $lineKey,
                 'spec_code' => $rawSpec !== '' ? $rawSpec : null,
                 'item_title' => Str::limit((string) ($item['title'] ?? $listing?->title ?? 'Spare Part'), 220, ''),
@@ -155,17 +184,16 @@ class WarrantyLifecycleService
                 'unit_price' => max(0, round((float) ($item['part_unit_price'] ?? $item['price'] ?? 0), 2)),
                 'coverage_type' => $coverageType,
                 'terms' => $terms,
-                'duration_days' => $days,
+                'duration_days' => $issuedDays,
                 'starts_at' => $startsAt,
                 'expires_at' => $expiresAt,
                 'status' => now()->lte($expiresAt) ? IssuedWarranty::STATUS_ACTIVE : IssuedWarranty::STATUS_EXPIRED,
             ]);
         }
 
-        if (!$hasSparePartItems && $job->hasWarrantyCoverage()) {
-            $days = $job->resolvedWarrantyDays();
-            if ($days > 0) {
-                $lineKey = "job:{$job->id}";
+        if (!$hasSparePartItems) {
+            $lineKey = "job:{$job->id}";
+            if ($job->hasWarrantyCoverage() && ($days = $job->resolvedWarrantyDays()) > 0) {
                 $expiresAt = $startsAt->copy()->addDays($days);
                 $issued[] = $this->createIssuedWarrantyIfMissing([
                     'repair_request_id' => $req->id,
@@ -183,6 +211,29 @@ class WarrantyLifecycleService
                     'coverage_type' => SparePartWarranty::COVERAGE_FULL_PROTECTION,
                     'terms' => "Covers replaced hardware components and bench workmanship for {$days} days from completion.",
                     'duration_days' => $days,
+                    'starts_at' => $startsAt,
+                    'expires_at' => $expiresAt,
+                    'status' => now()->lte($expiresAt) ? IssuedWarranty::STATUS_ACTIVE : IssuedWarranty::STATUS_EXPIRED,
+                ]);
+            } else {
+                // No extended vendor warranty on completed repair service -> 7-Day Platform Buyer Protection
+                $expiresAt = $startsAt->copy()->addDays(self::PLATFORM_PROTECTION_DAYS);
+                $issued[] = $this->createIssuedWarrantyIfMissing([
+                    'repair_request_id' => $req->id,
+                    'repair_job_id' => $job->id,
+                    'customer_id' => $req->customer_id,
+                    'shop_id' => $job->shop_id ?? $req->requested_shop_id,
+                    'spare_part_listing_id' => null,
+                    'spare_part_warranty_id' => null,
+                    'line_key' => $lineKey,
+                    'spec_code' => null,
+                    'item_title' => Str::limit((string) ($req->title ?: 'Workshop Repair Service'), 220, ''),
+                    'item_type' => 'REPAIR_SERVICE',
+                    'quantity' => 1,
+                    'unit_price' => max(0, round((float) ($job->final_quoted_amount ?? $req->quoted_final_amount ?? 0), 2)),
+                    'coverage_type' => SparePartWarranty::COVERAGE_PLATFORM_BUYER_PROTECTION,
+                    'terms' => self::PLATFORM_PROTECTION_TERMS,
+                    'duration_days' => self::PLATFORM_PROTECTION_DAYS,
                     'starts_at' => $startsAt,
                     'expires_at' => $expiresAt,
                     'status' => now()->lte($expiresAt) ? IssuedWarranty::STATUS_ACTIVE : IssuedWarranty::STATUS_EXPIRED,
@@ -348,7 +399,21 @@ class WarrantyLifecycleService
 
         $maxQty = max(1, (int) $warranty->quantity);
         $claimedQty = max(1, min($maxQty, (int) ($validated['claimed_quantity'] ?? 1)));
+
+        $preferredRemedy = strtoupper((string) ($validated['preferred_remedy'] ?? 'AUTO'));
+        if ($preferredRemedy !== 'AUTO' && !in_array($preferredRemedy, $warranty->allowedRemedyCodes(), true)) {
+            throw ValidationException::withMessages([
+                'preferred_remedy' => 'The requested resolution is not included in this listing\'s covered remedies.',
+            ]);
+        }
+
         $encoded = $this->encodeImages($uploadedFiles);
+
+        if ($warranty->isPlatformProtection() && empty($encoded['urls'])) {
+            throw ValidationException::withMessages([
+                'evidence_images' => 'Please upload at least 1 supporting photo as proof for 7-Day Platform Buyer Protection claims.',
+            ]);
+        }
 
         $claim = DB::transaction(function () use ($warranty, $customer, $validated, $claimedQty, $encoded) {
             /** @var IssuedWarranty $lockedWarranty */

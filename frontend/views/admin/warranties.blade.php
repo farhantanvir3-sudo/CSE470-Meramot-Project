@@ -133,6 +133,11 @@
                             <span class="rounded border px-2 py-0.5 text-[10px] font-bold {{ $riskBadgeCls }}">
                                 Misuse Risk: {{ (int) $claim->misuse_risk_score }}/100 ({{ $riskLvl }})
                             </span>
+                            @if($w)
+                                <span class="rounded border px-2 py-0.5 text-[10px] font-bold {{ $w->isPlatformProtection() ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-emerald-50 text-emerald-900 border-emerald-300' }}">
+                                    {{ $w->isPlatformProtection() ? '7-Day Platform Protection' : ('Vendor Warranty (' . $w->duration_days . 'd)') }}
+                                </span>
+                            @endif
                         </div>
                         <h2 class="text-base font-bold text-[var(--foreground)]">
                             {{ $w?->item_title ?? 'Warrantied Order Item' }}
@@ -151,7 +156,8 @@
                     </div>
 
                     @if($w)
-                        <div class="rounded-md border border-[var(--border)] bg-[var(--mint-50)] px-3 py-2 text-[11px] shrink-0">
+                        <div class="rounded-md border {{ $w->isPlatformProtection() ? 'border-amber-300 bg-amber-50/70' : 'border-[var(--border)] bg-[var(--mint-50)]' }} px-3 py-2 text-[11px] shrink-0">
+                            <div>Coverage: <strong>{{ $w->coverageLabel() }}</strong></div>
                             <div>Warranty Window: <strong>{{ $w->starts_at?->format('M j, Y') }}</strong> &rarr; <strong>{{ $w->expires_at?->format('M j, Y') }}</strong></div>
                             <div>
                                 Item History: <strong>{{ $w->claims_count }}</strong> claims •

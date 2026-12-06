@@ -18,6 +18,9 @@ class SparePartWarranty extends Model
     public const COVERAGE_REPLACEMENT_ONLY = 'REPLACEMENT_ONLY';
     public const COVERAGE_REFUND_OR_REPLACEMENT = 'REFUND_OR_REPLACEMENT';
     public const COVERAGE_REPAIR_ONLY = 'REPAIR_ONLY';
+    public const COVERAGE_REFUND_OR_REPAIR = 'REFUND_OR_REPAIR';
+    public const COVERAGE_REFUND_ONLY = 'REFUND_ONLY';
+    public const COVERAGE_PLATFORM_BUYER_PROTECTION = 'PLATFORM_BUYER_PROTECTION';
 
     public const COVERAGE_META = [
         self::COVERAGE_FULL_PROTECTION => [
@@ -50,6 +53,24 @@ class SparePartWarranty extends Model
             'covers_replacement' => false,
             'covers_free_repair' => true,
         ],
+        self::COVERAGE_REFUND_OR_REPAIR => [
+            'label' => 'Free Repair or Refund',
+            'covers_refund' => true,
+            'covers_replacement' => false,
+            'covers_free_repair' => true,
+        ],
+        self::COVERAGE_REFUND_ONLY => [
+            'label' => 'Refund Only',
+            'covers_refund' => true,
+            'covers_replacement' => false,
+            'covers_free_repair' => false,
+        ],
+        self::COVERAGE_PLATFORM_BUYER_PROTECTION => [
+            'label' => '7-Day Platform Buyer Protection (Admin-Settled)',
+            'covers_refund' => true,
+            'covers_replacement' => true,
+            'covers_free_repair' => true,
+        ],
     ];
 
     protected $table = 'spare_part_warranties';
@@ -75,6 +96,33 @@ class SparePartWarranty extends Model
         'covers_replacement' => 'boolean',
         'covers_free_repair' => 'boolean',
     ];
+
+    public static function coverageTypeFromFlags(bool $replacement, bool $freeRepair, bool $refund): ?string
+    {
+        if ($replacement && $freeRepair && $refund) {
+            return self::COVERAGE_FULL_PROTECTION;
+        }
+        if ($replacement && $freeRepair) {
+            return self::COVERAGE_REPLACEMENT_OR_REPAIR;
+        }
+        if ($replacement && $refund) {
+            return self::COVERAGE_REFUND_OR_REPLACEMENT;
+        }
+        if ($freeRepair && $refund) {
+            return self::COVERAGE_REFUND_OR_REPAIR;
+        }
+        if ($replacement) {
+            return self::COVERAGE_REPLACEMENT_ONLY;
+        }
+        if ($freeRepair) {
+            return self::COVERAGE_REPAIR_ONLY;
+        }
+        if ($refund) {
+            return self::COVERAGE_REFUND_ONLY;
+        }
+
+        return null;
+    }
 
     public static function normalizeCoverageType(?string $type): string
     {

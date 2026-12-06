@@ -62,6 +62,20 @@ window.meramotCartState = function(cfg) {
         appliedVoucher: cfg.appliedVoucher || '',
         appliedVoucherMeta: cfg.appliedVoucherMeta || null,
         baseDiscount: Number(cfg.baseDiscount || 0),
+        isAuthenticated: !!cfg.isAuthenticated,
+        savedProfileAddress: cfg.savedProfileAddress || '',
+        savedProfileArea: cfg.savedProfileArea || '',
+        signInUrl: cfg.signInUrl || '/login',
+        registerUrl: cfg.registerUrl || '/register',
+        signInModalOpen: false,
+        signInModalMessage: 'You need to sign in first to continue.',
+        profileAddressNotice: '',
+        confirmCountdownActive: false,
+        confirmCountdownTotal: 5,
+        confirmCountdownSeconds: 5,
+        confirmCountdownProgress: 100,
+        isSubmitting: false,
+        _confirmTimer: null,
         get activeLegFee() {
             return this.deliveryType === 'EXPRESS' ? this.expressLegFee : this.regularLegFee;
         },
@@ -180,7 +194,79 @@ window.meramotCartState = function(cfg) {
                 this.locatingGps = false;
             }
         },
+        openSignInPrompt(reason = 'default') {
+            if (reason === 'profile') {
+                this.signInModalMessage = 'You need to sign in first to use your saved profile address.';
+            } else if (reason === 'confirm') {
+                this.signInModalMessage = 'You need to sign in first to confirm your order.';
+            } else {
+                this.signInModalMessage = 'You need to sign in first to continue.';
+            }
+            this.signInModalOpen = true;
+        },
+        closeSignInPrompt() {
+            this.signInModalOpen = false;
+        },
+        useSavedProfileAddress() {
+            if (!this.isAuthenticated) {
+                this.openSignInPrompt('profile');
+                return;
+            }
+            if (this.savedProfileAddress) {
+                this.addressMode = 'PROFILE';
+                this.pickupAddress = this.savedProfileAddress;
+                if (this.savedProfileArea) this.selectedArea = this.savedProfileArea;
+                this.profileAddressNotice = '';
+                return;
+            }
+            this.addressMode = 'MANUAL';
+            this.profileAddressNotice = 'No saved address on your profile yet. Enter your address below or save one in your account profile.';
+        },
+        cancelConfirmCountdown() {
+            if (this._confirmTimer) {
+                clearInterval(this._confirmTimer);
+                this._confirmTimer = null;
+            }
+            this.confirmCountdownActive = false;
+            this.confirmCountdownSeconds = this.confirmCountdownTotal;
+            this.confirmCountdownProgress = 100;
+        },
+        handleConfirmClick() {
+            if (this.isSubmitting || this.confirmCountdownActive) return;
+            if (!this.isAuthenticated) {
+                this.openSignInPrompt('confirm');
+                return;
+            }
+            const form = document.getElementById('direct-order-form');
+            if (form && !form.reportValidity()) return;
+
+            this.confirmCountdownActive = true;
+            this.confirmCountdownSeconds = this.confirmCountdownTotal;
+            this.confirmCountdownProgress = 100;
+
+            const durationMs = this.confirmCountdownTotal * 1000;
+            const startMs = performance.now();
+            this._confirmTimer = setInterval(() => {
+                const elapsedMs = performance.now() - startMs;
+                const remainingMs = Math.max(0, durationMs - elapsedMs);
+                this.confirmCountdownProgress = (remainingMs / durationMs) * 100;
+                if (remainingMs <= 0) {
+                    clearInterval(this._confirmTimer);
+                    this._confirmTimer = null;
+                    this.confirmCountdownActive = false;
+                    this.isSubmitting = true;
+                    if (form) {
+                        HTMLFormElement.prototype.submit.call(form);
+                    }
+                    return;
+                }
+                this.confirmCountdownSeconds = Math.max(1, Math.ceil(remainingMs / 1000));
+            }, 50);
+        },
         init() {
+            ['pickupMethod', 'returnMethod', 'deliveryType', 'paymentMethod', 'scheduleType'].forEach((prop) => {
+                this.$watch(prop, () => this.cancelConfirmCountdown());
+            });
             try {
                 const autoPay = sessionStorage.getItem('meramot_auto_payment_method');
                 if (autoPay) {
@@ -223,8 +309,13 @@ window.meramotCartState = function(cfg) {
     expressReturnFee: {{ $expReturnFee }},
     appliedVoucher: @js($appliedVoucher ?? ''),
     appliedVoucherMeta: @js($appliedVoucherMeta ?? null),
-    baseDiscount: {{ (float) ($discountAmount ?? 0) }}
-})" @meramot-location-changed.window="applyMapLocation($event.detail)">
+    baseDiscount: {{ (float) ($discountAmount ?? 0) }},
+    isAuthenticated: @js(auth()->check()),
+    savedProfileAddress: @js(auth()->check() ? trim((string) (auth()->user()->address ?? '')) : ''),
+    savedProfileArea: @js(auth()->check() ? trim((string) (auth()->user()->area ?? '')) : ''),
+    signInUrl: @js(route('login', ['intended' => '/cart'])),
+    registerUrl: @js(route('register', ['intended' => '/cart']))
+})" @meramot-location-changed.window="applyMapLocation($event.detail)" @keydown.escape.window="if (confirmCountdownActive) cancelConfirmCountdown(); if (signInModalOpen) closeSignInPrompt();">
 
     <!-- Header -->
     <div class="mb-6 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
@@ -463,6 +554,12 @@ window.meramotCartState = function(cfg) {
                                             <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)] whitespace-nowrap">
                                                 {{ $item['category'] ?? 'Repair Service' }}
                                             </span>
+                                            @if(!$isSpareItem && !empty($item['has_active_offer']))
+                                                <span class="rounded bg-rose-100 border border-rose-300 px-2.5 py-0.5 text-[10px] font-bold text-rose-800 whitespace-nowrap">
+                                                    <i class="fa-solid fa-fire text-rose-600 text-[9px] mr-0.5"></i>
+                                                    Deal!{{ !empty($item['offer_discount_pct']) ? ' ' . $item['offer_discount_pct'] . '% OFF' : '' }}
+                                                </span>
+                                            @endif
                                             @if($itemWsPct > 0)
                                                 <span class="rounded bg-emerald-900 text-white px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap">
                                                     📦 -{{ rtrim(rtrim(number_format($itemWsPct, 2), '0'), '.') }}% Wholesale
@@ -541,7 +638,7 @@ window.meramotCartState = function(cfg) {
                 </div>
 
                 <!-- 3. Fulfillment Mode, Schedule & Address Configuration -->
-                <form id="direct-order-form" method="POST" action="{{ route('cart.place') }}" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm space-y-5 text-xs">
+                <form id="direct-order-form" method="POST" action="{{ route('cart.place') }}" @submit.prevent="handleConfirmClick()" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm space-y-5 text-xs">
                     @csrf
                     @if(isset($activeShop) && $activeShop)
                         <input type="hidden" name="shop_id" value="{{ $activeShop->id }}">
@@ -588,6 +685,7 @@ window.meramotCartState = function(cfg) {
                             <input
                                 type="datetime-local"
                                 name="scheduled_at"
+                                :required="scheduleType === 'LATER'"
                                 value="{{ old('scheduled_at') }}"
                                 class="w-full sm:w-72 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-xs font-semibold text-[var(--foreground)] outline-none"
                             >
@@ -658,7 +756,7 @@ window.meramotCartState = function(cfg) {
                                 autocomplete="tel"
                                 inputmode="tel"
                                 maxlength="14"
-                                value="{{ old('phone', auth()->user()->phone ?? '01712345678') }}"
+                                value="{{ old('phone', auth()->check() ? (auth()->user()->phone ?? '') : '') }}"
                                 required
                                 placeholder="017XXXXXXXX"
                                 class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-2.5 text-xs text-[var(--foreground)] outline-none"
@@ -711,7 +809,7 @@ window.meramotCartState = function(cfg) {
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <button
                                 type="button"
-                                @click="useSavedOrOpenMap()"
+                                @click="profileAddressNotice = ''; useSavedOrOpenMap()"
                                 class="min-w-0 rounded-xl border p-2.5 text-left transition"
                                 :class="addressMode === 'MAP' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)]/50'"
                             >
@@ -720,7 +818,7 @@ window.meramotCartState = function(cfg) {
                             </button>
                             <button
                                 type="button"
-                                @click="addressMode = 'MANUAL'"
+                                @click="profileAddressNotice = ''; addressMode = 'MANUAL'"
                                 class="min-w-0 rounded-xl border p-2.5 text-left transition"
                                 :class="addressMode === 'MANUAL' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)]/50'"
                             >
@@ -729,7 +827,7 @@ window.meramotCartState = function(cfg) {
                             </button>
                             <button
                                 type="button"
-                                @click="addressMode = 'PROFILE'; pickupAddress = @js(auth()->user()->address ?? 'House 12, Road 11, Banani, Dhaka')"
+                                @click="useSavedProfileAddress()"
                                 class="min-w-0 rounded-xl border p-2.5 text-left transition"
                                 :class="addressMode === 'PROFILE' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)]/50'"
                             >
@@ -737,6 +835,13 @@ window.meramotCartState = function(cfg) {
                                 <div class="text-[10px] text-[var(--muted-foreground)]">Use account address</div>
                             </button>
                         </div>
+
+                        <template x-if="profileAddressNotice">
+                            <div class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                                <span x-text="profileAddressNotice"></span>
+                                <a href="/profile?edit=1" class="underline font-bold text-amber-900 whitespace-nowrap">Manage Profile</a>
+                            </div>
+                        </template>
 
                         <template x-if="pinnedLocation">
                             <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-xs">
@@ -867,17 +972,62 @@ window.meramotCartState = function(cfg) {
                 </div>
 
                 <button
-                    type="submit"
-                    form="direct-order-form"
+                    type="button"
+                    x-show="!confirmCountdownActive && !isSubmitting"
+                    @click="handleConfirmClick()"
                     class="w-full rounded-md bg-[var(--accent-dark)] px-6 py-3.5 text-xs sm:text-sm font-bold text-[var(--accent-foreground)] shadow-lg hover:opacity-90 transition flex items-center justify-center gap-2"
                 >
-                    <span data-i18n="confirm_booking">Confirm Booking</span>
+                    <span data-i18n="confirm_booking">Confirm</span>
                     <i class="fa-solid fa-arrow-right"></i>
+                </button>
+
+                <div
+                    x-show="confirmCountdownActive"
+                    x-cloak
+                    class="w-full rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-lg overflow-hidden"
+                    role="status"
+                    aria-live="polite"
+                >
+                    <div class="px-4 py-3 flex items-center justify-between gap-3">
+                        <span class="text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                            <span>Everything looks good?</span>
+                            <span
+                                class="inline-flex items-center justify-center min-w-[26px] rounded bg-white/15 dark:bg-[#0f1c12]/15 px-1.5 py-0.5 text-xs font-extrabold tabular-nums"
+                                x-text="confirmCountdownSeconds + 's'"
+                            >5s</span>
+                        </span>
+                        <button
+                            type="button"
+                            @click="cancelConfirmCountdown()"
+                            class="rounded-md bg-white/15 hover:bg-white/25 dark:bg-[#0f1c12]/15 dark:hover:bg-[#0f1c12]/25 border border-white/30 dark:border-[#0f1c12]/30 px-3 py-1.5 text-xs font-bold text-white dark:text-[#0f1c12] transition whitespace-nowrap inline-flex items-center gap-1.5"
+                        >
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>Undo</span>
+                        </button>
+                    </div>
+                    <div class="h-1.5 w-full bg-black/25 dark:bg-[#0f1c12]/20">
+                        <div
+                            class="h-full bg-emerald-300 dark:bg-[#14532d] transition-[width] duration-75 ease-linear"
+                            :style="'width: ' + confirmCountdownProgress.toFixed(1) + '%'"
+                        ></div>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    disabled
+                    x-show="isSubmitting"
+                    x-cloak
+                    class="w-full rounded-md bg-[var(--accent-dark)] opacity-80 px-6 py-3.5 text-xs sm:text-sm font-bold text-[var(--accent-foreground)] shadow-lg flex items-center justify-center gap-2 cursor-wait"
+                >
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <span>Confirming...</span>
                 </button>
             </div>
 
         </div>
     @endif
 
+    @include('partials.sign-in-required-modal')
 </div>
 @endsection

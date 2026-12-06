@@ -34,14 +34,17 @@ class WarrantyClaimController extends Controller
         $warranty = IssuedWarranty::with(['shop.vendorProfile.user', 'repairRequest'])->findOrFail($warrantyId);
 
         $maxQty = max(1, (int) $warranty->quantity);
+        $isPlatform = $warranty->isPlatformProtection();
         $validated = $request->validate([
             'preferred_remedy' => 'nullable|string|in:AUTO,REPLACEMENT,FREE_REPAIR,REFUND',
             'claimed_quantity' => "nullable|integer|min:1|max:{$maxQty}",
             'explanation' => 'required|string|min:15|max:3000',
-            'evidence_images' => 'nullable|array|max:5',
+            'evidence_images' => ($isPlatform ? 'required|array|min:1|max:5' : 'nullable|array|max:5'),
             'evidence_images.*' => 'file|mimetypes:image/jpeg,image/pjpeg,image/png,image/webp,image/gif|max:10240',
         ], [
             'explanation.min' => 'Please describe the hardware/part issue in at least 15 characters so Admin can assess your claim.',
+            'evidence_images.required' => 'Please upload at least 1 proof photo so Admin can verify and settle your 7-Day Platform Buyer Protection claim.',
+            'evidence_images.min' => 'Please upload at least 1 proof photo so Admin can verify and settle your 7-Day Platform Buyer Protection claim.',
             'evidence_images.max' => 'You can upload up to 5 supporting images per warranty claim.',
         ]);
 

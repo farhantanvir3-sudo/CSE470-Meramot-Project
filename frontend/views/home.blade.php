@@ -16,7 +16,7 @@
                                 Featured Offer
                             </span>
                             @if(!empty($offer['voucher_pill']))
-                                <span class="inline-flex items-center gap-1 rounded bg-white/85 border border-[var(--border)] px-1.5 sm:px-2 py-0.5 text-[8px] sm:text-[10px] font-semibold text-[var(--accent-dark)] leading-none sm:leading-normal max-w-full truncate" data-home-offer-voucher-pill>
+                                <span class="inline-flex items-center gap-1 rounded bg-white/85 dark:bg-[#102016]/90 border border-[var(--border)] dark:border-[#4ade80]/35 px-1.5 sm:px-2 py-0.5 text-[8px] sm:text-[10px] font-semibold text-[var(--accent-dark)] leading-none sm:leading-normal max-w-full truncate" data-home-offer-voucher-pill>
                                     <i class="fa-solid fa-ticket text-[7px] sm:text-[9px] text-[var(--accent-dark)] shrink-0"></i>
                                     <span class="truncate">{{ $offer['voucher_pill'] }}</span>
                                 </span>
@@ -116,7 +116,7 @@
                             <div class="mt-3.5 pt-3 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex flex-wrap gap-1.5 min-w-0">
                                     @foreach($homeShopVouchers->take(2) as $hv)
-                                        <span data-shop-voucher-badge="{{ $hv->code }}" class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-white px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs max-w-full">
+                                        <span data-shop-voucher-badge="{{ $hv->code }}" class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs max-w-full">
                                             <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
                                             <span class="truncate">{{ $hv->advertisedBadgeText() }}</span>
                                         </span>
@@ -197,7 +197,7 @@
                             </div>
 
                             @if($topMobVoucher)
-                                <div class="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--border)] bg-white px-2 py-0.5 text-[9px] font-bold text-[var(--accent-dark)] leading-tight shadow-2xs">
+                                <div class="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2 py-0.5 text-[9px] font-bold text-[var(--accent-dark)] leading-tight shadow-2xs">
                                     <i class="fa-solid fa-ticket text-[8px] text-[var(--accent-dark)] shrink-0"></i>
                                     <span class="truncate">{{ $topMobVoucher->advertisedBadgeText() }}</span>
                                 </div>

@@ -256,6 +256,7 @@ class InputValidationAndPasswordMeterTest extends TestCase
             'shop_longitude' => 90.4066,
             'city' => 'Dhaka',
             'area' => 'Banani',
+            'accept_warranty_agreement' => '1',
         ])->assertSessionHasErrors(['nid_number']);
 
         // Delivery registration rejects malformed NID
@@ -491,6 +492,7 @@ class InputValidationAndPasswordMeterTest extends TestCase
             'same_as_gps_location' => '1',
             'gps_address' => 'Banani, Dhaka',
             'categories' => ['Laptop'],
+            'accept_warranty_agreement' => '1',
         ])->assertSessionHasErrors('owner_email');
         $this->assertGuest();
 

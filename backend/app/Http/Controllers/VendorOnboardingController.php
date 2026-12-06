@@ -155,6 +155,7 @@ class VendorOnboardingController extends Controller
             'logo' => 'nullable|file|mimetypes:image/jpeg,image/pjpeg,image/png,image/webp,image/gif,image/bmp,image/avif|max:15360',
             'logo_url' => 'nullable|string',
             'verification_document' => 'nullable|file|mimetypes:image/jpeg,image/pjpeg,image/png,image/webp,image/gif,image/bmp,image/avif,application/pdf|max:15360',
+            'accept_warranty_agreement' => 'accepted',
         ];
 
         if (!$isEditMode) {
@@ -164,6 +165,7 @@ class VendorOnboardingController extends Controller
         $validated = $request->validate($rules, [
             'shop_latitude.required' => 'Please pick your shop location on the OpenStreetMap picker.',
             'shop_longitude.required' => 'Please pick your shop location on the OpenStreetMap picker.',
+            'accept_warranty_agreement.accepted' => 'You must accept the Meramot 7-Day Customer Protection & Warranty Agreement to apply as a partner vendor.',
         ]);
 
         $cleanPhone = InputSanitizer::sanitizePhone($validated['phone']);
@@ -342,6 +344,8 @@ class VendorOnboardingController extends Controller
                 'logo_url' => $logoUrl,
                 'documents_path' => $documentsPath,
                 'verification_status' => 'pending',
+                'warranty_agreement_accepted' => true,
+                'warranty_agreement_accepted_at' => $existingProfile?->warranty_agreement_accepted_at ?? now(),
                 'rejection_reason' => null,
                 'rejected_at' => null,
                 'rejection_visible_until' => null,
@@ -989,6 +993,9 @@ class VendorOnboardingController extends Controller
             'service_package_ids.*' => 'integer',
             'logo' => 'nullable|file|mimetypes:image/jpeg,image/pjpeg,image/png,image/webp,image/gif,image/bmp,image/avif|max:15360',
             'verification_document' => 'nullable|file|mimetypes:image/jpeg,image/pjpeg,image/png,image/webp,image/gif,image/bmp,image/avif,application/pdf|max:15360',
+            'accept_warranty_agreement' => 'accepted',
+        ], [
+            'accept_warranty_agreement.accepted' => 'You must accept the Meramot 7-Day Customer Protection & Warranty Agreement to apply as a partner vendor.',
         ]);
 
         $cleanOwnerPhone = InputSanitizer::sanitizePhone($validated['owner_phone'] ?? null);
@@ -1123,6 +1130,8 @@ class VendorOnboardingController extends Controller
                 'logo_url' => $logoUrl,
                 'documents_path' => $documentsPath,
                 'verification_status' => 'pending',
+                'warranty_agreement_accepted' => true,
+                'warranty_agreement_accepted_at' => $existingVendorProfile?->warranty_agreement_accepted_at ?? now(),
                 'rejection_reason' => null,
                 'rejected_at' => null,
                 'rejection_visible_until' => null,

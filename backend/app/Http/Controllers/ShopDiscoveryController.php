@@ -159,6 +159,12 @@ class ShopDiscoveryController extends Controller
         $query->withExists(['services as has_active_service_deals' => function ($sQ) use ($now) {
             RepairShop::applyServiceDealCondition($sQ, $now);
         }]);
+        if (Schema::hasTable('repair_shop_service_package') && Schema::hasColumn('repair_shop_service_package', 'deal_enabled')) {
+            $query->withExists(['servicePackages as has_active_package_deals' => function ($pQ) use ($now) {
+                $pQ->where('service_packages.is_active', true);
+                RepairShop::applyPackageDealPivotCondition($pQ, $now);
+            }]);
+        }
 
         // 7. Minimum Rating
         if ($request->filled('min_rating')) {
@@ -648,6 +654,12 @@ class ShopDiscoveryController extends Controller
         $query->withExists(['services as has_active_service_deals' => function ($sQ) use ($now) {
             RepairShop::applyServiceDealCondition($sQ, $now);
         }]);
+        if (Schema::hasTable('repair_shop_service_package') && Schema::hasColumn('repair_shop_service_package', 'deal_enabled')) {
+            $query->withExists(['servicePackages as has_active_package_deals' => function ($pQ) use ($now) {
+                $pQ->where('service_packages.is_active', true);
+                RepairShop::applyPackageDealPivotCondition($pQ, $now);
+            }]);
+        }
 
         $rawSort = $request->input('sort', 'rating');
         $sortMap = [

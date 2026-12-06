@@ -12,8 +12,10 @@
     $requestedTab = request('tab');
     if (!$requestedTab && (request()->has('sp_page') || request()->has('sp_q') || request()->has('sp_filter'))) {
         $requestedTab = 'spare_parts';
+    } elseif (!$requestedTab && (request()->has('svc_q') || request()->has('svc_filter'))) {
+        $requestedTab = 'services_deals';
     }
-    $initialTab = in_array($requestedTab, ['overview', 'marketplace', 'direct_orders', 'assigned_jobs', 'branches', 'spare_parts', 'vouchers', 'payouts'], true)
+    $initialTab = in_array($requestedTab, ['overview', 'marketplace', 'direct_orders', 'assigned_jobs', 'branches', 'services_deals', 'spare_parts', 'vouchers', 'payouts'], true)
         ? $requestedTab
         : 'overview';
     $brandTitle = $vendorProfile->canonical_brand_name ?? 'ProTech Solutions';
@@ -260,7 +262,24 @@
                 <span class="sm:hidden truncate">Repair Jobs</span>
                 <span class="hidden sm:inline">My Repair Jobs</span>
             </span>
-            <span class="shrink-0 rounded bg-indigo-800 px-2 py-0.5 text-[10px] text-white font-bold">{{ ($activeJobs ?? collect())->count() }}<span class="hidden sm:inline"> Active</span></span>
+            <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ ($activeJobs ?? collect())->count() }}<span class="hidden sm:inline"> Active</span></span>
+        </button>
+
+        <button
+            type="button"
+            @click="activeTab = 'services_deals'"
+            data-vendor-services-deals-tab-btn
+            :class="activeTab === 'services_deals' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
+            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+        >
+            <span class="flex items-center gap-1.5 truncate">
+                <i class="fa-solid fa-tags text-xs text-red-600 shrink-0"></i>
+                <span class="sm:hidden truncate">Deals</span>
+                <span class="hidden sm:inline">Services &amp; Deals</span>
+            </span>
+            <span class="shrink-0 rounded {{ ($vendorServiceDealStats['active_deal_count'] ?? 0) > 0 ? 'bg-red-600 text-white' : 'bg-[var(--accent-dark)] text-white' }} px-2 py-0.5 text-[10px] font-bold">
+                {{ number_format(($vendorServiceDealStats['active_deal_count'] ?? 0) > 0 ? $vendorServiceDealStats['active_deal_count'] : ($vendorServiceDealStats['total_count'] ?? 0)) }}
+            </span>
         </button>
 
         <button
@@ -1661,6 +1680,9 @@
             </div>
         </div>
     </div>
+
+    <!-- ── TAB 6B: SERVICES & FIXED PACKAGE DEALS ── -->
+    @include('vendor.partials.services-deals-tab')
 
     <!-- ── TAB 7: SPARE PARTS MARKETPLACE INVENTORY & OFFERS ── -->
     @include('vendor.partials.spare-parts-tab')

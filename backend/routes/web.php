@@ -26,6 +26,7 @@ use App\Http\Controllers\AiFeatureController;          // Gemini 4 Hydrogen AI S
 
 use App\Http\Controllers\VendorOnboardingController;   // R11 - Farhan
 use App\Http\Controllers\VendorBranchController;       // R11/R12/R15 Multi-Branch, Bidding & Workbench - Farhan
+use App\Http\Controllers\VendorServiceDealController;  // Promotional Deal Pricing for Fixed Services & Packages
 use App\Http\Controllers\BiddingEngineController;      // R12 - Farhan
 use App\Http\Controllers\AISummaryController;          // R13 - Farhan
 use App\Http\Controllers\VendorNotificationController; // R14 - Farhan
@@ -134,6 +135,14 @@ Route::get('/support/rider-chat/{riderId}', [RiderChatController::class, 'index'
 Route::post('/support/rider-chat/send', [RiderChatController::class, 'sendMessage']);                  // R5
 Route::post('/api/support/rider-chat/send', [RiderChatController::class, 'sendMessage']);              // R5
 
+Route::get('/about', function () {
+    $verifiedShopsCount = \App\Models\RepairShop::where('is_active', true)->where('is_public', true)->count();
+    $sparePartsCount = \App\Models\SparePartListing::where('is_active', true)->count();
+    $fixedPackagesCount = \App\Models\ServicePackage::where('is_active', true)->count();
+
+    return view('pages.about', compact('verifiedShopsCount', 'sparePartsCount', 'fixedPackagesCount'));
+})->name('about');
+
 // -------------------------------------------------------------
 // MODULE: Discovery, Requests & AI Consultation (Assigned: Shanid Sajjatuz Islam)
 // -------------------------------------------------------------
@@ -237,6 +246,12 @@ Route::prefix('vendor')->group(function () {
     Route::put('/vouchers/{voucher}', [VoucherManagementController::class, 'vendorUpdate'])->name('vendor.vouchers.update');
     Route::post('/vouchers/{voucher}/toggle', [VoucherManagementController::class, 'vendorToggle'])->name('vendor.vouchers.toggle');
     Route::delete('/vouchers/{voucher}', [VoucherManagementController::class, 'vendorDestroy'])->name('vendor.vouchers.destroy');
+
+    // Vendor Deal Pricing for Fixed-Price Repair Packages & Workshop Services
+    Route::put('/service-deals/packages/{package}', [VendorServiceDealController::class, 'updatePackageDeal'])->name('vendor.service-deals.packages.update');
+    Route::post('/service-deals/packages/{package}/toggle', [VendorServiceDealController::class, 'togglePackageDeal'])->name('vendor.service-deals.packages.toggle');
+    Route::put('/service-deals/services/{service}', [VendorServiceDealController::class, 'updateShopServiceDeal'])->name('vendor.service-deals.services.update');
+    Route::post('/service-deals/services/{service}/toggle', [VendorServiceDealController::class, 'toggleShopServiceDeal'])->name('vendor.service-deals.services.toggle');
 
     // Vendor AI Service Suggestions (Gemini 4 Hydrogen)
     Route::patch('/ai-suggestions/preferences', [AiFeatureController::class, 'updateVendorAiPreferences'])->name('vendor.ai-suggestions.preferences');
@@ -348,6 +363,5 @@ Route::post('/support/tickets/{id}/reply', [AdminModerationController::class, 'r
 
 Route::get('/terms', fn (Request $r) => app(ComingSoonController::class)->show($r, 'terms-of-service'));
 Route::get('/privacy', fn (Request $r) => app(ComingSoonController::class)->show($r, 'privacy-policy'));
-Route::get('/about', fn (Request $r) => app(ComingSoonController::class)->show($r, 'about-meramot'));
 
 Route::fallback([ComingSoonController::class, 'fallback']);

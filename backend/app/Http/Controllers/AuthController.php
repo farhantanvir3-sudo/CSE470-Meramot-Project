@@ -89,6 +89,64 @@ class AuthController extends Controller
     }
 
     /**
+     * Store a safe, relative `?intended=` return path in session when supplied by an internal link.
+     */
+    private function storeSafeIntendedFromQuery(Request $request): void
+    {
+        $candidate = trim((string) $request->query('intended', ''));
+        if ($candidate === '' || !str_starts_with($candidate, '/') || str_starts_with($candidate, '//')) {
+            return;
+        }
+
+        $parsed = parse_url($candidate);
+        if (!$parsed || isset($parsed['scheme']) || isset($parsed['host'])) {
+            return;
+        }
+
+        $path = $parsed['path'] ?? '';
+        if ($path === '' || !str_starts_with($path, '/') || in_array($path, ['/', '/login', '/register', '/delivery/login'], true)) {
+            return;
+        }
+
+        $request->session()->put('url.intended', $candidate);
+    }
+
+    /**
+     * Resolve and consume the stored `url.intended` destination when permitted for the authenticated role.
+     */
+    private function resolveSafeIntendedTarget(Request $request, User $user, string $defaultTarget): string
+    {
+        $intendedUrl = (string) $request->session()->pull('url.intended', '');
+        if ($intendedUrl === '') {
+            return $defaultTarget;
+        }
+
+        $parsedIntended = parse_url($intendedUrl);
+        $intendedHost = $parsedIntended['host'] ?? null;
+        $intendedPath = $parsedIntended['path'] ?? '';
+        $intendedQuery = $parsedIntended['query'] ?? '';
+        $hostMatches = $intendedHost === null || strcasecmp($intendedHost, $request->getHost()) === 0;
+        $safePath = $intendedPath !== '' && str_starts_with($intendedPath, '/') && !str_starts_with($intendedPath, '//');
+
+        if (!$hostMatches || !$safePath || in_array($intendedPath, ['/', '/login', '/register', '/delivery/login'], true)) {
+            return $defaultTarget;
+        }
+
+        $safeIntended = $intendedPath . ($intendedQuery !== '' ? '?' . $intendedQuery : '');
+        if ($user->role === 'admin' && str_starts_with($intendedPath, '/admin')) {
+            return $safeIntended;
+        }
+        if ($user->role === 'vendor' && $defaultTarget === '/vendor/dashboard' && (str_starts_with($intendedPath, '/vendor') || str_starts_with($intendedPath, '/cart'))) {
+            return $safeIntended;
+        }
+        if ($user->role === 'customer' && !str_starts_with($intendedPath, '/admin') && !str_starts_with($intendedPath, '/vendor') && !str_starts_with($intendedPath, '/delivery')) {
+            return $safeIntended;
+        }
+
+        return $defaultTarget;
+    }
+
+    /**
      * Show Sign In Page
      */
     public function showLogin(Request $request)
@@ -99,6 +157,8 @@ class AuthController extends Controller
                 return redirect($this->redirectPathForUser($authUser));
             }
         }
+
+        $this->storeSafeIntendedFromQuery($request);
 
         return response()
             ->view('auth.login')
@@ -159,25 +219,7 @@ class AuthController extends Controller
             }
 
             $defaultTarget = $this->redirectPathForUser($user);
-            $intendedUrl = (string) $request->session()->pull('url.intended', '');
-            $parsedIntended = $intendedUrl !== '' ? parse_url($intendedUrl) : null;
-            $intendedHost = $parsedIntended['host'] ?? null;
-            $intendedPath = $parsedIntended['path'] ?? '';
-            $intendedQuery = $parsedIntended['query'] ?? '';
-            $hostMatches = $intendedHost === null || strcasecmp($intendedHost, $request->getHost()) === 0;
-            $safePath = $intendedPath !== '' && str_starts_with($intendedPath, '/') && !str_starts_with($intendedPath, '//');
-
-            $target = $defaultTarget;
-            if ($hostMatches && $safePath && !in_array($intendedPath, ['/', '/login', '/register', '/delivery/login'], true)) {
-                $safeIntended = $intendedPath . ($intendedQuery !== '' ? '?' . $intendedQuery : '');
-                if ($user->role === 'admin' && str_starts_with($intendedPath, '/admin')) {
-                    $target = $safeIntended;
-                } elseif ($user->role === 'vendor' && str_starts_with($intendedPath, '/vendor') && $defaultTarget === '/vendor/dashboard') {
-                    $target = $safeIntended;
-                } elseif ($user->role === 'customer' && !str_starts_with($intendedPath, '/admin') && !str_starts_with($intendedPath, '/vendor') && !str_starts_with($intendedPath, '/delivery')) {
-                    $target = $safeIntended;
-                }
-            }
+            $target = $this->resolveSafeIntendedTarget($request, $user, $defaultTarget);
 
             return redirect($target)
                 ->with('success', 'Signed in. Welcome back, ' . ($user->name ?: $user->username) . '.');
@@ -191,11 +233,13 @@ class AuthController extends Controller
     /**
      * Show Sign Up Page
      */
-    public function showRegister()
+    public function showRegister(Request $request)
     {
         if (Auth::check()) {
             return redirect($this->redirectPathForUser(Auth::user()));
         }
+
+        $this->storeSafeIntendedFromQuery($request);
 
         return response()
             ->view('auth.register')
@@ -650,7 +694,8 @@ class AuthController extends Controller
                     );
                 }
 
-                return redirect($this->redirectPathForUser($user))
+                $target = $this->resolveSafeIntendedTarget($request, $user, $this->redirectPathForUser($user));
+                return redirect($target)
                     ->with('success', 'Signed in with Google. Welcome back, ' . ($user->name ?: $user->email) . '.');
             }
 
