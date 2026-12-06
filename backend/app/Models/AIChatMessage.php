@@ -25,6 +25,13 @@ class AIChatMessage extends Model
         'ai_chat_session_id',
         'role',
         'text',
+        'attachments',
+        'metadata',
+    ];
+
+    protected $casts = [
+        'attachments' => 'array',
+        'metadata' => 'array',
     ];
 
     public function session()

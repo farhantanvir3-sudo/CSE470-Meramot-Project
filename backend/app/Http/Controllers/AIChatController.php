@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\AIChatMessage;
 use App\Models\AIChatSession;
 use App\Services\GeminiHydrogenService;
+use App\Services\MediaUploadService;
 use App\Services\MistriShopRecommenderService;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 
@@ -17,7 +19,7 @@ use Illuminate\Support\Facades\Http;
  */
 class AIChatController extends Controller
 {
-    private const DEFAULT_GREETING = "Describe your device and the issue you're facing — English, Bengali, or Banglish are all supported. I can help identify the likely fault, suggest verified workshops nearby, and draft a repair request when you're ready.";
+    private const DEFAULT_GREETING = "Describe your device and issue, or attach photos of the damage — English, Bengali, or Banglish are supported. I can help identify the fault, assess repairability, match nearby workshops, and prepare a repair request draft.";
 
     public function __construct(
         private readonly GeminiHydrogenService $gemini,
@@ -61,12 +63,16 @@ class AIChatController extends Controller
                         str_contains($text, 'powered by Gemini Hydrogen')
                         || str_contains($text, 'Tell me your device model and what’s wrong with it')
                         || str_contains($text, "Tell me your device model and what's wrong with it")
+                        || str_contains($text, "Describe your device and the issue you're facing")
                     ) {
                         $text = self::DEFAULT_GREETING;
                     }
+                    $meta = is_array($msg->metadata) ? $msg->metadata : [];
                     return [
                         'role' => (string) $msg->role,
                         'text' => $text,
+                        'attachments' => is_array($msg->attachments) ? $msg->attachments : [],
+                        'repairability' => is_array($meta['repairability'] ?? null) ? $meta['repairability'] : null,
                     ];
                 })->values(),
             ])->values()
@@ -127,16 +133,52 @@ class AIChatController extends Controller
      */
     public function sendMessage(Request $request)
     {
+        if ($request->has('history') && is_string($request->input('history'))) {
+            $decodedHistory = json_decode((string) $request->input('history'), true);
+            if (is_array($decodedHistory)) {
+                $request->merge(['history' => $decodedHistory]);
+            }
+        }
+
         $validated = $request->validate([
             'device_category' => 'required|string',
-            'user_message' => 'required|string',
+            'user_message' => 'required_without:images|nullable|string',
             'history' => 'nullable|array|max:30',
             'session_id' => 'nullable|integer',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'city' => 'nullable|string|max:80',
             'area' => 'nullable|string|max:80',
+            'images' => 'nullable|array|max:3',
+            'images.*' => 'file|mimetypes:image/jpeg,image/pjpeg,image/png,image/webp,image/gif|max:10240',
         ]);
+
+        $attachmentDataUris = [];
+        $geminiImages = [];
+        $uploadedImages = $request->file('images', []);
+        if ($uploadedImages instanceof UploadedFile) {
+            $uploadedImages = [$uploadedImages];
+        }
+        if (is_array($uploadedImages)) {
+            foreach (array_slice($uploadedImages, 0, 3) as $imgFile) {
+                if (!$imgFile instanceof UploadedFile || !$imgFile->isValid()) {
+                    continue;
+                }
+                $dataUri = MediaUploadService::encode($imgFile, 1280, 80);
+                if ($dataUri && preg_match('/^data:([^;]+);base64,(.+)$/s', $dataUri, $m)) {
+                    $attachmentDataUris[] = $dataUri;
+                    $geminiImages[] = [
+                        'mime_type' => $m[1],
+                        'data' => $m[2],
+                    ];
+                }
+            }
+        }
+
+        $rawUserMessage = trim((string) ($validated['user_message'] ?? ''));
+        $promptMessage = $rawUserMessage !== ''
+            ? $rawUserMessage
+            : 'Please examine the attached photo(s) of my device, identify visible damage, tell me if it is repairable or possibly beyond repair under certain conditions, and suggest next steps.';
 
         $aiUrl = rtrim((string) config('services.ai_microservice.url', 'http://127.0.0.1:5000'), '/');
         $history = is_array($validated['history'] ?? null) ? $validated['history'] : [];
@@ -148,13 +190,15 @@ class AIChatController extends Controller
                 $userTurnsText[] = trim((string) $turn['text']);
             }
         }
-        $userTurnsText[] = trim((string) $validated['user_message']);
+        if ($rawUserMessage !== '') {
+            $userTurnsText[] = $rawUserMessage;
+        }
         $combinedUserText = implode("\n", array_filter(array_unique($userTurnsText)));
         $requestedCategory = trim((string) $validated['device_category']);
-        $inferredCategory = $this->gemini->inferDeviceCategoryFromText($combinedUserText);
+        $inferredCategory = $combinedUserText !== '' ? $this->gemini->inferDeviceCategoryFromText($combinedUserText) : null;
         $isAutoRequest = $requestedCategory === '' || strcasecmp($requestedCategory, 'Auto') === 0;
         $effectiveCategory = $isAutoRequest ? ($inferredCategory ?? 'Auto') : $requestedCategory;
-        $inferredIssue = $this->gemini->inferIssueCategoryQuick($combinedUserText) ?: 'Other';
+        $inferredIssue = ($combinedUserText !== '' ? $this->gemini->inferIssueCategoryQuick($combinedUserText) : null) ?: 'Other';
 
         $authUser = $request->user();
         $userLat = isset($validated['latitude'])
@@ -169,7 +213,7 @@ class AIChatController extends Controller
         $recommendedShops = $this->shopRecommender->recommend(
             $effectiveCategory === 'Auto' ? 'Other' : $effectiveCategory,
             $inferredIssue,
-            $combinedUserText,
+            $combinedUserText !== '' ? $combinedUserText : 'device photo inspection damage check',
             $userLat,
             $userLng,
             $userArea ? (string) $userArea : null,
@@ -183,12 +227,13 @@ class AIChatController extends Controller
         $quotaExceeded = false;
         $quotaMessage = null;
         $repairDraft = null;
+        $repairability = null;
 
-        if ($aiUrl !== '') {
+        if ($aiUrl !== '' && empty($geminiImages)) {
             try {
                 $postData = [
                     'device_category' => $isAutoRequest ? ($inferredCategory ?? 'Auto') : $validated['device_category'],
-                    'user_message' => $validated['user_message'],
+                    'user_message' => $promptMessage,
                 ];
                 if (!empty($history)) {
                     $postData['history'] = $history;
@@ -227,19 +272,21 @@ class AIChatController extends Controller
             }
         }
 
-        // Direct Gemini 4 Hydrogen HTTPS call when FastAPI is unavailable/unconfigured
+        // Direct Gemini 4 Hydrogen HTTPS call when FastAPI is unavailable/unconfigured or images are attached
         if (!is_array($payload) && !$quotaExceeded && $this->gemini->isConfigured()) {
             $direct = $this->gemini->chat(
                 $effectiveCategory,
-                (string) $validated['user_message'],
+                $promptMessage,
                 $history,
-                $recommendedShops
+                $recommendedShops,
+                $geminiImages
             );
             if (!empty($direct['quota_exceeded'])) {
                 $quotaExceeded = true;
                 $quotaMessage = $direct['quota_message'] ?? $this->gemini->quotaExceededMessage();
             } elseif (is_array($direct) && !empty($direct['reply'])) {
                 $repairDraft = $direct['repair_draft'] ?? null;
+                $repairability = $direct['repairability'] ?? null;
                 $payload = [
                     'status' => 'success',
                     'provider' => $direct['provider'],
@@ -281,11 +328,19 @@ class AIChatController extends Controller
                 }
             }
 
-            if ($repairDraft === null) {
+            if ($repairDraft === null && $combinedUserText !== '') {
                 $repairDraft = $this->gemini->buildFallbackRepairDraft(
                     $effectiveCategory,
                     $combinedUserText,
                     $inferredIssue
+                );
+            }
+
+            if ($repairability === null) {
+                $repairability = $this->gemini->extractRepairability(
+                    $repairDraft,
+                    (string) ($payload['reply'] ?? ''),
+                    $combinedUserText
                 );
             }
 
@@ -305,13 +360,17 @@ class AIChatController extends Controller
 
             $payload['recommended_shops'] = $recommendedShops;
             $payload['repair_draft'] = $repairDraft;
+            $payload['repairability'] = $repairability;
+            $payload['user_attachments'] = $attachmentDataUris;
             $payload['detected_device_category'] = $detectedCategory;
 
             $sessionMeta = $this->persistAuthenticatedTurn(
                 $validated['session_id'] ?? null,
                 $detectedCategory ?: $effectiveCategory,
-                (string) $validated['user_message'],
-                (string) ($payload['reply'] ?? '')
+                $rawUserMessage,
+                (string) ($payload['reply'] ?? ''),
+                $attachmentDataUris,
+                $repairability
             );
 
             if ($sessionMeta) {
@@ -337,12 +396,17 @@ class AIChatController extends Controller
 
     /**
      * Save user & assistant messages into `ai_chat_sessions` / `ai_chat_messages`.
+     *
+     * @param array<int, string> $userAttachments
+     * @param array<string, mixed>|null $repairability
      */
     private function persistAuthenticatedTurn(
         ?int $requestedSessionId,
         string $deviceCategory,
         string $userMessage,
-        string $assistantReply
+        string $assistantReply,
+        array $userAttachments = [],
+        ?array $repairability = null
     ): ?array {
         if (!Auth::check()) {
             return null;
@@ -374,6 +438,7 @@ class AIChatController extends Controller
             'ai_chat_session_id' => $session->id,
             'role' => 'user',
             'text' => $userMessage,
+            'attachments' => !empty($userAttachments) ? $userAttachments : null,
         ]);
 
         if (trim($assistantReply) !== '') {
@@ -381,6 +446,7 @@ class AIChatController extends Controller
                 'ai_chat_session_id' => $session->id,
                 'role' => 'assistant',
                 'text' => $assistantReply,
+                'metadata' => $repairability ? ['repairability' => $repairability] : null,
             ]);
         }
 
@@ -389,8 +455,12 @@ class AIChatController extends Controller
             $updates['device_category'] = $deviceCategory;
         }
         $cleanTitle = trim($userMessage);
-        if (in_array($session->title, ['New Chat', 'General Support'], true) && $cleanTitle !== '') {
-            $updates['title'] = mb_strlen($cleanTitle) > 38 ? mb_substr($cleanTitle, 0, 38) . '...' : $cleanTitle;
+        if (in_array($session->title, ['New Chat', 'General Support'], true)) {
+            if ($cleanTitle !== '') {
+                $updates['title'] = mb_strlen($cleanTitle) > 38 ? mb_substr($cleanTitle, 0, 38) . '...' : $cleanTitle;
+            } elseif (!empty($userAttachments)) {
+                $updates['title'] = 'Device Photo Diagnostic';
+            }
         }
         if (!empty($updates)) {
             $session->update($updates);

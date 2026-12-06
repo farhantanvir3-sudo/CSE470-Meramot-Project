@@ -15,7 +15,7 @@
         isLoggedIn: @json(auth()->check()),
         storageKey: 'meramot-ai-chat-sessions',
         activeStorageKey: 'meramot-ai-active-chat-id',
-        defaultGreeting: "Describe your device and the issue you're facing — English, Bengali, or Banglish are all supported. I can help identify the likely fault, suggest verified workshops nearby, and draft a repair request when you're ready.",
+        defaultGreeting: 'Describe your device and issue, or attach photos of the damage — English, Bengali, or Banglish are supported. I can help identify the fault, assess repairability, match nearby workshops, and prepare a repair request draft.',
         sessions: [],
         activeChatId: null,
         userInput: '',
@@ -33,6 +33,13 @@
         aiLocalResetTime: '',
         aiCountdownTimer: null,
         lastBreakIdx: -1,
+        pendingImages: [],
+        uploadError: '',
+        isDragging: false,
+        dragCounter: 0,
+        lightboxImage: null,
+        maxImages: 3,
+        maxFileBytes: 10485760,
 
         init() {
             const st = window.__MISTRI_AI_CHAT_STATUS__ || { online: true };
@@ -75,8 +82,9 @@
                     typeof m.text === 'string' &&
                     (
                         m.text.includes('powered by Gemini Hydrogen') ||
-                        m.text.includes('Tell me your device model and what’s wrong with it') ||
-                        m.text.includes("Tell me your device model and what's wrong with it")
+                        m.text.includes('Tell me your device model and what\u2019s wrong with it') ||
+                        m.text.includes('Tell me your device model and what\'s wrong with it') ||
+                        m.text.includes('Describe your device and the issue you\'re facing')
                     )
                 ) {
                     return { ...m, text: this.defaultGreeting };
@@ -347,7 +355,106 @@
             try {
                 localStorage.setItem(this.storageKey, JSON.stringify(this.sessions));
                 localStorage.setItem(this.activeStorageKey, String(this.activeChatId || ''));
-            } catch (e) {}
+            } catch (e) {
+                try {
+                    const slimSessions = this.sessions.map(s => ({
+                        ...s,
+                        messages: (s.messages || []).map(m => ({
+                            ...m,
+                            attachments: Array.isArray(m.attachments)
+                                ? m.attachments.filter(src => typeof src === 'string' && src.length < 180000)
+                                : []
+                        }))
+                    }));
+                    localStorage.setItem(this.storageKey, JSON.stringify(slimSessions));
+                    localStorage.setItem(this.activeStorageKey, String(this.activeChatId || ''));
+                } catch (err) {}
+            }
+        },
+
+        addImageFiles(fileList) {
+            this.uploadError = '';
+            const incoming = Array.from(fileList || []);
+            if (incoming.length === 0) return;
+
+            const allowed = ['image/jpeg', 'image/pjpeg', 'image/png', 'image/webp', 'image/gif'];
+            for (const file of incoming) {
+                if (this.pendingImages.length >= this.maxImages) {
+                    this.uploadError = 'You can attach up to 3 photos per message.';
+                    break;
+                }
+                if (!allowed.includes((file.type || '').toLowerCase())) {
+                    this.uploadError = 'Only JPG, PNG, WebP, or GIF images are supported.';
+                    continue;
+                }
+                if (file.size > this.maxFileBytes) {
+                    this.uploadError = 'Each image must be 10 MB or smaller.';
+                    continue;
+                }
+                const previewUrl = URL.createObjectURL(file);
+                this.pendingImages.push({
+                    id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                    file,
+                    previewUrl,
+                    name: file.name || 'device-photo'
+                });
+            }
+        },
+
+        handleImageSelect(event) {
+            this.addImageFiles(event.target?.files);
+            if (event.target) {
+                event.target.value = '';
+            }
+        },
+
+        handlePaste(event) {
+            const items = Array.from(event.clipboardData?.items || []);
+            const imgFiles = items
+                .filter(it => it.type && it.type.startsWith('image/'))
+                .map(it => it.getAsFile())
+                .filter(Boolean);
+            if (imgFiles.length > 0) {
+                event.preventDefault();
+                this.addImageFiles(imgFiles);
+            }
+        },
+
+        handleDragEnter() {
+            this.dragCounter++;
+            this.isDragging = true;
+        },
+
+        handleDragLeave() {
+            this.dragCounter = Math.max(0, this.dragCounter - 1);
+            if (this.dragCounter === 0) {
+                this.isDragging = false;
+            }
+        },
+
+        handleDrop(event) {
+            this.dragCounter = 0;
+            this.isDragging = false;
+            if (event.dataTransfer?.files?.length) {
+                this.addImageFiles(event.dataTransfer.files);
+            }
+        },
+
+        removePendingImage(idx) {
+            const item = this.pendingImages[idx];
+            if (item && item.previewUrl && item.previewUrl.startsWith('blob:')) {
+                try { URL.revokeObjectURL(item.previewUrl); } catch (e) {}
+            }
+            this.pendingImages.splice(idx, 1);
+            if (this.pendingImages.length < this.maxImages) {
+                this.uploadError = '';
+            }
+        },
+
+        openLightbox(src) {
+            if (src) {
+                this.lightboxImage = src;
+            }
         },
 
         selectSession(id) {
@@ -368,6 +475,8 @@
             this.sessions.unshift(fresh);
             this.activeChatId = id;
             this.userInput = '';
+            this.pendingImages = [];
+            this.uploadError = '';
             this.historyOpen = false;
             this.saveGuestStorage();
             this.scrollToBottom();
@@ -397,8 +506,14 @@
         },
 
         makeTitle(messages, fallback) {
-            const firstUser = (messages || []).find(m => m.role === 'user')?.text?.trim();
-            if (!firstUser) return fallback || 'New Chat';
+            const firstUserMsg = (messages || []).find(m => m.role === 'user');
+            const firstUser = firstUserMsg?.text?.trim();
+            if (!firstUser) {
+                if (firstUserMsg && Array.isArray(firstUserMsg.attachments) && firstUserMsg.attachments.length > 0) {
+                    return 'Device Photo Diagnostic';
+                }
+                return fallback || 'New Chat';
+            }
             return firstUser.length > 38 ? firstUser.slice(0, 38) + '...' : firstUser;
         },
 
@@ -443,7 +558,12 @@
 
         async sendMsg() {
             const text = this.userInput.trim();
-            if (!text || this.loading) return;
+            const hasImages = this.pendingImages.length > 0;
+            if ((!text && !hasImages) || this.loading) return;
+
+            this.uploadError = '';
+            const filesToSend = this.pendingImages.map(p => p.file);
+            const localPreviews = this.pendingImages.map(p => p.previewUrl);
 
             let chat = this.activeChat;
             if (!this.categoryManuallySet || this.category === 'Auto') {
@@ -455,12 +575,13 @@
                 }
             }
             if (!this.aiOnline) {
-                chat.messages.push({ role: 'user', text });
+                chat.messages.push({ role: 'user', text, attachments: localPreviews });
                 if (chat.title === 'New Chat' || chat.title === 'General Support') {
                     chat.title = this.makeTitle(chat.messages, chat.title);
                 }
                 chat.device_category = this.category;
                 this.userInput = '';
+                this.pendingImages = [];
                 chat.messages.push({ role: 'assistant', text: this.pickOfflineBreakMessage() });
                 this.saveGuestStorage();
                 this.scrollToBottom();
@@ -471,6 +592,7 @@
             // Materialize persistent session for authenticated users on first message
             if (this.isLoggedIn && String(chat.id).startsWith('draft-chat')) {
                 try {
+                    const initialTitle = text ? (text.length > 38 ? text.slice(0, 38) + '...' : text) : 'Device Photo Diagnostic';
                     const createRes = await fetch('/ai-consultant/sessions', {
                         method: 'POST',
                         headers: {
@@ -479,7 +601,7 @@
                             'X-CSRF-TOKEN': csrf
                         },
                         body: JSON.stringify({
-                            title: text.length > 38 ? text.slice(0, 38) + '...' : text,
+                            title: initialTitle,
                             device_category: this.category
                         })
                     });
@@ -492,41 +614,69 @@
                 } catch (e) {}
             }
 
-            chat.messages.push({ role: 'user', text });
+            const userMsgIndex = chat.messages.length;
+            chat.messages.push({ role: 'user', text, attachments: localPreviews });
             if (chat.title === 'New Chat' || chat.title === 'General Support') {
                 chat.title = this.makeTitle(chat.messages, chat.title);
             }
             chat.device_category = this.category;
 
-            const historyPayload = chat.messages.slice(-20).map(m => ({ role: m.role, text: m.text }));
+            const historyPayload = chat.messages.slice(-20).map(m => ({ role: m.role, text: m.text || '' }));
             this.userInput = '';
+            this.pendingImages = [];
             this.loading = true;
             this.saveGuestStorage();
             this.scrollToBottom();
 
             try {
-                const bodyPayload = {
-                    device_category: this.category,
-                    user_message: text,
-                    history: historyPayload
-                };
-                if (this.userLat !== null && this.userLng !== null) {
-                    bodyPayload.latitude = this.userLat;
-                    bodyPayload.longitude = this.userLng;
-                }
-                if (this.isLoggedIn && Number.isInteger(Number(chat.id))) {
-                    bodyPayload.session_id = Number(chat.id);
+                let res;
+                if (filesToSend.length > 0) {
+                    const formData = new FormData();
+                    formData.append('device_category', this.category);
+                    formData.append('user_message', text);
+                    formData.append('history', JSON.stringify(historyPayload));
+                    if (this.userLat !== null && this.userLng !== null) {
+                        formData.append('latitude', String(this.userLat));
+                        formData.append('longitude', String(this.userLng));
+                    }
+                    if (this.isLoggedIn && Number.isInteger(Number(chat.id))) {
+                        formData.append('session_id', String(Number(chat.id)));
+                    }
+                    filesToSend.forEach((f, idx) => formData.append('images[' + idx + ']', f));
+
+                    res = await fetch('/api/ai-consultant/message', {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf
+                        },
+                        body: formData
+                    });
+                } else {
+                    const bodyPayload = {
+                        device_category: this.category,
+                        user_message: text,
+                        history: historyPayload
+                    };
+                    if (this.userLat !== null && this.userLng !== null) {
+                        bodyPayload.latitude = this.userLat;
+                        bodyPayload.longitude = this.userLng;
+                    }
+                    if (this.isLoggedIn && Number.isInteger(Number(chat.id))) {
+                        bodyPayload.session_id = Number(chat.id);
+                    }
+
+                    res = await fetch('/api/ai-consultant/message', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf
+                        },
+                        body: JSON.stringify(bodyPayload)
+                    });
                 }
 
-                const res = await fetch('/api/ai-consultant/message', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrf
-                    },
-                    body: JSON.stringify(bodyPayload)
-                });
                 const data = await res.json().catch(() => ({}));
                 if (res.status === 429 || data.quota_exceeded) {
                     const quotaMsg = data.quota_message || data.reply || 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier.';
@@ -547,6 +697,14 @@
                         this.setOnlineStatus();
                         window.dispatchEvent(new CustomEvent('meramot-ai-online'));
                     }
+                    if (Array.isArray(data.user_attachments) && data.user_attachments.length > 0 && chat.messages[userMsgIndex]) {
+                        localPreviews.forEach(u => {
+                            if (typeof u === 'string' && u.startsWith('blob:')) {
+                                try { URL.revokeObjectURL(u); } catch (e) {}
+                            }
+                        });
+                        chat.messages[userMsgIndex].attachments = data.user_attachments;
+                    }
                     if (data.session_id && String(chat.id).startsWith('draft-chat')) {
                         chat.id = data.session_id;
                         this.activeChatId = data.session_id;
@@ -561,6 +719,7 @@
                     chat.messages.push({
                         role: 'assistant',
                         text: data.reply,
+                        repairability: data.repairability || null,
                         repair_draft: data.repair_draft || null,
                         recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
                     });
@@ -568,7 +727,9 @@
                     const lower = text.toLowerCase();
                     const catLabel = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
                     let hint = `1. **Likely issue:** Symptom profile for your ${catLabel} points to a power, display, or thermal hardware fault.\n2. **What you can try now:**\n- Check for visible physical or port damage and back up important data if the device powers on.\n3. **Recommended next step:** Submit a Repair Request on Meramot to get estimates from verified local workshops.`;
-                    if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('venge') || lower.includes('bhenge') || lower.includes('bhanga') || lower.includes('fete') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter') || text.includes('ভেঙে')) {
+                    if (hasImages && !text) {
+                        hint = `1. **Likely issue:** Your device photo was received, though live visual analysis could not reach the model right now.\n2. **What you can try now:**\n- Avoid powering on or charging the device if you see severe cracks near the battery, liquid stains, or burnt areas.\n3. **Recommended next step:** Share a brief note on what happened or submit a Repair Request with your photo for workshop bench assessment.`;
+                    } else if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('venge') || lower.includes('bhenge') || lower.includes('bhanga') || lower.includes('fete') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter') || text.includes('ভেঙে')) {
                         hint = `1. **Likely issue:** Cracked ${catLabel} display/glass assembly or loose display flex cable from physical impact.\n2. **What you can try now:**\n- Avoid pressing on cracked or flickering edges and back up your data if the screen still responds.\n3. **Recommended next step:** Review your pre-filled draft or post to Open Market Bid to compare display replacement quotes.`;
                     } else if (lower.includes('battery') || lower.includes('drain') || lower.includes('charg')) {
                         hint = `1. **Likely issue:** Degraded lithium-polymer cell or charging port / PMIC fault.\n2. **What you can try now:**\n- Inspect port debris gently and avoid forcing loose cables.\n3. **Recommended next step:** Book a Battery Replacement or request itemized bids.`;
@@ -687,7 +848,25 @@
         </aside>
 
         <!-- Column 2: Interactive Multi-Turn Mistri AI Chat Card -->
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col h-[620px] overflow-hidden">
+        <div
+            @dragenter.prevent="handleDragEnter()"
+            @dragover.prevent="isDragging = true"
+            @dragleave.prevent="handleDragLeave()"
+            @drop.prevent="handleDrop($event)"
+            class="relative rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col h-[640px] overflow-hidden"
+        >
+            <!-- Drag & Drop Overlay -->
+            <div
+                x-show="isDragging"
+                x-cloak
+                class="absolute inset-0 z-30 bg-[var(--mint-100)]/90 dark:bg-[#0f1c14]/90 backdrop-blur-[2px] border-2 border-dashed border-[var(--accent-dark)] rounded-lg flex flex-col items-center justify-center gap-2 pointer-events-none"
+            >
+                <div class="h-12 w-12 rounded-2xl bg-[var(--mint-200)] border border-[var(--border)] flex items-center justify-center text-[var(--accent-dark)] text-xl">
+                    <i class="fa-regular fa-images"></i>
+                </div>
+                <p class="text-sm font-bold text-[var(--foreground)]">Drop up to 3 device photos</p>
+                <p class="text-xs text-[var(--muted-foreground)]">JPG, PNG, WebP, or GIF (max 10 MB each)</p>
+            </div>
 
             <!-- Chat Control Bar -->
             <div class="p-3.5 border-b border-[var(--border)] bg-[var(--mint-100)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
@@ -750,8 +929,53 @@
                                     </template>
                                     <span x-text="m.role === 'assistant' ? 'Mistri AI' : 'You'"></span>
                                 </div>
-                                <div x-html="formatMessageHtml(m.text)" class="space-y-0.5"></div>
+                                <template x-if="m.attachments && m.attachments.length > 0">
+                                    <div class="mb-2 flex flex-wrap gap-2">
+                                        <template x-for="(imgSrc, aIdx) in m.attachments" :key="aIdx">
+                                            <button
+                                                type="button"
+                                                @click="openLightbox(imgSrc)"
+                                                class="group relative block h-20 w-20 rounded-lg overflow-hidden border border-white/25 dark:border-black/25 bg-black/10 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                                                title="Click to inspect photo"
+                                            >
+                                                <img :src="imgSrc" alt="Attached device photo" class="h-full w-full object-cover group-hover:scale-105 transition">
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+                                <div x-show="m.text && String(m.text).trim() !== ''" x-html="formatMessageHtml(m.text)" class="space-y-0.5"></div>
                             </div>
+                        </div>
+
+                        <!-- Repairability / Unfixable Advisory Banner -->
+                        <div
+                            x-show="m.role === 'assistant' && m.repairability && (m.repairability.status === 'possibly_unfixable' || m.repairability.status === 'beyond_repair' || m.repairability.safety_warning)"
+                            x-cloak
+                            :class="m.repairability?.status === 'beyond_repair'
+                                ? 'border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100'
+                                : 'border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/45 text-amber-950 dark:text-amber-100'"
+                            class="max-w-xl sm:ml-10 rounded-xl border px-3.5 py-3 shadow-sm space-y-1.5"
+                        >
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold flex items-center gap-1.5">
+                                    <i
+                                        class="fa-solid"
+                                        :class="m.repairability?.status === 'beyond_repair' ? 'fa-triangle-exclamation text-rose-600 dark:text-rose-400' : 'fa-circle-exclamation text-amber-600 dark:text-amber-400'"
+                                    ></i>
+                                    <span x-text="m.repairability?.label || 'Repairability Notice'"></span>
+                                </span>
+                                <span
+                                    x-show="m.repairability?.safety_warning"
+                                    class="rounded-full border border-rose-300 dark:border-rose-700 bg-rose-100 dark:bg-rose-900/70 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-200"
+                                >
+                                    Safety Hazard — Do Not Power On or Charge
+                                </span>
+                            </div>
+                            <p
+                                x-show="m.repairability?.note"
+                                x-text="m.repairability?.note"
+                                class="text-[11px] leading-relaxed opacity-90"
+                            ></p>
                         </div>
 
                         <!-- Pre-Filled Repair Request Draft & Workshop Recommendations -->
@@ -780,7 +1004,7 @@
                                     <div class="flex flex-wrap gap-2">
                                         <a
                                             :href="buildDraftUrl(m.repair_draft, null)"
-                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3.5 py-2 text-[11px] font-bold text-white transition"
+                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)] transition"
                                         >
                                             <span>Review &amp; Post to Open Market Bid</span>
                                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -801,14 +1025,14 @@
                                                 <div class="min-w-0 space-y-0.5">
                                                     <div class="flex flex-wrap items-center gap-1.5">
                                                         <span class="text-xs font-bold text-[var(--foreground)]" x-text="shop.name"></span>
-                                                        <span x-show="shop.rating > 0" class="text-[10px] font-bold text-amber-700" x-text="Number(shop.rating).toFixed(1) + '★'"></span>
+                                                        <span x-show="shop.rating > 0" class="text-[10px] font-bold text-amber-700 dark:text-amber-300" x-text="Number(shop.rating).toFixed(1) + '★'"></span>
                                                         <span x-show="shop.distance_km !== null && shop.distance_km !== undefined" class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]" x-text="(shop.distance_estimated ? '~' : '') + shop.distance_km + ' km'"></span>
                                                     </div>
                                                     <div class="text-[11px] text-[var(--muted-foreground)]">
                                                         <span x-text="shop.area || shop.city || 'Dhaka'"></span>
                                                         <span x-show="shop.matched_service"> • <span x-text="shop.matched_service"></span><span x-show="shop.matched_price" x-text="' (৳' + Math.round(shop.matched_price) + ')'"></span></span>
                                                     </div>
-                                                    <div x-show="shop.reason" class="text-[10px] text-slate-600" x-text="shop.reason"></div>
+                                                    <div x-show="shop.reason" class="text-[10px] text-[var(--muted-foreground)]" x-text="shop.reason"></div>
                                                 </div>
                                                 <a
                                                     :href="buildDraftUrl(m.repair_draft, shop.id)"
@@ -840,10 +1064,10 @@
             <div
                 x-show="!aiOnline"
                 x-cloak
-                class="px-3.5 py-2 border-t border-rose-200 bg-rose-50/90 text-[11px] text-rose-900 flex flex-wrap items-center justify-between gap-2"
+                class="px-3.5 py-2 border-t border-rose-200 dark:border-rose-900 bg-rose-50/90 dark:bg-rose-950/50 text-[11px] text-rose-900 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2"
             >
                 <div class="flex items-center gap-2">
-                    <i class="fa-solid fa-mug-hot text-rose-600 shrink-0"></i>
+                    <i class="fa-solid fa-mug-hot text-rose-600 dark:text-rose-400 shrink-0"></i>
                     <span>
                         Mistri AI is taking a quick break — back online in <strong x-text="aiEtaText || 'a little while'"></strong><span x-show="aiLocalResetTime" x-text="' (~' + aiLocalResetTime + ')'"></span>
                     </span>
@@ -853,24 +1077,89 @@
                 </a>
             </div>
 
-            <!-- Chat Input Bar (Enter sends, Shift+Enter newline) -->
-            <form @submit.prevent="sendMsg()" class="p-3.5 border-t border-[var(--border)] bg-[var(--mint-100)] flex items-end gap-2">
-                <textarea
-                    rows="2"
-                    x-model="userInput"
-                    @keydown="handleKeydown($event)"
-                    placeholder="Describe your device model & fault in English, Bengali, or Banglish..."
-                    data-i18n-placeholder="ai_input_placeholder"
-                    class="flex-grow resize-none rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--card)] text-xs px-3.5 py-2 outline-none placeholder:text-[var(--muted-foreground)] text-[var(--foreground)] transition"
-                ></textarea>
-                <button
-                    type="submit"
-                    :disabled="loading"
-                    class="rounded-lg bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-60 text-[var(--accent-foreground)] px-4 py-2.5 text-xs font-bold transition shadow flex items-center gap-1.5 shrink-0"
+            <!-- Industrial Multimodal Chat Composer -->
+            <form @submit.prevent="sendMsg()" class="p-3 border-t border-[var(--border)] bg-[var(--mint-100)]">
+                <input
+                    type="file"
+                    x-ref="imageInput"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    multiple
+                    class="hidden"
+                    @change="handleImageSelect($event)"
                 >
-                    <span x-text="loading ? 'Thinking...' : 'Diagnose'">Diagnose</span>
-                    <i class="fa-solid fa-paper-plane text-[10px]"></i>
-                </button>
+                <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] focus-within:border-[var(--accent-dark)] shadow-sm transition overflow-hidden">
+                    <!-- Upload Validation Feedback -->
+                    <div
+                        x-show="uploadError"
+                        x-cloak
+                        class="px-3.5 pt-2 text-[11px] font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2"
+                    >
+                        <span x-text="uploadError"></span>
+                        <button type="button" @click="uploadError = ''" class="opacity-70 hover:opacity-100">&times;</button>
+                    </div>
+
+                    <!-- Staged Image Thumbnails Strip -->
+                    <div
+                        x-show="pendingImages.length > 0"
+                        x-cloak
+                        class="px-3 pt-3 pb-1 flex flex-wrap items-center gap-2.5"
+                    >
+                        <template x-for="(img, iIdx) in pendingImages" :key="img.id">
+                            <div class="relative group h-14 w-14 rounded-xl border border-[var(--border)] bg-[var(--mint-100)] overflow-visible shrink-0">
+                                <img
+                                    :src="img.previewUrl"
+                                    :alt="img.name"
+                                    @click="openLightbox(img.previewUrl)"
+                                    class="h-full w-full object-cover rounded-xl cursor-zoom-in"
+                                >
+                                <button
+                                    type="button"
+                                    @click.stop="removePendingImage(iIdx)"
+                                    title="Remove photo"
+                                    class="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-slate-900/90 dark:bg-slate-800 text-white border border-white/30 text-[10px] flex items-center justify-center shadow hover:bg-rose-600 transition"
+                                >
+                                    &times;
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- Textarea -->
+                    <textarea
+                        rows="2"
+                        x-model="userInput"
+                        @keydown="handleKeydown($event)"
+                        @paste="handlePaste($event)"
+                        placeholder="Describe your device issue or attach photos (click, drop, or paste)..."
+                        data-i18n-placeholder="ai_input_placeholder"
+                        class="w-full resize-none bg-transparent text-xs px-3.5 pt-2.5 pb-1.5 outline-none placeholder:text-[var(--muted-foreground)] text-[var(--foreground)]"
+                    ></textarea>
+
+                    <!-- Composer Bottom Action Toolbar -->
+                    <div class="px-2.5 pb-2 pt-1 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                @click="$refs.imageInput.click()"
+                                :disabled="loading || pendingImages.length >= maxImages"
+                                title="Attach device photos (up to 3)"
+                                class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] disabled:opacity-45 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--foreground)] transition"
+                            >
+                                <i class="fa-regular fa-image text-[var(--accent-dark)]"></i>
+                                <span>Attach Photo</span>
+                                <span x-show="pendingImages.length > 0" x-text="pendingImages.length + '/' + maxImages" class="text-[10px] font-bold text-[var(--accent-dark)]"></span>
+                            </button>
+                        </div>
+                        <button
+                            type="submit"
+                            :disabled="loading || (!userInput.trim() && pendingImages.length === 0)"
+                            class="rounded-xl bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-45 text-[var(--accent-foreground)] px-4 py-1.5 text-xs font-bold transition shadow-sm flex items-center gap-1.5 shrink-0"
+                        >
+                            <span x-text="loading ? 'Analyzing...' : 'Diagnose'">Diagnose</span>
+                            <i class="fa-solid fa-paper-plane text-[10px]"></i>
+                        </button>
+                    </div>
+                </div>
             </form>
         </div>
 
@@ -904,12 +1193,37 @@
                 </h4>
                 <ul class="space-y-1.5 text-[var(--muted-foreground)] leading-relaxed">
                     <li>• Mention your brand, model &amp; symptoms naturally</li>
+                    <li>• Attach up to 3 device photos (click, drop, or paste) for visual damage &amp; repairability assessment</li>
                     <li>• Tap <strong>Use my location</strong> to rank closest workshops</li>
                     <li>• Review your pre-filled draft and submit to Open Market Bid or directly to any recommended shop</li>
                 </ul>
             </div>
         </div>
 
+    </div>
+
+    <!-- Full-Screen Photo Inspection Lightbox -->
+    <div
+        x-show="lightboxImage"
+        x-cloak
+        @keydown.escape.window="lightboxImage = null"
+        @click="lightboxImage = null"
+        class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+        <button
+            type="button"
+            @click="lightboxImage = null"
+            title="Close preview"
+            class="absolute top-4 right-4 h-9 w-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg flex items-center justify-center transition"
+        >
+            &times;
+        </button>
+        <img
+            :src="lightboxImage"
+            alt="Device photo preview"
+            @click.stop
+            class="max-h-[88vh] max-w-[92vw] rounded-xl border border-white/20 object-contain shadow-2xl"
+        >
     </div>
 </div>
 @endsection

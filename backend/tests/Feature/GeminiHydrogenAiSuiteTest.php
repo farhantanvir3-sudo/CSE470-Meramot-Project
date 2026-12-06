@@ -11,6 +11,7 @@ use App\Models\ShopService;
 use App\Models\User;
 use App\Models\VendorProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
@@ -965,7 +966,163 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $html = $this->get('/ai-consultant/chat')->assertOk()->getContent();
 
         $this->assertStringContainsString('<option value="Auto">Auto-detect</option>', $html);
-        $this->assertStringContainsString("Describe your device and the issue you're facing", $html);
+        $this->assertStringContainsString('Describe your device and issue, or attach photos of the damage', $html);
+        $this->assertStringContainsString('handleImageSelect', $html);
+        $this->assertStringContainsString('handlePaste', $html);
+        $this->assertStringContainsString('handleDrop', $html);
+        $this->assertStringContainsString('Repairability Notice', $html);
         $this->assertStringNotContainsString("Hi, I’m Mistri AI. Tell me your device model and what’s wrong with it", $html);
+    }
+
+    private function fakePngUpload(string $name = 'device.png'): UploadedFile
+    {
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true);
+        return UploadedFile::fake()->createWithContent($name, (string) $pngBytes);
+    }
+
+    /** @test */
+    public function ai_chat_accepts_device_image_upload_sends_inline_data_to_gemini_and_persists_attachments(): void
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => "1. **Likely issue:** Shattered OLED display with visible frame warp.\n2. **What you can try now:**\n- Do not bend the frame back; if the motherboard beneath is hairline-cracked, repair may be uneconomical.\n3. **Recommended next step:** Get a bench inspection or data recovery quote.\n<MISTRI_DRAFT>{\"ready\":true,\"device_type\":\"Mobile Phone\",\"brand\":\"Samsung\",\"model_name\":\"Galaxy S22\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Screen or display\",\"issue_title\":\"Shattered OLED & bent frame\",\"issue_description\":\"Deep impact shatter with warped chassis.\",\"repairability_status\":\"possibly_unfixable\",\"repairability_note\":\"A bent logic board or damaged SoC under the shattered OLED may make repair uneconomical.\",\"safety_warning\":false}</MISTRI_DRAFT>",
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+        $photo = $this->fakePngUpload('cracked-phone.png');
+
+        $res = $this->actingAs($user)->post('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Dropped my Galaxy S22 and frame looks bent',
+            'images' => [$photo],
+        ], ['Accept' => 'application/json']);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'detected_device_category' => 'Phone',
+                'repairability' => [
+                    'status' => 'possibly_unfixable',
+                    'label' => 'May Be Beyond Repair',
+                    'safety_warning' => false,
+                ],
+            ]);
+
+        $attachments = $res->json('user_attachments');
+        $this->assertIsArray($attachments);
+        $this->assertCount(1, $attachments);
+        $this->assertStringStartsWith('data:image/', (string) $attachments[0]);
+
+        Http::assertSent(function ($request) {
+            if (!str_contains($request->url(), 'gemini-4-hydrogen:generateContent')) {
+                return false;
+            }
+            $data = $request->data();
+            $parts = $data['contents'][0]['parts'] ?? [];
+            foreach ($parts as $part) {
+                if (isset($part['inlineData']['mimeType'], $part['inlineData']['data']) && $part['inlineData']['data'] !== '') {
+                    return true;
+                }
+            }
+            return false;
+        });
+
+        // Verify attachments and repairability persist into GET /ai-consultant/sessions
+        $sessionsRes = $this->actingAs($user)->getJson('/ai-consultant/sessions')->assertOk();
+        $messages = $sessionsRes->json('0.messages') ?? [];
+        $this->assertCount(2, $messages);
+        $this->assertCount(1, $messages[0]['attachments'] ?? []);
+        $this->assertSame('possibly_unfixable', $messages[1]['repairability']['status'] ?? null);
+    }
+
+    /** @test */
+    public function ai_chat_allows_image_only_message_without_text_and_rejects_more_than_three_images(): void
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => "1. **Likely issue:** Cracked laptop hinge.\n2. **What you can try now:**\n- Avoid forcing the lid shut.\n3. **Recommended next step:** Request hinge chassis repair.\n<MISTRI_DRAFT>{\"ready\":true,\"device_type\":\"Laptop\",\"brand\":\"HP\",\"model_name\":\"Pavilion\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Other\",\"issue_title\":\"Broken hinge\",\"issue_description\":\"Visible cracked laptop hinge.\",\"repairability_status\":\"repairable\",\"repairability_note\":\"\",\"safety_warning\":false}</MISTRI_DRAFT>",
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $photo = $this->fakePngUpload('hinge.png');
+        $res = $this->post('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => '',
+            'images' => [$photo],
+        ], ['Accept' => 'application/json']);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'detected_device_category' => 'Laptop',
+            ]);
+        $this->assertCount(1, $res->json('user_attachments') ?? []);
+
+        // Exceeding 3 images fails validation cleanly
+        $tooMany = $this->post('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Too many photos',
+            'images' => [
+                $this->fakePngUpload('p1.png'),
+                $this->fakePngUpload('p2.png'),
+                $this->fakePngUpload('p3.png'),
+                $this->fakePngUpload('p4.png'),
+            ],
+        ], ['Accept' => 'application/json']);
+        $tooMany->assertStatus(422)->assertJsonValidationErrors(['images']);
+
+        // Non-image upload fails validation
+        $badFile = UploadedFile::fake()->create('notes.txt', 10, 'text/plain');
+        $this->post('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Bad attachment',
+            'images' => [$badFile],
+        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors(['images.0']);
+    }
+
+    /** @test */
+    public function ai_chat_flags_beyond_repair_and_safety_warning_for_severe_damage(): void
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => "1. **Likely issue:** Catastrophic snapped motherboard and swollen punctured lithium battery.\n2. **What you can try now:**\n- Do NOT power on or plug in a charger due to fire risk. This device is likely beyond economical repair if the mainboard layers and SoC are severed.\n3. **Recommended next step:** Bring to a workshop only to check whether storage/data recovery is possible.",
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $res = $this->post('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => 'Phone motherboard snapped in half and swollen battery is smoking',
+            'images' => [$this->fakePngUpload('burnt-board.png')],
+        ], ['Accept' => 'application/json']);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'repairability' => [
+                    'status' => 'beyond_repair',
+                    'label' => 'Likely Beyond Repair',
+                    'safety_warning' => true,
+                ],
+            ]);
     }
 }

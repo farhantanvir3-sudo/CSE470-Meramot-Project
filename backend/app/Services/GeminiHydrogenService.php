@@ -369,7 +369,8 @@ class GeminiHydrogenService
         array $contents,
         bool $expectJson = false,
         ?float $temperature = null,
-        ?int $maxOutputTokens = null
+        ?int $maxOutputTokens = null,
+        ?float $timeoutOverride = null
     ): ?array {
         $this->lastQuotaExceeded = false;
         $this->lastQuotaMessage = null;
@@ -453,7 +454,9 @@ class GeminiHydrogenService
             }
 
             $url = "https://generativelanguage.googleapis.com/{$apiVersion}/models/{$modelName}:generateContent";
-            $attemptTimeout = $isGen4 ? min(max($timeout, 7.0), 8.0) : max($timeout, 10.0);
+            $attemptTimeout = $timeoutOverride !== null
+                ? max(3.0, $timeoutOverride)
+                : ($isGen4 ? min(max($timeout, 7.0), 8.0) : max($timeout, 10.0));
 
             try {
                 $response = Http::timeout($attemptTimeout)
@@ -468,7 +471,7 @@ class GeminiHydrogenService
                     $text = '';
                     if (is_array($parts)) {
                         foreach ($parts as $part) {
-                            if (is_array($part) && !empty($part['text'])) {
+                            if (is_array($part) && !empty($part['text']) && empty($part['thought'])) {
                                 $text .= (string) $part['text'];
                             }
                         }
@@ -530,13 +533,14 @@ class GeminiHydrogenService
     }
 
     /**
-     * Multi-turn AI Diagnostic Chat (Feature R10).
+     * Multi-turn AI Diagnostic Chat (Feature R10), including multimodal image inspection.
      *
      * @param array<int, array{role: string, text: string}> $history
      * @param array<int, array<string, mixed>> $recommendedShops
-     * @return array{ok?: bool, reply: string|null, model?: string, provider?: string, repair_draft?: array|null, quota_exceeded?: bool, quota_message?: string}|null
+     * @param array<int, array{mime_type: string, data: string}> $images
+     * @return array{ok?: bool, reply: string|null, model?: string, provider?: string, repair_draft?: array|null, repairability?: array|null, quota_exceeded?: bool, quota_message?: string}|null
      */
-    public function chat(string $deviceCategory, string $userMessage, array $history = [], array $recommendedShops = []): ?array
+    public function chat(string $deviceCategory, string $userMessage, array $history = [], array $recommendedShops = [], array $images = []): ?array
     {
         if (!$this->isChatEnabled()) {
             return [
@@ -572,21 +576,25 @@ You are Mistri AI, an electronics repair diagnostic assistant for Meramot in Ban
 
 Your job:
 - Understand the user's device, brand/model, and symptoms (in English, Bengali, or Banglish)
-- Explain likely causes in simple language and safe next steps
-- Warn immediately if there is smoke, sparks, swelling battery, burning smell, or shock risk
+- When device photo(s) are attached, carefully inspect all visible hardware clues (cracked/bleeding OLED or LCD, bent/snapped chassis or PCB, severe liquid corrosion/rust, burnt/charred components, swollen or punctured lithium battery, crushed ports/hinges, shattered glass) and mention what you observe
+- Assess honest repairability from the photo(s) and description:
+  - If the device is likely repairable, explain the likely issue and safe next steps
+  - If the damage suggests it may be beyond repair or uneconomical under certain possibilities (e.g., bent/cracked motherboard or logic board, severe liquid/saltwater corrosion affecting CPU/NAND, charred/melted PCB, catastrophic crush, repair parts cost likely exceeding replacement value, or a punctured/swollen battery), clearly and honestly inform the user in your reply which specific possibilities could make it unfixable, what an in-person workshop bench inspection can verify, and mention data-recovery or replacement options when relevant
+- Warn immediately if there is smoke, sparks, swollen/punctured battery, burning smell, exposed live internals, or shock risk (advise keeping it powered off and unplugged)
 - Recommend the best verified nearby workshop(s) when context is provided, or suggest posting to Open Market Bid
 - Help prepare a repair request draft so the user can review and submit it themselves (never claim you already submitted it)
 
 Rules:
 - Keep replies concise, practical, and friendly; do not use Markdown headings (#) or backticks
 - Use structured numbered sections:
-  1. **Likely issue:** [short description]
+  1. **Likely issue:** [short description including visible photo findings if images were provided]
   2. **What you can try now:**
-  - [safe step bullet list]
-  3. **Recommended next step:** [mention best workshop match by distance/issue or posting to Open Market Bid so the user can review and submit the draft below]{$shopContextBlock}
+  - [safe step bullet list; include repairability / unfixable caveat & safety warning here whenever relevant]
+  3. **Recommended next step:** [mention best workshop match by distance/issue, bench inspection / data recovery if possibly unfixable, or posting to Open Market Bid so the user can review the draft below]{$shopContextBlock}
 
-IMPORTANT MACHINE OUTPUT: Whenever the user has described an electronic device and a repair symptom or problem (not just a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON (and replace placeholders with your best inference):
-<MISTRI_DRAFT>{"ready":true,"device_type":"Laptop","brand":"Apple","model_name":"MacBook Pro","year":"","specs":"","issue_category":"Screen or display","issue_title":"Screen flickers when tilting lid","issue_description":"Concise technical summary of reported symptoms."}</MISTRI_DRAFT>
+IMPORTANT MACHINE OUTPUT: Whenever the user has described an electronic device or shared a device photo for diagnosis (not just a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON (and replace placeholders with your best inference):
+<MISTRI_DRAFT>{"ready":true,"device_type":"Laptop","brand":"Apple","model_name":"MacBook Pro","year":"","specs":"","issue_category":"Screen or display","issue_title":"Screen flickers when tilting lid","issue_description":"Concise technical summary of reported symptoms.","repairability_status":"repairable","repairability_note":"","safety_warning":false}</MISTRI_DRAFT>
+For "repairability_status", use strictly one of: "repairable", "possibly_unfixable", or "beyond_repair". When status is "possibly_unfixable" or "beyond_repair", set "repairability_note" to 1-2 clear sentences explaining the possibilities under which the device cannot be fixed. Set "safety_warning" to true if a swollen/punctured battery, fire/burn damage, or electrical hazard is visible or reported.
 PROMPT;
 
         $contents = [];
@@ -612,18 +620,36 @@ PROMPT;
 
         $trimmedMsg = trim($userMessage);
         $isAutoCategory = trim($deviceCategory) === '' || strcasecmp(trim($deviceCategory), 'Auto') === 0;
-        $catHint = $isAutoCategory ? 'Auto-detect from user message' : $deviceCategory;
+        $catHint = $isAutoCategory ? 'Auto-detect from user message or photo' : $deviceCategory;
+        $imageCount = count($images);
+        $photoTag = $imageCount > 0 ? " [Attached Photos: {$imageCount}]" : '';
+        $promptText = "[Device Category: {$catHint}]{$photoTag}\n{$trimmedMsg}";
+
+        $turnParts = [['text' => $promptText]];
+        foreach ($images as $img) {
+            if (is_array($img) && !empty($img['mime_type']) && !empty($img['data'])) {
+                $turnParts[] = [
+                    'inlineData' => [
+                        'mimeType' => (string) $img['mime_type'],
+                        'data' => (string) $img['data'],
+                    ],
+                ];
+            }
+        }
+
         $lastTurn = !empty($contents) ? $contents[count($contents) - 1] : null;
         if (!$lastTurn || $lastTurn['role'] !== 'user' || ($lastTurn['parts'][0]['text'] ?? '') !== $trimmedMsg) {
             $contents[] = [
                 'role' => 'user',
-                'parts' => [['text' => "[Device Category: {$catHint}]\n{$trimmedMsg}"]],
+                'parts' => $turnParts,
             ];
         } else {
-            $contents[count($contents) - 1]['parts'][0]['text'] = "[Device Category: {$catHint}]\n{$trimmedMsg}";
+            $contents[count($contents) - 1]['parts'] = $turnParts;
         }
 
-        $res = $this->callDirectGemini($systemPrompt, $contents, false, 0.35, 800);
+        $maxTokens = $imageCount > 0 ? 1400 : 1000;
+        $timeoutOverride = $imageCount > 0 ? 14.0 : null;
+        $res = $this->callDirectGemini($systemPrompt, $contents, false, 0.35, $maxTokens, $timeoutOverride);
         if (!$res) {
             if ($this->lastQuotaExceeded) {
                 return [
@@ -640,11 +666,13 @@ PROMPT;
         }
 
         [$cleanReply, $draft] = $this->extractRepairDraftFromReply($res['text'], $deviceCategory);
+        $repairability = $this->extractRepairability($draft, $cleanReply, $trimmedMsg);
 
         return [
             'ok' => true,
             'reply' => $cleanReply,
             'repair_draft' => $draft,
+            'repairability' => $repairability,
             'model' => $res['model'],
             'provider' => $res['provider'],
         ];
@@ -834,7 +862,7 @@ PROMPT;
             $year = '';
         }
 
-        return [
+        $draft = [
             'ready' => true,
             'device_type' => $deviceType,
             'brand' => trim((string) ($raw['brand'] ?? '')),
@@ -844,6 +872,123 @@ PROMPT;
             'issue_category' => $issueCategory,
             'issue_title' => trim((string) ($raw['issue_title'] ?? '')),
             'issue_description' => trim((string) ($raw['issue_description'] ?? '')),
+        ];
+
+        $repairability = $this->normalizeRepairability($raw);
+        if ($repairability !== null) {
+            $draft['repairability'] = $repairability;
+        }
+
+        return $draft;
+    }
+
+    /**
+     * Normalize structured repairability metadata from AI JSON output.
+     *
+     * @param array<string, mixed> $raw
+     * @return array{status: string, label: string, note: string, safety_warning: bool}|null
+     */
+    public function normalizeRepairability(array $raw): ?array
+    {
+        $rawStatus = strtolower(trim((string) ($raw['repairability_status'] ?? $raw['status'] ?? '')));
+        $note = trim((string) ($raw['repairability_note'] ?? $raw['note'] ?? ''));
+        $safetyWarning = filter_var($raw['safety_warning'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        if ($rawStatus === '' && $note === '' && !$safetyWarning) {
+            return null;
+        }
+
+        $status = match (true) {
+            in_array($rawStatus, ['beyond_repair', 'unfixable', 'total_loss', 'catastrophic'], true) => 'beyond_repair',
+            in_array($rawStatus, ['possibly_unfixable', 'potentially_unfixable', 'uncertain', 'risky', 'uneconomical'], true) => 'possibly_unfixable',
+            default => $safetyWarning ? 'possibly_unfixable' : 'repairable',
+        };
+
+        $label = match ($status) {
+            'beyond_repair' => 'Likely Beyond Repair',
+            'possibly_unfixable' => 'May Be Beyond Repair',
+            default => 'Repairable',
+        };
+
+        return [
+            'status' => $status,
+            'label' => $label,
+            'note' => $note,
+            'safety_warning' => $safetyWarning,
+        ];
+    }
+
+    /**
+     * Resolve final repairability assessment from structured draft output or deterministic severe-damage checks.
+     *
+     * @param array<string, mixed>|null $draft
+     * @return array{status: string, label: string, note: string, safety_warning: bool}|null
+     */
+    public function extractRepairability(?array $draft, string $replyText = '', string $userText = ''): ?array
+    {
+        $fromDraft = is_array($draft['repairability'] ?? null) ? $draft['repairability'] : null;
+        $fromText = $this->assessRepairabilityFromText(trim($userText . "\n" . $replyText));
+
+        if ($fromDraft !== null) {
+            if (($fromDraft['status'] ?? 'repairable') === 'repairable' && $fromText !== null) {
+                return $fromText;
+            }
+            if ($fromText !== null && !empty($fromText['safety_warning']) && empty($fromDraft['safety_warning'])) {
+                $fromDraft['safety_warning'] = true;
+            }
+            return $fromDraft;
+        }
+
+        return $fromText;
+    }
+
+    /**
+     * Deterministic safety & repairability triage for severe physical, liquid, burnt, or battery damage.
+     *
+     * @return array{status: string, label: string, note: string, safety_warning: bool}|null
+     */
+    public function assessRepairabilityFromText(string $text): ?array
+    {
+        $clean = trim($text);
+        if ($clean === '') {
+            return null;
+        }
+
+        $safetyHazard = preg_match(
+            '/\b(swollen\s*battery|bulging\s*battery|puffed\s*battery|punctured\s*battery|caught\s*fire|smoke|smoking|sparks|burnt\s*smell|burning\s*smell|exploded|explosion|battery\s*leak)\b|(battery\s*fule|agun|dhoya|blast)/iu',
+            $clean
+        ) === 1;
+
+        $beyondRepairMatch = preg_match(
+            '/\b(beyond\s*(?:economical\s*)?repair|unfixable|cannot\s*be\s*repaired|not\s*repairable|total\s*loss|ran\s*over|crushed|bent\s*in\s*half|snapped\s*in\s*half|motherboard\s*(?:snapped|cracked|burnt)|pcb\s*(?:cracked|charred|melted)|charred|melted|dead\s*soc|nand\s*dead)\b|(puro\s*noshto|du\s*tukra|gura\s*hoye\s*gese|pure\s*gese|thik\s*hobe\s*na)/iu',
+            $clean
+        ) === 1;
+
+        $possiblyUnfixableMatch = preg_match(
+            '/\b(possibly\s*unfixable|may\s*(?:be|not\s*be)\s*(?:beyond\s*repair|repairable|fixable)|uneconomical|not\s*worth\s*repairing|exceed\s*the\s*value|salt\s*water|sea\s*water|seawater|submerged|severe\s*(?:liquid|water)\s*(?:damage|corrosion)|corroded|water\s*corrosion|liquid\s*corrosion|board\s*damage|shorted\s*cpu|frame\s*bent)\b|(lobon\s*pani|nona\s*pani|beshi\s*khoroch)/iu',
+            $clean
+        ) === 1;
+
+        if (!$safetyHazard && !$beyondRepairMatch && !$possiblyUnfixableMatch) {
+            return null;
+        }
+
+        if ($beyondRepairMatch) {
+            return [
+                'status' => 'beyond_repair',
+                'label' => 'Likely Beyond Repair',
+                'note' => 'Reported or visible catastrophic board/structural damage indicates the device may not be practically repairable, or repair cost may exceed replacement value. An in-person bench check can confirm whether data recovery is still possible.',
+                'safety_warning' => $safetyHazard,
+            ];
+        }
+
+        return [
+            'status' => 'possibly_unfixable',
+            'label' => 'May Be Beyond Repair',
+            'note' => $safetyHazard
+                ? 'A swollen, punctured, or burnt battery/component poses a fire risk — do not charge or power on. Repairability depends on whether the motherboard sustained permanent short or structural damage.'
+                : 'Depending on internal mainboard, SoC, or corrosion depth under the visible damage, full repair may be unfeasible or exceed the device value. A physical workshop bench inspection is recommended.',
+            'safety_warning' => $safetyHazard,
         ];
     }
 
