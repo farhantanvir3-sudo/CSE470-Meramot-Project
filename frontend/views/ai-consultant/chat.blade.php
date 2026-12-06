@@ -15,11 +15,12 @@
         isLoggedIn: @json(auth()->check()),
         storageKey: 'meramot-ai-chat-sessions',
         activeStorageKey: 'meramot-ai-active-chat-id',
-        defaultGreeting: 'Hi, I’m Mistri AI. Tell me your device model and what’s wrong with it (in English, Bengali, or Banglish) — I’ll diagnose the issue, recommend the closest matching workshops, and prepare a repair request draft for you to review.',
+        defaultGreeting: "Describe your device and the issue you're facing — English, Bengali, or Banglish are all supported. I can help identify the likely fault, suggest verified workshops nearby, and draft a repair request when you're ready.",
         sessions: [],
         activeChatId: null,
         userInput: '',
-        category: 'Laptop',
+        category: 'Auto',
+        categoryManuallySet: false,
         loading: false,
         historyOpen: false,
         historyError: '',
@@ -68,7 +69,16 @@
                 return [{ role: 'assistant', text: this.defaultGreeting }];
             }
             return msgs.map(m => {
-                if (m && m.role === 'assistant' && typeof m.text === 'string' && m.text.includes('powered by Gemini Hydrogen')) {
+                if (
+                    m &&
+                    m.role === 'assistant' &&
+                    typeof m.text === 'string' &&
+                    (
+                        m.text.includes('powered by Gemini Hydrogen') ||
+                        m.text.includes('Tell me your device model and what’s wrong with it') ||
+                        m.text.includes("Tell me your device model and what's wrong with it")
+                    )
+                ) {
                     return { ...m, text: this.defaultGreeting };
                 }
                 return m;
@@ -192,11 +202,39 @@
             );
         },
 
+        inferCategoryFromText(text) {
+            const lower = String(text || '').toLowerCase();
+            if (/\b(phone|smartphone|mobile|iphone|samsung|galaxy\s*[samz]\d*|pixel|redmi|xiaomi|poco|oneplus|oppo|vivo|realme|nokia|tecno|infinix|motorola|nothing\s*phone)\b|ফোন|মোবাইল|স্মার্টফোন/.test(lower)) {
+                return 'Phone';
+            }
+            if (/\b(laptop|macbook|notebook|thinkpad|ideapad|zenbook|vivobook|xps|inspiron|pavilion|elitebook|probook|victus|omen|rog|tuf|legion|chromebook|desktop|pc|ultrabook)\b|ল্যাপটপ|কম্পিউটার/.test(lower)) {
+                return 'Laptop';
+            }
+            if (/\b(tablet|ipad|galaxy\s*tab|surface\s*pro|kindle)\b|ট্যাবলেট|আইপ্যাড/.test(lower)) {
+                return 'Tablet';
+            }
+            if (/\b(ps5|ps4|playstation|xbox|nintendo|switch\s*oled|steam\s*deck|console|joystick|controller)\b|কনসোল|প্লেস্টেশন/.test(lower)) {
+                return 'Console';
+            }
+            if (/\b(smartwatch|apple\s*watch|galaxy\s*watch|airpods|earbuds|earphone|headphone|headset|speaker|jbl|tws)\b|স্মার্টওয়াচ|ঘড়ি|হেডফোন|ইয়ারবাড/.test(lower)) {
+                return 'Smartwatch';
+            }
+            return null;
+        },
+
+        onCategoryManualChange() {
+            this.categoryManuallySet = (this.category !== 'Auto');
+            if (this.activeChat) {
+                this.activeChat.device_category = this.category;
+                this.saveGuestStorage();
+            }
+        },
+
         createDefaultSession(id = null, title = 'General Support') {
             return {
                 id: id || ('draft-chat-' + Date.now()),
                 title: title,
-                device_category: this.category || 'Laptop',
+                device_category: 'Auto',
                 messages: [
                     { role: 'assistant', text: this.defaultGreeting }
                 ]
@@ -229,8 +267,8 @@
                 if (draft.issue_category) params.set('issue_category', draft.issue_category);
                 if (draft.issue_title) params.set('issue', draft.issue_title);
                 if (draft.issue_description) params.set('issue_description', draft.issue_description);
-            } else {
-                params.set('device_type', this.category || 'Laptop');
+            } else if (this.category && this.category !== 'Auto') {
+                params.set('device_type', this.category);
             }
             if (shopId) {
                 params.set('shop_id', String(shopId));
@@ -246,14 +284,20 @@
                     if (res.ok) {
                         const rows = await res.json();
                         if (Array.isArray(rows) && rows.length > 0) {
-                            this.sessions = rows.map(r => ({
-                                id: r.id,
-                                title: r.title || 'Repair Chat',
-                                device_category: r.device_category || 'Laptop',
-                                messages: this.sanitizeMessages(r.messages)
-                            }));
+                            this.sessions = rows.map(r => {
+                                const msgs = this.sanitizeMessages(r.messages);
+                                const hasUserTurn = msgs.some(m => m && m.role === 'user');
+                                const cat = (!hasUserTurn && r.device_category === 'Laptop') ? 'Auto' : (r.device_category || 'Auto');
+                                return {
+                                    id: r.id,
+                                    title: r.title || 'Repair Chat',
+                                    device_category: cat,
+                                    messages: msgs
+                                };
+                            });
                             this.activeChatId = this.sessions[0].id;
-                            this.category = this.sessions[0].device_category || 'Laptop';
+                            this.category = this.sessions[0].device_category || 'Auto';
+                            this.categoryManuallySet = (this.category !== 'Auto');
                             return;
                         }
                     }
@@ -263,6 +307,8 @@
                 const draft = this.createDefaultSession('draft-chat', 'General Support');
                 this.sessions = [draft];
                 this.activeChatId = draft.id;
+                this.category = 'Auto';
+                this.categoryManuallySet = false;
                 return;
             }
 
@@ -272,11 +318,16 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        this.sessions = parsed.map(s => ({
-                            ...s,
-                            messages: this.sanitizeMessages(Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : [{ role: 'assistant', text: this.defaultGreeting }])
-                        }));
+                        this.sessions = parsed.map(s => {
+                            const msgs = this.sanitizeMessages(Array.isArray(s.messages) && s.messages.length > 0 ? s.messages : [{ role: 'assistant', text: this.defaultGreeting }]);
+                            const hasUserTurn = msgs.some(m => m && m.role === 'user');
+                            const cat = (!hasUserTurn && s.device_category === 'Laptop') ? 'Auto' : (s.device_category || 'Auto');
+                            return { ...s, device_category: cat, messages: msgs };
+                        });
                         this.activeChatId = savedActive || this.sessions[0].id;
+                        const activeSess = this.sessions.find(s => String(s.id) === String(this.activeChatId)) || this.sessions[0];
+                        this.category = activeSess?.device_category || 'Auto';
+                        this.categoryManuallySet = (this.category !== 'Auto');
                         this.saveGuestStorage();
                         return;
                     }
@@ -286,6 +337,8 @@
             const guest = this.createDefaultSession('guest-chat-1', 'General Support');
             this.sessions = [guest];
             this.activeChatId = guest.id;
+            this.category = 'Auto';
+            this.categoryManuallySet = false;
             this.saveGuestStorage();
         },
 
@@ -300,9 +353,8 @@
         selectSession(id) {
             this.activeChatId = id;
             const found = this.sessions.find(s => String(s.id) === String(id));
-            if (found && found.device_category) {
-                this.category = found.device_category;
-            }
+            this.category = (found && found.device_category) ? found.device_category : 'Auto';
+            this.categoryManuallySet = (this.category !== 'Auto');
             this.historyOpen = false;
             this.saveGuestStorage();
             this.scrollToBottom();
@@ -310,6 +362,8 @@
 
         createNewChat() {
             const id = this.isLoggedIn ? ('draft-chat-' + Date.now()) : ('guest-chat-' + Date.now());
+            this.category = 'Auto';
+            this.categoryManuallySet = false;
             const fresh = this.createDefaultSession(id, 'New Chat');
             this.sessions.unshift(fresh);
             this.activeChatId = id;
@@ -336,6 +390,8 @@
             }
             if (String(this.activeChatId) === String(id)) {
                 this.activeChatId = this.sessions[0].id;
+                this.category = this.sessions[0].device_category || 'Auto';
+                this.categoryManuallySet = (this.category !== 'Auto');
             }
             this.saveGuestStorage();
         },
@@ -390,6 +446,14 @@
             if (!text || this.loading) return;
 
             let chat = this.activeChat;
+            if (!this.categoryManuallySet || this.category === 'Auto') {
+                const priorUserText = (chat.messages || []).filter(m => m && m.role === 'user').map(m => m.text).join(' ');
+                const detected = this.inferCategoryFromText(text) || this.inferCategoryFromText(priorUserText);
+                if (detected) {
+                    this.category = detected;
+                    chat.device_category = detected;
+                }
+            }
             if (!this.aiOnline) {
                 chat.messages.push({ role: 'user', text });
                 if (chat.title === 'New Chat' || chat.title === 'General Support') {
@@ -490,6 +554,10 @@
                     if (data.session_title) {
                         chat.title = data.session_title;
                     }
+                    if (!this.categoryManuallySet && data.detected_device_category && data.detected_device_category !== 'Auto') {
+                        this.category = data.detected_device_category;
+                        chat.device_category = data.detected_device_category;
+                    }
                     chat.messages.push({
                         role: 'assistant',
                         text: data.reply,
@@ -498,22 +566,24 @@
                     });
                 } else {
                     const lower = text.toLowerCase();
-                    let hint = `1. **Likely issue:** Symptom profile for your ${this.category} points to a power, display, or thermal hardware fault.`;
-                    if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker')) {
-                        hint = `1. **Likely issue:** Cracked OLED/LCD digitizer assembly or loose display flex cable.\n2. **What you can try now:**\n- Avoid pressing on flickering edges to prevent panel bleed.\n3. **Recommended next step:** Review your pre-filled draft or post to Open Market Bid to compare OEM panel quotes.`;
+                    const catLabel = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
+                    let hint = `1. **Likely issue:** Symptom profile for your ${catLabel} points to a power, display, or thermal hardware fault.\n2. **What you can try now:**\n- Check for visible physical or port damage and back up important data if the device powers on.\n3. **Recommended next step:** Submit a Repair Request on Meramot to get estimates from verified local workshops.`;
+                    if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('venge') || lower.includes('bhenge') || lower.includes('bhanga') || lower.includes('fete') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter') || text.includes('ভেঙে')) {
+                        hint = `1. **Likely issue:** Cracked ${catLabel} display/glass assembly or loose display flex cable from physical impact.\n2. **What you can try now:**\n- Avoid pressing on cracked or flickering edges and back up your data if the screen still responds.\n3. **Recommended next step:** Review your pre-filled draft or post to Open Market Bid to compare display replacement quotes.`;
                     } else if (lower.includes('battery') || lower.includes('drain') || lower.includes('charg')) {
                         hint = `1. **Likely issue:** Degraded lithium-polymer cell or charging port / PMIC fault.\n2. **What you can try now:**\n- Inspect port debris gently and avoid forcing loose cables.\n3. **Recommended next step:** Book a Battery Replacement or request itemized bids.`;
                     } else if (lower.includes('heat') || lower.includes('shut') || lower.includes('fan')) {
-                        hint = `1. **Likely issue:** Dried thermal paste, clogged heatsink fins, or fan bearing wear.\n2. **What you can try now:**\n- Keep vents unobstructed and avoid heavy gaming until serviced.\n3. **Recommended next step:** Schedule a Cooling & Thermal Repaste service.`;
+                        hint = `1. **Likely issue:** Dried thermal paste, clogged heatsink fins, or fan bearing wear.\n2. **What you can try now:**\n- Keep vents unobstructed and avoid heavy workloads until serviced.\n3. **Recommended next step:** Schedule a Cooling & Thermal Repaste service.`;
                     } else if (lower.includes('water') || lower.includes('liquid') || lower.includes('spill') || lower.includes('pani')) {
                         hint = `1. **Likely issue:** Liquid ingress and corrosion risk on motherboard rails.\n2. **What you can try now:**\n- Keep the device powered OFF immediately and do NOT plug in a charger.\n3. **Recommended next step:** Request urgent Ultrasonic Board Cleaning today.`;
                     }
                     chat.messages.push({ role: 'assistant', text: hint });
                 }
             } catch (e) {
+                const errCatLabel = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
                 chat.messages.push({
                     role: 'assistant',
-                    text: `1. **Likely issue:** Your ${this.category} symptoms suggest a component-level display, battery, or board issue.\n2. **What you can try now:**\n- Back up important data and stop using the device if it overheats or smells burnt.\n3. **Recommended next step:** Post a Repair Request on Meramot to get estimates from verified local workshops.`
+                    text: `1. **Likely issue:** Your ${errCatLabel} symptoms suggest a component-level display, battery, or board issue.\n2. **What you can try now:**\n- Back up important data and stop using the device if it overheats or smells burnt.\n3. **Recommended next step:** Post a Repair Request on Meramot to get estimates from verified local workshops.`
                 });
             } finally {
                 this.loading = false;
@@ -524,6 +594,7 @@
 
         quickPrompt(device, symptom) {
             this.category = device;
+            this.categoryManuallySet = (device !== 'Auto');
             this.userInput = symptom;
             this.sendMsg();
         }
@@ -622,7 +693,8 @@
             <div class="p-3.5 border-b border-[var(--border)] bg-[var(--mint-100)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="font-bold text-[var(--foreground)]" data-i18n="device_category_label">Device Category:</span>
-                    <select x-model="category" class="rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs py-1.5 px-3 font-semibold text-[var(--foreground)] outline-none">
+                    <select x-model="category" @change="onCategoryManualChange()" class="rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs py-1.5 px-3 font-semibold text-[var(--foreground)] outline-none">
+                        <option value="Auto">Auto-detect</option>
                         <option value="Laptop">Laptop / MacBook</option>
                         <option value="Phone">Mobile Phone / iPhone</option>
                         <option value="Tablet">Tablet / iPad</option>

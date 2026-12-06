@@ -148,7 +148,23 @@ class GeminiHydrogenService
 
     public function modelName(): string
     {
-        return trim((string) config('services.gemini.model', 'gemini-4-hydrogen')) ?: 'gemini-4-hydrogen';
+        return $this->normalizeModelName(trim((string) config('services.gemini.model', 'gemini-4-hydrogen')) ?: 'gemini-4-hydrogen');
+    }
+
+    /**
+     * Normalize known-deprecated Gemini model identifiers to live active models.
+     */
+    public function normalizeModelName(string $model): string
+    {
+        $clean = trim($model);
+        $lower = strtolower($clean);
+        if ($clean === '') {
+            return 'gemini-4-hydrogen';
+        }
+        if (in_array($lower, ['gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro'], true)) {
+            return 'gemini-3.5-flash-lite';
+        }
+        return $clean;
     }
 
     private const PRIMARY_COOLDOWN_CACHE_KEY = 'meramot:ai:primary_cooldown:v1';
@@ -377,7 +393,8 @@ class GeminiHydrogenService
 
         $apiKey = trim((string) config('services.gemini.api_key'));
         $primary = $this->modelName();
-        $fallback = trim((string) config('services.gemini.fallback_model', 'gemini-3.5-flash-lite'));
+        $rawFallback = trim((string) config('services.gemini.fallback_model', 'gemini-3.5-flash-lite'));
+        $fallback = $rawFallback !== '' ? $this->normalizeModelName($rawFallback) : '';
         $apiVersion = trim((string) config('services.gemini.api_version', 'v1beta')) ?: 'v1beta';
         $thinkingLevel = strtolower(trim((string) config('services.gemini.thinking_level', 'low')));
         if (!in_array($thinkingLevel, ['low', 'medium', 'high', 'xhigh'], true)) {
@@ -394,6 +411,14 @@ class GeminiHydrogenService
             $candidates = [$primary];
             if ($fallback !== '' && $fallback !== $primary) {
                 $candidates[] = $fallback;
+            }
+        }
+
+        if (!app()->environment('testing')) {
+            foreach (['gemini-3.5-flash-lite', 'gemini-2.5-flash'] as $guaranteedModel) {
+                if (!in_array($guaranteedModel, $candidates, true)) {
+                    $candidates[] = $guaranteedModel;
+                }
             }
         }
 
@@ -428,7 +453,7 @@ class GeminiHydrogenService
             }
 
             $url = "https://generativelanguage.googleapis.com/{$apiVersion}/models/{$modelName}:generateContent";
-            $attemptTimeout = $isGen4 ? min($timeout, 6.5) : max($timeout, 10.0);
+            $attemptTimeout = $isGen4 ? min(max($timeout, 7.0), 8.0) : max($timeout, 10.0);
 
             try {
                 $response = Http::timeout($attemptTimeout)
@@ -461,6 +486,7 @@ class GeminiHydrogenService
 
                 $status = $response->status();
                 $rawBody = (string) $response->body();
+                $jsonBody = is_array($response->json()) ? $response->json() : null;
                 $lowerBody = strtolower($rawBody);
                 $isQuotaError = $status === 429
                     || str_contains($lowerBody, 'resource_exhausted')
@@ -469,7 +495,6 @@ class GeminiHydrogenService
 
                 if ($isQuotaError) {
                     $sawQuota = true;
-                    $jsonBody = is_array($response->json()) ? $response->json() : null;
                     $lastParsedReset = $this->parseQuotaResetFromResponse(
                         $response->header('Retry-After'),
                         $rawBody,
@@ -482,8 +507,9 @@ class GeminiHydrogenService
                     Cache::put(self::PRIMARY_COOLDOWN_CACHE_KEY, 'unavailable', now()->addSeconds(90));
                 }
 
-                // Retry with fallback model if 400/404/429 or model unavailable
-                Log::warning("[GeminiHydrogenService] Gemini API returned status {$status} for {$modelName}");
+                $errDetail = trim((string) ($jsonBody['error']['message'] ?? ''));
+                $safeErrDetail = $errDetail !== '' ? (' | ' . mb_substr($errDetail, 0, 140)) : '';
+                Log::warning("[GeminiHydrogenService] Gemini API returned status {$status} for {$modelName}{$safeErrDetail}");
             } catch (\Throwable $e) {
                 if ($useCircuitBreaker && $modelName === $primary) {
                     Cache::put(self::PRIMARY_COOLDOWN_CACHE_KEY, 'unavailable', now()->addSeconds(90));
@@ -580,13 +606,21 @@ PROMPT;
             ];
         }
 
+        while (!empty($contents) && $contents[0]['role'] === 'model') {
+            array_shift($contents);
+        }
+
         $trimmedMsg = trim($userMessage);
+        $isAutoCategory = trim($deviceCategory) === '' || strcasecmp(trim($deviceCategory), 'Auto') === 0;
+        $catHint = $isAutoCategory ? 'Auto-detect from user message' : $deviceCategory;
         $lastTurn = !empty($contents) ? $contents[count($contents) - 1] : null;
         if (!$lastTurn || $lastTurn['role'] !== 'user' || ($lastTurn['parts'][0]['text'] ?? '') !== $trimmedMsg) {
             $contents[] = [
                 'role' => 'user',
-                'parts' => [['text' => "[Device Category: {$deviceCategory}]\n{$trimmedMsg}"]],
+                'parts' => [['text' => "[Device Category: {$catHint}]\n{$trimmedMsg}"]],
             ];
+        } else {
+            $contents[count($contents) - 1]['parts'][0]['text'] = "[Device Category: {$catHint}]\n{$trimmedMsg}";
         }
 
         $res = $this->callDirectGemini($systemPrompt, $contents, false, 0.35, 800);
@@ -649,6 +683,64 @@ PROMPT;
     }
 
     /**
+     * Infer the Mistri AI dropdown category ('Phone', 'Laptop', 'Tablet', 'Console', 'Smartwatch')
+     * from English, Bengali, or Banglish symptom text.
+     */
+    public function inferDeviceCategoryFromText(string $text): ?string
+    {
+        $lower = mb_strtolower($text);
+
+        $rules = [
+            'Phone' => [
+                '/\b(phone|smartphone|mobile|iphone|samsung|galaxy\s*[samz]\d*|pixel|redmi|xiaomi|poco|oneplus|oppo|vivo|realme|nokia|tecno|infinix|motorola|nothing\s*phone)\b/iu',
+                '/(ফোন|মোবাইল|স্মার্টফোন)/u',
+            ],
+            'Laptop' => [
+                '/\b(laptop|macbook|notebook|thinkpad|ideapad|zenbook|vivobook|xps|inspiron|pavilion|elitebook|probook|victus|omen|rog|tuf|legion|chromebook|desktop|pc|ultrabook)\b/iu',
+                '/(ল্যাপটপ|কম্পিউটার)/u',
+            ],
+            'Tablet' => [
+                '/\b(tablet|ipad|galaxy\s*tab|surface\s*pro|kindle)\b/iu',
+                '/(ট্যাবলেট|আইপ্যাড|ট্যাব)/u',
+            ],
+            'Console' => [
+                '/\b(ps5|ps4|playstation|xbox|nintendo|switch\s*oled|steam\s*deck|console|joystick|controller)\b/iu',
+                '/(কনসোল|প্লেস্টেশন)/u',
+            ],
+            'Smartwatch' => [
+                '/\b(smartwatch|apple\s*watch|galaxy\s*watch|airpods|earbuds|earphone|headphone|headset|bluetooth\s*speaker|jbl|tws)\b/iu',
+                '/(স্মার্টওয়াচ|ঘড়ি|হেডফোন|ইয়ারবাড)/u',
+            ],
+        ];
+
+        foreach ($rules as $category => $patterns) {
+            foreach ($patterns as $regex) {
+                if (preg_match($regex, $lower) === 1) {
+                    return $category;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Map a normalized STANDARD_DEVICE_TYPES value back to the Mistri AI chat category key.
+     */
+    public function mapDeviceTypeToChatCategory(string $deviceType): string
+    {
+        $val = strtolower(trim($deviceType));
+        return match (true) {
+            str_contains($val, 'phone'), str_contains($val, 'mobile'), str_contains($val, 'iphone') => 'Phone',
+            str_contains($val, 'tablet'), str_contains($val, 'ipad') => 'Tablet',
+            str_contains($val, 'console') => 'Console',
+            str_contains($val, 'watch'), str_contains($val, 'headphone'), str_contains($val, 'earbud'), str_contains($val, 'speaker') => 'Smartwatch',
+            str_contains($val, 'laptop'), str_contains($val, 'desktop') => 'Laptop',
+            default => 'Auto',
+        };
+    }
+
+    /**
      * Build a structured pre-filled draft when the conversation describes a fault
      * but no explicit <MISTRI_DRAFT> JSON was emitted.
      *
@@ -668,7 +760,10 @@ PROMPT;
             return null;
         }
 
-        $mappedType = $this->normalizeDeviceType($deviceCategory);
+        $resolvedCategory = (trim($deviceCategory) === '' || strcasecmp(trim($deviceCategory), 'Auto') === 0)
+            ? ($this->inferDeviceCategoryFromText($text) ?? 'Other')
+            : $deviceCategory;
+        $mappedType = $this->normalizeDeviceType($resolvedCategory);
         $brand = '';
         $modelName = '';
 
@@ -1268,7 +1363,7 @@ PROMPT;
         $text = mb_strtolower($problem);
         $map = [
             'Water damage' => ['water', 'liquid', 'spill', 'pani', 'rain', 'tea', 'coffee', 'wet', 'corrosion'],
-            'Screen or display' => ['screen', 'display', 'bhengeche', 'dag', 'crack', 'flicker', 'touch', 'oled', 'lcd', 'green line'],
+            'Screen or display' => ['screen', 'display', 'bhengeche', 'bhenge', 'venge', 'bhanga', 'fete', 'broken', 'shatter', 'ভেঙে', 'ভাঙা', 'ফেটে', 'dag', 'crack', 'flicker', 'touch', 'oled', 'lcd', 'green line'],
             'Battery or charging' => ['battery', 'charge', 'charging', 'drain', 'swollen', 'bulge', 'port', 'type-c', 'lightning'],
             'Performance or overheating' => ['garam', 'overheat', 'hot', 'fan', 'hang', 'slow', 'lag', 'throttl', 'shut down'],
             'Keyboard or touchpad' => ['keyboard', 'key', 'button', 'trackpad', 'touchpad', 'typing'],

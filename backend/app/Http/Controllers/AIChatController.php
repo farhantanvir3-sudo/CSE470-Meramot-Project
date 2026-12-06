@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Http;
  */
 class AIChatController extends Controller
 {
+    private const DEFAULT_GREETING = "Describe your device and the issue you're facing — English, Bengali, or Banglish are all supported. I can help identify the likely fault, suggest verified workshops nearby, and draft a repair request when you're ready.";
+
     public function __construct(
         private readonly GeminiHydrogenService $gemini,
         private readonly MistriShopRecommenderService $shopRecommender
@@ -52,11 +54,15 @@ class AIChatController extends Controller
             $sessions->map(fn (AIChatSession $session) => [
                 'id' => (int) $session->id,
                 'title' => (string) $session->title,
-                'device_category' => (string) ($session->device_category ?? 'Laptop'),
+                'device_category' => (string) ($session->device_category ?? 'Auto'),
                 'messages' => $session->messages->map(function (AIChatMessage $msg) {
                     $text = (string) $msg->text;
-                    if (str_contains($text, 'powered by Gemini Hydrogen')) {
-                        $text = 'Hi, I’m Mistri AI. Tell me your device model and what’s wrong with it (in English, Bengali, or Banglish) — I’ll diagnose the issue, recommend the closest matching workshops, and prepare a repair request draft for you to review.';
+                    if (
+                        str_contains($text, 'powered by Gemini Hydrogen')
+                        || str_contains($text, 'Tell me your device model and what’s wrong with it')
+                        || str_contains($text, "Tell me your device model and what's wrong with it")
+                    ) {
+                        $text = self::DEFAULT_GREETING;
                     }
                     return [
                         'role' => (string) $msg->role,
@@ -86,7 +92,7 @@ class AIChatController extends Controller
         $session = AIChatSession::create([
             'user_id' => $user->id,
             'title' => trim((string) ($validated['title'] ?? 'New Chat')) ?: 'New Chat',
-            'device_category' => trim((string) ($validated['device_category'] ?? 'Laptop')) ?: 'Laptop',
+            'device_category' => trim((string) ($validated['device_category'] ?? 'Auto')) ?: 'Auto',
         ]);
 
         return response()->json([
@@ -144,6 +150,10 @@ class AIChatController extends Controller
         }
         $userTurnsText[] = trim((string) $validated['user_message']);
         $combinedUserText = implode("\n", array_filter(array_unique($userTurnsText)));
+        $requestedCategory = trim((string) $validated['device_category']);
+        $inferredCategory = $this->gemini->inferDeviceCategoryFromText($combinedUserText);
+        $isAutoRequest = $requestedCategory === '' || strcasecmp($requestedCategory, 'Auto') === 0;
+        $effectiveCategory = $isAutoRequest ? ($inferredCategory ?? 'Auto') : $requestedCategory;
         $inferredIssue = $this->gemini->inferIssueCategoryQuick($combinedUserText) ?: 'Other';
 
         $authUser = $request->user();
@@ -157,7 +167,7 @@ class AIChatController extends Controller
         $userArea = $validated['area'] ?? ($authUser?->area ?? null);
 
         $recommendedShops = $this->shopRecommender->recommend(
-            (string) $validated['device_category'],
+            $effectiveCategory === 'Auto' ? 'Other' : $effectiveCategory,
             $inferredIssue,
             $combinedUserText,
             $userLat,
@@ -177,7 +187,7 @@ class AIChatController extends Controller
         if ($aiUrl !== '') {
             try {
                 $postData = [
-                    'device_category' => $validated['device_category'],
+                    'device_category' => $isAutoRequest ? ($inferredCategory ?? 'Auto') : $validated['device_category'],
                     'user_message' => $validated['user_message'],
                 ];
                 if (!empty($history)) {
@@ -220,7 +230,7 @@ class AIChatController extends Controller
         // Direct Gemini 4 Hydrogen HTTPS call when FastAPI is unavailable/unconfigured
         if (!is_array($payload) && !$quotaExceeded && $this->gemini->isConfigured()) {
             $direct = $this->gemini->chat(
-                (string) $validated['device_category'],
+                $effectiveCategory,
                 (string) $validated['user_message'],
                 $history,
                 $recommendedShops
@@ -263,7 +273,7 @@ class AIChatController extends Controller
             if (!empty($payload['reply'])) {
                 [$cleanReply, $parsedDraft] = $this->gemini->extractRepairDraftFromReply(
                     (string) $payload['reply'],
-                    (string) $validated['device_category']
+                    $effectiveCategory
                 );
                 $payload['reply'] = $cleanReply;
                 if ($repairDraft === null && $parsedDraft !== null) {
@@ -273,18 +283,33 @@ class AIChatController extends Controller
 
             if ($repairDraft === null) {
                 $repairDraft = $this->gemini->buildFallbackRepairDraft(
-                    (string) $validated['device_category'],
+                    $effectiveCategory,
                     $combinedUserText,
                     $inferredIssue
                 );
             }
 
+            $detectedCategory = null;
+            if (!empty($repairDraft['device_type'])) {
+                $mappedFromDraft = $this->gemini->mapDeviceTypeToChatCategory((string) $repairDraft['device_type']);
+                if ($mappedFromDraft !== 'Auto') {
+                    $detectedCategory = $mappedFromDraft;
+                }
+            }
+            if ($detectedCategory === null && $inferredCategory !== null) {
+                $detectedCategory = $inferredCategory;
+            }
+            if ($detectedCategory === null && strcasecmp($effectiveCategory, 'Auto') !== 0) {
+                $detectedCategory = $effectiveCategory;
+            }
+
             $payload['recommended_shops'] = $recommendedShops;
             $payload['repair_draft'] = $repairDraft;
+            $payload['detected_device_category'] = $detectedCategory;
 
             $sessionMeta = $this->persistAuthenticatedTurn(
                 $validated['session_id'] ?? null,
-                (string) $validated['device_category'],
+                $detectedCategory ?: $effectiveCategory,
                 (string) $validated['user_message'],
                 (string) ($payload['reply'] ?? '')
             );
@@ -333,11 +358,14 @@ class AIChatController extends Controller
         }
 
         if (!$session) {
+            $sessionTitle = strcasecmp($deviceCategory, 'Auto') === 0
+                ? 'Repair Diagnostic'
+                : ($deviceCategory . ' Hardware Diagnostic');
             $session = AIChatSession::firstOrCreate(
                 [
                     'user_id' => $userId,
                     'device_category' => $deviceCategory,
-                    'title' => $deviceCategory . ' Hardware Diagnostic',
+                    'title' => $sessionTitle,
                 ]
             );
         }
@@ -356,10 +384,16 @@ class AIChatController extends Controller
             ]);
         }
 
+        $updates = [];
+        if (strcasecmp((string) $session->device_category, 'Auto') === 0 && strcasecmp($deviceCategory, 'Auto') !== 0) {
+            $updates['device_category'] = $deviceCategory;
+        }
         $cleanTitle = trim($userMessage);
         if (in_array($session->title, ['New Chat', 'General Support'], true) && $cleanTitle !== '') {
-            $autoTitle = mb_strlen($cleanTitle) > 38 ? mb_substr($cleanTitle, 0, 38) . '...' : $cleanTitle;
-            $session->update(['title' => $autoTitle]);
+            $updates['title'] = mb_strlen($cleanTitle) > 38 ? mb_substr($cleanTitle, 0, 38) . '...' : $cleanTitle;
+        }
+        if (!empty($updates)) {
+            $session->update($updates);
         } else {
             $session->touch();
         }

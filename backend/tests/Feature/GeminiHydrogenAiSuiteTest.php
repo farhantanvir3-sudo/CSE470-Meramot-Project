@@ -886,4 +886,86 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'reset_at' => $expectedMidnightUtc,
             ]);
     }
+
+    /** @test */
+    public function auto_detects_device_category_from_chat_and_updates_session_and_draft(): void
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => "1. **Likely issue:** Cracked smartphone display assembly.\n2. **What you can try now:**\n- Avoid pressing on damaged glass.\n3. **Recommended next step:** Post a Repair Request on Meramot.\n<MISTRI_DRAFT>{\"ready\":true,\"device_type\":\"Mobile Phone\",\"brand\":\"\",\"model_name\":\"\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Screen or display\",\"issue_title\":\"Cracked display\",\"issue_description\":\"Phone screen is broken.\"}</MISTRI_DRAFT>",
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+        $createRes = $this->actingAs($user)->postJson('/ai-consultant/sessions', [
+            'title' => 'New Chat',
+        ])->assertStatus(201);
+        $sessionId = (int) $createRes->json('id');
+
+        $msgRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Amr phone venge gese',
+            'session_id' => $sessionId,
+            'history' => [
+                ['role' => 'assistant', 'text' => 'Describe your device and the issue you\'re facing'],
+                ['role' => 'user', 'text' => 'Amr phone venge gese'],
+            ],
+        ])->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'detected_device_category' => 'Phone',
+                'session_id' => $sessionId,
+            ]);
+
+        $this->assertSame('Mobile Phone', $msgRes->json('repair_draft.device_type'));
+        $this->assertSame('Phone', AIChatSession::findOrFail($sessionId)->device_category);
+    }
+
+    /** @test */
+    public function deprecated_fallback_model_is_remapped_to_live_model_on_hydrogen_503(): void
+    {
+        $this->enableHydrogenKey();
+        Config::set('services.gemini.fallback_model', 'gemini-2.5-flash-lite');
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'error' => ['code' => 503, 'message' => 'This model is currently experiencing high demand.'],
+            ], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [['text' => '1. **Likely issue:** Cracked phone display.']]],
+                ]],
+            ], 200),
+        ]);
+
+        $res = $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Amr phone venge gese',
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'model_name' => 'gemini-3.5-flash-lite',
+                'detected_device_category' => 'Phone',
+            ]);
+    }
+
+    /** @test */
+    public function mistri_ai_chat_view_renders_auto_detect_default_and_polished_greeting(): void
+    {
+        $html = $this->get('/ai-consultant/chat')->assertOk()->getContent();
+
+        $this->assertStringContainsString('<option value="Auto">Auto-detect</option>', $html);
+        $this->assertStringContainsString("Describe your device and the issue you're facing", $html);
+        $this->assertStringNotContainsString("Hi, I’m Mistri AI. Tell me your device model and what’s wrong with it", $html);
+    }
 }
