@@ -194,6 +194,11 @@ class AIChatController extends Controller
             $userTurnsText[] = $rawUserMessage;
         }
         $combinedUserText = implode("\n", array_filter(array_unique($userTurnsText)));
+        $userTurnCount = count($userTurnsText);
+        $explicitlyAskedForAction = $rawUserMessage !== '' && preg_match(
+            '/\b(prepare\s*(?:a\s*)?(?:repair\s*(?:request\s*)?)?draft|recommend|workshop|shop|repair\s*shop|where\s*can\s*i\s*fix|quote|cost|price|estimate|post\s*repair)\b|(kothay\s*thik|dokan|koto\s*taka|draft\s*banao)/iu',
+            $rawUserMessage
+        ) === 1;
         $requestedCategory = trim((string) $validated['device_category']);
         $inferredCategory = $combinedUserText !== '' ? $this->gemini->inferDeviceCategoryFromText($combinedUserText) : null;
         $isAutoRequest = $requestedCategory === '' || strcasecmp($requestedCategory, 'Auto') === 0;
@@ -228,6 +233,7 @@ class AIChatController extends Controller
         $quotaMessage = null;
         $repairDraft = null;
         $repairability = null;
+        $tagMeta = null;
 
         if ($aiUrl !== '' && empty($geminiImages)) {
             try {
@@ -287,6 +293,13 @@ class AIChatController extends Controller
             } elseif (is_array($direct) && !empty($direct['reply'])) {
                 $repairDraft = $direct['repair_draft'] ?? null;
                 $repairability = $direct['repairability'] ?? null;
+                $tagMeta = [
+                    'has_tag' => ($repairDraft !== null || !empty($direct['needs_more_info']) || !empty($direct['tag_device_type'])),
+                    'ready' => $repairDraft !== null,
+                    'needs_more_info' => !empty($direct['needs_more_info']),
+                    'device_type' => $direct['tag_device_type'] ?? null,
+                    'repairability' => $repairability,
+                ];
                 $payload = [
                     'status' => 'success',
                     'provider' => $direct['provider'],
@@ -318,6 +331,9 @@ class AIChatController extends Controller
 
         if (is_array($payload)) {
             if (!empty($payload['reply'])) {
+                if ($tagMeta === null) {
+                    $tagMeta = $this->gemini->extractTagMetaFromReply((string) $payload['reply']);
+                }
                 [$cleanReply, $parsedDraft] = $this->gemini->extractRepairDraftFromReply(
                     (string) $payload['reply'],
                     $effectiveCategory
@@ -328,7 +344,24 @@ class AIChatController extends Controller
                 }
             }
 
-            if ($repairDraft === null && $combinedUserText !== '') {
+            $needsMoreInfo = false;
+            if (!$explicitlyAskedForAction) {
+                if (is_array($tagMeta) && !empty($tagMeta['has_tag']) && (empty($tagMeta['ready']) || !empty($tagMeta['needs_more_info']))) {
+                    $needsMoreInfo = true;
+                } elseif (
+                    (!is_array($tagMeta) || empty($tagMeta['has_tag']))
+                    && $repairDraft === null
+                    && $userTurnCount < 2
+                    && empty($geminiImages)
+                    && mb_strlen($combinedUserText) < 55
+                ) {
+                    $needsMoreInfo = true;
+                }
+            }
+
+            if ($needsMoreInfo) {
+                $repairDraft = null;
+            } elseif ($repairDraft === null && $combinedUserText !== '') {
                 $repairDraft = $this->gemini->buildFallbackRepairDraft(
                     $effectiveCategory,
                     $combinedUserText,
@@ -337,8 +370,9 @@ class AIChatController extends Controller
             }
 
             if ($repairability === null) {
+                $draftForRepairability = $repairDraft ?? (!empty($tagMeta['repairability']) ? ['repairability' => $tagMeta['repairability']] : null);
                 $repairability = $this->gemini->extractRepairability(
-                    $repairDraft,
+                    $draftForRepairability,
                     (string) ($payload['reply'] ?? ''),
                     $combinedUserText
                 );
@@ -351,6 +385,12 @@ class AIChatController extends Controller
                     $detectedCategory = $mappedFromDraft;
                 }
             }
+            if ($detectedCategory === null && !empty($tagMeta['device_type'])) {
+                $mappedFromTag = $this->gemini->mapDeviceTypeToChatCategory((string) $tagMeta['device_type']);
+                if ($mappedFromTag !== 'Auto') {
+                    $detectedCategory = $mappedFromTag;
+                }
+            }
             if ($detectedCategory === null && $inferredCategory !== null) {
                 $detectedCategory = $inferredCategory;
             }
@@ -358,8 +398,9 @@ class AIChatController extends Controller
                 $detectedCategory = $effectiveCategory;
             }
 
-            $payload['recommended_shops'] = $recommendedShops;
+            $payload['recommended_shops'] = $needsMoreInfo ? [] : $recommendedShops;
             $payload['repair_draft'] = $repairDraft;
+            $payload['needs_more_info'] = $needsMoreInfo;
             $payload['repairability'] = $repairability;
             $payload['user_attachments'] = $attachmentDataUris;
             $payload['detected_device_category'] = $detectedCategory;
@@ -390,6 +431,8 @@ class AIChatController extends Controller
 
         return response()->json([
             'status' => 'error',
+            'error_code' => $this->gemini->lastUpstreamErrorCode() ?: 'AI_UPSTREAM_UNAVAILABLE',
+            'error_hint' => $this->gemini->lastUpstreamErrorSummary(),
             'reply' => 'Our AI consultant is temporarily busy. Please create a direct repair request.',
         ], $upstreamStatus ? 500 : 500);
     }

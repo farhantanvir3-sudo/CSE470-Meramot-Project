@@ -550,6 +550,71 @@
             }
         },
 
+        detectSevereFallback(text) {
+            const raw = String(text || '').trim();
+            if (!raw) return null;
+            const lower = raw.toLowerCase();
+            const isSplit = /\b(split\s*(in|into)\s*(half|two|2)|broken\s*(in|into)\s*(half|two|2)|snapped\s*(in|into)\s*(half|two|2)|bent\s*in\s*half|broken\s*from\s*(the\s*)?middle|split\s*from\s*(the\s*)?middle|in\s*two\s*(halves|pieces|parts)|two\s*halves|dui\s*(vag|bhag|tukra)|du\s*(vag|bhag|tukra)|2\s*(vag|bhag|tukra)|majhkhan\s*theke|majhkhane\s*(venge|bhenge)|ekebare\s*(dui|du|2)\s*(vag|bhag)|venge\s*dui|bhenge\s*dui)\b/.test(lower)
+                || /দুই\s*ভাগ|দুই\s*টুকরা|মাঝখান\s*থেকে\s*ভেঙে|ভেঙে\s*দুই/.test(raw);
+            const isSafety = isSplit
+                || /\b(swollen\s*battery|bulging\s*battery|puffed\s*battery|punctured\s*battery|caught\s*fire|smoke|smoking|sparks|burnt\s*smell|exploded|battery\s*fule|agun)\b/.test(lower);
+            const isSevere = isSplit || isSafety
+                || /\b(crushed|ran\s*over|gura\s*hoye|pure\s*gese|motherboard\s*(snapped|cracked|burnt)|beyond\s*repair|unfixable|puro\s*noshto)\b/.test(lower);
+            if (!isSevere) return null;
+
+            const note = isSplit
+                ? 'A device split or snapped into two halves likely has a severed mainboard, display, and internal flex stack, making full repair unfeasible or costlier than replacement unless only the outer shell separated. Keep it powered off and unplugged due to lithium battery risk.'
+                : 'Visible or reported structural, burnt, or battery damage suggests the internal motherboard or lithium cell may make full repair unsafe or uneconomical.';
+
+            const reply = isSplit
+                ? 'That sounds like severe structural damage — if the device snapped or split through the middle, the motherboard, display, and internal cables may be severed, which can make it beyond repair unless only the outer casing separated. Do not charge or try to power it on because of battery puncture/short risk.\n\nBefore I suggest next steps, could you share:\n- The device brand and exact model?\n- Did only the screen/back glass separate, or did the middle frame/internal board snap as well?\n- Do you mainly need data recovery, and can you attach a photo of the break?'
+                : 'This sounds like severe or potentially hazardous hardware damage — keep the device powered off and unplugged right away. Depending on internal motherboard or battery damage, full repair may not be practical or safe.\n\nBefore I advise on next steps, could you tell me:\n- The device brand and model?\n- Whether there is any smoke, swelling, heat, or burnt smell?\n- Can you attach a photo so we can assess repairability or data recovery options?';
+
+            return {
+                reply,
+                repairability: {
+                    status: 'beyond_repair',
+                    label: 'Likely Beyond Repair',
+                    note,
+                    safety_warning: isSafety
+                }
+            };
+        },
+
+        buildFallbackResponse(text, hasImages, userTurnsCount, apiData) {
+            if (apiData && apiData.error_code === 'AI_KEY_INVALID') {
+                return {
+                    text: 'Live AI diagnostics are temporarily offline due to an API configuration issue. You can still submit a Repair Request directly to receive quotes from verified workshops.',
+                    repairability: this.detectSevereFallback(text)?.repairability || null
+                };
+            }
+            const severe = this.detectSevereFallback(text);
+            if (severe) {
+                return { text: severe.reply, repairability: severe.repairability };
+            }
+            const catLabel = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
+            if (userTurnsCount <= 1 && !hasImages) {
+                return {
+                    text: `I want to understand the full problem with your ${catLabel} before recommending a workshop or repair plan.\n\nCould you share a bit more detail?\n- What is the brand and exact model?\n- How did the issue start (e.g., drop, liquid spill, sudden shutdown), and does it still power on?\n- Feel free to attach up to 3 photos if there is visible damage.`,
+                    repairability: null
+                };
+            }
+            const lower = String(text || '').toLowerCase();
+            let hint = `1. **Likely issue:** Your ${catLabel} symptoms point to a hardware fault that needs physical bench testing to confirm.\n2. **What you can try now:**\n- Avoid forcing damaged ports or connectors and keep important data backed up if it powers on.\n3. **Recommended next step:** Submit a Repair Request on Meramot to compare estimates from verified workshops.`;
+            if (hasImages && !text) {
+                hint = `1. **Likely issue:** Your device photo was received, though live visual analysis is temporarily unavailable right now.\n2. **What you can try now:**\n- Avoid powering on or charging the device if you see deep structural cracks, swelling, liquid stains, or burnt areas.\n3. **Recommended next step:** Describe what happened and the device model below, or post a Repair Request with your photo for technician inspection.`;
+            } else if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('venge') || lower.includes('bhenge') || lower.includes('bhanga') || lower.includes('fete') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter') || String(text || '').includes('ভেঙে')) {
+                hint = `1. **Likely issue:** Damaged ${catLabel} display/glass assembly or loose display flex cable from impact.\n2. **What you can try now:**\n- Avoid pressing on cracked glass or flickering areas and back up your data if the screen still responds.\n3. **Recommended next step:** Post a Repair Request on Meramot to compare verified display replacement quotes.`;
+            } else if (lower.includes('battery') || lower.includes('drain') || lower.includes('charg')) {
+                hint = `1. **Likely issue:** Degraded lithium-polymer cell or charging port / PMIC fault.\n2. **What you can try now:**\n- Check for debris gently and avoid forcing loose cables or overheating chargers.\n3. **Recommended next step:** Request battery replacement or charging-port estimates on Meramot.`;
+            } else if (lower.includes('heat') || lower.includes('shut') || lower.includes('fan')) {
+                hint = `1. **Likely issue:** Dried thermal paste, clogged heatsink fins, or cooling fan wear.\n2. **What you can try now:**\n- Keep vents clear and avoid heavy workloads until serviced.\n3. **Recommended next step:** Book a Cooling & Thermal Repaste inspection.`;
+            } else if (lower.includes('water') || lower.includes('liquid') || lower.includes('spill') || lower.includes('pani')) {
+                hint = `1. **Likely issue:** Liquid ingress and corrosion risk on motherboard rails.\n2. **What you can try now:**\n- Keep the device powered OFF immediately and do NOT plug in a charger.\n3. **Recommended next step:** Request urgent Ultrasonic Board Cleaning today.`;
+            }
+            return { text: hint, repairability: null };
+        },
+
         requestDraftNow() {
             if (this.loading) return;
             this.userInput = 'Prepare a repair request draft for this issue and recommend the best nearby workshop.';
@@ -724,27 +789,21 @@
                         recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
                     });
                 } else {
-                    const lower = text.toLowerCase();
-                    const catLabel = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
-                    let hint = `1. **Likely issue:** Symptom profile for your ${catLabel} points to a power, display, or thermal hardware fault.\n2. **What you can try now:**\n- Check for visible physical or port damage and back up important data if the device powers on.\n3. **Recommended next step:** Submit a Repair Request on Meramot to get estimates from verified local workshops.`;
-                    if (hasImages && !text) {
-                        hint = `1. **Likely issue:** Your device photo was received, though live visual analysis could not reach the model right now.\n2. **What you can try now:**\n- Avoid powering on or charging the device if you see severe cracks near the battery, liquid stains, or burnt areas.\n3. **Recommended next step:** Share a brief note on what happened or submit a Repair Request with your photo for workshop bench assessment.`;
-                    } else if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('venge') || lower.includes('bhenge') || lower.includes('bhanga') || lower.includes('fete') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter') || text.includes('ভেঙে')) {
-                        hint = `1. **Likely issue:** Cracked ${catLabel} display/glass assembly or loose display flex cable from physical impact.\n2. **What you can try now:**\n- Avoid pressing on cracked or flickering edges and back up your data if the screen still responds.\n3. **Recommended next step:** Review your pre-filled draft or post to Open Market Bid to compare display replacement quotes.`;
-                    } else if (lower.includes('battery') || lower.includes('drain') || lower.includes('charg')) {
-                        hint = `1. **Likely issue:** Degraded lithium-polymer cell or charging port / PMIC fault.\n2. **What you can try now:**\n- Inspect port debris gently and avoid forcing loose cables.\n3. **Recommended next step:** Book a Battery Replacement or request itemized bids.`;
-                    } else if (lower.includes('heat') || lower.includes('shut') || lower.includes('fan')) {
-                        hint = `1. **Likely issue:** Dried thermal paste, clogged heatsink fins, or fan bearing wear.\n2. **What you can try now:**\n- Keep vents unobstructed and avoid heavy workloads until serviced.\n3. **Recommended next step:** Schedule a Cooling & Thermal Repaste service.`;
-                    } else if (lower.includes('water') || lower.includes('liquid') || lower.includes('spill') || lower.includes('pani')) {
-                        hint = `1. **Likely issue:** Liquid ingress and corrosion risk on motherboard rails.\n2. **What you can try now:**\n- Keep the device powered OFF immediately and do NOT plug in a charger.\n3. **Recommended next step:** Request urgent Ultrasonic Board Cleaning today.`;
-                    }
-                    chat.messages.push({ role: 'assistant', text: hint });
+                    const userTurnsCount = (chat.messages || []).filter(m => m && m.role === 'user').length;
+                    const fb = this.buildFallbackResponse(text, hasImages, userTurnsCount, data);
+                    chat.messages.push({
+                        role: 'assistant',
+                        text: fb.text,
+                        repairability: fb.repairability || null
+                    });
                 }
             } catch (e) {
-                const errCatLabel = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
+                const userTurnsCount = (chat.messages || []).filter(m => m && m.role === 'user').length;
+                const fb = this.buildFallbackResponse(text, hasImages, userTurnsCount, null);
                 chat.messages.push({
                     role: 'assistant',
-                    text: `1. **Likely issue:** Your ${errCatLabel} symptoms suggest a component-level display, battery, or board issue.\n2. **What you can try now:**\n- Back up important data and stop using the device if it overheats or smells burnt.\n3. **Recommended next step:** Post a Repair Request on Meramot to get estimates from verified local workshops.`
+                    text: fb.text,
+                    repairability: fb.repairability || null
                 });
             } finally {
                 this.loading = false;

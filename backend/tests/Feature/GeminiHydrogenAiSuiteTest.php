@@ -1125,4 +1125,71 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 ],
             ]);
     }
+
+    /** @test */
+    public function ai_chat_waits_for_clarification_on_incomplete_first_message_and_catches_banglish_split_in_half(): void
+    {
+        $this->enableHydrogenKey();
+
+        // Seed a real nearby phone shop to confirm it is NOT prematurely recommended during intake Phase 1
+        RepairShop::factory()->create([
+            'name' => 'Dhanmondi Phone Fix',
+            'slug' => 'dhanmondi-phone-fix',
+            'city' => 'Dhaka',
+            'area' => 'Dhanmondi',
+            'is_active' => true,
+            'is_public' => true,
+            'categories' => ['COURIER_PICKUP', 'IN_SHOP_REPAIR', 'DEVICE_REPAIR'],
+            'specialties' => ['Phone', 'Mobile Phone'],
+        ]);
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => "That sounds serious — if your phone is completely split into two halves, the mainboard and display stack may be severed, which often makes it beyond economical repair.\n\nBefore I suggest next steps, could you clarify:\n- What brand and model is the phone?\n- Did only the outer screen/shell separate, or did the middle frame snap too?\n- Can you attach a photo of the damage?\n<MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":true,\"device_type\":\"Mobile Phone\",\"brand\":\"\",\"model_name\":\"\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Other\",\"issue_title\":\"Phone split into two halves\",\"issue_description\":\"Phone broken into two halves from the middle.\",\"repairability_status\":\"beyond_repair\",\"repairability_note\":\"A phone split into two halves likely has a severed mainboard and display stack.\",\"safety_warning\":true}</MISTRI_DRAFT>",
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $res = $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Phone ekebare dui vag hoye gese',
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'needs_more_info' => true,
+                'repair_draft' => null,
+                'recommended_shops' => [],
+                'detected_device_category' => 'Phone',
+                'repairability' => [
+                    'status' => 'beyond_repair',
+                    'label' => 'Likely Beyond Repair',
+                    'safety_warning' => true,
+                ],
+            ]);
+    }
+
+    /** @test */
+    public function assess_repairability_from_text_detects_english_banglish_and_bengali_split_in_half(): void
+    {
+        $svc = app(\App\Services\GeminiHydrogenService::class);
+
+        $samples = [
+            'Phone ekebare dui vag hoye gese',
+            'My phone is split into half from the middle',
+            'ফোনটা মাঝখান থেকে দুই ভাগ হয়ে গেছে',
+        ];
+
+        foreach ($samples as $sample) {
+            $result = $svc->assessRepairabilityFromText($sample);
+            $this->assertNotNull($result, "Failed to flag severe damage for: {$sample}");
+            $this->assertSame('beyond_repair', $result['status'], "Expected beyond_repair for: {$sample}");
+            $this->assertTrue($result['safety_warning'], "Expected safety_warning=true for: {$sample}");
+        }
+    }
 }

@@ -42,9 +42,14 @@ class GeminiHydrogenService
         'Data recovery', 'Parts replacement', 'Other',
     ];
 
+    private function cleanedApiKey(): string
+    {
+        return trim((string) config('services.gemini.api_key', ''), " \t\n\r\0\x0B\"'");
+    }
+
     public function isConfigured(): bool
     {
-        $key = trim((string) config('services.gemini.api_key', ''));
+        $key = $this->cleanedApiKey();
         if ($key === '' || strlen($key) < 16) {
             return false;
         }
@@ -70,6 +75,23 @@ class GeminiHydrogenService
     private ?string $lastQuotaMessage = null;
     private ?string $lastQuotaResetAt = null;
     private ?int $lastQuotaRetrySeconds = null;
+    private ?string $lastUpstreamErrorCode = null;
+    private ?string $lastUpstreamErrorSummary = null;
+
+    public function lastUpstreamErrorCode(): ?string
+    {
+        return $this->lastUpstreamErrorCode;
+    }
+
+    public function lastUpstreamErrorSummary(): ?string
+    {
+        return $this->lastUpstreamErrorSummary;
+    }
+
+    private function scrubSecretKey(string $message): string
+    {
+        return (string) preg_replace('/AIza[A-Za-z0-9_\-]{10,}/', '[REDACTED_KEY]', $message);
+    }
 
     public function wasQuotaExceeded(): bool
     {
@@ -169,6 +191,7 @@ class GeminiHydrogenService
 
     private const PRIMARY_COOLDOWN_CACHE_KEY = 'meramot:ai:primary_cooldown:v1';
     private const QUOTA_OFFLINE_CACHE_KEY = 'meramot:ai:quota_offline_state:v1';
+    private const LAST_UPSTREAM_ERROR_CACHE_KEY = 'meramot:ai:last_upstream_error:v1';
 
     /**
      * Live Mistri AI Online / Offline availability status.
@@ -179,8 +202,14 @@ class GeminiHydrogenService
      */
     public function getAiStatus(): array
     {
+        $cachedErr = !app()->environment('testing') ? Cache::get(self::LAST_UPSTREAM_ERROR_CACHE_KEY) : null;
+        $errMeta = is_array($cachedErr) ? [
+            'last_error_code' => $cachedErr['code'] ?? null,
+            'last_error_hint' => $cachedErr['hint'] ?? null,
+        ] : [];
+
         if (!$this->isConfigured()) {
-            return [
+            return array_merge([
                 'online' => false,
                 'configured' => false,
                 'reason' => 'unconfigured',
@@ -188,7 +217,7 @@ class GeminiHydrogenService
                 'retry_after_seconds' => null,
                 'eta_text' => null,
                 'message' => 'Mistri AI is currently offline.',
-            ];
+            ], $errMeta);
         }
 
         $state = Cache::get(self::QUOTA_OFFLINE_CACHE_KEY);
@@ -198,7 +227,7 @@ class GeminiHydrogenService
                 $remaining = (int) Carbon::now('UTC')->diffInSeconds($resetAt, false);
                 if ($remaining > 0) {
                     $eta = $this->formatCountdown($remaining);
-                    return [
+                    return array_merge([
                         'online' => false,
                         'configured' => true,
                         'reason' => (string) ($state['reason'] ?? 'daily_quota'),
@@ -206,7 +235,7 @@ class GeminiHydrogenService
                         'retry_after_seconds' => $remaining,
                         'eta_text' => $eta,
                         'message' => "Mistri AI is temporarily offline (token limit reached) and will be back in {$eta}.",
-                    ];
+                    ], $errMeta);
                 }
             } catch (\Throwable $e) {
                 // Invalid cached payload — clear below
@@ -215,7 +244,7 @@ class GeminiHydrogenService
             $this->clearQuotaOffline();
         }
 
-        return [
+        return array_merge([
             'online' => true,
             'configured' => true,
             'reason' => null,
@@ -223,7 +252,7 @@ class GeminiHydrogenService
             'retry_after_seconds' => 0,
             'eta_text' => null,
             'message' => 'Mistri AI Online',
-        ];
+        ], $errMeta);
     }
 
     public function markQuotaOffline(Carbon $resetAtUtc, string $reason = 'daily_quota'): void
@@ -376,8 +405,12 @@ class GeminiHydrogenService
         $this->lastQuotaMessage = null;
         $this->lastQuotaResetAt = null;
         $this->lastQuotaRetrySeconds = null;
+        $this->lastUpstreamErrorCode = null;
+        $this->lastUpstreamErrorSummary = null;
 
         if (!$this->isConfigured()) {
+            $this->lastUpstreamErrorCode = 'AI_NOT_CONFIGURED';
+            $this->lastUpstreamErrorSummary = 'GEMINI_API_KEY is missing or placeholder.';
             return null;
         }
 
@@ -389,14 +422,18 @@ class GeminiHydrogenService
             $this->lastQuotaRetrySeconds = isset($offlineState['retry_after_seconds']) ? (int) $offlineState['retry_after_seconds'] : null;
             $eta = $offlineState['eta_text'] ?? 'a short while';
             $this->lastQuotaMessage = "Daily Gemini AI token limit reached (HTTP 429). Mistri AI is temporarily offline and will be back in {$eta}.";
+            $this->lastUpstreamErrorCode = 'AI_QUOTA_EXCEEDED';
             return null;
         }
 
-        $apiKey = trim((string) config('services.gemini.api_key'));
+        $apiKey = $this->cleanedApiKey();
         $primary = $this->modelName();
         $rawFallback = trim((string) config('services.gemini.fallback_model', 'gemini-3.5-flash-lite'));
         $fallback = $rawFallback !== '' ? $this->normalizeModelName($rawFallback) : '';
         $apiVersion = trim((string) config('services.gemini.api_version', 'v1beta')) ?: 'v1beta';
+        if (strtolower($apiVersion) === 'v1') {
+            $apiVersion = 'v1beta';
+        }
         $thinkingLevel = strtolower(trim((string) config('services.gemini.thinking_level', 'low')));
         if (!in_array($thinkingLevel, ['low', 'medium', 'high', 'xhigh'], true)) {
             $thinkingLevel = 'low';
@@ -456,7 +493,7 @@ class GeminiHydrogenService
             $url = "https://generativelanguage.googleapis.com/{$apiVersion}/models/{$modelName}:generateContent";
             $attemptTimeout = $timeoutOverride !== null
                 ? max(3.0, $timeoutOverride)
-                : ($isGen4 ? min(max($timeout, 7.0), 8.0) : max($timeout, 10.0));
+                : ($isGen4 ? min(max($timeout, 9.0), 11.0) : max($timeout, 10.0));
 
             try {
                 $response = Http::timeout($attemptTimeout)
@@ -479,12 +516,19 @@ class GeminiHydrogenService
                     $text = trim($text);
                     if ($text !== '') {
                         $this->clearQuotaOffline();
+                        $this->lastUpstreamErrorCode = null;
+                        $this->lastUpstreamErrorSummary = null;
+                        if (!app()->environment('testing')) {
+                            Cache::forget(self::LAST_UPSTREAM_ERROR_CACHE_KEY);
+                        }
                         return [
                             'text' => $text,
                             'model' => $modelName,
                             'provider' => 'gemini-hydrogen',
                         ];
                     }
+                    $this->lastUpstreamErrorCode = 'AI_EMPTY_RESPONSE';
+                    $this->lastUpstreamErrorSummary = "{$modelName}: HTTP 200 with empty visible text.";
                 }
 
                 $status = $response->status();
@@ -511,13 +555,38 @@ class GeminiHydrogenService
                 }
 
                 $errDetail = trim((string) ($jsonBody['error']['message'] ?? ''));
-                $safeErrDetail = $errDetail !== '' ? (' | ' . mb_substr($errDetail, 0, 140)) : '';
+                $scrubbedDetail = $this->scrubSecretKey($errDetail);
+                $lowerDetail = strtolower($scrubbedDetail);
+                if ($isQuotaError) {
+                    $this->lastUpstreamErrorCode = 'AI_QUOTA_EXCEEDED';
+                } elseif (
+                    in_array($status, [400, 401, 403], true)
+                    && (str_contains($lowerDetail, 'api key')
+                        || str_contains($lowerDetail, 'permission')
+                        || str_contains($lowerDetail, 'denied')
+                        || str_contains($lowerDetail, 'expired')
+                        || str_contains($lowerDetail, 'leaked')
+                        || str_contains($lowerDetail, 'invalid'))
+                ) {
+                    $this->lastUpstreamErrorCode = 'AI_KEY_INVALID';
+                } elseif (in_array($status, [404, 503], true)) {
+                    $this->lastUpstreamErrorCode = 'AI_MODEL_UNAVAILABLE';
+                } else {
+                    $this->lastUpstreamErrorCode = 'AI_UPSTREAM_ERROR';
+                }
+                $this->lastUpstreamErrorSummary = "{$modelName}: HTTP {$status}"
+                    . ($scrubbedDetail !== '' ? (' - ' . mb_substr($scrubbedDetail, 0, 140)) : '');
+
+                $safeErrDetail = $scrubbedDetail !== '' ? (' | ' . mb_substr($scrubbedDetail, 0, 140)) : '';
                 Log::warning("[GeminiHydrogenService] Gemini API returned status {$status} for {$modelName}{$safeErrDetail}");
             } catch (\Throwable $e) {
                 if ($useCircuitBreaker && $modelName === $primary) {
                     Cache::put(self::PRIMARY_COOLDOWN_CACHE_KEY, 'unavailable', now()->addSeconds(90));
                 }
-                Log::warning("[GeminiHydrogenService] Request error on {$modelName}: " . $e->getMessage());
+                $scrubbedMsg = $this->scrubSecretKey($e->getMessage());
+                $this->lastUpstreamErrorCode = 'AI_UPSTREAM_ERROR';
+                $this->lastUpstreamErrorSummary = "{$modelName}: " . mb_substr($scrubbedMsg, 0, 140);
+                Log::warning("[GeminiHydrogenService] Request error on {$modelName}: " . $scrubbedMsg);
             }
         }
 
@@ -527,6 +596,11 @@ class GeminiHydrogenService
             } else {
                 $this->markQuotaOffline(Carbon::now('America/Los_Angeles')->addDay()->startOfDay()->utc(), 'daily_quota');
             }
+        } elseif (!app()->environment('testing') && $this->lastUpstreamErrorCode !== null) {
+            Cache::put(self::LAST_UPSTREAM_ERROR_CACHE_KEY, [
+                'code' => $this->lastUpstreamErrorCode,
+                'hint' => $this->lastUpstreamErrorSummary,
+            ], now()->addMinutes(10));
         }
 
         return null;
@@ -572,29 +646,35 @@ class GeminiHydrogenService
         }
 
         $systemPrompt = <<<PROMPT
-You are Mistri AI, an electronics repair diagnostic assistant for Meramot in Bangladesh.
+You are Mistri AI, a helpful electronics repair diagnostic assistant for Meramot in Bangladesh.
+You understand English, Bengali, and Banglish fluently — including everyday Banglish damage phrases such as "dui vag hoye gese" / "du tukra" (split or broken into two halves/pieces), "majhkhan theke venge gese" (snapped from the middle), "gura hoye gese" (crushed/shattered), "pure gese" (burnt), "pani poreche" (water spill), and "battery fule gese" (swollen battery).
 
-Your job:
-- Understand the user's device, brand/model, and symptoms (in English, Bengali, or Banglish)
-- When device photo(s) are attached, carefully inspect all visible hardware clues (cracked/bleeding OLED or LCD, bent/snapped chassis or PCB, severe liquid corrosion/rust, burnt/charred components, swollen or punctured lithium battery, crushed ports/hinges, shattered glass) and mention what you observe
-- Assess honest repairability from the photo(s) and description:
-  - If the device is likely repairable, explain the likely issue and safe next steps
-  - If the damage suggests it may be beyond repair or uneconomical under certain possibilities (e.g., bent/cracked motherboard or logic board, severe liquid/saltwater corrosion affecting CPU/NAND, charred/melted PCB, catastrophic crush, repair parts cost likely exceeding replacement value, or a punctured/swollen battery), clearly and honestly inform the user in your reply which specific possibilities could make it unfixable, what an in-person workshop bench inspection can verify, and mention data-recovery or replacement options when relevant
-- Warn immediately if there is smoke, sparks, swollen/punctured battery, burning smell, exposed live internals, or shock risk (advise keeping it powered off and unplugged)
-- Recommend the best verified nearby workshop(s) when context is provided, or suggest posting to Open Market Bid
-- Help prepare a repair request draft so the user can review and submit it themselves (never claim you already submitted it)
+How to converse naturally (Two-Phase Flow):
+- **Phase 1 — Listen & Clarify First:** When the user sends a brief initial message or has not yet finished describing key details (device brand/model, how it happened, whether it turns on, extent of internal damage, or no photo attached yet) AND has not explicitly asked for workshops or a repair draft:
+  - Do NOT jump straight to recommending workshops or preparing a repair draft yet. Wait for the user to finish explaining.
+  - Acknowledge specifically what they described in natural language (matching their tone).
+  - If severe/catastrophic damage or a safety hazard is described or visible (such as a phone split/broken into halves, bent/snapped mainboard, swollen/punctured battery, smoke, burning smell, or saltwater soak), warn them immediately to keep it powered off/unplugged, and honestly note that it may be beyond repair depending on whether internal boards/chips are severed.
+  - Ask **2-3 focused clarifying questions** (e.g., brand & model, whether only the screen/casing separated or the inner board snapped, whether they need data recovery, or invite them to attach a photo).
+  - Set `"ready":false,"needs_more_info":true` in `<MISTRI_DRAFT>`.
+- **Phase 2 — Full Diagnosis, Recommendations & Draft:** Once the user has provided sufficient context (brand/model + symptoms, answered your follow-up questions, shared clear damage photo(s) with context, or explicitly asked for workshop recommendations / cost / draft):
+  - Inspect all attached photos carefully for physical, display, liquid, burnt, or battery clues and mention what you observe.
+  - Assess honest repairability (`"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`). Whenever severe damage makes repair unlikely or uneconomical under certain possibilities (snapped/cracked PCB, dead SoC/NAND corrosion, burnt board, shattered OLED + bent frame costing more than replacement, punctured/swollen battery), clearly explain which possibilities make it unfixable, what an in-person bench check can verify, and mention data recovery or replacement options.
+  - Present a concise structured response using numbered sections:
+    1. **Likely issue:** [specific fault including visual findings if photos were shared]
+    2. **What you can try now:**
+    - [safe bullet points + safety/repairability caveat when applicable]
+    3. **Recommended next step:** [cite only verified nearby workshops from context below, or recommend bench inspection / data recovery / posting to Open Market Bid]{$shopContextBlock}
+  - Set `"ready":true,"needs_more_info":false` in `<MISTRI_DRAFT>`.
 
 Rules:
-- Keep replies concise, practical, and friendly; do not use Markdown headings (#) or backticks
-- Use structured numbered sections:
-  1. **Likely issue:** [short description including visible photo findings if images were provided]
-  2. **What you can try now:**
-  - [safe step bullet list; include repairability / unfixable caveat & safety warning here whenever relevant]
-  3. **Recommended next step:** [mention best workshop match by distance/issue, bench inspection / data recovery if possibly unfixable, or posting to Open Market Bid so the user can review the draft below]{$shopContextBlock}
+- Keep replies concise, direct, and honest; do not use Markdown headings (#) or backticks.
+- Never invent shop names outside `[Verified Nearby Workshops]`, and never claim you already submitted a repair request.
 
-IMPORTANT MACHINE OUTPUT: Whenever the user has described an electronic device or shared a device photo for diagnosis (not just a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON (and replace placeholders with your best inference):
-<MISTRI_DRAFT>{"ready":true,"device_type":"Laptop","brand":"Apple","model_name":"MacBook Pro","year":"","specs":"","issue_category":"Screen or display","issue_title":"Screen flickers when tilting lid","issue_description":"Concise technical summary of reported symptoms.","repairability_status":"repairable","repairability_note":"","safety_warning":false}</MISTRI_DRAFT>
-For "repairability_status", use strictly one of: "repairable", "possibly_unfixable", or "beyond_repair". When status is "possibly_unfixable" or "beyond_repair", set "repairability_note" to 1-2 clear sentences explaining the possibilities under which the device cannot be fixed. Set "safety_warning" to true if a swollen/punctured battery, fire/burn damage, or electrical hazard is visible or reported.
+IMPORTANT MACHINE OUTPUT: On every diagnostic turn (not a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON:
+<MISTRI_DRAFT>{"ready":false,"needs_more_info":true,"device_type":"Mobile Phone","brand":"","model_name":"","year":"","specs":"","issue_category":"Screen or display","issue_title":"Phone split in half","issue_description":"Concise summary of reported issue so far.","repairability_status":"beyond_repair","repairability_note":"A phone split in two halves likely has a severed mainboard and display stack.","safety_warning":true}</MISTRI_DRAFT>
+Rules for JSON fields:
+- Wait until Phase 2 before setting `"ready":true,"needs_more_info":false`.
+- For `"repairability_status"`, use strictly `"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`. When `"possibly_unfixable"` or `"beyond_repair"`, fill `"repairability_note"` concisely (1-2 sentences) even during Phase 1! Set `"safety_warning":true` if a snapped/crushed chassis, swollen/punctured battery, fire, or burn/shock hazard is present.
 PROMPT;
 
         $contents = [];
@@ -665,16 +745,55 @@ PROMPT;
             return null;
         }
 
+        $tagMeta = $this->extractTagMetaFromReply($res['text']);
         [$cleanReply, $draft] = $this->extractRepairDraftFromReply($res['text'], $deviceCategory);
-        $repairability = $this->extractRepairability($draft, $cleanReply, $trimmedMsg);
+        $draftForRepairability = $draft ?? ($tagMeta['repairability'] ? ['repairability' => $tagMeta['repairability']] : null);
+        $repairability = $this->extractRepairability($draftForRepairability, $cleanReply, $trimmedMsg);
 
         return [
             'ok' => true,
             'reply' => $cleanReply,
             'repair_draft' => $draft,
             'repairability' => $repairability,
+            'needs_more_info' => $tagMeta['needs_more_info'] || ($tagMeta['has_tag'] && !$tagMeta['ready']),
+            'tag_device_type' => $tagMeta['device_type'],
             'model' => $res['model'],
             'provider' => $res['provider'],
+        ];
+    }
+
+    /**
+     * Inspect metadata inside <MISTRI_DRAFT>{...}</MISTRI_DRAFT> even when ready is false.
+     *
+     * @return array{has_tag: bool, ready: bool, needs_more_info: bool, device_type: ?string, repairability: ?array}
+     */
+    public function extractTagMetaFromReply(string $rawReply): array
+    {
+        if (preg_match('/<MISTRI_DRAFT>\s*(\{.*?\})\s*<\/MISTRI_DRAFT>/si', $rawReply, $m)) {
+            $parsed = json_decode(trim($m[1]), true);
+            if (is_array($parsed)) {
+                $ready = filter_var($parsed['ready'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $needsMoreInfo = array_key_exists('needs_more_info', $parsed)
+                    ? filter_var($parsed['needs_more_info'], FILTER_VALIDATE_BOOLEAN)
+                    : !$ready;
+                $rawType = trim((string) ($parsed['device_type'] ?? ''));
+
+                return [
+                    'has_tag' => true,
+                    'ready' => $ready,
+                    'needs_more_info' => $needsMoreInfo,
+                    'device_type' => $rawType !== '' ? $this->normalizeDeviceType($rawType) : null,
+                    'repairability' => $this->normalizeRepairability($parsed),
+                ];
+            }
+        }
+
+        return [
+            'has_tag' => false,
+            'ready' => false,
+            'needs_more_info' => false,
+            'device_type' => null,
+            'repairability' => null,
         ];
     }
 
@@ -959,8 +1078,13 @@ PROMPT;
             $clean
         ) === 1;
 
-        $beyondRepairMatch = preg_match(
-            '/\b(beyond\s*(?:economical\s*)?repair|unfixable|cannot\s*be\s*repaired|not\s*repairable|total\s*loss|ran\s*over|crushed|bent\s*in\s*half|snapped\s*in\s*half|motherboard\s*(?:snapped|cracked|burnt)|pcb\s*(?:cracked|charred|melted)|charred|melted|dead\s*soc|nand\s*dead)\b|(puro\s*noshto|du\s*tukra|gura\s*hoye\s*gese|pure\s*gese|thik\s*hobe\s*na)/iu',
+        $splitInHalfMatch = preg_match(
+            '/\b(split\s*(?:in|into)\s*(?:half|two|2)|broken\s*(?:in|into)\s*(?:half|two|2)|snapped\s*(?:in|into)\s*(?:half|two|2)|bent\s*in\s*half|broken\s*from\s*(?:the\s*)?middle|split\s*from\s*(?:the\s*)?middle|in\s*two\s*(?:halves|pieces|parts)|into\s*two\s*(?:halves|pieces|parts)|two\s*halves|dui\s*(?:vag|bhag|tukra|piece|pieces)|du\s*(?:vag|bhag|tukra)|2\s*(?:vag|bhag|tukra)|majhkhan\s*theke|majhkhane\s*(?:venge|bhenge)|ekebare\s*(?:dui|du|2)\s*(?:vag|bhag)|venge\s*dui|bhenge\s*dui)\b|(দুই\s*ভাগ|দুই\s*টুকরা|মাঝখান\s*থেকে\s*ভেঙে|ভেঙে\s*দুই)/iu',
+            $clean
+        ) === 1;
+
+        $beyondRepairMatch = $splitInHalfMatch || preg_match(
+            '/\b(beyond\s*(?:economical\s*)?repair|unfixable|cannot\s*be\s*repaired|not\s*repairable|total\s*loss|ran\s*over|crushed|snapped\s*in\s*half|motherboard\s*(?:snapped|cracked|burnt)|pcb\s*(?:cracked|charred|melted)|charred|melted|dead\s*soc|nand\s*dead)\b|(puro\s*noshto|gura\s*hoye\s*gese|pure\s*gese|thik\s*hobe\s*na)/iu',
             $clean
         ) === 1;
 
@@ -969,8 +1093,21 @@ PROMPT;
             $clean
         ) === 1;
 
+        if ($splitInHalfMatch) {
+            $safetyHazard = true;
+        }
+
         if (!$safetyHazard && !$beyondRepairMatch && !$possiblyUnfixableMatch) {
             return null;
+        }
+
+        if ($splitInHalfMatch) {
+            return [
+                'status' => 'beyond_repair',
+                'label' => 'Likely Beyond Repair',
+                'note' => 'A device split or snapped into two halves likely has a severed mainboard, display, and internal flex stack, making full repair unfeasible or costlier than replacement unless only the outer shell separated. Keep it powered off and unplugged due to lithium battery puncture/short risk; an in-person bench check can confirm whether data recovery is still possible.',
+                'safety_warning' => true,
+            ];
         }
 
         if ($beyondRepairMatch) {
