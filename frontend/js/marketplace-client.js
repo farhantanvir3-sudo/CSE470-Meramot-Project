@@ -164,6 +164,37 @@
             }
         },
 
+        async toggleInstallation(itemKey, includeInstallation, afterReloadHook = null) {
+            try {
+                if (typeof afterReloadHook === 'function') {
+                    afterReloadHook();
+                }
+                const res = await fetch(`/cart/installation/${encodeURIComponent(itemKey)}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': getCsrfToken()
+                    },
+                    body: JSON.stringify({ include_installation: !!includeInstallation })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    if (window.MeramotSoftNav) {
+                        window.MeramotSoftNav.visit(window.location.href, { replace: true });
+                    } else {
+                        window.location.reload();
+                    }
+                } else {
+                    MeramotToast.show(data.message || 'Could not update workshop installation.', 'error');
+                    window.location.reload();
+                }
+            } catch (err) {
+                MeramotToast.show('Could not update workshop installation.', 'error');
+                window.location.reload();
+            }
+        },
+
         async removeItem(itemKey) {
             try {
                 const res = await fetch(`/cart/remove/${encodeURIComponent(itemKey)}`, {
@@ -224,6 +255,7 @@
     window.MeramotCart = MeramotCart;
     window.addToCart = (packageId, btn) => MeramotCart.addPackage(packageId, `shop-select-${packageId}`, btn);
     window.updateQuantity = (itemKey, qty) => MeramotCart.updateQuantity(itemKey, qty);
+    window.toggleCartInstallation = (itemKey, enabled, hook = null) => MeramotCart.toggleInstallation(itemKey, enabled, hook);
     window.removeFromCart = (itemKey) => MeramotCart.removeItem(itemKey);
     window.setRating = setShopReviewRating;
 })();

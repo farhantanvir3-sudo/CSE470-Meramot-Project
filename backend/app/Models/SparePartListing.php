@@ -28,6 +28,11 @@ class SparePartListing extends Model
 
     public const MAX_INSTALLATION_QTY = 3;
 
+    public const NON_INSTALLABLE_CATEGORIES = [
+        'Tools, Consumables & Soldering',
+        'Adapter & Charger',
+    ];
+
     protected $fillable = [
         'shop_id',
         'vendor_profile_id',
@@ -646,28 +651,25 @@ class SparePartListing extends Model
     }
 
     /**
-     * Whether this spare part supports optional branch/workshop installation.
-     * Excludes raw tools/consumables/adhesives/chargers/cables that do not require repair bench fitting.
+     * Whether this spare part is eligible for optional branch/workshop installation
+     * (either at a vendor-configured fixed fee or via per-unit vendor quote).
+     * Excludes raw tools/consumables/chargers and pure spare-parts wholesalers.
      */
-    public function supportsWorkshopInstallation(): bool
+    public function isEligibleForInstallation(?RepairShop $shopOverride = null): bool
     {
-        if ((float) ($this->assembly_fee ?? 0) <= 0) {
-            return false;
-        }
-
         $category = trim((string) ($this->part_category ?? ''));
-        if ($category === 'Tools, Consumables & Soldering') {
+        if (in_array($category, self::NON_INSTALLABLE_CATEGORIES, true)) {
             return false;
         }
 
         $title = (string) ($this->title ?? '');
-        if (preg_match('/\b(flux|solder|paste|screwdriver|tweezer|tape|glue|adhesive|multimeter|cleaner|isopropyl|mat|cable|adapter|charger)\b/i', $title)) {
+        if (preg_match('/(\bflux\b|\bsolder|\bpaste\b|screwdriver|tweezer|\btape\b|\bglue\b|adhesive|multimeter|\bcleaner\b|isopropyl|\bmat\b|\bcharger\b|power\s*adapter|wall\s*adapter)/i', $title)) {
             return false;
         }
 
-        $shop = $this->relationLoaded('shop')
+        $shop = $shopOverride ?? ($this->relationLoaded('shop')
             ? $this->shop
-            : ($this->shop_id ? $this->shop()->with('vendorProfile', 'servicePackages')->first() : null);
+            : ($this->shop_id ? $this->shop()->with('vendorProfile', 'servicePackages', 'services')->first() : null));
 
         if ($shop && $shop->isPureSparePartsWholesaler()) {
             return false;
@@ -677,12 +679,152 @@ class SparePartListing extends Model
     }
 
     /**
+     * Alias preserving existing call sites/tests for workshop installation eligibility.
+     */
+    public function supportsWorkshopInstallation(): bool
+    {
+        return $this->isEligibleForInstallation();
+    }
+
+    /**
      * Maximum retail order quantity eligible for optional workshop installation.
-     * Bulk/wholesale quantities (> 3 units) must order parts-only supply.
+     * Bulk/wholesale quantities (> 3 units or >= wholesale minimum) must order parts-only supply.
      */
     public function maxInstallationQuantity(): int
     {
-        return self::MAX_INSTALLATION_QTY;
+        $cap = self::MAX_INSTALLATION_QTY;
+        if (!empty($this->wholesale_enabled) && (int) ($this->wholesale_min_qty ?? 100) > 1) {
+            $cap = min($cap, (int) $this->wholesale_min_qty - 1);
+        }
+
+        return max(1, $cap);
+    }
+
+    /**
+     * Check whether a specific order quantity qualifies for workshop installation.
+     */
+    public function isQuantityEligibleForInstallation(int $qty, ?RepairShop $shopOverride = null): bool
+    {
+        return $qty >= 1
+            && $qty <= $this->maxInstallationQuantity()
+            && $this->isEligibleForInstallation($shopOverride);
+    }
+
+    /**
+     * Resolve workshop installation eligibility & pricing mode for this spare part:
+     * - `NONE`: ineligible (tool/charger/pure wholesaler)
+     * - `FIXED`: vendor already configured a per-unit installation charge (part assembly_fee,
+     *            branch category rate, or matching installation service)
+     * - `QUOTE_REQUIRED`: eligible part without pre-set installation fee; vendor quotes per qty
+     *
+     * @return array{eligible: bool, mode: string, fee_per_unit: ?float, source: ?string}
+     */
+    public function resolveInstallationPricing(?RepairShop $shopOverride = null): array
+    {
+        $shop = $shopOverride ?? ($this->relationLoaded('shop')
+            ? $this->shop
+            : ($this->shop_id ? $this->shop()->with('vendorProfile', 'servicePackages', 'services')->first() : null));
+
+        if (!$this->isEligibleForInstallation($shop)) {
+            return [
+                'eligible' => false,
+                'mode' => 'NONE',
+                'fee_per_unit' => null,
+                'source' => null,
+            ];
+        }
+
+        if ((float) ($this->assembly_fee ?? 0) > 0) {
+            return [
+                'eligible' => true,
+                'mode' => 'FIXED',
+                'fee_per_unit' => round((float) $this->assembly_fee, 2),
+                'source' => 'part_listing',
+            ];
+        }
+
+        if ($shop) {
+            $catRate = $shop->getPartCategoryInstallationRate((string) ($this->part_category ?? ''));
+            if ($catRate !== null && $catRate > 0) {
+                return [
+                    'eligible' => true,
+                    'mode' => 'FIXED',
+                    'fee_per_unit' => $catRate,
+                    'source' => 'category_rate',
+                ];
+            }
+
+            $keywords = $this->categoryInstallationKeywords();
+            if (!empty($keywords)) {
+                $services = $shop->relationLoaded('services')
+                    ? $shop->services
+                    : $shop->services()->where('is_active', true)->get();
+
+                $partPrice = (float) ($this->effectiveBasePrice() ?? $this->base_price ?? 0);
+                foreach ($services as $svc) {
+                    if (isset($svc->is_active) && !$svc->is_active) {
+                        continue;
+                    }
+                    $svcName = strtolower((string) ($svc->name ?? $svc->service_name ?? ''));
+                    $pricingType = strtoupper(trim((string) ($svc->pricing_type ?? 'FIXED')));
+                    if ($pricingType !== 'FIXED' || !preg_match('/\b(install|installation|fitting|assembly|labor)\b/i', $svcName)) {
+                        continue;
+                    }
+                    $matchesKeyword = false;
+                    foreach ($keywords as $kw) {
+                        if (str_contains($svcName, $kw)) {
+                            $matchesKeyword = true;
+                            break;
+                        }
+                    }
+                    if (!$matchesKeyword) {
+                        continue;
+                    }
+                    $svcFee = method_exists($svc, 'effectivePrice')
+                        ? (float) $svc->effectivePrice()
+                        : (float) ($svc->price ?? 0);
+                    if ($svcFee > 0 && ($partPrice <= 0 || $svcFee < $partPrice)) {
+                        return [
+                            'eligible' => true,
+                            'mode' => 'FIXED',
+                            'fee_per_unit' => round($svcFee, 2),
+                            'source' => 'shop_service',
+                        ];
+                    }
+                }
+            }
+        }
+
+        return [
+            'eligible' => true,
+            'mode' => 'QUOTE_REQUIRED',
+            'fee_per_unit' => null,
+            'source' => 'vendor_quote',
+        ];
+    }
+
+    /**
+     * Keywords matching vendor ShopService installation rows for a spare-part category.
+     *
+     * @return array<int, string>
+     */
+    private function categoryInstallationKeywords(): array
+    {
+        return match (trim((string) ($this->part_category ?? ''))) {
+            'Display & Touch' => ['display', 'screen', 'touch', 'lcd', 'oled'],
+            'Battery', 'Laptop Battery' => ['battery', 'cell'],
+            'Charging Port & Flex' => ['charging port', 'port', 'flex', 'type-c', 'usb'],
+            'Camera & Lens' => ['camera', 'lens'],
+            'Backshell & Housing' => ['backshell', 'housing', 'back glass', 'frame'],
+            'SIM Tray & Small Parts' => ['sim', 'tray'],
+            'Laptop Keyboard' => ['keyboard'],
+            'Laptop Cooling Fan' => ['fan', 'cooling', 'thermal'],
+            'PC Display, Cable & Board' => ['display', 'screen', 'board', 'motherboard'],
+            'SSD, RAM & Storage' => ['ssd', 'ram', 'storage', 'nvme', 'upgrade'],
+            'Laptop Speaker' => ['speaker', 'audio'],
+            'Laptop Casing & Touchpad' => ['casing', 'touchpad', 'hinge', 'palmrest'],
+            default => [],
+        };
     }
 
     /**

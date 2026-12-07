@@ -86,8 +86,14 @@
                 : ['key' => 'others', 'label' => 'Repair Tools & Soldering'])
     );
 
-    $supportsInstallation = $listing->supportsWorkshopInstallation();
-    $installationFeePerUnit = $supportsInstallation ? round((float) $listing->assembly_fee, 2) : 0.0;
+    $installPricing = ($authRole === 'vendor')
+        ? ['eligible' => false, 'mode' => 'NONE', 'fee_per_unit' => null, 'source' => null]
+        : $listing->resolveInstallationPricing($shop);
+    $supportsInstallation = (bool) ($installPricing['eligible'] ?? false);
+    $installMode = (string) ($installPricing['mode'] ?? 'NONE');
+    $installationFeePerUnit = ($supportsInstallation && $installMode === 'FIXED')
+        ? round((float) ($installPricing['fee_per_unit'] ?? 0), 2)
+        : 0.0;
     $maxInstallQty = $listing->maxInstallationQuantity();
 
     $jsPricingConfig = [
@@ -107,6 +113,7 @@
         'wholesaleStepPct' => (float) ($listing->wholesale_step_discount_pct ?? 2),
         'wholesaleMaxPct' => (float) ($listing->wholesale_max_discount_pct ?? 25),
         'supportsInstallation' => $supportsInstallation,
+        'installationMode' => $installMode,
         'installationFeePerUnit' => $installationFeePerUnit,
         'maxInstallQty' => $maxInstallQty,
         'commissionRatePct' => $commissionRatePct,
@@ -524,12 +531,22 @@
                                     <span class="text-xs sm:text-sm font-semibold text-emerald-950">
                                         Include Certified Workshop Installation
                                     </span>
-                                    <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-950 text-[11px] font-semibold">
-                                        ৳{{ number_format($installationFeePerUnit, 0) }} / unit
-                                    </span>
+                                    @if($installMode === 'FIXED')
+                                        <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-950 text-[11px] font-semibold">
+                                            +৳{{ number_format($installationFeePerUnit, 0) }} / unit
+                                        </span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[11px] font-semibold">
+                                            Request Vendor Quote
+                                        </span>
+                                    @endif
                                 </div>
                                 <p class="text-[11px] text-emerald-900/75 mt-0.5">
-                                    Fitted at {{ $shop?->name ?? 'seller workshop' }} by certified technicians • Limited to retail orders of 1–{{ $maxInstallQty }} units.
+                                    @if($installMode === 'FIXED')
+                                        Fitted at {{ $shop?->name ?? 'seller workshop' }} by certified technicians • Limited to retail orders of 1–{{ $maxInstallQty }} units.
+                                    @else
+                                        Ask {{ $shop?->name ?? 'workshop' }} to quote installation price per unit • Limited to retail orders of 1–{{ $maxInstallQty }} units.
+                                    @endif
                                 </p>
                                 <p id="spInstallLimitNotice" class="{{ $initialQty > $maxInstallQty ? '' : 'hidden' }} text-[11px] font-bold text-amber-800 mt-1">
                                     Workshop installation is capped at {{ $maxInstallQty }} units and is automatically disabled for bulk/wholesale quantities.
@@ -585,8 +602,8 @@
                                 <span class="text-emerald-900/80">Items Subtotal (<span id="spLiveQtyLabel">{{ $initialQty }}</span> pcs):</span>
                                 <span class="font-bold text-emerald-950" id="spLiveSubtotal">৳{{ number_format($initialSubtotal, 2) }}</span>
                             </div>
-                            <div id="spLiveInstallRow" class="hidden items-center justify-between text-emerald-900 font-semibold">
-                                <span>Workshop Installation (<span id="spLiveInstallQty">0</span> × ৳{{ number_format($installationFeePerUnit, 0) }}):</span>
+                            <div id="spLiveInstallRow" class="hidden items-center justify-between {{ $installMode === 'FIXED' ? 'text-emerald-900' : 'text-amber-800' }} font-semibold">
+                                <span id="spLiveInstallLabel">Workshop Installation (<span id="spLiveInstallQty">0</span> × ৳{{ number_format($installationFeePerUnit, 0) }}):</span>
                                 <span id="spLiveInstallFee">৳0.00</span>
                             </div>
                             <div id="spLiveSavingsRow" class="{{ (($activeQuote['wholesale_savings'] ?? 0) + ($activeQuote['offer_savings'] ?? 0)) > 0 ? 'flex' : 'hidden' }} items-center justify-between text-red-600 font-bold">
@@ -1047,6 +1064,8 @@
         const installQtyEl = document.getElementById('spLiveInstallQty');
         const installFeeEl = document.getElementById('spLiveInstallFee');
         const maxInstall = Number(cfg.maxInstallQty || 3);
+        const installChecked = Boolean(cfg.supportsInstallation && installCb && installCb.checked && qty <= maxInstall);
+        const isQuoteInstall = installChecked && cfg.installationMode === 'QUOTE_REQUIRED';
         let installTotal = 0;
 
         if (cfg.supportsInstallation && installCb) {
@@ -1059,15 +1078,21 @@
                 installCb.disabled = false;
                 if (installCard) installCard.classList.remove('opacity-70');
                 if (installNotice) installNotice.classList.add('hidden');
-                if (installCb.checked) {
+                if (installCb.checked && cfg.installationMode === 'FIXED') {
                     installTotal = Math.round(Number(cfg.installationFeePerUnit || 0) * qty * 100) / 100;
                 }
             }
         }
 
+        const installLabelEl = document.getElementById('spLiveInstallLabel');
         if (installRow) {
-            if (installTotal > 0) {
-                if (installQtyEl) installQtyEl.textContent = qty.toLocaleString('en-BD');
+            if (isQuoteInstall) {
+                if (installLabelEl) installLabelEl.textContent = 'Workshop Installation:';
+                if (installFeeEl) installFeeEl.textContent = 'Quote requested from vendor';
+                installRow.classList.remove('hidden');
+                installRow.classList.add('flex');
+            } else if (installTotal > 0) {
+                if (installLabelEl) installLabelEl.innerHTML = `Workshop Installation (<span id="spLiveInstallQty">${qty.toLocaleString('en-BD')}</span> × ৳${Number(cfg.installationFeePerUnit || 0).toLocaleString('en-BD')}):`;
                 if (installFeeEl) installFeeEl.textContent = formatBdt(installTotal, 2);
                 installRow.classList.remove('hidden');
                 installRow.classList.add('flex');

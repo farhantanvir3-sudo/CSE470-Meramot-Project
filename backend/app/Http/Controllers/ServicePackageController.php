@@ -1581,13 +1581,20 @@ class ServicePackageController extends Controller
         }
 
         $wantInstallation = $request->boolean('include_installation');
-        $supportsInstall = $listing->supportsWorkshopInstallation();
+        $isVendorBuyer = ($request->user()?->role === 'vendor');
+        $listing->setRelation('shop', $shop);
+        $installPricing = $isVendorBuyer
+            ? ['eligible' => false, 'mode' => 'NONE', 'fee_per_unit' => null, 'source' => null]
+            : $listing->resolveInstallationPricing($shop);
+        $supportsInstall = (bool) ($installPricing['eligible'] ?? false);
         $maxInstallQty = $listing->maxInstallationQuantity();
 
         if ($wantInstallation && !$supportsInstall) {
-            $msg = 'Workshop installation is not applicable for this tool/consumable item.';
+            $msg = $isVendorBuyer
+                ? 'Workshop installation is available for retail customer orders only.'
+                : 'Workshop installation is not available for this item.';
             return $request->expectsJson()
-                ? response()->json(['success' => false, 'message' => $msg], 422)
+                ? response()->json(['success' => false, 'message' => $msg, 'errors' => ['include_installation' => [$msg]]], 422)
                 : back()->withErrors(['include_installation' => $msg])->withInput();
         }
 
@@ -1599,19 +1606,14 @@ class ServicePackageController extends Controller
         }
 
         $includeInstallation = $wantInstallation && $supportsInstall && $finalQty <= $maxInstallQty;
-        $installFeePerUnit = $includeInstallation ? round((float) $listing->assembly_fee, 2) : 0.0;
-
         $breakdown = $listing->calculatePricingBreakdown($finalQty, $selectedSpec['code'] ?? null);
         $specSuffix = $selectedSpec ? (' (' . ($listing->spec_label ?: 'Spec') . ': ' . $selectedSpec['name'] . ')') : '';
-        $displayTitle = $listing->title . $specSuffix . ($includeInstallation ? ' + Workshop Installation' : '');
+        $baseTitle = $listing->title . $specSuffix;
 
         $descParts = [
             $listing->part_category,
             'Seller: ' . $shop->name . ($shop->display_branch_tag ? " [{$shop->display_branch_tag}]" : ''),
         ];
-        if ($includeInstallation) {
-            $descParts[] = 'Includes Branch Installation (৳' . number_format($installFeePerUnit, 0) . '/unit)';
-        }
         if ($breakdown['has_active_offer']) {
             $descParts[] = 'Sale Offer (Normal ৳' . number_format($breakdown['normal_unit_price'], 0) . ')';
         }
@@ -1619,16 +1621,17 @@ class ServicePackageController extends Controller
             $descParts[] = 'Wholesale ' . rtrim(rtrim(number_format($breakdown['wholesale_discount_pct'], 2), '0'), '.') . '% off applied';
         }
 
-        $cart[$itemKey] = [
+        $cart[$itemKey] = $this->hydrateSparePartCartInstallationMeta([
             'id' => $itemKey,
             'spare_part_id' => $listing->id,
             'slug' => $listing->slug,
-            'title' => $displayTitle,
+            'base_title' => $baseTitle,
+            'title' => $baseTitle,
             'description' => implode(' • ', $descParts),
             'part_unit_price' => (float) $breakdown['effective_unit_price'],
             'include_installation' => $includeInstallation,
-            'installation_fee_per_unit' => $installFeePerUnit,
-            'price' => round((float) $breakdown['effective_unit_price'] + $installFeePerUnit, 2),
+            'installation_fee_per_unit' => 0.0,
+            'price' => (float) $breakdown['effective_unit_price'],
             'normal_unit_price' => (float) $breakdown['normal_unit_price'],
             'raw_unit_price' => (float) $breakdown['raw_unit_price'],
             'has_active_offer' => (bool) $breakdown['has_active_offer'],
@@ -1650,7 +1653,8 @@ class ServicePackageController extends Controller
             'max_stock' => $maxStock,
             'quantity' => $finalQty,
             'source' => 'SPARE_PART',
-        ];
+        ], $listing, $request->user());
+        $displayTitle = $cart[$itemKey]['title'];
 
         session()->put('cart', $cart);
         $this->syncDatabaseCart($request->user(), $shop, $cart);
@@ -1724,6 +1728,109 @@ class ServicePackageController extends Controller
     }
 
     /**
+     * Normalize & hydrate workshop installation metadata and price fields for a spare-part cart item.
+     */
+    private function hydrateSparePartCartInstallationMeta(array $item, ?SparePartListing $listing, ?User $buyer = null): array
+    {
+        $qty = max(1, (int) ($item['quantity'] ?? 1));
+        $partUnitPrice = round(max(0.0, (float) ($item['part_unit_price'] ?? $item['price'] ?? 0)), 2);
+        $baseTitle = trim((string) ($item['base_title'] ?? preg_replace('/\s*\+\s*Workshop Installation$/i', '', (string) ($item['title'] ?? 'Spare Part'))));
+        if ($baseTitle === '') {
+            $baseTitle = trim((string) ($item['title'] ?? 'Spare Part'));
+        }
+        $item['base_title'] = $baseTitle;
+        $item['part_unit_price'] = $partUnitPrice;
+
+        $isVendorBuyer = $buyer && $buyer->role === 'vendor';
+        if ($isVendorBuyer || !$listing) {
+            $item['supports_installation'] = false;
+            $item['max_install_qty'] = SparePartListing::MAX_INSTALLATION_QTY;
+            $item['installation_pricing_mode'] = 'NONE';
+            $item['installation_mode'] = 'NONE';
+            $item['vendor_preset_install_fee'] = null;
+            $item['include_installation'] = false;
+            $item['installation_fee_per_unit'] = 0.0;
+            $item['installation_quote_status'] = null;
+            $item['quoted_installation_fee_per_unit'] = null;
+            $item['price'] = $partUnitPrice;
+            $item['title'] = $baseTitle;
+            return $item;
+        }
+
+        $listing->loadMissing(['shop.vendorProfile', 'shop.servicePackages', 'shop.services']);
+        $pricing = $listing->resolveInstallationPricing($listing->shop);
+        $maxQty = $listing->maxInstallationQuantity();
+
+        $item['supports_installation'] = (bool) $pricing['eligible'];
+        $item['max_install_qty'] = $maxQty;
+        $item['installation_pricing_mode'] = $pricing['mode'];
+        $item['vendor_preset_install_fee'] = $pricing['fee_per_unit'];
+
+        $qtyEligible = $pricing['eligible'] && $qty <= $maxQty;
+        $wantsInstall = $qtyEligible && !empty($item['include_installation']);
+
+        if (!$wantsInstall) {
+            $item['include_installation'] = false;
+            $item['installation_mode'] = 'NONE';
+            $item['installation_fee_per_unit'] = 0.0;
+            $item['installation_quote_status'] = null;
+            $item['quoted_installation_fee_per_unit'] = null;
+            $item['price'] = $partUnitPrice;
+            $item['title'] = $baseTitle;
+            return $item;
+        }
+
+        $item['include_installation'] = true;
+        if ($pricing['mode'] === 'FIXED' && ($pricing['fee_per_unit'] ?? 0) > 0) {
+            $fee = round((float) $pricing['fee_per_unit'], 2);
+            $item['installation_mode'] = 'FIXED';
+            $item['installation_fee_per_unit'] = $fee;
+            $item['installation_quote_status'] = 'FIXED';
+            $item['quoted_installation_fee_per_unit'] = null;
+            $item['price'] = round($partUnitPrice + $fee, 2);
+        } else {
+            $item['installation_mode'] = 'QUOTE_REQUIRED';
+            $item['installation_fee_per_unit'] = 0.0;
+            $item['installation_quote_status'] = 'REQUESTED';
+            $item['quoted_installation_fee_per_unit'] = null;
+            $item['price'] = $partUnitPrice;
+        }
+        $item['title'] = $baseTitle . ' + Workshop Installation';
+
+        return $item;
+    }
+
+    /**
+     * Refresh spare-part cart installation rates & eligibility against latest shop/listing data.
+     */
+    private function refreshSparePartCartItems(array $cart, ?User $buyer = null): array
+    {
+        if (empty($cart)) {
+            return $cart;
+        }
+
+        foreach ($cart as $key => $item) {
+            if (($item['source'] ?? '') !== 'SPARE_PART' || empty($item['spare_part_id'])) {
+                continue;
+            }
+            $listing = SparePartListing::with(['shop.vendorProfile', 'shop.servicePackages', 'shop.services'])
+                ->find((int) $item['spare_part_id']);
+            if ($listing) {
+                $b = $listing->calculatePricingBreakdown((int) ($item['quantity'] ?? 1), $item['spec_code'] ?? null);
+                $item['part_unit_price'] = (float) $b['effective_unit_price'];
+                $item['normal_unit_price'] = (float) $b['normal_unit_price'];
+                $item['raw_unit_price'] = (float) $b['raw_unit_price'];
+                $item['has_active_offer'] = (bool) $b['has_active_offer'];
+                $item['wholesale_discount_pct'] = (float) $b['wholesale_discount_pct'];
+                $item['wholesale_savings'] = (float) $b['wholesale_savings'];
+            }
+            $cart[$key] = $this->hydrateSparePartCartInstallationMeta($item, $listing, $buyer);
+        }
+
+        return $cart;
+    }
+
+    /**
      * Refresh active deal pricing on fixed packages and workshop services in cart.
      */
     private function refreshServiceCartItemPrices(array $cart, ?RepairShop $shop): array
@@ -1790,6 +1897,9 @@ class ServicePackageController extends Controller
         if (!empty($cart) && !$isSparePartCart) {
             $cart = $this->refreshServiceCartItemPrices($cart, $activeShop);
             session()->put('cart', $cart);
+        } elseif (!empty($cart) && $isSparePartCart) {
+            $cart = $this->refreshSparePartCartItems($cart, $request->user());
+            session()->put('cart', $cart);
         }
 
         $total = array_reduce($cart, function ($sum, $item) {
@@ -1820,6 +1930,11 @@ class ServicePackageController extends Controller
             false,
             false
         );
+
+        $partsOnlySubtotal = (float) ($engineCart['parts_only_subtotal'] ?? $total);
+        $installationSubtotal = (float) ($engineCart['installation_subtotal'] ?? 0.0);
+        $hasPendingInstallationQuote = (bool) ($engineCart['has_pending_installation_quote'] ?? false);
+        $isVendorBuyer = ($request->user()?->role === 'vendor');
 
         $commissionRatePct = (float) $engineCart['platform_fee_rate_pct'];
         $serviceCharge = (float) $engineCart['platform_fee'];
@@ -1876,6 +1991,10 @@ class ServicePackageController extends Controller
             'isSparePartCart',
             'isRepairCart',
             'hasInstallationInCart',
+            'partsOnlySubtotal',
+            'installationSubtotal',
+            'hasPendingInstallationQuote',
+            'isVendorBuyer',
             'deliveryQuote',
             'regularDeliveryFee',
             'expressDeliveryFee',
@@ -1973,26 +2092,20 @@ class ServicePackageController extends Controller
             $newQty = (int) $validated['quantity'];
             $cart[$packageId]['quantity'] = $newQty;
 
-            // Recalculate AliExpress progressive wholesale & active offer price for Spare Parts
+            // Recalculate AliExpress progressive wholesale, active offer & workshop installation for Spare Parts
             if ($isSpareItem && $spListing) {
                 $breakdown = $spListing->calculatePricingBreakdown($newQty, $cart[$packageId]['spec_code'] ?? null);
-                $hadInstall = !empty($cart[$packageId]['include_installation']) && $spListing->supportsWorkshopInstallation();
-                $keepInstall = $hadInstall && $newQty <= $spListing->maxInstallationQuantity();
-                $installFeePerUnit = $keepInstall ? round((float) $spListing->assembly_fee, 2) : 0.0;
-
                 $cart[$packageId]['part_unit_price'] = (float) $breakdown['effective_unit_price'];
-                $cart[$packageId]['include_installation'] = $keepInstall;
-                $cart[$packageId]['installation_fee_per_unit'] = $installFeePerUnit;
-                $cart[$packageId]['price'] = round((float) $breakdown['effective_unit_price'] + $installFeePerUnit, 2);
                 $cart[$packageId]['normal_unit_price'] = (float) $breakdown['normal_unit_price'];
                 $cart[$packageId]['raw_unit_price'] = (float) $breakdown['raw_unit_price'];
                 $cart[$packageId]['has_active_offer'] = (bool) $breakdown['has_active_offer'];
                 $cart[$packageId]['wholesale_discount_pct'] = (float) $breakdown['wholesale_discount_pct'];
                 $cart[$packageId]['wholesale_savings'] = (float) $breakdown['wholesale_savings'];
-
-                if ($hadInstall && !$keepInstall) {
-                    $cart[$packageId]['title'] = str_replace(' + Workshop Installation', '', (string) $cart[$packageId]['title']);
-                }
+                $cart[$packageId] = $this->hydrateSparePartCartInstallationMeta(
+                    $cart[$packageId],
+                    $spListing,
+                    $request->user()
+                );
             }
 
             session()->put('cart', $cart);
@@ -2015,6 +2128,92 @@ class ServicePackageController extends Controller
             'commission_rate_pct' => self::resolveCommissionRatePct($activeShop, $customerLocation, $cart),
             'service_charge' => self::calculateServiceCharge($subtotal, $activeShop, $customerLocation, $cart),
             'item' => $cart[$packageId] ?? null,
+        ]);
+    }
+
+    /**
+     * Toggle optional workshop installation on an eligible non-bulk spare-part item in Cart or Checkout.
+     * Route: PATCH /cart/installation/{packageId}
+     */
+    public function toggleCartInstallation(Request $request, $packageId)
+    {
+        $packageId = rawurldecode((string) $packageId);
+        $cart = session()->get('cart', []);
+        $isSparePartCart = $this->cartHasSpareParts($cart);
+        if ($resp = $this->guardCustomerOrdering($request, $isSparePartCart)) {
+            return $resp;
+        }
+
+        if (!isset($cart[$packageId]) || ($cart[$packageId]['source'] ?? '') !== 'SPARE_PART') {
+            $msg = 'Spare part cart item not found.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 404)
+                : back()->with('error', $msg);
+        }
+
+        $validated = $request->validate([
+            'include_installation' => 'required|boolean',
+        ]);
+        $wantsInstall = (bool) $validated['include_installation'];
+
+        $spListing = !empty($cart[$packageId]['spare_part_id'])
+            ? SparePartListing::with(['shop.vendorProfile', 'shop.servicePackages', 'shop.services'])
+                ->find((int) $cart[$packageId]['spare_part_id'])
+            : null;
+        $qty = max(1, (int) ($cart[$packageId]['quantity'] ?? 1));
+        $isVendorBuyer = $request->user()?->role === 'vendor';
+
+        if ($wantsInstall) {
+            if ($isVendorBuyer) {
+                $msg = 'Workshop installation is available for customer retail orders only.';
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'message' => $msg], 422)
+                    : back()->withErrors(['include_installation' => $msg]);
+            }
+            if (!$spListing || !$spListing->isEligibleForInstallation()) {
+                $msg = 'Workshop installation is not available for this spare part.';
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'message' => $msg], 422)
+                    : back()->withErrors(['include_installation' => $msg]);
+            }
+            $maxInstallQty = $spListing->maxInstallationQuantity();
+            if ($qty > $maxInstallQty) {
+                $msg = "Workshop installation is limited to non-bulk orders of 1–{$maxInstallQty} units.";
+                return $request->expectsJson()
+                    ? response()->json(['success' => false, 'message' => $msg], 422)
+                    : back()->withErrors(['include_installation' => $msg]);
+            }
+        }
+
+        $cart[$packageId]['include_installation'] = $wantsInstall;
+        $cart[$packageId] = $this->hydrateSparePartCartInstallationMeta($cart[$packageId], $spListing, $request->user());
+        session()->put('cart', $cart);
+
+        $activeShop = $this->resolveTargetShop(null, $request);
+        $this->syncDatabaseCart($request->user(), $activeShop, $cart);
+
+        if (!$request->expectsJson()) {
+            return back()->with('success', $wantsInstall ? 'Workshop installation enabled.' : 'Workshop installation removed.');
+        }
+
+        $customerLocation = $this->resolveCustomerLocation($request);
+        $engineCart = OrderPricingEngine::calculateCartBreakdown(
+            $cart,
+            $activeShop,
+            $customerLocation,
+            ['delivery_type' => 'REGULAR'],
+            session('cart_voucher_code'),
+            $request->user(),
+            null,
+            false,
+            false
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => $wantsInstall ? 'Workshop installation updated.' : 'Switched to parts only.',
+            'item' => $cart[$packageId],
+            'breakdown' => $engineCart,
         ]);
     }
 
@@ -2063,6 +2262,9 @@ class ServicePackageController extends Controller
         if (!$isSparePartCart) {
             $cart = $this->refreshServiceCartItemPrices($cart, $activeShop);
             session()->put('cart', $cart);
+        } else {
+            $cart = $this->refreshSparePartCartItems($cart, $request->user());
+            session()->put('cart', $cart);
         }
 
         $total = array_reduce($cart, function ($sum, $item) {
@@ -2092,6 +2294,11 @@ class ServicePackageController extends Controller
             false,
             false
         );
+
+        $partsOnlySubtotal = (float) ($engineCart['parts_only_subtotal'] ?? $total);
+        $installationSubtotal = (float) ($engineCart['installation_subtotal'] ?? 0.0);
+        $hasPendingInstallationQuote = (bool) ($engineCart['has_pending_installation_quote'] ?? false);
+        $isVendorBuyer = ($request->user()?->role === 'vendor');
 
         $commissionRatePct = (float) $engineCart['platform_fee_rate_pct'];
         $serviceCharge = (float) $engineCart['platform_fee'];
@@ -2145,6 +2352,10 @@ class ServicePackageController extends Controller
             'isSparePartCart',
             'isRepairCart',
             'hasInstallationInCart',
+            'partsOnlySubtotal',
+            'installationSubtotal',
+            'hasPendingInstallationQuote',
+            'isVendorBuyer',
             'deliveryQuote',
             'regularDeliveryFee',
             'expressDeliveryFee',
@@ -2244,6 +2455,35 @@ class ServicePackageController extends Controller
             return back()->with('error', "{$shop->name} operates exclusively as a Spare Parts Store and does not accept repair bookings.");
         }
 
+        // Recompute authoritative server-side pricing & installation metadata before validating logistics
+        if ($isSparePartCart) {
+            $installOverrides = is_array($request->input('installation_choices')) ? $request->input('installation_choices') : null;
+            foreach ($cart as $cKey => &$cItem) {
+                if (($cItem['source'] ?? '') === 'SPARE_PART' && !empty($cItem['spare_part_id'])) {
+                    if ($installOverrides !== null && array_key_exists((string) $cKey, $installOverrides)) {
+                        $cItem['include_installation'] = filter_var($installOverrides[(string) $cKey], FILTER_VALIDATE_BOOLEAN);
+                    } elseif ($request->has('include_installation')) {
+                        $cItem['include_installation'] = $request->boolean('include_installation');
+                    }
+                    $spListing = SparePartListing::with(['shop.vendorProfile', 'shop.servicePackages', 'shop.services'])
+                        ->find((int) $cItem['spare_part_id']);
+                    if ($spListing) {
+                        $b = $spListing->calculatePricingBreakdown((int) $cItem['quantity'], $cItem['spec_code'] ?? null);
+                        $cItem['part_unit_price'] = (float) $b['effective_unit_price'];
+                        $cItem['normal_unit_price'] = (float) $b['normal_unit_price'];
+                        $cItem['raw_unit_price'] = (float) $b['raw_unit_price'];
+                        $cItem['has_active_offer'] = (bool) $b['has_active_offer'];
+                        $cItem['wholesale_discount_pct'] = (float) $b['wholesale_discount_pct'];
+                        $cItem['wholesale_savings'] = (float) $b['wholesale_savings'];
+                    }
+                    $cItem = $this->hydrateSparePartCartInstallationMeta($cItem, $spListing, $request->user());
+                }
+            }
+            unset($cItem);
+        } else {
+            $cart = $this->refreshServiceCartItemPrices($cart, $shop);
+        }
+
         $logisticsPreview = OrderPricingEngine::resolveAndValidateLogistics(
             [
                 'fulfillment_mode' => $validated['fulfillment_mode'] ?? null,
@@ -2264,6 +2504,7 @@ class ServicePackageController extends Controller
             ]);
         }
         $deliveryType = $logisticsPreview['delivery_type'];
+        $hasPendingInstallQuoteRequest = !empty(OrderPricingEngine::summarizeQuoteItemsInstallation(array_values($cart))['has_pending_installation_quote']);
 
         // Re-verify that a vendor buyer cannot place a Spare Parts order against their own workshop
         if ($request->user() && $request->user()->role === 'vendor') {
@@ -2291,28 +2532,6 @@ class ServicePackageController extends Controller
             if (!empty($syncProfile)) {
                 $request->user()->update($syncProfile);
             }
-        }
-
-        // Recompute authoritative server-side pricing for Spare Parts & Service/Package Deals
-        if ($isSparePartCart) {
-            foreach ($cart as $cKey => &$cItem) {
-                if (($cItem['source'] ?? '') === 'SPARE_PART' && !empty($cItem['spare_part_id'])) {
-                    $spListing = SparePartListing::find((int) $cItem['spare_part_id']);
-                    if ($spListing) {
-                        $b = $spListing->calculatePricingBreakdown((int) $cItem['quantity'], $cItem['spec_code'] ?? null);
-                        $installUnit = !empty($cItem['include_installation'])
-                            ? round((float) ($cItem['installation_fee_per_unit'] ?? $spListing->assembly_fee ?? 0), 2)
-                            : 0.0;
-                        $cItem['part_unit_price'] = (float) $b['effective_unit_price'];
-                        $cItem['price'] = round((float) $b['effective_unit_price'] + $installUnit, 2);
-                        $cItem['wholesale_discount_pct'] = (float) $b['wholesale_discount_pct'];
-                        $cItem['wholesale_savings'] = (float) $b['wholesale_savings'];
-                    }
-                }
-            }
-            unset($cItem);
-        } else {
-            $cart = $this->refreshServiceCartItemPrices($cart, $shop);
         }
 
         $requestedVoucher = $validated['voucher_code'] ?? session('cart_voucher_code');
@@ -2406,7 +2625,7 @@ class ServicePackageController extends Controller
             $subtotal, $commissionRatePct, $serviceCharge, $deliveryFee, $deliveryType, $isCourierPickup,
             $pickupMethod, $returnMethod, $pickupFee, $returnFee, $logisticsHandoverLabel,
             $totalAmount, $fullAddress, $customerCity, $appliedVoucherId, $appliedVoucherModel, $appliedVoucherCode,
-            $discountAmount, $scheduledPickupAt, $isSparePartCart
+            $discountAmount, $scheduledPickupAt, $isSparePartCart, $hasPendingInstallQuoteRequest
         ) {
             $requestedServiceId = is_numeric($firstItem['id'] ?? null) ? (int) $firstItem['id'] : null;
             $discountLine = $discountAmount > 0 ? " | Discount ({$appliedVoucherCode}): -৳" . number_format($discountAmount, 2) : '';
@@ -2529,9 +2748,11 @@ class ServicePackageController extends Controller
             $hub = app(NotificationHubService::class);
 
             if ($shop->vendorProfile?->user && Schema::hasTable('user_notifications')) {
-                $actionNote = $isCourierPickup
-                    ? 'Review and confirm courier pickup.'
-                    : 'Review and confirm in-shop walk-in booking.';
+                $actionNote = $hasPendingInstallQuoteRequest
+                    ? 'Installation quote per quantity requested by customer.'
+                    : ($isCourierPickup
+                        ? 'Review and confirm courier pickup.'
+                        : 'Review and confirm in-shop walk-in booking.');
 
                 $hub->notify($shop->vendorProfile->user, [
                     'type' => $isVendorBuyer ? 'vendor_b2b_order_received' : 'direct_order_new',
@@ -2540,7 +2761,9 @@ class ServicePackageController extends Controller
                     'order_id' => $orderRecord?->id,
                     'tracking_id' => $trackingRecord?->id,
                     'severity' => 'info',
-                    'title' => $isVendorBuyer ? "Vendor Bulk Order #{$req->id}" : "New Direct Order #{$req->id}",
+                    'title' => $isVendorBuyer
+                        ? "Vendor Bulk Order #{$req->id}"
+                        : ($hasPendingInstallQuoteRequest ? "New Order #{$req->id} • Installation Quote Needed" : "New Direct Order #{$req->id}"),
                     'message' => "{$user->name} booked {$title} (৳" . number_format($totalAmount, 0) . "). {$actionNote}",
                     'action_url' => '/vendor/dashboard?tab=direct_orders',
                 ]);
@@ -2567,6 +2790,12 @@ class ServicePackageController extends Controller
         });
 
         session()->forget(['cart', 'cart_shop_id', 'cart_shop_locked', 'cart_shop_manual', 'cart_voucher_code']);
+
+        if ($hasPendingInstallQuoteRequest) {
+            return redirect()
+                ->route('requests.track', $repairRequest->id)
+                ->with('success', "Booking #{$repairRequest->id} sent to {$shop->name}. Waiting for workshop installation quote — we will notify you once updated.");
+        }
 
         if ($validated['payment_method'] !== 'CASH') {
             session()->flash('preselected_payment_method', $validated['payment_method']);

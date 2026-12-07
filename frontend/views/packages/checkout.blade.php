@@ -231,10 +231,63 @@ window.meramotCheckoutState = function(cfg) {
                 this.confirmCountdownSeconds = Math.max(1, Math.ceil(remainingMs / 1000));
             }, 50);
         },
+        togglingInstall: false,
+        toggleCheckoutInstallation(itemKey, enabled) {
+            if (this.togglingInstall) return;
+            this.togglingInstall = true;
+            this.cancelConfirmCountdown();
+            const form = document.getElementById('checkout-order-form');
+            const phoneEl = form ? form.querySelector('input[name="phone"]') : null;
+            const noteEl = form ? form.querySelector('textarea[name="problem_note"]') : null;
+            const draftHook = () => {
+                try {
+                    sessionStorage.setItem('meramot_checkout_draft', JSON.stringify({
+                        ts: Date.now(),
+                        phone: phoneEl ? phoneEl.value : '',
+                        problem_note: noteEl ? noteEl.value : '',
+                        checkoutAddress: this.checkoutAddress || '',
+                        checkoutArea: this.checkoutArea || '',
+                        scheduleType: this.scheduleType,
+                        deliveryType: this.deliveryType,
+                        paymentMethod: this.paymentMethod,
+                    }));
+                } catch {}
+            };
+            if (window.toggleCartInstallation) {
+                window.toggleCartInstallation(itemKey, enabled, draftHook);
+            } else {
+                draftHook();
+                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                fetch(`/cart/installation/${encodeURIComponent(itemKey)}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
+                    body: JSON.stringify({ include_installation: !!enabled }),
+                }).finally(() => window.location.reload());
+            }
+        },
         init() {
             ['pickupMethod', 'returnMethod', 'deliveryType', 'paymentMethod', 'scheduleType'].forEach((prop) => {
                 this.$watch(prop, () => this.cancelConfirmCountdown());
             });
+            try {
+                const rawDraft = sessionStorage.getItem('meramot_checkout_draft');
+                if (rawDraft) {
+                    sessionStorage.removeItem('meramot_checkout_draft');
+                    const draft = JSON.parse(rawDraft);
+                    if (draft && (!draft.ts || Date.now() - draft.ts < 60000)) {
+                        const form = document.getElementById('checkout-order-form');
+                        const phoneEl = form ? form.querySelector('input[name="phone"]') : null;
+                        const noteEl = form ? form.querySelector('textarea[name="problem_note"]') : null;
+                        if (phoneEl && draft.phone) phoneEl.value = draft.phone;
+                        if (noteEl && draft.problem_note) noteEl.value = draft.problem_note;
+                        if (draft.checkoutAddress) this.checkoutAddress = draft.checkoutAddress;
+                        if (draft.checkoutArea) this.checkoutArea = draft.checkoutArea;
+                        if (draft.scheduleType) this.scheduleType = draft.scheduleType;
+                        if (draft.deliveryType) this.deliveryType = draft.deliveryType;
+                        if (draft.paymentMethod) this.paymentMethod = draft.paymentMethod;
+                    }
+                }
+            } catch {}
         }
     };
 };
@@ -462,21 +515,67 @@ window.meramotCheckoutState = function(cfg) {
         <div class="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm space-y-4">
             <h2 class="text-base font-bold text-[var(--foreground)]" data-i18n="order_summary">Order Summary</h2>
 
-            <div class="space-y-2 border-b border-[var(--border)] pb-3">
-                @foreach($cart as $item)
+            <div class="space-y-3 border-b border-[var(--border)] pb-3">
+                @foreach($cart as $coKey => $item)
                     @php
-                        $coNormUnit = (float) ($item['normal_unit_price'] ?? $item['price']);
-                        $coUnit = (float) ($item['price'] ?? 0);
+                        $coIsSpare = ($item['source'] ?? '') === 'SPARE_PART';
                         $coQty = (int) ($item['quantity'] ?? 1);
+                        $coUnit = (float) ($item['price'] ?? 0);
+                        $coPartUnit = $coIsSpare ? (float) ($item['part_unit_price'] ?? $coUnit) : $coUnit;
+                        $coNormUnit = (float) ($item['normal_unit_price'] ?? $coPartUnit);
+                        $coInstallIncluded = $coIsSpare && !empty($item['include_installation']);
+                        $coInstallMode = (string) ($item['installation_pricing_mode'] ?? 'NONE');
+                        $coPresetFee = (float) ($item['vendor_preset_install_fee'] ?? 0);
+                        $coMaxInstallQty = (int) ($item['max_install_qty'] ?? 3);
                     @endphp
-                    <div class="flex justify-between gap-2">
-                        <span class="min-w-0 text-[var(--foreground)] break-words">{{ $item['title'] }} × {{ $coQty }}</span>
-                        <span class="font-bold {{ $coNormUnit > $coUnit ? 'text-red-600' : 'text-[var(--accent-dark)]' }} shrink-0 tabular-nums">
-                            @if($coNormUnit > $coUnit)
-                                <span class="text-[11px] font-semibold text-slate-400 line-through mr-1">৳{{ number_format($coNormUnit * $coQty) }}</span>
+                    <div class="space-y-2">
+                        <div class="flex justify-between gap-2">
+                            <span class="min-w-0 text-[var(--foreground)] break-words">{{ $item['base_title'] ?? $item['title'] }} × {{ $coQty }}</span>
+                            <span class="font-bold {{ $coNormUnit > $coPartUnit ? 'text-red-600' : 'text-[var(--accent-dark)]' }} shrink-0 tabular-nums">
+                                @if($coNormUnit > $coPartUnit)
+                                    <span class="text-[11px] font-semibold text-slate-400 line-through mr-1">৳{{ number_format($coNormUnit * $coQty) }}</span>
+                                @endif
+                                ৳{{ number_format($coPartUnit * $coQty) }}
+                            </span>
+                        </div>
+                        @if($coIsSpare && empty($isVendorBuyer) && !empty($item['supports_installation']))
+                            @if($coQty <= $coMaxInstallQty)
+                                <label class="flex items-start justify-between gap-2.5 rounded-lg border {{ $coInstallIncluded ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]/80' : 'border-[var(--border)] bg-[var(--mint-50)]/60' }} px-3 py-2 cursor-pointer transition">
+                                    <span class="flex items-start gap-2 min-w-0">
+                                        <input
+                                            type="checkbox"
+                                            {{ $coInstallIncluded ? 'checked' : '' }}
+                                            :disabled="togglingInstall"
+                                            @change="toggleCheckoutInstallation(@js((string) $coKey), $event.target.checked)"
+                                            class="mt-0.5 h-3.5 w-3.5 rounded border-[var(--border)] text-[var(--accent-dark)] focus:ring-[var(--accent-dark)] shrink-0"
+                                        >
+                                        <span class="min-w-0">
+                                            <span class="block font-bold text-[var(--foreground)]">Workshop Installation</span>
+                                            @if($coInstallMode === 'FIXED' && $coPresetFee > 0)
+                                                <span class="block text-[10px] text-[var(--muted-foreground)]">
+                                                    Fixed workshop rate ({{ $coQty > 1 ? $coQty . ' × ৳' . number_format($coPresetFee, 0) : 'per unit' }})
+                                                </span>
+                                            @else
+                                                <span class="block text-[10px] text-amber-900">
+                                                    {{ $coInstallIncluded ? 'Vendor will quote price per unit before final confirmation.' : 'Ask vendor to confirm & quote price per unit.' }}
+                                                </span>
+                                            @endif
+                                        </span>
+                                    </span>
+                                    <span class="shrink-0 text-[11px] font-bold tabular-nums {{ $coInstallMode === 'FIXED' ? 'text-emerald-800' : 'text-amber-800' }}">
+                                        @if($coInstallMode === 'FIXED' && $coPresetFee > 0)
+                                            +৳{{ number_format($coPresetFee * $coQty, 0) }}
+                                        @else
+                                            Ask Quote
+                                        @endif
+                                    </span>
+                                </label>
+                            @else
+                                <p class="text-[10px] text-[var(--muted-foreground)]">
+                                    Workshop installation available for non-bulk orders (1–{{ $coMaxInstallQty }} units).
+                                </p>
                             @endif
-                            ৳{{ number_format($coUnit * $coQty) }}
-                        </span>
+                        @endif
                     </div>
                 @endforeach
             </div>
@@ -497,10 +596,25 @@ window.meramotCheckoutState = function(cfg) {
             </template>
 
             <div class="space-y-1.5">
-                <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
-                    <span>{{ $isRepairMode ? 'Services & Parts Price' : 'Items Price' }}</span>
-                    <span class="shrink-0 font-semibold text-[var(--foreground)] tabular-nums">৳{{ number_format($total, 2) }}</span>
-                </div>
+                @if(!empty($hasInstallationInCart) && !empty($isSparePartCart))
+                    <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
+                        <span>Parts Price</span>
+                        <span class="shrink-0 font-semibold text-[var(--foreground)] tabular-nums">৳{{ number_format($partsOnlySubtotal ?? $total, 2) }}</span>
+                    </div>
+                    <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
+                        <span>Workshop Installation</span>
+                        @if(!empty($hasPendingInstallationQuote))
+                            <span class="shrink-0 font-semibold text-amber-800">Quote requested</span>
+                        @else
+                            <span class="shrink-0 font-semibold text-[var(--foreground)] tabular-nums">+৳{{ number_format($installationSubtotal ?? 0, 2) }}</span>
+                        @endif
+                    </div>
+                @else
+                    <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
+                        <span>{{ $isRepairMode ? 'Services & Parts Price' : 'Items Price' }}</span>
+                        <span class="shrink-0 font-semibold text-[var(--foreground)] tabular-nums">৳{{ number_format($total, 2) }}</span>
+                    </div>
+                @endif
                 <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
                     <span x-text="logisticsSummaryLabel">Doorstep Pickup &amp; Delivery</span>
                     <span class="shrink-0 font-semibold tabular-nums" :class="deliveryFee > 0 ? 'text-[var(--foreground)]' : 'text-emerald-700'">৳<span x-text="deliveryFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })">{{ number_format($deliveryQuote['logistics_total'] ?? $regCourierFee, 2) }}</span></span>

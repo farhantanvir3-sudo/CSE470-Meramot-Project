@@ -347,6 +347,7 @@ class OrderPricingEngine
             fn ($sum, $item) => $sum + ((float) ($item['price'] ?? 0) * max(1, (int) ($item['quantity'] ?? 1))),
             0.0
         ), 2);
+        $installSummary = self::summarizeQuoteItemsInstallation(array_values($cart));
 
         $logistics = self::resolveAndValidateLogistics(
             $logisticsInput,
@@ -379,6 +380,12 @@ class OrderPricingEngine
         return [
             'order_source_type' => $sourceType,
             'items_subtotal' => $itemsSubtotal,
+            'parts_only_subtotal' => $installSummary['parts_only_subtotal'],
+            'installation_subtotal' => $installSummary['installation_subtotal'],
+            'has_installation' => $installSummary['has_installation'],
+            'installation_quote_status' => $installSummary['installation_quote_status'],
+            'has_pending_installation_quote' => $installSummary['has_pending_installation_quote'],
+            'quoted_installation_subtotal' => $installSummary['quoted_installation_subtotal'],
             'pickup_method' => $logistics['pickup_method'],
             'pickup_fee' => $logistics['pickup_fee'],
             'return_method' => $logistics['return_method'],
@@ -519,11 +526,21 @@ class OrderPricingEngine
 
             $sourceType = self::detectQuoteItemsSourceType($quoteItems);
             $isRepairOrder = ($sourceType !== self::SOURCE_SPARE_PARTS);
+            $installSummary = self::summarizeQuoteItemsInstallation($quoteItems);
+            if (empty($quoteItems)) {
+                $installSummary['parts_only_subtotal'] = $itemsSubtotal;
+            }
 
             return [
                 'order_source_type' => $sourceType,
                 'is_direct_service' => true,
                 'items_subtotal' => $itemsSubtotal,
+                'parts_only_subtotal' => $installSummary['parts_only_subtotal'],
+                'installation_subtotal' => $installSummary['installation_subtotal'],
+                'has_installation' => $installSummary['has_installation'],
+                'installation_quote_status' => $installSummary['installation_quote_status'],
+                'has_pending_installation_quote' => $installSummary['has_pending_installation_quote'],
+                'quoted_installation_subtotal' => $installSummary['quoted_installation_subtotal'],
                 'services_subtotal' => $itemsSubtotal,
                 'vendor_earning' => $itemsSubtotal,
                 'pickup_method' => $pickupMethod,
@@ -630,6 +647,12 @@ class OrderPricingEngine
             'order_source_type' => self::SOURCE_CUSTOM_REPAIR_BID,
             'is_direct_service' => false,
             'items_subtotal' => $acceptedBidCost,
+            'parts_only_subtotal' => $acceptedBidCost,
+            'installation_subtotal' => 0.00,
+            'has_installation' => false,
+            'installation_quote_status' => null,
+            'has_pending_installation_quote' => false,
+            'quoted_installation_subtotal' => 0.00,
             'services_subtotal' => $acceptedBidCost,
             'vendor_earning' => $acceptedBidCost,
             'pickup_method' => $pickupMethod,
@@ -649,6 +672,79 @@ class OrderPricingEngine
             'total_payable' => round($totalPayable, 2),
             'quote_items' => [],
             'line_items' => $lineItems,
+        ];
+    }
+
+    /**
+     * Summarize parts subtotal, workshop installation charge subtotal, and quote workflow status
+     * across cart or persisted `final_quote_items` entries.
+     *
+     * @return array{
+     *   parts_only_subtotal: float,
+     *   installation_subtotal: float,
+     *   has_installation: bool,
+     *   installation_quote_status: ?string,
+     *   has_pending_installation_quote: bool,
+     *   quoted_installation_subtotal: float
+     * }
+     */
+    public static function summarizeQuoteItemsInstallation(array $items): array
+    {
+        $partsSubtotal = 0.0;
+        $installSubtotal = 0.0;
+        $quotedInstallSubtotal = 0.0;
+        $hasInstall = false;
+        $statuses = [];
+
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $qty = max(1, (int) ($item['quantity'] ?? 1));
+            $unitTotal = round((float) ($item['price'] ?? 0), 2);
+            $includeInstall = !empty($item['include_installation']);
+            $installPerUnit = $includeInstall ? round(max(0.0, (float) ($item['installation_fee_per_unit'] ?? 0)), 2) : 0.0;
+
+            if (isset($item['part_unit_price']) && is_numeric($item['part_unit_price'])) {
+                $partUnit = round(max(0.0, (float) $item['part_unit_price']), 2);
+            } else {
+                $partUnit = round(max(0.0, $unitTotal - $installPerUnit), 2);
+            }
+
+            $partsSubtotal += round($partUnit * $qty, 2);
+            if ($includeInstall) {
+                $hasInstall = true;
+                $installSubtotal += round($installPerUnit * $qty, 2);
+            }
+
+            $st = strtoupper(trim((string) ($item['installation_quote_status'] ?? '')));
+            if ($st !== '') {
+                $statuses[] = $st;
+                if ($st === 'QUOTED') {
+                    $qFee = round(max(0.0, (float) ($item['quoted_installation_fee_per_unit'] ?? 0)), 2);
+                    $quotedInstallSubtotal += round($qFee * $qty, 2);
+                }
+            }
+        }
+
+        $aggregateStatus = null;
+        foreach (['REQUESTED', 'QUOTED', 'UNAVAILABLE', 'ACCEPTED', 'FIXED', 'SKIPPED'] as $candidate) {
+            if (in_array($candidate, $statuses, true)) {
+                $aggregateStatus = $candidate;
+                break;
+            }
+        }
+        if ($aggregateStatus === null && $installSubtotal > 0) {
+            $aggregateStatus = 'FIXED';
+        }
+
+        return [
+            'parts_only_subtotal' => round($partsSubtotal, 2),
+            'installation_subtotal' => round($installSubtotal, 2),
+            'has_installation' => $hasInstall,
+            'installation_quote_status' => $aggregateStatus,
+            'has_pending_installation_quote' => in_array($aggregateStatus, ['REQUESTED', 'QUOTED', 'UNAVAILABLE'], true),
+            'quoted_installation_subtotal' => round($quotedInstallSubtotal, 2),
         ];
     }
 

@@ -76,6 +76,58 @@
         </div>
     </div>
 
+    @php
+        $rateTargetShop = $activeBranch ?? $branches->first(fn ($b) => !$b->isPureSparePartsWholesaler());
+        $canConfigureInstallRates = $rateTargetShop && !$rateTargetShop->isPureSparePartsWholesaler();
+        $savedInstallRates = is_array($rateTargetShop?->part_installation_rates) ? $rateTargetShop->part_installation_rates : [];
+        $installableRateCats = array_values(array_diff(
+            $sparePartCategories ?? \App\Http\Controllers\SparePartController::PART_CATEGORIES,
+            \App\Models\SparePartListing::NON_INSTALLABLE_CATEGORIES
+        ));
+    @endphp
+    @if($canConfigureInstallRates)
+        <details class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-xs">
+            <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--foreground)]">
+                <span><i class="fa-solid fa-screwdriver-wrench text-[var(--accent-dark)] mr-1.5"></i>Default Installation Charges by Part Type</span>
+                <span class="text-[11px] font-semibold text-[var(--muted-foreground)]">Optional fixed ৳/unit rates (leave blank for per-order quote)</span>
+            </summary>
+            <form method="POST" action="{{ route('vendor.spare-parts.installation-rates') }}" class="mt-4 space-y-3 text-xs">
+                @csrf
+                <input type="hidden" name="shop_id" value="{{ $rateTargetShop->id }}">
+                <input type="hidden" name="return_shop_id" value="{{ $selectedShopId }}">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    @foreach($installableRateCats as $rateCat)
+                        <label class="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/60 px-3 py-2">
+                            <span class="font-semibold text-[var(--foreground)] truncate" title="{{ $rateCat }}">{{ $rateCat }}</span>
+                            <input
+                                type="number"
+                                name="rates[{{ $rateCat }}]"
+                                min="0"
+                                step="1"
+                                placeholder="Quote"
+                                value="{{ isset($savedInstallRates[$rateCat]) && (float) $savedInstallRates[$rateCat] > 0 ? (float) $savedInstallRates[$rateCat] : '' }}"
+                                class="w-24 rounded border border-[var(--border)] bg-white px-2 py-1 text-right font-semibold text-[var(--foreground)] outline-none"
+                            >
+                        </label>
+                    @endforeach
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    @if($branches->count() > 1)
+                        <label class="inline-flex items-center gap-2 text-[11px] font-semibold text-[var(--muted-foreground)] cursor-pointer">
+                            <input type="checkbox" name="apply_all_branches" value="1" {{ !$activeBranch ? 'checked' : '' }} class="rounded border-[var(--border)]">
+                            <span>Apply rates across all my branches</span>
+                        </label>
+                    @else
+                        <span></span>
+                    @endif
+                    <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                        Save Installation Rates
+                    </button>
+                </div>
+            </form>
+        </details>
+    @endif
+
     {{-- Create / Edit Spare Part Listing Builder Drawer --}}
     <div id="vspFormWrapper" class="{{ $errors->any() ? '' : 'hidden' }} rounded-lg border-2 border-[var(--accent-dark)]/35 bg-[var(--card)] p-4 sm:p-6 shadow-md">
         <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--border)]">

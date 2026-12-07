@@ -44,6 +44,8 @@
                 && (int) ($repairRequest->requestedShop->vendorProfile?->user_id ?? 0) === (int) $viewer->id;
             $orderInvoice = $repairRequest->invoices()->orderByDesc('id')->first();
             $orderPaidTxn = $repairRequest->payments()->where('status', 'PAID')->orderByDesc('id')->first();
+            $orderBreakdown = \App\Services\OrderPricingEngine::forRepairRequest($repairRequest);
+            $hasPendingInstallDecision = !empty($orderBreakdown['has_pending_installation_quote']);
         @endphp
 
         <div class="flex flex-wrap items-center gap-2">
@@ -52,7 +54,7 @@
                     <a href="{{ route('invoices.show', $orderInvoice->id) }}" class="rounded-md bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 transition shadow-sm">
                         <i class="fa-solid fa-file-invoice mr-1"></i> Official Invoice (Paid)
                     </a>
-                @elseif(!in_array($currentStatus, ['CANCELLED', 'REJECTED'], true))
+                @elseif(!$hasPendingInstallDecision && !in_array($currentStatus, ['CANCELLED', 'REJECTED'], true))
                     <a href="{{ route('payment.checkout', $repairRequest->id) }}" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition shadow-sm">
                         <i class="fa-solid fa-shield-halved mr-1"></i> Pay Online Securely
                     </a>
@@ -93,6 +95,20 @@
         <div class="mb-5 rounded-lg border border-emerald-400 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 flex items-center gap-2 shadow-sm">
             <i class="fa-solid fa-circle-check text-emerald-700"></i>
             <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
+    @if(session('warning'))
+        <div class="mb-5 rounded-lg border border-amber-400 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950 flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-triangle-exclamation text-amber-700"></i>
+            <span>{{ session('warning') }}</span>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="mb-5 rounded-lg border border-rose-400 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-circle-xmark text-rose-700"></i>
+            <span>{{ session('error') }}</span>
         </div>
     @endif
 
@@ -152,8 +168,187 @@
                     ? $repairRequest->repairJob->final_quote_items
                     : [];
                 $needsCourierOrder = $repairRequest->requiresCourierLogistics();
-                $orderBreakdown = \App\Services\OrderPricingEngine::forRepairRequest($repairRequest);
+                $installQuoteStatus = $orderBreakdown['installation_quote_status'] ?? null;
+                $quotedItemsForDecision = collect($bookedItems)->filter(function ($it) {
+                    return is_array($it) && in_array(strtoupper(trim((string) ($it['installation_quote_status'] ?? ''))), ['REQUESTED', 'QUOTED', 'UNAVAILABLE'], true);
+                });
+                $quotedQtyTotal = $quotedItemsForDecision->sum(fn ($it) => max(1, (int) ($it['quantity'] ?? 1)));
+                $quotedPerUnitFee = (float) ($quotedItemsForDecision->first()['quoted_installation_fee_per_unit'] ?? 0);
+                $quotedInstallNote = (string) ($quotedItemsForDecision->first()['installation_quote_note'] ?? '');
+
+                $withQuoteTotalPreview = null;
+                $withoutQuoteTotalPreview = null;
+                if (!empty($bookedItems) && in_array($installQuoteStatus, ['REQUESTED', 'QUOTED', 'UNAVAILABLE'], true)) {
+                    $shopObj = $repairRequest->requestedShop;
+                    $ratePctPreview = (float) ($orderBreakdown['platform_fee_rate_pct'] ?? 8);
+                    $partsOnlyBase = (float) ($orderBreakdown['parts_only_subtotal'] ?? 0);
+                    $currentLogistics = (float) ($orderBreakdown['logistics_total'] ?? 0);
+
+                    if ($installQuoteStatus === 'QUOTED') {
+                        $quotedInstallSum = (float) ($orderBreakdown['quoted_installation_subtotal'] ?? ($quotedPerUnitFee * max(1, $quotedQtyTotal)));
+                        $withItemsSub = round($partsOnlyBase + $quotedInstallSum, 2);
+                        $withFee = round($withItemsSub * ($ratePctPreview / 100.0), 2);
+                        $withSubTotal = round($withItemsSub + $currentLogistics + $withFee, 2);
+                        $withDisc = !empty($repairRequest->voucher_code)
+                            ? (float) (\App\Http\Controllers\ServicePackageController::evaluateVoucher(
+                                $repairRequest->voucher_code, $withItemsSub, $currentLogistics, $shopObj, $repairRequest->customer,
+                                $ratePctPreview, null, $needsCourierOrder, false, (int) $repairRequest->id
+                            )['discount'] ?? 0)
+                            : 0.0;
+                        $withQuoteTotalPreview = max(0.0, round($withSubTotal - $withDisc, 2));
+                    }
+
+                    $canStorePickupPreview = $shopObj && !$shopObj->isPureSparePartsWholesaler() && $shopObj->supportsInShopRepair();
+                    $prevReturnPreview = $repairRequest->resolvedReturnMethod();
+                    $partOnlyReturnMethod = ($prevReturnPreview === 'IN_SHOP' && $canStorePickupPreview) ? 'IN_SHOP' : 'COURIER';
+                    if ($partOnlyReturnMethod === 'COURIER') {
+                        $tierPreview = strtoupper(trim((string) ($repairRequest->delivery_type ?? 'REGULAR'))) === 'EXPRESS' ? 'EXPRESS' : 'REGULAR';
+                        $spQuotePreview = $shopObj
+                            ? \App\Models\SparePartListing::calculateDeliveryQuote($shopObj, array_filter(['city' => $shopObj->city]), $tierPreview)
+                            : ['delivery_fee' => $tierPreview === 'EXPRESS' ? 150.0 : 80.0];
+                        $partOnlyLogistics = round((float) ($spQuotePreview['delivery_fee'] ?? 80.0), 2);
+                    } else {
+                        $partOnlyLogistics = 0.00;
+                    }
+                    $withoutFee = round($partsOnlyBase * ($ratePctPreview / 100.0), 2);
+                    $withoutSubTotal = round($partsOnlyBase + $partOnlyLogistics + $withoutFee, 2);
+                    $withoutDisc = !empty($repairRequest->voucher_code)
+                        ? (float) (\App\Http\Controllers\ServicePackageController::evaluateVoucher(
+                            $repairRequest->voucher_code, $partsOnlyBase, $partOnlyLogistics, $shopObj, $repairRequest->customer,
+                            $ratePctPreview, null, ($partOnlyReturnMethod === 'COURIER'), false, (int) $repairRequest->id
+                        )['discount'] ?? 0)
+                        : 0.0;
+                    $withoutQuoteTotalPreview = max(0.0, round($withoutSubTotal - $withoutDisc, 2));
+                }
             @endphp
+
+            @if($currentStatus === 'PENDING' && in_array($installQuoteStatus, ['REQUESTED', 'QUOTED', 'UNAVAILABLE'], true))
+                @if($ownsRequestedShop && $installQuoteStatus === 'REQUESTED')
+                    <div class="rounded-lg border-2 border-amber-400 bg-amber-50/90 p-5 shadow-sm space-y-3 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-sm font-bold text-amber-950">
+                                <i class="fa-solid fa-screwdriver-wrench mr-1.5"></i>Installation Quote Requested ({{ max(1, $quotedQtyTotal) }} {{ Str::plural('unit', max(1, $quotedQtyTotal)) }})
+                            </h2>
+                            <span class="rounded bg-amber-200 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-950">Vendor Action</span>
+                        </div>
+                        <p class="text-[var(--muted-foreground)]">Set a quote price per quantity if you offer installation for this part, or decline installation so the customer can proceed part-only.</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $repairRequest->id) }}" class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                                @csrf
+                                <input type="hidden" name="quote_action" value="quote">
+                                <input type="number" name="fee_per_unit" min="1" step="1" required placeholder="৳ per qty" class="w-28 rounded border border-amber-300 bg-white px-3 py-2 font-bold text-[var(--foreground)] outline-none">
+                                <input type="text" name="note" maxlength="400" placeholder="Optional note" class="flex-1 min-w-[160px] rounded border border-amber-300 bg-white px-3 py-2 text-[var(--foreground)] outline-none">
+                                <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                    Send Quote
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $repairRequest->id) }}">
+                                @csrf
+                                <input type="hidden" name="quote_action" value="unavailable">
+                                <button type="submit" class="rounded-md border border-amber-400 bg-white px-3.5 py-2 font-bold text-amber-950 hover:bg-amber-100 transition">
+                                    Don't Offer Installation
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @elseif($canActAsCustomer)
+                    @if($installQuoteStatus === 'QUOTED')
+                        <div class="rounded-lg border-2 border-[var(--accent-dark)] bg-[var(--mint-100)] p-5 shadow-sm space-y-4 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h2 class="text-base font-bold text-[var(--foreground)]">
+                                    <i class="fa-solid fa-bell text-[var(--accent-dark)] mr-1.5"></i>Order Update: Installation Quote Received
+                                </h2>
+                                <span class="rounded bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-2.5 py-0.5 text-[10px] font-bold uppercase">Action Needed</span>
+                            </div>
+                            <p class="text-[var(--foreground)]">
+                                <strong>{{ $repairRequest->requestedShop?->name ?? 'The workshop' }}</strong> quoted
+                                <strong class="text-[var(--accent-dark)]">৳{{ number_format($quotedPerUnitFee, 0) }} / unit</strong>
+                                ({{ max(1, $quotedQtyTotal) }} × ৳{{ number_format($quotedPerUnitFee, 0) }} = <strong>+৳{{ number_format($quotedPerUnitFee * max(1, $quotedQtyTotal), 2) }}</strong>) for installation.
+                            </p>
+                            @if($quotedInstallNote !== '')
+                                <p class="rounded border border-[var(--border)] bg-white/80 px-3 py-2 text-[11px] text-[var(--foreground)]">
+                                    Workshop Note: {{ $quotedInstallNote }}
+                                </p>
+                            @endif
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="rounded-lg border border-[var(--accent-dark)] bg-white p-3.5 space-y-1">
+                                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">With Installation Quote</span>
+                                    <p class="text-lg font-bold text-[var(--accent-dark)] tabular-nums">৳{{ number_format($withQuoteTotalPreview ?? 0, 2) }}</p>
+                                </div>
+                                <div class="rounded-lg border border-[var(--border)] bg-white/80 p-3.5 space-y-1">
+                                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Without Installation (Part Only)</span>
+                                    <p class="text-lg font-bold text-[var(--foreground)] tabular-nums">৳{{ number_format($withoutQuoteTotalPreview ?? 0, 2) }}</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}">
+                                    @csrf
+                                    <input type="hidden" name="decision" value="with_quote">
+                                    <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition shadow-sm">
+                                        Proceed With Quote (৳{{ number_format($withQuoteTotalPreview ?? 0, 2) }})
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}">
+                                    @csrf
+                                    <input type="hidden" name="decision" value="without_quote">
+                                    <button type="submit" class="rounded-md border border-[var(--border)] bg-white px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-50)] transition">
+                                        Proceed Without Quote (Part Only — ৳{{ number_format($withoutQuoteTotalPreview ?? 0, 2) }})
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @elseif($installQuoteStatus === 'UNAVAILABLE')
+                        <div class="rounded-lg border-2 border-amber-400 bg-amber-50 p-5 shadow-sm space-y-3 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h2 class="text-base font-bold text-amber-950">
+                                    <i class="fa-solid fa-triangle-exclamation text-amber-700 mr-1.5"></i>Order Update: Installation Not Available
+                                </h2>
+                                <span class="rounded bg-amber-200 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-950">Choice Required</span>
+                            </div>
+                            <p class="text-amber-950">
+                                <strong>{{ $repairRequest->requestedShop?->name ?? 'The workshop' }}</strong> does not offer installation for this part. You can still proceed without installation (part-only) or cancel the order.
+                            </p>
+                            @if($quotedInstallNote !== '')
+                                <p class="rounded border border-amber-300 bg-white px-3 py-2 text-[11px] text-amber-950">
+                                    Note: {{ $quotedInstallNote }}
+                                </p>
+                            @endif
+                            <div class="flex flex-wrap items-center gap-3">
+                                <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}">
+                                    @csrf
+                                    <input type="hidden" name="decision" value="without_quote">
+                                    <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                        Proceed Without Installation (৳{{ number_format($withoutQuoteTotalPreview ?? 0, 2) }})
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('requests.cancel', $repairRequest->id) }}">
+                                    @csrf
+                                    <button type="submit" class="rounded-md border border-rose-300 bg-white px-4 py-2.5 text-xs font-bold text-rose-800 hover:bg-rose-50 transition">
+                                        Cancel Order
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @elseif($installQuoteStatus === 'REQUESTED')
+                        <div class="rounded-lg border border-amber-300 bg-amber-50/80 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+                            <div>
+                                <p class="font-bold text-amber-950">Installation Quote Requested</p>
+                                <p class="text-amber-900 mt-0.5">
+                                    Waiting for {{ $repairRequest->requestedShop?->name ?? 'the workshop' }} to quote an installation price per unit. We will notify you as soon as there is an update.
+                                </p>
+                            </div>
+                            <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}">
+                                @csrf
+                                <input type="hidden" name="decision" value="without_quote">
+                                <button type="submit" class="rounded-md border border-amber-400 bg-white px-3.5 py-2 text-[11px] font-bold text-amber-950 hover:bg-amber-100 transition whitespace-nowrap">
+                                    Switch to Part Only (No Installation)
+                                </button>
+                            </form>
+                        </div>
+                    @endif
+                @endif
+            @endif
+
             @if(!empty($bookedItems))
                 <div class="meramot-card p-5 sm:p-6 shadow-sm space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">

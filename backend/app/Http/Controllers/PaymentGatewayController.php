@@ -61,6 +61,11 @@ class PaymentGatewayController extends Controller
         }
 
         $breakdown = self::computeCheckoutBreakdown($repairRequest);
+        if (!empty($breakdown['has_pending_installation_quote'])) {
+            return redirect()
+                ->route('requests.track', $repairRequest->id)
+                ->with('warning', 'Confirm or skip the workshop installation quote before completing online payment.');
+        }
         $paidTransaction = $repairRequest->payments
             ->where('status', 'PAID')
             ->sortByDesc('id')
@@ -302,6 +307,11 @@ class PaymentGatewayController extends Controller
         }
 
         $breakdown = self::computeCheckoutBreakdown($repairRequest);
+        if (!empty($breakdown['has_pending_installation_quote'])) {
+            return redirect()
+                ->route('requests.track', $repairRequest->id)
+                ->with('warning', 'Confirm or skip the workshop installation quote before completing online payment.');
+        }
         $shopId = $repairRequest->repairJob?->shop_id
             ?? $repairRequest->requested_shop_id
             ?? $repairRequest->bids?->firstWhere('id', $repairRequest->selected_bid_id)?->shop_id;

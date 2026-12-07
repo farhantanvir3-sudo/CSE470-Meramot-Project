@@ -275,6 +275,17 @@ class StatusTransitionController extends Controller
         }
 
         if ($validated['decision'] === 'accept') {
+            $quoteItems = is_array($repairRequest->repairJob?->final_quote_items)
+                ? $repairRequest->repairJob->final_quote_items
+                : [];
+            $installSummary = \App\Services\OrderPricingEngine::summarizeQuoteItemsInstallation($quoteItems);
+            if ($installSummary['installation_quote_status'] === 'REQUESTED') {
+                return back()->with('error', 'Submit an installation quote price per unit (or mark installation unavailable) before confirming this order.');
+            }
+            if (in_array($installSummary['installation_quote_status'], ['QUOTED', 'UNAVAILABLE'], true)) {
+                return back()->with('error', 'Awaiting customer confirmation on the installation quote update.');
+            }
+
             $repairRequest->transitionTo(RepairRequest::STATUS_ASSIGNED);
             $repairRequest->update(['approved_at' => now()]);
             if ($repairRequest->repairJob) {
@@ -418,6 +429,138 @@ class StatusTransitionController extends Controller
     }
 
     /**
+     * Vendor responds to a requested spare-part installation quote with a per-quantity rate
+     * (or declines installation while keeping the part order open for customer choice).
+     * Route: POST /vendor/direct-orders/{id}/installation-quote
+     */
+    public function submitInstallationQuote(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'quote_action' => 'required|in:quote,unavailable',
+            'fee_per_unit' => 'required_if:quote_action,quote|nullable|numeric|min:1|max:100000',
+            'note' => 'nullable|string|max:400',
+        ]);
+
+        $repairRequest = RepairRequest::with(['repairJob', 'customer', 'requestedShop.vendorProfile'])->findOrFail($id);
+
+        if ($request->user() && $request->user()->role === 'vendor') {
+            $vp = VendorProfile::where('user_id', $request->user()->id)->first();
+            if (
+                !$vp
+                || !$repairRequest->requestedShop
+                || (int) $repairRequest->requestedShop->vendor_profile_id !== (int) $vp->id
+            ) {
+                abort(403, 'You are not authorized to quote installation for another workshop.');
+            }
+        }
+
+        if ($repairRequest->status !== RepairRequest::STATUS_PENDING || !$repairRequest->repairJob) {
+            return $request->expectsJson()
+                ? response()->json(['status' => 'error', 'message' => 'This order is no longer awaiting an installation quote.'], 422)
+                : back()->with('error', 'This order is no longer awaiting an installation quote.');
+        }
+
+        $items = is_array($repairRequest->repairJob->final_quote_items)
+            ? $repairRequest->repairJob->final_quote_items
+            : [];
+
+        $isQuote = $validated['quote_action'] === 'quote';
+        $feePerUnit = $isQuote ? round((float) $validated['fee_per_unit'], 2) : null;
+        $note = trim((string) ($validated['note'] ?? '')) ?: null;
+
+        $matched = 0;
+        $totalInstallQty = 0;
+        foreach ($items as &$item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $qStatus = strtoupper(trim((string) ($item['installation_quote_status'] ?? '')));
+            $needsQuote = in_array($qStatus, ['REQUESTED', 'QUOTED'], true)
+                || (!empty($item['include_installation']) && ($item['installation_mode'] ?? '') === 'QUOTE_REQUIRED');
+
+            if (!$needsQuote) {
+                continue;
+            }
+
+            $matched++;
+            $qty = max(1, (int) ($item['quantity'] ?? 1));
+            $totalInstallQty += $qty;
+            if ($isQuote) {
+                $item['installation_quote_status'] = 'QUOTED';
+                $item['quoted_installation_fee_per_unit'] = $feePerUnit;
+                $item['installation_quote_note'] = $note;
+            } else {
+                $item['installation_quote_status'] = 'UNAVAILABLE';
+                $item['quoted_installation_fee_per_unit'] = null;
+                $item['installation_quote_note'] = $note;
+            }
+        }
+        unset($item);
+
+        if ($matched === 0) {
+            return $request->expectsJson()
+                ? response()->json(['status' => 'error', 'message' => 'No items on this order are pending an installation quote.'], 422)
+                : back()->with('error', 'No items on this order are pending an installation quote.');
+        }
+
+        $repairRequest->repairJob->update(['final_quote_items' => $items]);
+
+        $freshRequest = $repairRequest->fresh(['repairJob', 'customer', 'requestedShop']);
+        $orderRecord = Order::syncFromRepairRequest($freshRequest);
+        $shopTitle = $freshRequest->requestedShop?->name ?? 'The workshop';
+        $totalQuotedInstall = $isQuote ? round((float) $feePerUnit * max(1, $totalInstallQty), 2) : 0.0;
+
+        $trackingEvent = $isQuote ? 'INSTALLATION_QUOTED' : 'INSTALLATION_UNAVAILABLE';
+        $trackingDesc = $isQuote
+            ? "{$shopTitle} quoted ৳" . number_format((float) $feePerUnit, 0) . '/unit for installation'
+            : "{$shopTitle} noted installation is unavailable";
+
+        $trackingRecord = Tracking::recordEvent($freshRequest, $trackingEvent, $trackingDesc, [
+            'actor_user_id' => $request->user()?->id,
+            'notes' => $note,
+        ]);
+
+        if ($freshRequest->customer && Schema::hasTable('user_notifications')) {
+            $noteSuffix = $note ? " Note: {$note}" : '';
+            $custTitle = $isQuote
+                ? "Order #{$freshRequest->id} Update: Installation Quote Ready"
+                : "Order #{$freshRequest->id} Update: Installation Unavailable";
+            $custMsg = $isQuote
+                ? "{$shopTitle} quoted ৳" . number_format((float) $feePerUnit, 0) . "/unit (৳" . number_format($totalQuotedInstall, 0) . " total) for installation. Choose to proceed with or without the installation quote.{$noteSuffix}"
+                : "{$shopTitle} does not offer installation for this item. Choose to proceed without installation (part-only) or cancel.{$noteSuffix}";
+
+            app(NotificationHubService::class)->notify($freshRequest->customer, [
+                'type' => 'INSTALLATION_QUOTE_UPDATED',
+                'source_key' => 'orders',
+                'source_label' => 'Orders & Quotes',
+                'source_entity_type' => $freshRequest->requested_shop_id ? 'shop' : null,
+                'source_entity_id' => $freshRequest->requested_shop_id,
+                'order_id' => $orderRecord?->id,
+                'tracking_id' => $trackingRecord?->id,
+                'severity' => $isQuote ? 'info' : 'warning',
+                'title' => $custTitle,
+                'message' => $custMsg,
+                'action_url' => '/requests/' . $freshRequest->id . '/track',
+                'meta' => [
+                    'shop_name' => $shopTitle,
+                    'fee_per_unit' => $feePerUnit,
+                    'quote_action' => $validated['quote_action'],
+                ],
+            ]);
+        }
+
+        $flash = $isQuote
+            ? "Sent ৳" . number_format((float) $feePerUnit, 0) . "/unit installation quote for Order #{$freshRequest->id}. Customer notified."
+            : "Notified customer that installation is unavailable on Order #{$freshRequest->id}.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['status' => 'success', 'message' => $flash]);
+        }
+
+        return back()->with('success', $flash);
+    }
+
+    /**
      * Customer responds to Quote 2 (Final Bench Diagnosis during WAITING_APPROVAL).
      * Approve -> REPAIRING | Decline -> RETURN_SCHEDULED (device returned to customer).
      * Route: POST /requests/{id}/respond-final-quote
@@ -522,6 +665,279 @@ class StatusTransitionController extends Controller
         return redirect()
             ->route('requests.track', $repairRequest->id)
             ->with('error', 'Final quote action is not available in the current status.');
+    }
+
+    /**
+     * Customer responds to a spare-part installation quote update (`with_quote` vs `without_quote`).
+     * Route: POST /requests/{id}/respond-installation-quote
+     */
+    public function respondToInstallationQuote(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'decision' => 'required|in:with_quote,without_quote',
+        ]);
+
+        $repairRequest = RepairRequest::with([
+            'repairJob',
+            'payments',
+            'requestedShop.vendorProfile.user',
+            'customer',
+        ])->findOrFail($id);
+
+        if (
+            $request->user()
+            && $request->user()->role !== 'admin'
+            && (int) $repairRequest->customer_id !== (int) $request->user()->id
+        ) {
+            abort(403, 'You are not authorized to respond to updates on another customer\'s order.');
+        }
+
+        $job = $repairRequest->repairJob;
+        if (!$job || !is_array($job->final_quote_items) || empty($job->final_quote_items)) {
+            return back()->with('error', 'No order items found for this installation quote update.');
+        }
+
+        $items = $job->final_quote_items;
+        $summaryBefore = \App\Services\OrderPricingEngine::summarizeQuoteItemsInstallation($items);
+        $decision = $validated['decision'];
+
+        if ($decision === 'with_quote' && $summaryBefore['installation_quote_status'] !== 'QUOTED') {
+            return back()->with('error', 'No active workshop installation quote is ready for acceptance.');
+        }
+        if ($decision === 'without_quote' && !in_array($summaryBefore['installation_quote_status'], ['REQUESTED', 'QUOTED', 'UNAVAILABLE'], true)) {
+            return back()->with('error', 'This order is no longer pending an installation decision.');
+        }
+
+        $shop = $repairRequest->requestedShop;
+        $priorBreakdown = \App\Services\OrderPricingEngine::forRepairRequest($repairRequest);
+        $ratePct = (float) ($priorBreakdown['platform_fee_rate_pct'] ?? ServicePackageController::resolveCommissionRatePct($shop));
+        $vendorAlreadyResponded = in_array($summaryBefore['installation_quote_status'], ['QUOTED', 'UNAVAILABLE'], true);
+        $quotedFeeSummary = 0.0;
+
+        if ($decision === 'with_quote') {
+            foreach ($items as &$item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                if (strtoupper(trim((string) ($item['installation_quote_status'] ?? ''))) === 'QUOTED') {
+                    $quotedPerUnit = round(max(0.0, (float) ($item['quoted_installation_fee_per_unit'] ?? 0)), 2);
+                    if ($quotedPerUnit <= 0) {
+                        return back()->with('error', 'Quoted installation fee per quantity is missing.');
+                    }
+                    $partUnit = round(max(0.0, (float) ($item['part_unit_price'] ?? $item['price'] ?? 0)), 2);
+                    $baseTitle = trim((string) ($item['base_title'] ?? preg_replace('/\s*\+\s*Workshop Installation$/i', '', (string) ($item['title'] ?? 'Spare Part'))));
+                    $item['base_title'] = $baseTitle;
+                    $item['part_unit_price'] = $partUnit;
+                    $item['include_installation'] = true;
+                    $item['installation_mode'] = 'FIXED';
+                    $item['installation_fee_per_unit'] = $quotedPerUnit;
+                    $item['installation_quote_status'] = 'ACCEPTED';
+                    $item['price'] = round($partUnit + $quotedPerUnit, 2);
+                    $item['title'] = $baseTitle . ' + Workshop Installation';
+                    $quotedFeeSummary = $quotedPerUnit;
+                }
+            }
+            unset($item);
+
+            $pickupMethod = $repairRequest->resolvedPickupMethod();
+            $returnMethod = $repairRequest->resolvedReturnMethod();
+            $pickupFee = (float) ($repairRequest->pickup_fee ?? 0);
+            $returnFee = (float) ($repairRequest->return_fee ?? 0);
+            $logisticsTotal = round($pickupFee + $returnFee, 2);
+        } else {
+            foreach ($items as &$item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $partUnit = round(max(0.0, (float) ($item['part_unit_price'] ?? $item['price'] ?? 0)), 2);
+                $baseTitle = trim((string) ($item['base_title'] ?? preg_replace('/\s*\+\s*Workshop Installation$/i', '', (string) ($item['title'] ?? 'Spare Part'))));
+                $item['base_title'] = $baseTitle;
+                $item['part_unit_price'] = $partUnit;
+                $item['include_installation'] = false;
+                $item['installation_mode'] = 'NONE';
+                $item['installation_fee_per_unit'] = 0.0;
+                $item['installation_quote_status'] = 'SKIPPED';
+                $item['price'] = $partUnit;
+                $item['title'] = $baseTitle;
+            }
+            unset($item);
+
+            $canStorePickup = $shop && !$shop->isPureSparePartsWholesaler() && $shop->supportsInShopRepair();
+            $pickupMethod = \App\Services\OrderPricingEngine::METHOD_NONE;
+            $prevReturn = $repairRequest->resolvedReturnMethod();
+            $returnMethod = ($prevReturn === 'IN_SHOP' && $canStorePickup)
+                ? \App\Services\OrderPricingEngine::METHOD_IN_SHOP
+                : \App\Services\OrderPricingEngine::METHOD_COURIER;
+            $pickupFee = 0.00;
+
+            if ($returnMethod === \App\Services\OrderPricingEngine::METHOD_COURIER) {
+                $deliveryTier = strtoupper(trim((string) ($repairRequest->delivery_type ?? 'REGULAR')));
+                $deliveryType = $deliveryTier === 'EXPRESS' ? 'EXPRESS' : 'REGULAR';
+                $spQuote = $shop
+                    ? \App\Models\SparePartListing::calculateDeliveryQuote(
+                        $shop,
+                        array_filter(['city' => $shop->city]),
+                        $deliveryType
+                    )
+                    : ['delivery_fee' => $deliveryType === 'EXPRESS' ? 150.0 : 80.0];
+                $returnFee = round((float) ($spQuote['delivery_fee'] ?? 80.0), 2);
+            } else {
+                $returnFee = 0.00;
+            }
+            $logisticsTotal = round($pickupFee + $returnFee, 2);
+
+            foreach ($items as &$legItem) {
+                if (!is_array($legItem)) {
+                    continue;
+                }
+                $legItem['pickup_method'] = $pickupMethod;
+                $legItem['pickup_fee'] = $pickupFee;
+                $legItem['return_method'] = $returnMethod;
+                $legItem['return_fee'] = $returnFee;
+                $legItem['delivery_fee'] = $logisticsTotal;
+            }
+            unset($legItem);
+        }
+
+        $newSummary = \App\Services\OrderPricingEngine::summarizeQuoteItemsInstallation($items);
+        $newItemsSubtotal = round((float) $newSummary['parts_only_subtotal'] + (float) $newSummary['installation_subtotal'], 2);
+        $newPlatformFee = $newItemsSubtotal > 0 ? round($newItemsSubtotal * ($ratePct / 100.0), 2) : 0.00;
+
+        $newDiscount = 0.00;
+        if (!empty($repairRequest->voucher_code)) {
+            $voucherEval = ServicePackageController::evaluateVoucher(
+                $repairRequest->voucher_code,
+                $newItemsSubtotal,
+                $logisticsTotal,
+                $shop,
+                $repairRequest->customer,
+                $ratePct,
+                null,
+                ($pickupMethod === 'COURIER' || $returnMethod === 'COURIER'),
+                false,
+                (int) $repairRequest->id
+            );
+            $newDiscount = !empty($voucherEval['valid']) ? round((float) $voucherEval['discount'], 2) : 0.00;
+        }
+
+        $newSubtotalAmount = round($newItemsSubtotal + $logisticsTotal + $newPlatformFee, 2);
+        $newTotalPayable = max(0.00, round($newSubtotalAmount - $newDiscount, 2));
+
+        DB::transaction(function () use (
+            $repairRequest, $job, $items, $decision, $vendorAlreadyResponded,
+            $pickupMethod, $returnMethod, $pickupFee, $returnFee,
+            $newItemsSubtotal, $newSummary, $newPlatformFee, $newDiscount, $newTotalPayable
+        ) {
+            $job->update([
+                'final_quote_items' => array_values($items),
+                'final_quoted_amount' => $newTotalPayable,
+                'parts_cost' => $newSummary['parts_only_subtotal'],
+                'labor_cost' => $newSummary['installation_subtotal'],
+            ]);
+
+            $reqUpdates = [
+                'pickup_method' => $pickupMethod,
+                'return_method' => $returnMethod,
+                'pickup_fee' => $pickupFee,
+                'return_fee' => $returnFee,
+                'preferred_pickup' => $pickupMethod === 'COURIER',
+                'preferred_service_type' => ($pickupMethod === 'COURIER' || $returnMethod === 'COURIER') ? 'pickup_dropoff' : 'walk_in',
+                'commission_amount' => $newPlatformFee,
+                'checkup_fee' => $newPlatformFee,
+                'discount_amount' => $newDiscount,
+                'quoted_final_amount' => $newTotalPayable,
+            ];
+
+            if ($decision === 'without_quote' && is_string($repairRequest->title)) {
+                $reqUpdates['title'] = preg_replace('/\s*\+\s*Workshop Installation$/i', '', $repairRequest->title);
+            }
+
+            $repairRequest->update($reqUpdates);
+
+            $repairRequest->payments()
+                ->where('status', 'PENDING')
+                ->update(['amount' => $newTotalPayable]);
+
+            if (
+                $repairRequest->status === RepairRequest::STATUS_PENDING
+                && ($decision === 'with_quote' || $vendorAlreadyResponded)
+            ) {
+                $repairRequest->transitionTo(RepairRequest::STATUS_ASSIGNED);
+                $repairRequest->update(['approved_at' => now()]);
+                $job->update([
+                    'status' => 'CREATED',
+                    'started_at' => $job->started_at ?? now(),
+                ]);
+
+                $freshForDelivery = $repairRequest->fresh();
+                if ($pickupMethod === 'COURIER') {
+                    $this->ensureCourierDeliveryJob($freshForDelivery, $job, 'TO_SHOP');
+                } elseif ($pickupMethod === 'NONE' && $returnMethod === 'COURIER') {
+                    $this->ensureCourierDeliveryJob($freshForDelivery, $job, 'TO_CUSTOMER');
+                }
+            }
+        });
+
+        $freshRequest = $repairRequest->fresh(['repairJob', 'requestedShop.vendorProfile.user', 'customer']);
+        $orderRecord = Order::syncFromRepairRequest($freshRequest);
+        $trackingRecord = Tracking::recordEvent(
+            $freshRequest,
+            $decision === 'with_quote' ? 'INSTALLATION_QUOTE_ACCEPTED' : 'INSTALLATION_QUOTE_SKIPPED',
+            $decision === 'with_quote'
+                ? 'Customer accepted installation quote & confirmed order'
+                : 'Customer proceeded without installation (part-only)',
+            ['actor_user_id' => $request->user()?->id]
+        );
+
+        if ($freshRequest->requestedShop?->vendorProfile?->user && Schema::hasTable('user_notifications')) {
+            $vendorTitle = $decision === 'with_quote'
+                ? "Order #{$freshRequest->id}: Installation Quote Accepted"
+                : "Order #{$freshRequest->id}: Proceeding Part-Only";
+            $vendorMsg = $decision === 'with_quote'
+                ? "Customer accepted your ৳" . number_format($quotedFeeSummary, 0) . "/unit installation quote (Total: ৳" . number_format($newTotalPayable, 2) . ")."
+                : "Customer chose to proceed without installation (part-only — Total: ৳" . number_format($newTotalPayable, 2) . ").";
+
+            app(NotificationHubService::class)->notify($freshRequest->requestedShop->vendorProfile->user, [
+                'type' => $decision === 'with_quote' ? 'INSTALLATION_QUOTE_ACCEPTED' : 'INSTALLATION_QUOTE_SKIPPED',
+                'source_key' => 'incoming_orders',
+                'source_label' => 'Incoming Orders',
+                'order_id' => $orderRecord?->id,
+                'tracking_id' => $trackingRecord?->id,
+                'severity' => 'info',
+                'title' => $vendorTitle,
+                'message' => $vendorMsg,
+                'action_url' => $freshRequest->status === RepairRequest::STATUS_ASSIGNED
+                    ? '/vendor/dashboard?tab=assigned_jobs'
+                    : '/vendor/dashboard?tab=direct_orders',
+            ]);
+        }
+
+        $pendingPayment = $freshRequest->payments()->where('status', 'PENDING')->orderByDesc('id')->first();
+        $flashMsg = $decision === 'with_quote'
+            ? 'Workshop installation quote accepted and added to your order.'
+            : ($vendorAlreadyResponded
+                ? 'Order updated to part-only without installation and confirmed with the seller.'
+                : 'Switched to part-only without installation.');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'decision' => $decision,
+                'total_payable' => $newTotalPayable,
+                'message' => $flashMsg,
+            ]);
+        }
+
+        if ($pendingPayment && $pendingPayment->payment_method !== 'CASH' && $freshRequest->status === RepairRequest::STATUS_ASSIGNED) {
+            session()->flash('preselected_payment_method', $pendingPayment->payment_method);
+            return redirect()
+                ->route('payment.checkout', $freshRequest->id)
+                ->with('success', $flashMsg);
+        }
+
+        return redirect()
+            ->route('requests.track', $freshRequest->id)
+            ->with('success', $flashMsg);
     }
 
     /**

@@ -173,6 +173,7 @@ Route::post('/requests/{id}/update-status', [StatusTransitionController::class, 
 Route::get('/requests/{id}/available-transitions', [StatusTransitionController::class, 'getAvailableTransitions']); // R7
 Route::post('/requests/{id}/accept-bid', [StatusTransitionController::class, 'acceptBid'])->name('requests.accept-bid'); // R7
 Route::post('/requests/{id}/respond-final-quote', [StatusTransitionController::class, 'respondToFinalQuote'])->name('requests.respond-final-quote'); // R7 Quote 2
+Route::post('/requests/{id}/respond-installation-quote', [StatusTransitionController::class, 'respondToInstallationQuote'])->name('requests.respond-installation-quote'); // Spare-part installation quote choice
 Route::post('/requests/{id}/cancel', [StatusTransitionController::class, 'cancel'])->name('requests.cancel'); // R7
 Route::post('/requests/{id}/return-parts', [StatusTransitionController::class, 'returnSparePartOrder'])->name('requests.return-parts');
 Route::post('/warranties/{warranty}/claims', [WarrantyClaimController::class, 'store'])->name('warranties.claims.store');
@@ -184,6 +185,7 @@ Route::post('/cart/shop', [ServicePackageController::class, 'selectCartShop'])->
 Route::get('/cart', [ServicePackageController::class, 'viewCart'])->name('cart.view');                 // R8
 Route::delete('/cart/remove/{packageId}', [ServicePackageController::class, 'removeFromCart'])->name('cart.remove'); // R8
 Route::patch('/cart/update/{packageId}', [ServicePackageController::class, 'updateCartQuantity'])->name('cart.update'); // R8
+Route::patch('/cart/installation/{packageId}', [ServicePackageController::class, 'toggleCartInstallation'])->name('cart.installation'); // Spare-part installation toggle
 Route::post('/cart/clear', [ServicePackageController::class, 'clearCart'])->name('cart.clear');        // R8
 Route::post('/cart/voucher/apply', [ServicePackageController::class, 'applyVoucher'])->name('cart.voucher.apply');   // R8
 Route::match(['post', 'delete'], '/cart/voucher/remove', [ServicePackageController::class, 'removeVoucher'])->name('cart.voucher.remove'); // R8
@@ -230,6 +232,7 @@ Route::prefix('vendor')->group(function () {
     Route::post('/branches', [VendorBranchController::class, 'storeBranch'])->name('vendor.branches.store');
     Route::patch('/branches/{shopId}', [VendorBranchController::class, 'updateBranchAddresses'])->name('vendor.branches.update');
     Route::post('/direct-orders/{id}/respond', [StatusTransitionController::class, 'respondToDirectOrder'])->name('vendor.direct-orders.respond');
+    Route::post('/direct-orders/{id}/installation-quote', [StatusTransitionController::class, 'submitInstallationQuote'])->name('vendor.direct-orders.installation-quote');
     Route::post('/requests/{id}/bid', [VendorBranchController::class, 'submitBid'])->name('vendor.requests.bid');  // R12 Real Web Bid
     Route::post('/jobs/{jobId}/status', [VendorBranchController::class, 'updateJobStatus'])->name('vendor.jobs.status'); // Bench Status + R16 Settlement
 
@@ -237,6 +240,7 @@ Route::prefix('vendor')->group(function () {
     Route::post('/payouts/request', [VendorPayoutController::class, 'requestVendorPayout'])->name('vendor.payouts.request');   // R18
 
     // Vendor Spare Parts Inventory, Spec Options, Sale Offers & Wholesale Tiers
+    Route::post('/spare-parts/installation-rates', [SparePartController::class, 'updateCategoryInstallationRates'])->name('vendor.spare-parts.installation-rates');
     Route::post('/spare-parts', [SparePartController::class, 'store'])->name('vendor.spare-parts.store');
     Route::put('/spare-parts/{id}', [SparePartController::class, 'update'])->name('vendor.spare-parts.update');
     Route::post('/spare-parts/{id}/toggle', [SparePartController::class, 'toggleStatus'])->name('vendor.spare-parts.toggle');

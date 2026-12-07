@@ -1,6 +1,11 @@
 @php
     $b = $breakdown ?? [];
     $itemsSubtotal = round((float) ($b['items_subtotal'] ?? 0), 2);
+    $installationSubtotal = round((float) ($b['installation_subtotal'] ?? 0), 2);
+    $partsOnlySubtotal = round((float) ($b['parts_only_subtotal'] ?? max(0.0, $itemsSubtotal - $installationSubtotal)), 2);
+    $hasInstallation = !empty($b['has_installation']) || $installationSubtotal > 0 || !empty($b['has_pending_installation_quote']);
+    $installQuoteStatus = $b['installation_quote_status'] ?? null;
+    $quotedInstallSubtotal = round((float) ($b['quoted_installation_subtotal'] ?? 0), 2);
     $logisticsTotal = round((float) ($b['logistics_total'] ?? $b['delivery_fee'] ?? 0), 2);
     $logisticsLabel = (string) ($b['logistics_label'] ?? 'Logistics');
     $pickupMethod = strtoupper((string) ($b['pickup_method'] ?? 'IN_SHOP'));
@@ -18,10 +23,29 @@
 @endphp
 
 <div class="{{ $compact ? 'space-y-1.5 text-xs' : 'space-y-2 text-xs' }}">
-    <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
-        <span>{{ $itemLabel }}</span>
-        <span class="font-semibold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($itemsSubtotal, 2) }}</span>
-    </div>
+    @if($hasInstallation)
+        <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
+            <span>Parts Price</span>
+            <span class="font-semibold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($partsOnlySubtotal, 2) }}</span>
+        </div>
+        <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
+            <span>Workshop Installation</span>
+            @if($installQuoteStatus === 'REQUESTED')
+                <span class="font-semibold text-amber-800 shrink-0">Quote requested</span>
+            @elseif($installQuoteStatus === 'QUOTED')
+                <span class="font-semibold text-amber-800 shrink-0 tabular-nums">Quoted: +৳{{ number_format($quotedInstallSubtotal, 2) }}</span>
+            @elseif($installQuoteStatus === 'UNAVAILABLE')
+                <span class="font-semibold text-rose-700 shrink-0">Unavailable</span>
+            @else
+                <span class="font-semibold text-[var(--foreground)] shrink-0 tabular-nums">+৳{{ number_format($installationSubtotal, 2) }}</span>
+            @endif
+        </div>
+    @else
+        <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
+            <span>{{ $itemLabel }}</span>
+            <span class="font-semibold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($itemsSubtotal, 2) }}</span>
+        </div>
+    @endif
 
     @if($logisticsTotal > 0)
         <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">

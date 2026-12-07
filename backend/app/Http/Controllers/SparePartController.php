@@ -1498,6 +1498,69 @@ class SparePartController extends Controller
     }
 
     /**
+     * Save vendor's default per-unit installation rates by spare-part category.
+     * Route: POST /vendor/spare-parts/installation-rates
+     */
+    public function updateCategoryInstallationRates(Request $request)
+    {
+        $vendorProfile = $this->resolveAuthorizedVendorProfile($request);
+        if (!$vendorProfile instanceof VendorProfile) {
+            return $vendorProfile;
+        }
+
+        $validated = $request->validate([
+            'shop_id' => 'nullable|integer',
+            'apply_all_branches' => 'nullable|boolean',
+            'rates' => 'nullable|array',
+            'rates.*' => 'nullable|numeric|min:0|max:100000',
+        ]);
+
+        $installableCategories = array_values(array_diff(
+            self::PART_CATEGORIES,
+            SparePartListing::NON_INSTALLABLE_CATEGORIES
+        ));
+
+        $cleanRates = [];
+        foreach ((array) ($validated['rates'] ?? []) as $cat => $fee) {
+            $catName = trim((string) $cat);
+            if (!in_array($catName, $installableCategories, true)) {
+                continue;
+            }
+            if ($fee !== null && $fee !== '' && is_numeric($fee) && (float) $fee > 0) {
+                $cleanRates[$catName] = round((float) $fee, 2);
+            }
+        }
+
+        $applyAll = $request->boolean('apply_all_branches') || empty($validated['shop_id']);
+        $shopsQuery = $vendorProfile->shops();
+        if (!$applyAll && !empty($validated['shop_id'])) {
+            $shopsQuery->where('id', (int) $validated['shop_id']);
+        }
+        $shops = $shopsQuery->get();
+        abort_if($shops->isEmpty(), 403, 'No matching workshop branch found.');
+
+        foreach ($shops as $shop) {
+            if ($shop->isPureSparePartsWholesaler()) {
+                continue;
+            }
+            $shop->update(['part_installation_rates' => $cleanRates]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'part_installation_rates' => $cleanRates,
+                'message' => 'Default installation rates updated.',
+            ]);
+        }
+
+        return redirect()->route('vendor.dashboard', [
+            'tab' => 'spare_parts',
+            'shop_id' => $request->input('return_shop_id', $validated['shop_id'] ?? 'all'),
+        ])->with('success', 'Default installation rates by part type updated.');
+    }
+
+    /**
      * Delete a Vendor Spare Part Listing.
      * Route: DELETE /vendor/spare-parts/{id}
      */

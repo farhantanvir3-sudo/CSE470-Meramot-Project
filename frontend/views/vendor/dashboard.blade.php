@@ -1233,55 +1233,120 @@
                         $orderPricing = \App\Services\OrderPricingEngine::forRepairRequest($order);
                         $hasPickupCourier = $order->hasPickupCourierLeg();
                         $hasReturnCourier = $order->hasReturnCourierLeg();
+                        $installQuoteStatus = $orderPricing['installation_quote_status'] ?? null;
+                        $quotedInstallQty = collect($orderPricing['quote_items'] ?? [])
+                            ->filter(fn ($it) => !empty($it['include_installation']))
+                            ->sum(fn ($it) => max(1, (int) ($it['quantity'] ?? 1)));
                     @endphp
-                    <div class="p-3.5 sm:p-4 rounded-lg bg-[var(--mint-100)] border-2 border-emerald-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="rounded bg-emerald-800 text-white font-bold text-[10px] px-2 py-0.5 uppercase whitespace-nowrap">Direct Order #{{ $order->id }}</span>
-                                <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap {{ $orderNeedsCourier ? 'bg-sky-100 text-sky-900' : 'bg-emerald-200/80 text-emerald-950' }}">
-                                    {{ $order->handoverSummaryLabel() }}
-                                </span>
-                                <span class="text-[11px] font-bold text-[var(--accent-dark)] break-words">
-                                    {{ $order->requestedShop->name ?? 'Assigned Workshop' }}{{ optional($order->requestedShop)->display_branch_tag ? ' [' . $order->requestedShop->display_branch_tag . ']' : '' }}
-                                </span>
-                                <a href="{{ route('requests.track', $order->id) }}" class="text-[11px] font-semibold text-[var(--accent-dark)] underline whitespace-nowrap">View Order</a>
-                            </div>
-                            <h4 class="font-bold text-sm text-[var(--foreground)] mt-1 break-words">{{ $order->title }}</h4>
-                            <p class="text-[var(--muted-foreground)] break-words">
-                                Customer: {{ $order->customer->name ?? 'Meramot Customer' }}
-                                @if($orderNeedsCourier)
-                                    • {{ $order->pickup_address ?? 'Dhaka' }} • {{ strtoupper((string) ($order->delivery_type ?? 'REGULAR')) === 'EXPRESS' ? 'Express Courier' : 'Standard Courier' }}
-                                @else
-                                    • {{ $order->handoverSummaryLabel() }} (৳0 Courier)
-                                @endif
-                            </p>
-                            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
-                                <span class="font-semibold text-[var(--accent-dark)] text-sm">Workshop Earning: ৳{{ number_format($orderPricing['items_subtotal'], 2) }}</span>
-                                <span class="text-[11px] text-[var(--muted-foreground)]">Customer Total: ৳{{ number_format($orderPricing['total_payable'], 2) }}</span>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
-                            <form method="POST" action="{{ route('vendor.direct-orders.respond', $order->id) }}" class="w-full sm:w-auto">
-                                @csrf
-                                <input type="hidden" name="decision" value="accept">
-                                <button type="submit" class="w-full sm:w-auto rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold px-3 sm:px-4 py-2 hover:opacity-90 shadow-sm transition whitespace-nowrap text-[11px] sm:text-xs">
-                                    @if($hasPickupCourier)
-                                        Accept &amp; Dispatch Rider
-                                    @elseif($order->resolvedPickupMethod() === 'NONE' && $hasReturnCourier)
-                                        Accept &amp; Dispatch Delivery
-                                    @else
-                                        Accept Walk-In Order
+                    <div class="p-3.5 sm:p-4 rounded-lg bg-[var(--mint-100)] border-2 border-emerald-600 flex flex-col gap-3 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="rounded bg-emerald-800 text-white font-bold text-[10px] px-2 py-0.5 uppercase whitespace-nowrap">Direct Order #{{ $order->id }}</span>
+                                    <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap {{ $orderNeedsCourier ? 'bg-sky-100 text-sky-900' : 'bg-emerald-200/80 text-emerald-950' }}">
+                                        {{ $order->handoverSummaryLabel() }}
+                                    </span>
+                                    @if($installQuoteStatus === 'REQUESTED')
+                                        <span class="rounded bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap">
+                                            Installation Quote Needed ({{ max(1, $quotedInstallQty) }} qty)
+                                        </span>
+                                    @elseif($installQuoteStatus === 'QUOTED')
+                                        <span class="rounded bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap">
+                                            Awaiting Customer Choice
+                                        </span>
+                                    @elseif($installQuoteStatus === 'UNAVAILABLE')
+                                        <span class="rounded bg-rose-100 border border-rose-300 text-rose-800 px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap">
+                                            Installation Declined • Awaiting Customer
+                                        </span>
                                     @endif
-                                </button>
-                            </form>
-                            <form method="POST" action="{{ route('vendor.direct-orders.respond', $order->id) }}" class="w-full sm:w-auto">
-                                @csrf
-                                <input type="hidden" name="decision" value="decline">
-                                <button type="submit" class="w-full sm:w-auto rounded-md border border-rose-300 bg-white text-rose-700 font-bold px-3 sm:px-4 py-2 hover:bg-rose-50 transition whitespace-nowrap text-[11px] sm:text-xs">
-                                    Decline
-                                </button>
-                            </form>
+                                    <span class="text-[11px] font-bold text-[var(--accent-dark)] break-words">
+                                        {{ $order->requestedShop->name ?? 'Assigned Workshop' }}{{ optional($order->requestedShop)->display_branch_tag ? ' [' . $order->requestedShop->display_branch_tag . ']' : '' }}
+                                    </span>
+                                    <a href="{{ route('requests.track', $order->id) }}" class="text-[11px] font-semibold text-[var(--accent-dark)] underline whitespace-nowrap">View Order</a>
+                                </div>
+                                <h4 class="font-bold text-sm text-[var(--foreground)] mt-1 break-words">{{ $order->title }}</h4>
+                                <p class="text-[var(--muted-foreground)] break-words">
+                                    Customer: {{ $order->customer->name ?? 'Meramot Customer' }}
+                                    @if($orderNeedsCourier)
+                                        • {{ $order->pickup_address ?? 'Dhaka' }} • {{ strtoupper((string) ($order->delivery_type ?? 'REGULAR')) === 'EXPRESS' ? 'Express Courier' : 'Standard Courier' }}
+                                    @else
+                                        • {{ $order->handoverSummaryLabel() }} (৳0 Courier)
+                                    @endif
+                                </p>
+                                <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
+                                    <span class="font-semibold text-[var(--accent-dark)] text-sm">Workshop Earning: ৳{{ number_format($orderPricing['items_subtotal'], 2) }}</span>
+                                    <span class="text-[11px] text-[var(--muted-foreground)]">Customer Total: ৳{{ number_format($orderPricing['total_payable'], 2) }}</span>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
+                                @if(!in_array($installQuoteStatus, ['REQUESTED', 'QUOTED', 'UNAVAILABLE'], true))
+                                    <form method="POST" action="{{ route('vendor.direct-orders.respond', $order->id) }}" class="w-full sm:w-auto">
+                                        @csrf
+                                        <input type="hidden" name="decision" value="accept">
+                                        <button type="submit" class="w-full sm:w-auto rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold px-3 sm:px-4 py-2 hover:opacity-90 shadow-sm transition whitespace-nowrap text-[11px] sm:text-xs">
+                                            @if($hasPickupCourier)
+                                                Accept &amp; Dispatch Rider
+                                            @elseif($order->resolvedPickupMethod() === 'NONE' && $hasReturnCourier)
+                                                Accept &amp; Dispatch Delivery
+                                            @else
+                                                Accept Walk-In Order
+                                            @endif
+                                        </button>
+                                    </form>
+                                @endif
+                                <form method="POST" action="{{ route('vendor.direct-orders.respond', $order->id) }}" class="w-full sm:w-auto">
+                                    @csrf
+                                    <input type="hidden" name="decision" value="decline">
+                                    <button type="submit" class="w-full sm:w-auto rounded-md border border-rose-300 bg-white text-rose-700 font-bold px-3 sm:px-4 py-2 hover:bg-rose-50 transition whitespace-nowrap text-[11px] sm:text-xs">
+                                        Decline Order
+                                    </button>
+                                </form>
+                            </div>
                         </div>
+
+                        @if($installQuoteStatus === 'REQUESTED')
+                            <div class="rounded-lg border border-amber-300 bg-white/95 p-3 space-y-2">
+                                <p class="text-[11px] font-bold text-amber-950">
+                                    Customer requested workshop installation for {{ max(1, $quotedInstallQty) }} {{ Str::plural('unit', max(1, $quotedInstallQty)) }}. Set a quote price per quantity or decline installation:
+                                </p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $order->id) }}" class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                                        @csrf
+                                        <input type="hidden" name="quote_action" value="quote">
+                                        <input
+                                            type="number"
+                                            name="fee_per_unit"
+                                            min="1"
+                                            step="1"
+                                            required
+                                            placeholder="৳ per qty"
+                                            class="w-28 rounded border border-[var(--border)] bg-[var(--mint-50)] px-2.5 py-1.5 font-semibold text-[var(--foreground)] outline-none"
+                                        >
+                                        <input
+                                            type="text"
+                                            name="note"
+                                            maxlength="400"
+                                            placeholder="Optional note (e.g. includes thermal paste)"
+                                            class="flex-1 min-w-[160px] rounded border border-[var(--border)] bg-[var(--mint-50)] px-2.5 py-1.5 text-[var(--foreground)] outline-none"
+                                        >
+                                        <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                            Send Quote
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $order->id) }}">
+                                        @csrf
+                                        <input type="hidden" name="quote_action" value="unavailable">
+                                        <button type="submit" class="rounded-md border border-amber-400 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-950 hover:bg-amber-100 transition whitespace-nowrap">
+                                            Don't Offer Installation
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        @elseif($installQuoteStatus === 'QUOTED')
+                            <div class="rounded-lg border border-amber-200 bg-white/80 px-3 py-2 text-[11px] font-semibold text-amber-950">
+                                Quoted +৳{{ number_format((float) ($orderPricing['quoted_installation_subtotal'] ?? 0), 2) }} installation — waiting for customer to proceed with quote or part-only.
+                            </div>
+                        @endif
                     </div>
                 @empty
                     <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/40 py-8 text-center text-[var(--muted-foreground)]">

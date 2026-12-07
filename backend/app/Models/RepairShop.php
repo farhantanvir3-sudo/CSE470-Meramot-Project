@@ -68,6 +68,7 @@ class RepairShop extends Model
         'banner_url',
         'categories',
         'specialties',
+        'part_installation_rates',
         'ai_suggestions_enabled',
     ];
 
@@ -106,6 +107,7 @@ class RepairShop extends Model
         'free_delivery' => 'boolean',
         'categories' => 'array',
         'specialties' => 'array',
+        'part_installation_rates' => 'array',
         'ai_suggestions_enabled' => 'boolean',
     ];
 
@@ -558,5 +560,34 @@ class RepairShop extends Model
         }
 
         return $hasDeals;
+    }
+
+    /**
+     * Resolve vendor-configured default installation fee per unit for a spare-part category.
+     */
+    public function getPartCategoryInstallationRate(?string $partCategory): ?float
+    {
+        $category = trim((string) $partCategory);
+        if ($category === '') {
+            return null;
+        }
+
+        $rates = is_array($this->part_installation_rates) ? $this->part_installation_rates : [];
+        if (empty($rates)) {
+            return null;
+        }
+
+        if (array_key_exists($category, $rates) && is_numeric($rates[$category]) && (float) $rates[$category] > 0) {
+            return round((float) $rates[$category], 2);
+        }
+
+        $lower = strtolower($category);
+        foreach ($rates as $key => $val) {
+            if (strtolower(trim((string) $key)) === $lower && is_numeric($val) && (float) $val > 0) {
+                return round((float) $val, 2);
+            }
+        }
+
+        return null;
     }
 }

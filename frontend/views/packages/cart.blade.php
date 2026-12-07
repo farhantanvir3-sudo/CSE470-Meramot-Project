@@ -580,16 +580,46 @@ window.meramotCartState = function(cfg) {
                                                 </span>
                                             @endif
                                         </div>
-                                        <h3 class="text-sm font-bold text-[var(--foreground)] break-words">{{ $item['title'] }}</h3>
+                                        @php
+                                            $cartPartUnit = $isSpareItem ? (float) ($item['part_unit_price'] ?? $itemUnit) : $itemUnit;
+                                            $cartInstallIncluded = $isSpareItem && !empty($item['include_installation']);
+                                            $cartInstallFee = $cartInstallIncluded ? (float) ($item['installation_fee_per_unit'] ?? 0) : 0.0;
+                                            $cartPresetFee = (float) ($item['vendor_preset_install_fee'] ?? 0);
+                                            $cartInstallMode = (string) ($item['installation_pricing_mode'] ?? 'NONE');
+                                            $cartMaxInstallQty = (int) ($item['max_install_qty'] ?? 3);
+                                        @endphp
+                                        <h3 class="text-sm font-bold text-[var(--foreground)] break-words">{{ $item['base_title'] ?? $item['title'] }}</h3>
                                         <p class="mt-1 text-sm font-bold {{ !empty($item['has_active_offer']) ? 'text-red-600' : 'text-[var(--accent-dark)]' }}">
-                                            @if($itemNormalUnit > $itemUnit)
+                                            @if($itemNormalUnit > $cartPartUnit)
                                                 <span class="text-xs font-semibold text-slate-400 line-through mr-1">৳{{ number_format($itemNormalUnit) }}</span>
                                             @endif
-                                            ৳{{ number_format($itemUnit, 2) }} × {{ $qty }}
+                                            ৳{{ number_format($cartPartUnit, 2) }} × {{ $qty }}
                                             <span class="ml-1 text-xs font-semibold text-[var(--muted-foreground)]">
-                                                (৳{{ number_format($itemUnit * $qty, 2) }})
+                                                (৳{{ number_format($cartPartUnit * $qty, 2) }})
                                             </span>
                                         </p>
+                                        @if($isSpareItem && !$isVendorViewer && !empty($item['supports_installation']))
+                                            @if($qty <= $cartMaxInstallQty)
+                                                <label class="mt-2 inline-flex items-center gap-2 rounded-md border {{ $cartInstallIncluded ? 'border-[var(--accent-dark)] bg-[var(--card)]' : 'border-[var(--border)] bg-[var(--card)]/70' }} px-2.5 py-1.5 text-[11px] cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        {{ $cartInstallIncluded ? 'checked' : '' }}
+                                                        onchange="toggleCartInstallation(@js((string) $id), this.checked)"
+                                                        class="h-3.5 w-3.5 rounded border-[var(--border)] text-[var(--accent-dark)] focus:ring-[var(--accent-dark)]"
+                                                    >
+                                                    <span class="font-semibold text-[var(--foreground)]">Workshop Installation</span>
+                                                    @if($cartInstallMode === 'FIXED' && $cartPresetFee > 0)
+                                                        <span class="font-bold text-emerald-800">+৳{{ number_format($cartPresetFee, 0) }}/unit</span>
+                                                    @else
+                                                        <span class="font-semibold text-amber-800">Ask vendor for quote</span>
+                                                    @endif
+                                                </label>
+                                            @else
+                                                <p class="mt-1.5 text-[10px] text-[var(--muted-foreground)]">
+                                                    Installation is available only for non-bulk orders (1–{{ $cartMaxInstallQty }} units).
+                                                </p>
+                                            @endif
+                                        @endif
                                     </div>
                                 </div>
 
@@ -902,10 +932,25 @@ window.meramotCartState = function(cfg) {
                 </template>
 
                 <div class="space-y-2 text-xs border-y border-[var(--border)] py-4">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-[var(--muted-foreground)]">{{ $isRepairMode ? 'Services & Parts Price' : 'Items Price' }}</span>
-                        <span class="font-bold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($total, 2) }}</span>
-                    </div>
+                    @if(!empty($hasInstallationInCart) && !empty($isSparePartCart))
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[var(--muted-foreground)]">Parts Price</span>
+                            <span class="font-bold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($partsOnlySubtotal ?? $total, 2) }}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[var(--muted-foreground)]">Workshop Installation</span>
+                            @if(!empty($hasPendingInstallationQuote))
+                                <span class="font-semibold text-amber-800 shrink-0">Quote requested</span>
+                            @else
+                                <span class="font-bold text-[var(--foreground)] shrink-0 tabular-nums">+৳{{ number_format($installationSubtotal ?? 0, 2) }}</span>
+                            @endif
+                        </div>
+                    @else
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[var(--muted-foreground)]">{{ $isRepairMode ? 'Services & Parts Price' : 'Items Price' }}</span>
+                            <span class="font-bold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($total, 2) }}</span>
+                        </div>
+                    @endif
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[var(--muted-foreground)]" x-text="logisticsSummaryLabel">Doorstep Pickup &amp; Delivery</span>
                         <span class="font-bold shrink-0 tabular-nums" :class="deliveryFee > 0 ? 'text-[var(--foreground)]' : 'text-emerald-700'">৳<span x-text="deliveryFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })">{{ number_format($deliveryQuote['logistics_total'] ?? $regCourierFee, 2) }}</span></span>
