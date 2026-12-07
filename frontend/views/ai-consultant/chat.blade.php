@@ -41,6 +41,8 @@
         maxImages: 3,
         maxFileBytes: 10485760,
         viewingDraft: null,
+        extraDraftPhotos: [],
+        removedDraftPhotos: [],
 
         init() {
             const st = window.__MISTRI_AI_CHAT_STATUS__ || { online: true };
@@ -280,10 +282,11 @@
                 if (draft.issue_category) params.set('issue_category', draft.issue_category);
                 if (draft.issue_title) params.set('issue', draft.issue_title);
                 if (draft.issue_description) params.set('issue_description', draft.issue_description);
-                if (draft.estimated_cost_formatted) params.set('estimated_cost', draft.estimated_cost_formatted);
-                if (draft.model_uncertain) params.set('model_uncertain', '1');
             } else if (this.category && this.category !== 'Auto' && hasUserTurns) {
                 params.set('device_type', this.category);
+            }
+            if (this.isLoggedIn && Number.isInteger(Number(this.activeChat?.id))) {
+                params.set('chat_session_id', String(Number(this.activeChat.id)));
             }
             if (shopId) {
                 params.set('shop_id', String(shopId));
@@ -292,20 +295,61 @@
             return qs ? ('/requests/create?' + qs) : '/requests/create';
         },
 
-        collectChatDataUriAttachments() {
+        draftPhotos() {
             const out = [];
+            const removed = this.removedDraftPhotos || [];
             const msgs = this.activeChat?.messages || [];
             for (const m of msgs) {
                 if (m && m.role === 'user' && Array.isArray(m.attachments)) {
                     for (const src of m.attachments) {
-                        if (typeof src === 'string' && src.startsWith('data:image/') && !out.includes(src)) {
+                        if (typeof src === 'string' && src !== '' && !removed.includes(src) && !out.includes(src)) {
                             out.push(src);
                             if (out.length >= 5) return out;
                         }
                     }
                 }
             }
+            for (const extra of (this.extraDraftPhotos || [])) {
+                if (typeof extra === 'string' && extra !== '' && !removed.includes(extra) && !out.includes(extra)) {
+                    out.push(extra);
+                    if (out.length >= 5) return out;
+                }
+            }
             return out;
+        },
+
+        handleDraftPhotoSelect(event) {
+            const files = Array.from(event.target?.files || []);
+            if (files.length === 0) return;
+            const allowed = ['image/jpeg', 'image/pjpeg', 'image/png', 'image/webp', 'image/gif'];
+            let remaining = Math.max(0, 5 - this.draftPhotos().length);
+            for (const file of files) {
+                if (remaining <= 0) break;
+                if (!allowed.includes((file.type || '').toLowerCase()) || file.size > this.maxFileBytes) {
+                    continue;
+                }
+                remaining--;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
+                        this.removedDraftPhotos = (this.removedDraftPhotos || []).filter(s => s !== reader.result);
+                        if (!this.extraDraftPhotos.includes(reader.result) && this.draftPhotos().length < 5) {
+                            this.extraDraftPhotos.push(reader.result);
+                        }
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+            if (event.target) {
+                event.target.value = '';
+            }
+        },
+
+        removeDraftPhoto(src) {
+            this.extraDraftPhotos = (this.extraDraftPhotos || []).filter(s => s !== src);
+            if (!(this.removedDraftPhotos || []).includes(src)) {
+                this.removedDraftPhotos.push(src);
+            }
         },
 
         openDraftForm(draft, shopId = null) {
@@ -322,7 +366,7 @@
             try {
                 const payload = {
                     draft: targetDraft,
-                    attachments: this.collectChatDataUriAttachments(),
+                    attachments: this.draftPhotos().filter(s => typeof s === 'string' && s.startsWith('data:image/')),
                     shopId: shopId || null,
                     savedAt: Date.now()
                 };
@@ -445,12 +489,21 @@
                     continue;
                 }
                 const previewUrl = URL.createObjectURL(file);
-                this.pendingImages.push({
+                const item = {
                     id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
                     file,
                     previewUrl,
+                    dataUrl: null,
                     name: file.name || 'device-photo'
-                });
+                };
+                this.pendingImages.push(item);
+                const reader = new FileReader();
+                reader.onload = () => {
+                    if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
+                        item.dataUrl = reader.result;
+                    }
+                };
+                reader.readAsDataURL(file);
             }
         },
 
@@ -515,6 +568,8 @@
             const found = this.sessions.find(s => String(s.id) === String(id));
             this.category = (found && found.device_category) ? found.device_category : 'Auto';
             this.categoryManuallySet = (this.category !== 'Auto');
+            this.extraDraftPhotos = [];
+            this.removedDraftPhotos = [];
             this.historyOpen = false;
             this.saveGuestStorage();
             this.scrollToBottom();
@@ -529,6 +584,8 @@
             this.activeChatId = id;
             this.userInput = '';
             this.pendingImages = [];
+            this.extraDraftPhotos = [];
+            this.removedDraftPhotos = [];
             this.uploadError = '';
             this.historyOpen = false;
             this.saveGuestStorage();
@@ -820,7 +877,7 @@
 
             this.uploadError = '';
             const filesToSend = this.pendingImages.map(p => p.file);
-            const localPreviews = this.pendingImages.map(p => p.previewUrl);
+            const localPreviews = this.pendingImages.map(p => p.dataUrl || p.previewUrl);
 
             let chat = this.activeChat;
             if (!this.categoryManuallySet || this.category === 'Auto') {
@@ -1315,25 +1372,6 @@
                             </div>
                         </template>
 
-                        <!-- Estimated Workshop Repair Cost Card -->
-                        <template x-if="m.role === 'assistant' && m.cost_estimate && m.cost_estimate.formatted">
-                            <div
-                                :style="hasBengaliScript(m.cost_estimate?.breakdown_note) ? 'font-family: Hind Siliguri, Noto Sans Bengali, sans-serif; line-height: 1.6;' : ''"
-                                class="max-w-xl sm:ml-10 rounded-xl border border-emerald-700/25 dark:border-emerald-700/45 bg-emerald-50/75 dark:bg-emerald-950/35 px-3.5 py-2.5 space-y-1 shadow-sm"
-                            >
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span class="text-[11px] font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-calculator text-emerald-700 dark:text-emerald-400"></i>
-                                        <span x-text="hasBengaliScript(m.cost_estimate?.breakdown_note) ? 'আনুমানিক ওয়ার্কশপ খরচ' : 'Estimated Workshop Quote'"></span>
-                                    </span>
-                                    <span class="rounded-md bg-[var(--card)] border border-emerald-700/30 dark:border-emerald-600/40 px-2.5 py-0.5 text-xs font-extrabold text-emerald-900 dark:text-emerald-200 tabular-nums" x-text="m.cost_estimate.formatted"></span>
-                                </div>
-                                <template x-if="m.cost_estimate?.breakdown_note">
-                                    <p class="text-[11px] text-emerald-950/85 dark:text-emerald-100/85 leading-relaxed" x-text="m.cost_estimate.breakdown_note"></p>
-                                </template>
-                            </div>
-                        </template>
-
                         <!-- Pre-Filled Repair Request Draft & Workshop Recommendations -->
                         <div
                             x-show="m.role === 'assistant' && (m.repair_draft || (m.recommended_shops && m.recommended_shops.length > 0))"
@@ -1347,11 +1385,6 @@
                                             <i class="fa-solid fa-file-pen"></i>
                                             <span>Prepared Repair Request Draft</span>
                                         </span>
-                                        <template x-if="m.repair_draft.model_uncertain">
-                                            <span class="rounded-full border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-200">
-                                                Sibling Match — Inspection Note Added
-                                            </span>
-                                        </template>
                                     </div>
                                     <div class="rounded-lg bg-[var(--mint-100)]/60 border border-[var(--border)] p-3 text-[11px] space-y-1.5">
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
@@ -1360,15 +1393,43 @@
                                             <div><strong>Model:</strong> <span x-text="m.repair_draft.model_name || '—'"></span></div>
                                             <div><strong>Issue:</strong> <span x-text="m.repair_draft.issue_category"></span></div>
                                         </div>
-                                        <template x-if="m.repair_draft.estimated_cost_formatted">
-                                            <div><strong>Estimated Cost:</strong> <span class="font-bold text-[var(--accent-dark)]" x-text="m.repair_draft.estimated_cost_formatted"></span></div>
-                                        </template>
                                         <template x-if="m.repair_draft.issue_title">
                                             <div><strong>Headline:</strong> <span x-text="m.repair_draft.issue_title"></span></div>
                                         </template>
                                         <template x-if="m.repair_draft.issue_description">
                                             <div class="text-[var(--muted-foreground)] line-clamp-3 whitespace-pre-line" x-text="m.repair_draft.issue_description"></div>
                                         </template>
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <div class="text-[10px] font-bold text-[var(--muted-foreground)] uppercase" x-text="'Photos (' + draftPhotos().length + ' / 5)'"></div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <template x-for="(pSrc, pIdx) in draftPhotos()" :key="pIdx">
+                                                <div class="relative h-14 w-14 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] overflow-visible shrink-0">
+                                                    <img
+                                                        :src="pSrc"
+                                                        alt="Draft device photo"
+                                                        @click="openLightbox(pSrc)"
+                                                        class="h-full w-full object-cover rounded-lg cursor-zoom-in"
+                                                    >
+                                                    <button
+                                                        type="button"
+                                                        @click.stop="removeDraftPhoto(pSrc)"
+                                                        title="Remove photo"
+                                                        class="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow hover:bg-rose-700 transition"
+                                                    >&times;</button>
+                                                </div>
+                                            </template>
+                                            <template x-if="draftPhotos().length < 5">
+                                                <button
+                                                    type="button"
+                                                    @click="$refs.draftPhotoInput.click()"
+                                                    class="h-14 px-3 rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 hover:bg-[var(--mint-200)] text-[11px] font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5 transition"
+                                                >
+                                                    <i class="fa-solid fa-plus text-[10px] text-[var(--accent-dark)]"></i>
+                                                    <span>Add photo</span>
+                                                </button>
+                                            </template>
+                                        </div>
                                     </div>
                                     <div class="flex flex-wrap gap-2">
                                         <button
@@ -1465,6 +1526,14 @@
                     multiple
                     class="hidden"
                     @change="handleImageSelect($event)"
+                >
+                <input
+                    type="file"
+                    x-ref="draftPhotoInput"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    class="hidden"
+                    @change="handleDraftPhotoSelect($event)"
                 >
                 <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] focus-within:border-[var(--accent-dark)] shadow-sm transition overflow-hidden">
                     <!-- Upload Validation Feedback -->
@@ -1606,12 +1675,6 @@
                 </div>
 
                 <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-                    <template x-if="viewingDraft.model_uncertain">
-                        <div class="rounded-lg border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-[11px] text-amber-950 dark:text-amber-100">
-                            Exact model number could not be confirmed — closely matched with sibling device and flagged for physical workshop inspection.
-                        </div>
-                    </template>
-
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
                             <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Device Category</div>
@@ -1635,12 +1698,6 @@
                                 <div class="mt-0.5 font-medium" x-text="[viewingDraft.year, viewingDraft.specs].filter(Boolean).join(' • ')"></div>
                             </div>
                         </template>
-                        <template x-if="viewingDraft.estimated_cost_formatted">
-                            <div class="rounded-lg border border-emerald-700/30 bg-emerald-50/75 dark:bg-emerald-950/35 p-3 sm:col-span-2">
-                                <div class="text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300">Estimated Workshop Cost</div>
-                                <div class="mt-0.5 text-sm font-extrabold text-emerald-950 dark:text-emerald-100" x-text="viewingDraft.estimated_cost_formatted"></div>
-                            </div>
-                        </template>
                     </div>
 
                     <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/40 p-3 space-y-1">
@@ -1651,6 +1708,38 @@
                     <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/40 p-3 space-y-1">
                         <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Detailed Symptoms &amp; Device History</div>
                         <div class="whitespace-pre-line leading-relaxed text-[var(--muted-foreground)]" x-text="viewingDraft.issue_description || '—'"></div>
+                    </div>
+
+                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/40 p-3 space-y-2">
+                        <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]" x-text="'Device Photos (' + draftPhotos().length + ' / 5)'"></div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <template x-for="(pSrc, pIdx) in draftPhotos()" :key="pIdx">
+                                <div class="relative h-16 w-16 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] overflow-visible shrink-0">
+                                    <img
+                                        :src="pSrc"
+                                        alt="Device photo"
+                                        @click="openLightbox(pSrc)"
+                                        class="h-full w-full object-cover rounded-lg cursor-zoom-in"
+                                    >
+                                    <button
+                                        type="button"
+                                        @click.stop="removeDraftPhoto(pSrc)"
+                                        title="Remove photo"
+                                        class="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow hover:bg-rose-700 transition"
+                                    >&times;</button>
+                                </div>
+                            </template>
+                            <template x-if="draftPhotos().length < 5">
+                                <button
+                                    type="button"
+                                    @click="$refs.draftPhotoInput.click()"
+                                    class="h-16 px-3.5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] text-[11px] font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5 transition"
+                                >
+                                    <i class="fa-solid fa-plus text-[10px] text-[var(--accent-dark)]"></i>
+                                    <span>Add photo</span>
+                                </button>
+                            </template>
+                        </div>
                     </div>
                 </div>
 

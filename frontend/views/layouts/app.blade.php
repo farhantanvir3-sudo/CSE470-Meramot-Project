@@ -4027,6 +4027,8 @@
         $initialMistriStatus = app(\App\Services\GeminiHydrogenService::class)->getAiStatus();
         $currentFloatingPath = '/' . ltrim((string) request()->path(), '/');
         $floatingAllowed = request()->is('/')
+            || request()->routeIs('about')
+            || str_starts_with($currentFloatingPath, '/about')
             || str_starts_with($currentFloatingPath, '/shops')
             || str_starts_with($currentFloatingPath, '/spare-parts')
             || str_starts_with($currentFloatingPath, '/packages')

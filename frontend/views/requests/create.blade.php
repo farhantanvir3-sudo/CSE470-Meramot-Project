@@ -45,24 +45,9 @@
                 || !empty($mistriPrefill['issue_description']);
         @endphp
         @if(($mistriPrefill['from'] ?? request('from')) === 'mistri_ai' && $mistriHasValues)
-            <div class="mb-5 space-y-2.5">
-                <div class="rounded-lg border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/35 dark:border-emerald-700/50 px-4 py-3 text-xs text-emerald-900 dark:text-emerald-100 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
-                    <div class="flex items-center gap-2.5">
-                        <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400 shrink-0"></i>
-                        <span>Draft prepared by <strong>Mistri AI</strong> — review or adjust any field below before submitting.</span>
-                    </div>
-                    @if(!empty($mistriPrefill['estimated_cost']))
-                        <span class="rounded-md bg-white/90 dark:bg-[var(--card)] border border-emerald-300 dark:border-emerald-700/50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900 dark:text-emerald-200">
-                            Expected workshop quote: {{ $mistriPrefill['estimated_cost'] }}
-                        </span>
-                    @endif
-                </div>
-                @if(!empty($mistriPrefill['model_uncertain']))
-                    <div class="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/35 dark:border-amber-700/50 px-4 py-2.5 text-xs text-amber-950 dark:text-amber-100 flex items-center gap-2">
-                        <i class="fa-solid fa-triangle-exclamation text-amber-600 dark:text-amber-400 shrink-0"></i>
-                        <span>Exact model number is unconfirmed — closely matched to a sibling series with a technician inspection note included below.</span>
-                    </div>
-                @endif
+            <div class="mb-5 rounded-lg border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/35 dark:border-emerald-700/50 px-4 py-3 text-xs text-emerald-900 dark:text-emerald-100 flex items-center gap-2.5 shadow-sm">
+                <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400 shrink-0"></i>
+                <span>Draft prepared by <strong>Mistri AI</strong> — review or adjust any field below before submitting.</span>
             </div>
         @endif
 
@@ -541,31 +526,43 @@
                 x-data="{
                     files: [],
                     dragging: false,
+                    serverPhotos: @js($mistriDraftPhotos ?? []),
                     init() {
                         const params = new URLSearchParams(window.location.search);
-                        if (params.get('from') !== 'mistri_ai') return;
-                        try {
-                            const raw = sessionStorage.getItem('meramot_mistri_draft_v1');
-                            if (!raw) return;
-                            const stored = JSON.parse(raw);
-                            if (!stored || !Array.isArray(stored.attachments) || stored.attachments.length === 0) return;
-                            if ((Date.now() - Number(stored.savedAt || 0)) > 1800000) return;
-                            const converted = [];
-                            stored.attachments.slice(0, 5).forEach((dataUri, idx) => {
-                                const m = String(dataUri).match(/^data:([^;]+);base64,(.+)$/);
-                                if (!m) return;
-                                const mime = m[1];
-                                const bin = atob(m[2]);
-                                const bytes = new Uint8Array(bin.length);
-                                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-                                const ext = (mime.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
-                                const file = new File([bytes], 'mistri-device-' + (idx + 1) + '.' + ext, { type: mime });
-                                converted.push(file);
-                            });
-                            if (converted.length > 0) {
-                                this.$nextTick(() => this.addFiles(converted));
-                            }
-                        } catch (e) {}
+                        let rawAttachments = [];
+                        let hasSessionPayload = false;
+                        if (params.get('from') === 'mistri_ai') {
+                            try {
+                                const raw = sessionStorage.getItem('meramot_mistri_draft_v1');
+                                if (raw) {
+                                    const stored = JSON.parse(raw);
+                                    if (stored && Array.isArray(stored.attachments) && (Date.now() - Number(stored.savedAt || 0)) <= 1800000) {
+                                        hasSessionPayload = true;
+                                        rawAttachments = stored.attachments;
+                                    }
+                                }
+                            } catch (e) {}
+                        }
+                        if (!hasSessionPayload && rawAttachments.length === 0 && Array.isArray(this.serverPhotos) && this.serverPhotos.length > 0) {
+                            rawAttachments = this.serverPhotos;
+                        }
+                        if (rawAttachments.length === 0) return;
+
+                        const converted = [];
+                        rawAttachments.slice(0, 5).forEach((dataUri, idx) => {
+                            const m = String(dataUri).match(/^data:([^;]+);base64,(.+)$/);
+                            if (!m) return;
+                            const mime = m[1];
+                            const bin = atob(m[2]);
+                            const bytes = new Uint8Array(bin.length);
+                            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                            const ext = (mime.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+                            const file = new File([bytes], 'device-photo-' + (idx + 1) + '.' + ext, { type: mime });
+                            converted.push(file);
+                        });
+                        if (converted.length > 0) {
+                            this.$nextTick(() => this.addFiles(converted));
+                        }
                     },
                     formatSize(bytes) {
                         const kb = bytes / 1024;
@@ -575,6 +572,12 @@
                         const dt = new DataTransfer();
                         this.files.forEach(item => dt.items.add(item.raw));
                         this.$refs.photosInput.files = dt.files;
+                    },
+                    handlePickerSelect(event) {
+                        this.addFiles(event.target?.files);
+                        if (event.target) {
+                            event.target.value = '';
+                        }
                     },
                     addFiles(fileList) {
                         if (!fileList || !fileList.length) return;
@@ -603,6 +606,7 @@
                         this.files.forEach(f => f.url && URL.revokeObjectURL(f.url));
                         this.files = [];
                         this.$refs.photosInput.value = '';
+                        if (this.$refs.photoPickerInput) this.$refs.photoPickerInput.value = '';
                     }
                 }"
             >
@@ -624,13 +628,20 @@
                 </div>
 
                 <input
+                    x-ref="photoPickerInput"
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/jpg,image/png,image/webp"
+                    class="hidden"
+                    @change="handlePickerSelect($event)"
+                >
+                <input
                     x-ref="photosInput"
                     type="file"
                     name="photos[]"
                     multiple
                     accept="image/jpeg,image/jpg,image/png,image/webp"
                     class="hidden"
-                    @change="addFiles($event.target.files)"
                 >
 
                 <!-- Interactive Dashed Dropzone Card -->
@@ -642,7 +653,7 @@
                     class="rounded-lg border-2 border-dashed p-4 transition-all duration-200 shadow-sm space-y-3.5"
                 >
                     <div
-                        @click="$refs.photosInput.click()"
+                        @click="$refs.photoPickerInput.click()"
                         class="group flex cursor-pointer flex-col items-center justify-center py-3 text-center"
                     >
                         <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[#c8dac2] bg-white text-[#163625] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
@@ -679,6 +690,16 @@
                                     </div>
                                     <div class="px-0.5 text-[9px] text-[#5e6d64]" x-text="item.size"></div>
                                 </div>
+                            </template>
+                            <template x-if="files.length < 5">
+                                <button
+                                    type="button"
+                                    @click.stop="$refs.photoPickerInput.click()"
+                                    class="min-h-[136px] rounded-xl border-2 border-dashed border-[#c8dac2] bg-[#f8fbf6] hover:bg-[#eef5ea] flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold text-[#163625] transition"
+                                >
+                                    <i class="fa-solid fa-plus text-sm text-[var(--accent-dark)]"></i>
+                                    <span>Add more</span>
+                                </button>
                             </template>
                         </div>
                     </template>

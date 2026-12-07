@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AIChatMessage;
 use App\Models\IssuedWarranty;
 use App\Models\RepairRequest;
 use App\Models\RepairShop;
@@ -144,7 +145,30 @@ class RepairRequestController extends Controller
             'from' => trim((string) $request->query('from', '')),
         ];
 
-        return view('requests.create', compact('selectedShop', 'prefilledIssue', 'mistriPrefill'));
+        $mistriDraftPhotos = [];
+        if ($request->filled('chat_session_id') && ($authUser = $request->user())) {
+            $attachmentGroups = AIChatMessage::where('ai_chat_session_id', (int) $request->query('chat_session_id'))
+                ->whereHas('session', fn ($q) => $q->where('user_id', (int) $authUser->id))
+                ->whereNotNull('attachments')
+                ->orderBy('id')
+                ->pluck('attachments');
+
+            foreach ($attachmentGroups as $group) {
+                if (!is_array($group)) {
+                    continue;
+                }
+                foreach ($group as $src) {
+                    if (is_string($src) && str_starts_with($src, 'data:image/') && !in_array($src, $mistriDraftPhotos, true)) {
+                        $mistriDraftPhotos[] = $src;
+                        if (count($mistriDraftPhotos) >= 5) {
+                            break 2;
+                        }
+                    }
+                }
+            }
+        }
+
+        return view('requests.create', compact('selectedShop', 'prefilledIssue', 'mistriPrefill', 'mistriDraftPhotos'));
     }
 
     /**

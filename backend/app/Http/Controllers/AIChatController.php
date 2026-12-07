@@ -594,6 +594,17 @@ class AIChatController extends Controller
             unset($payload['reddit_insights'], $payload['known_issue_hint']);
             if (is_string($payload['reply'] ?? null)) {
                 $payload['reply'] = trim((string) preg_replace('/\bReddit\b/i', 'community reports', $payload['reply']));
+                if (
+                    $publicCostEstimate !== null
+                    && !empty($publicCostEstimate['formatted'])
+                    && $this->gemini->isConfigured()
+                    && !preg_match('/(৳|bdt|টাকা)/iu', $payload['reply'])
+                ) {
+                    $costLine = $replyInBengali
+                        ? "আনুমানিক মেরামত খরচ: যন্ত্রাংশের মান ও পরীক্ষার ওপর নির্ভর করে প্রায় **{$publicCostEstimate['formatted']}** হতে পারে।"
+                        : "Estimated workshop cost: typically **{$publicCostEstimate['formatted']}** depending on part grade and inspection.";
+                    $payload['reply'] = rtrim($payload['reply']) . "\n\n" . $costLine;
+                }
             }
 
             $sessionMeta = $this->persistAuthenticatedTurn(

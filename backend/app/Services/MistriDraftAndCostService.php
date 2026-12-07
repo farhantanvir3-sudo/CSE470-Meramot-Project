@@ -387,42 +387,43 @@ class MistriDraftAndCostService
             return match ($lowerBrand) {
                 'samsung' => [
                     'brand' => 'Samsung',
-                    'model_name' => $isAmoledSymptom
-                        ? 'Galaxy S / Note AMOLED Series (Sibling Match)'
-                        : 'Galaxy A / S Series (Sibling Match)',
-                    'specs' => '6.4–6.7" AMOLED Smartphone Architecture',
+                    'model_name' => $isAmoledSymptom ? 'Galaxy S22' : 'Galaxy A54',
+                    'specs' => '',
                 ],
                 'oneplus' => [
                     'brand' => 'OnePlus',
-                    'model_name' => $isAmoledSymptom
-                        ? 'OnePlus 8 / 9 AMOLED Series (Sibling Match)'
-                        : 'OnePlus Nord / 8 Series (Sibling Match)',
-                    'specs' => 'Fluid AMOLED Smartphone Architecture',
+                    'model_name' => $isAmoledSymptom ? 'OnePlus 8T' : 'OnePlus Nord CE 3',
+                    'specs' => '',
                 ],
                 'apple' => [
                     'brand' => 'Apple',
-                    'model_name' => 'iPhone 13 / 14 Series (Sibling Match)',
-                    'specs' => 'Super Retina XDR OLED / Lightning-USB-C',
+                    'model_name' => 'iPhone 13',
+                    'specs' => '',
                 ],
                 'xiaomi' => [
                     'brand' => 'Xiaomi',
-                    'model_name' => 'Redmi Note 11 / 12 Series (Sibling Match)',
-                    'specs' => 'Xiaomi / Redmi Mid-Range Smartphone Architecture',
+                    'model_name' => 'Redmi Note 12',
+                    'specs' => '',
                 ],
                 'google' => [
                     'brand' => 'Google',
-                    'model_name' => 'Pixel 6a / 7 Series (Sibling Match)',
-                    'specs' => 'Google Tensor OLED Smartphone Architecture',
+                    'model_name' => 'Pixel 7',
+                    'specs' => '',
                 ],
-                'oppo', 'vivo', 'realme', 'infinix', 'tecno', 'motorola', 'nothing', 'nokia', 'huawei', 'honor' => [
-                    'brand' => $cleanBrand,
-                    'model_name' => "{$cleanBrand} Smartphone Series (Sibling Match)",
-                    'specs' => "{$cleanBrand} Android Smartphone Architecture",
-                ],
+                'oppo' => ['brand' => 'Oppo', 'model_name' => 'Oppo Reno 8', 'specs' => ''],
+                'vivo' => ['brand' => 'Vivo', 'model_name' => 'Vivo V27', 'specs' => ''],
+                'realme' => ['brand' => 'Realme', 'model_name' => 'Realme 11 Pro', 'specs' => ''],
+                'motorola' => ['brand' => 'Motorola', 'model_name' => 'Moto G84', 'specs' => ''],
+                'nothing' => ['brand' => 'Nothing', 'model_name' => 'Nothing Phone (2a)', 'specs' => ''],
+                'infinix' => ['brand' => 'Infinix', 'model_name' => 'Infinix Note 30', 'specs' => ''],
+                'tecno' => ['brand' => 'Tecno', 'model_name' => 'Tecno Camon 20', 'specs' => ''],
+                'nokia' => ['brand' => 'Nokia', 'model_name' => 'Nokia G42', 'specs' => ''],
+                'huawei' => ['brand' => 'Huawei', 'model_name' => 'Huawei Nova 11', 'specs' => ''],
+                'honor' => ['brand' => 'Honor', 'model_name' => 'Honor X9b', 'specs' => ''],
                 default => [
-                    'brand' => $cleanBrand !== '' ? $cleanBrand : 'Android / Smartphone',
-                    'model_name' => 'Smartphone Series (Closest Sibling Match)',
-                    'specs' => 'Display / Battery / USB-C Assembly Unconfirmed',
+                    'brand' => $cleanBrand !== '' ? $cleanBrand : 'Generic',
+                    'model_name' => 'Android Smartphone',
+                    'specs' => '',
                 ],
             };
         }
@@ -431,46 +432,46 @@ class MistriDraftAndCostService
             return match ($lowerBrand) {
                 'apple' => [
                     'brand' => 'Apple',
-                    'model_name' => 'MacBook Air / Pro Series (Sibling Match)',
-                    'specs' => '13–14" Retina Laptop Architecture',
+                    'model_name' => 'MacBook Air M1',
+                    'specs' => '',
                 ],
                 'hp' => [
                     'brand' => 'HP',
-                    'model_name' => $isGaming ? 'HP Victus / Pavilion Gaming Series (Sibling Match)' : 'HP Pavilion 15 / EliteBook Series (Sibling Match)',
-                    'specs' => '14–15.6" x86 Laptop Architecture',
+                    'model_name' => $isGaming ? 'HP Victus 15' : 'HP Pavilion 15',
+                    'specs' => '',
                 ],
                 'dell' => [
                     'brand' => 'Dell',
-                    'model_name' => 'Dell Inspiron / Latitude Series (Sibling Match)',
-                    'specs' => '14–15.6" x86 Laptop Architecture',
+                    'model_name' => 'Dell Inspiron 15',
+                    'specs' => '',
                 ],
                 'lenovo' => [
                     'brand' => 'Lenovo',
-                    'model_name' => $isGaming ? 'Lenovo IdeaPad Gaming / Legion Series (Sibling Match)' : 'Lenovo IdeaPad / ThinkPad Series (Sibling Match)',
-                    'specs' => '14–15.6" x86 Laptop Architecture',
+                    'model_name' => $isGaming ? 'Lenovo LOQ 15' : 'Lenovo IdeaPad Slim 3',
+                    'specs' => '',
                 ],
                 'asus' => [
                     'brand' => 'Asus',
-                    'model_name' => $isGaming ? 'Asus TUF / ROG Series (Sibling Match)' : 'Asus Vivobook / Zenbook Series (Sibling Match)',
-                    'specs' => '14–15.6" Asus Laptop Architecture',
+                    'model_name' => $isGaming ? 'Asus TUF Gaming A15' : 'Asus Vivobook 15',
+                    'specs' => '',
                 ],
                 'acer' => [
                     'brand' => 'Acer',
-                    'model_name' => $isGaming ? 'Acer Nitro 5 Series (Sibling Match)' : 'Acer Aspire 5 Series (Sibling Match)',
-                    'specs' => '15.6" Acer Laptop Architecture',
+                    'model_name' => $isGaming ? 'Acer Nitro 5' : 'Acer Aspire 5',
+                    'specs' => '',
                 ],
                 default => [
-                    'brand' => $cleanBrand !== '' ? $cleanBrand : 'Standard Notebook',
-                    'model_name' => '14–15.6" Laptop Series (Sibling Match)',
-                    'specs' => 'Generic x86 Notebook Chassis',
+                    'brand' => $cleanBrand !== '' ? $cleanBrand : 'Generic',
+                    'model_name' => '15.6-inch Laptop',
+                    'specs' => '',
                 ],
             };
         }
 
         return [
-            'brand' => $cleanBrand !== '' ? $cleanBrand : $deviceType,
-            'model_name' => "{$deviceType} Series (Closest Sibling Match)",
-            'specs' => 'Exact Variant Pending Physical Inspection',
+            'brand' => $cleanBrand !== '' ? $cleanBrand : 'Generic',
+            'model_name' => $deviceType,
+            'specs' => '',
         ];
     }
 
@@ -713,7 +714,7 @@ class MistriDraftAndCostService
         }
 
         if ($modelUncertain && !str_contains(strtolower($aiDesc), 'exact model number is unknown')) {
-            $aiDesc = rtrim($aiDesc) . "\n\nNote: Exact model number is unknown (closely matched with sibling device: {$brand} {$modelName}); physical technician inspection is needed for further clarity and exact part compatibility.";
+            $aiDesc = rtrim($aiDesc) . "\n\nExact model number is unknown; physical technician inspection is needed for further clarity.";
         }
 
         $draft = [
@@ -1174,20 +1175,13 @@ class MistriDraftAndCostService
             if ($communityNoteBn !== '') {
                 return $communityNoteBn;
             }
-            if ($partsCount > 0 || $servicesCount > 0) {
-                return "প্ল্যাটফর্মের {$partsCount}টি সক্রিয় স্পেয়ার পার্টস ও {$servicesCount}টি ওয়ার্কশপ সার্ভিস রেট অনুযায়ী (যন্ত্রাংশ + সাধারণ বেঞ্চ চার্জসহ)। অরিজিনাল বা গ্রেড-A পার্টস ভেদে চূড়ান্ত কোটেশন ভিন্ন হতে পারে।";
-            }
-            return "সাধারণত এই ধরনের {$issueCategory} সমস্যার পার্টস ও টেকনিশিয়ান সার্ভিস চার্জসহ আনুমানিক বাজেট — বেঞ্চ পরীক্ষার পর চূড়ান্ত দর নির্ধারিত হবে।";
+            return "যন্ত্রাংশ ও সাধারণ সার্ভিস চার্জসহ আনুমানিক বাজেট — বেঞ্চ পরীক্ষার পর চূড়ান্ত দর নির্ধারিত হবে।";
         }
 
         if ($communityNoteEn !== '') {
             return $communityNoteEn;
         }
-        if ($partsCount > 0 || $servicesCount > 0) {
-            return "Based on {$partsCount} active Meramot part listing(s) + bench installation and {$servicesCount} workshop service rate(s). Final quotes vary by OEM vs. compatible part grade and inspection findings.";
-        }
-
-        return "Typical workshop expectation for {$deviceType} ({$issueCategory}) covering parts and bench labor; exact quote depends on physical inspection.";
+        return "Estimated parts and bench labor range for {$deviceType} ({$issueCategory}); final quote depends on inspection.";
     }
 
     /**
@@ -1263,41 +1257,6 @@ class MistriDraftAndCostService
 
     private function lookupSpecsHintFromDatabase(string $brand, string $modelName): string
     {
-        if (!Schema::hasTable('spare_part_listings')) {
-            return '';
-        }
-
-        $tokens = $this->extractSignificantModelTokens($modelName);
-        if (empty($tokens)) {
-            return '';
-        }
-
-        $needle = '%' . strtolower($tokens[0]) . '%';
-        $part = SparePartListing::query()
-            ->select(['part_category', 'title', 'compatible_model'])
-            ->where('is_active', true)
-            ->where(function ($q) use ($needle) {
-                $q->whereRaw('LOWER(compatible_model) LIKE ?', [$needle])
-                    ->orWhereRaw('LOWER(title) LIKE ?', [$needle]);
-            })
-            ->when($brand !== '', fn ($q) => $q->whereRaw('LOWER(brand) LIKE ?', ['%' . strtolower($brand) . '%']))
-            ->first();
-
-        if (!$part) {
-            return '';
-        }
-
-        $title = strtolower((string) $part->title);
-        if (str_contains($title, 'amoled')) {
-            return 'AMOLED Display Architecture';
-        }
-        if (str_contains($title, 'oled')) {
-            return 'OLED Display Architecture';
-        }
-        if (preg_match('/(1[3-7](?:\.\d)?\s*(?:inch|"))/i', (string) $part->title, $sz)) {
-            return trim($sz[1]) . ' Panel Architecture';
-        }
-
         return '';
     }
 
@@ -1356,19 +1315,12 @@ class MistriDraftAndCostService
         ?array $costEstimate,
         ?array $repairability
     ): string {
-        $lines = [
-            "Reported Issue ({$issueCategory}):",
-            mb_substr(trim($cleanedSymptoms), 0, 900),
-        ];
-
-        if ($costEstimate !== null && !empty($costEstimate['formatted'])) {
-            $lines[] = 'AI Estimated Benchmark Range: ' . $costEstimate['formatted'] . '.';
-        }
-        if ($repairability !== null && !empty($repairability['note'])) {
-            $lines[] = 'Repairability Assessment (' . ($repairability['label'] ?? 'Advisory') . '): ' . trim((string) $repairability['note']);
+        $text = mb_substr(trim($cleanedSymptoms), 0, 1200);
+        if ($repairability !== null && !empty($repairability['note']) && ($repairability['status'] ?? '') !== 'repairable') {
+            $text .= "\n\n" . trim((string) $repairability['note']);
         }
 
-        return implode("\n\n", array_filter($lines));
+        return trim($text);
     }
 
     private function normalizeStandardDeviceType(string $raw): string

@@ -1555,7 +1555,11 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         $modelName = (string) $siblingRes->json('repair_draft.model_name');
         $desc = (string) $siblingRes->json('repair_draft.issue_description');
-        $this->assertStringContainsString('Sibling Match', $modelName);
+        $this->assertNotEmpty($modelName);
+        $this->assertStringNotContainsString('Sibling Match', $modelName);
+        $this->assertSame('', (string) $siblingRes->json('repair_draft.specs'));
+        $this->assertStringNotContainsString('Reported Issue (', $desc);
+        $this->assertStringNotContainsString('AI Estimated Benchmark Range', $desc);
         $this->assertStringContainsString('Exact model number is unknown', $desc);
         $this->assertStringContainsString('inspection is needed', $desc);
     }
@@ -1646,14 +1650,15 @@ class GeminiHydrogenAiSuiteTest extends TestCase
             'issue_category' => $draft['issue_category'],
             'issue' => $draft['issue_title'],
             'issue_description' => $draft['issue_description'],
-            'estimated_cost' => $draftRes->json('cost_estimate.formatted'),
         ]);
 
         $formHtml = $this->actingAs($user)->get('/requests/create?' . $query)->assertOk()->getContent();
         $this->assertStringContainsString('Mobile Phone', $formHtml);
         $this->assertStringContainsString('OnePlus 8', $formHtml);
         $this->assertStringContainsString($draft['issue_title'], $formHtml);
-        $this->assertStringContainsString('Expected workshop quote:', $formHtml);
+        $this->assertStringContainsString('Draft prepared by', $formHtml);
+        $this->assertStringNotContainsString('Expected workshop quote:', $formHtml);
+        $this->assertStringNotContainsString('Exact model number is unconfirmed', $formHtml);
     }
 
     /** @test */
@@ -1754,5 +1759,90 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->assertStringStartsWith('৳', $estimate['formatted']);
         $this->assertStringNotContainsString('reddit', strtolower($estimate['breakdown_note']));
         $this->assertStringNotContainsString('reddit', strtolower($estimate['formatted']));
+    }
+
+    /** @test */
+    public function chat_uploaded_photo_carries_over_to_request_form_and_about_page_shows_ai_hover_button(): void
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['code' => 400, 'message' => 'User location is not supported for the API use.'],
+            ], 400),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+        $sessionRes = $this->actingAs($user)->postJson('/ai-consultant/sessions', [
+            'title' => 'New Chat',
+            'device_category' => 'Phone',
+        ])->assertStatus(201);
+        $sessionId = (int) $sessionRes->json('id');
+
+        $photo1 = $this->fakePngUpload('chat-crack.png');
+        $draftRes = $this->actingAs($user)->post('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'session_id' => $sessionId,
+            'user_message' => 'Samsung Galaxy S23 screen cracked after drop, prepare a repair request draft',
+            'images' => [$photo1],
+        ], ['Accept' => 'application/json']);
+
+        $draftRes->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'repair_draft' => [
+                    'ready' => true,
+                    'brand' => 'Samsung',
+                    'model_name' => 'Galaxy S23',
+                ],
+            ]);
+
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $draftRes->json('user_attachments.0'));
+
+        $formHtml = $this->actingAs($user)->get('/requests/create?' . http_build_query([
+            'from' => 'mistri_ai',
+            'chat_session_id' => $sessionId,
+            'device_type' => 'Mobile Phone',
+            'brand' => 'Samsung',
+            'model_name' => 'Galaxy S23',
+        ]))->assertOk()->getContent();
+
+        $this->assertStringContainsString('serverPhotos: JSON.parse', $formHtml);
+        $this->assertStringContainsString('iVBORw0KGgo', $formHtml);
+        $this->assertStringContainsString('Add more', $formHtml);
+
+        $postRes = $this->actingAs($user)->post('/requests', [
+            'device_type' => 'Mobile Phone',
+            'brand' => 'Samsung',
+            'model_name' => 'Galaxy S23',
+            'issue_category' => 'Screen or display',
+            'issue_title' => 'Cracked OLED display after drop',
+            'issue_description' => 'Screen cracked after drop and touch flickers.',
+            'preferred_service_type' => 'walk_in',
+            'city' => 'Dhaka',
+            'area' => 'Mirpur',
+            'contact_phone' => '01711223344',
+            'photos' => [
+                $this->fakePngUpload('carried-photo.png'),
+                $this->fakePngUpload('extra-angle.png'),
+            ],
+        ]);
+        $postRes->assertRedirect();
+
+        $repairRequest = \App\Models\RepairRequest::latest('id')->first();
+        $this->assertNotNull($repairRequest);
+        $this->assertCount(2, $repairRequest->photos ?? []);
+
+        $aboutHtml = $this->get('/about')->assertOk()->getContent();
+        $this->assertStringContainsString('meramotFloatingLauncher()', $aboutHtml);
+        $this->assertStringContainsString('aria-label="Open Mistri AI"', $aboutHtml);
+
+        $chatHtml = $this->get('/ai-consultant/chat')->assertOk()->getContent();
+        $this->assertStringNotContainsString('x-data="meramotFloatingLauncher()"', $chatHtml);
+
+        auth()->logout();
+        $loginHtml = $this->get('/login')->assertOk()->getContent();
+        $this->assertStringNotContainsString('x-data="meramotFloatingLauncher()"', $loginHtml);
     }
 }
