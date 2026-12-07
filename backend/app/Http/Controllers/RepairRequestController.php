@@ -125,9 +125,13 @@ class RepairRequestController extends Controller
             return redirect()->route('shops.show', $selectedShop->slug)
                 ->with('info', "{$selectedShop->name} operates exclusively as a Spare Parts Store. Browse and order available parts below.");
         }
-        $prefilledIssue = (string) $request->query('issue', '');
+        $rawDeviceType = trim((string) $request->query('device_type', ''));
+        $normalizedDeviceType = $rawDeviceType !== ''
+            ? app(\App\Services\GeminiHydrogenService::class)->normalizeDeviceType($rawDeviceType)
+            : '';
+        $prefilledIssue = trim((string) ($request->query('issue_title') ?: $request->query('issue', '')));
         $mistriPrefill = [
-            'device_type' => trim((string) $request->query('device_type', '')),
+            'device_type' => $normalizedDeviceType,
             'brand' => trim((string) $request->query('brand', '')),
             'model_name' => trim((string) $request->query('model_name', '')),
             'year' => trim((string) $request->query('year', '')),
@@ -135,6 +139,8 @@ class RepairRequestController extends Controller
             'issue_category' => trim((string) $request->query('issue_category', '')),
             'issue' => $prefilledIssue,
             'issue_description' => trim((string) $request->query('issue_description', '')),
+            'estimated_cost' => trim((string) $request->query('estimated_cost', '')),
+            'model_uncertain' => filter_var($request->query('model_uncertain', false), FILTER_VALIDATE_BOOLEAN),
             'from' => trim((string) $request->query('from', '')),
         ];
 

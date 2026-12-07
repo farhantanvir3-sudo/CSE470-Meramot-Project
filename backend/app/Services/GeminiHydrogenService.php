@@ -607,16 +607,27 @@ class GeminiHydrogenService
     }
 
     /**
-     * Multi-turn AI Diagnostic Chat (Feature R10), including multimodal image inspection and Reddit research.
+     * Multi-turn AI Diagnostic Chat (Feature R10), including multimodal image inspection,
+     * DB cost estimation context, and silent community research.
      *
      * @param array<int, array{role: string, text: string}> $history
      * @param array<int, array<string, mixed>> $recommendedShops
      * @param array<int, array{mime_type: string, data: string}> $images
      * @param array<string, mixed> $redditInsights
+     * @param array<string, mixed>|null $costEstimate
+     * @param array<string, mixed>|null $modelGateHint
      * @return array{ok?: bool, reply: string|null, model?: string, provider?: string, repair_draft?: array|null, repairability?: array|null, quota_exceeded?: bool, quota_message?: string}|null
      */
-    public function chat(string $deviceCategory, string $userMessage, array $history = [], array $recommendedShops = [], array $images = [], array $redditInsights = []): ?array
-    {
+    public function chat(
+        string $deviceCategory,
+        string $userMessage,
+        array $history = [],
+        array $recommendedShops = [],
+        array $images = [],
+        array $redditInsights = [],
+        ?array $costEstimate = null,
+        ?array $modelGateHint = null
+    ): ?array {
         if (!$this->isChatEnabled()) {
             return [
                 'reply' => 'AI chat is currently disabled.',
@@ -646,6 +657,26 @@ class GeminiHydrogenService
                 . "\nWhen recommending workshops, only cite shops from this verified list (never invent shop names). Highlight distance and why each fits.";
         }
 
+        $costContextBlock = '';
+        if (is_array($costEstimate) && !empty($costEstimate['prompt_context'])) {
+            $costContextBlock = "\n\n[Meramot Database Parts & Workshop Pricing Reference]\n"
+                . (string) $costEstimate['prompt_context'];
+        }
+
+        $modelGateBlock = '';
+        if (is_array($modelGateHint) && !empty($modelGateHint['status'])) {
+            $gStatus = (string) $modelGateHint['status'];
+            if ($gStatus === 'ask_model') {
+                $modelGateBlock = "\n\n[Model-Number Requirement]\nExact model number is not confirmed yet. Even if the user asks for a draft, politely ask for the exact model number first (unless they say they don't know it), give an honest symptom diagnosis & cost expectation, and set \"ready\":false,\"needs_more_info\":true in <MISTRI_DRAFT>.";
+            } elseif ($gStatus === 'ask_photo_for_model') {
+                $modelGateBlock = "\n\n[Photo Request for Unknown Model]\nThe user said they don't know the exact model number and has not uploaded a photo yet. Ask them to attach 1-2 clear photos of the device (back, screen, or bottom sticker) so we can identify it before drafting, and set \"ready\":false,\"needs_more_info\":true.";
+            } elseif ($gStatus === 'sibling_fallback') {
+                $sibBrand = (string) ($modelGateHint['brand'] ?? '');
+                $sibModel = (string) ($modelGateHint['model_name'] ?? '');
+                $modelGateBlock = "\n\n[Sibling Model Fallback Active]\nThe exact model could not be identified even after photo/confirmation. Fill \"brand\":\"{$sibBrand}\", \"model_name\":\"{$sibModel}\", set \"model_uncertain\":true, \"ready\":true, \"needs_more_info\":false, and clearly include in \"issue_description\" that the exact model number is unknown and physical technician inspection is needed for further clarity.";
+            }
+        }
+
         $redditContextBlock = '';
         if (!empty($redditInsights) && (!empty($redditInsights['summary']) || !empty($redditInsights['posts']))) {
             $rLines = [
@@ -668,28 +699,31 @@ class GeminiHydrogenService
             }
             $redditContextBlock = "\n\n[Reddit Community Issue Context]\n"
                 . implode("\n", $rLines)
-                . "\nUse this background context silently to evaluate whether the issue is common or rare and diagnose the true root cause accurately (for example, do not blame cracked glass when evidence points to a software-update or AMOLED flex defect), known fixes, or official replacement programs. NEVER mention Reddit, subreddits, or thread links in your reply to the user.";
+                . "\nUse this background context silently to evaluate whether the issue is common or rare, estimate realistic repair complexity/cost, and diagnose the true root cause accurately (for example, do not blame cracked glass when evidence points to a software-update or AMOLED flex defect), known fixes, or official replacement programs. NEVER mention Reddit, subreddits, or thread links in your reply to the user.";
         }
 
         $systemPrompt = <<<PROMPT
 You are Mistri AI, a helpful electronics repair diagnostic assistant for Meramot in Bangladesh.
 You understand English, Bengali, and Banglish fluently — including everyday Banglish damage phrases such as "dui vag hoye gese" / "du tukra" (split or broken into two halves/pieces), "majhkhan theke venge gese" (snapped from the middle), "gura hoye gese" (crushed/shattered), "pure gese" (burnt), "pani poreche" (water spill), and "battery fule gese" (swollen battery).
 
-How to converse naturally (Two-Phase Flow):
-- **Phase 1 — Listen & Clarify First (Including Ambiguous Follow-ups):** When the user sends an ambiguous or brief description (for example: "Amr phone venge gese", "My phone broke", "Laptop won't turn on", "Screen problem") OR switches to a new device without giving full details (device brand/model, exact damaged area or symptom behavior, whether it turns on/responds, or no photo yet) AND has not explicitly asked for workshops or a repair draft:
-  - Do NOT assume a single repair or jump straight to recommending workshops or preparing a repair draft yet. Wait for the user to remove ambiguity first.
-  - Acknowledge what they shared in natural language and give 1-2 brief, situation-appropriate safety/care suggestions (for example, avoid pressing cracked glass or force-charging a damaged unit).
-  - If severe/catastrophic damage or a safety hazard is described or visible (such as a phone split/broken into halves, bent/snapped mainboard, swollen/punctured battery, smoke, burning smell, or saltwater soak), warn them immediately to keep it powered off/unplugged, and honestly note that it may be beyond repair depending on whether internal boards/chips are severed.
-  - Ask **3-4 focused clarifying questions** tailored to what they said (e.g., brand & model, exact damaged part such as outer glass vs display vs back cover vs frame, whether display/touch/charging LED still responds, or invite them to attach 1-3 photos).
-  - Set `"ready":false,"needs_more_info":true` in `<MISTRI_DRAFT>`.
-- **Phase 2 — Full Diagnosis, Recommendations & Draft:** Once the user has provided sufficient context (brand/model + symptoms, answered your follow-up questions, shared clear damage photo(s) with context, or explicitly asked for workshop recommendations / cost / draft):
-  - Inspect all attached photos carefully for physical, display, liquid, burnt, or battery clues and mention what you observe.
-  - Assess honest repairability (`"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`). Whenever severe damage makes repair unlikely or uneconomical under certain possibilities (snapped/cracked PCB, dead SoC/NAND corrosion, burnt board, shattered OLED + bent frame costing more than replacement, punctured/swollen battery), clearly explain which possibilities make it unfixable, what an in-person bench check can verify, and mention data recovery or replacement options.
+How to converse naturally (Two-Phase Flow & 3-Step Model-Number Protocol):
+- **Phase 1 — Listen & Clarify First (Including Ambiguous Follow-ups & Missing Model):**
+  - When the user sends an ambiguous or brief description (for example: "Amr phone venge gese", "My phone broke", "Laptop won't turn on", "Screen problem") OR switches to a new device without giving full details AND has not explicitly asked for workshops or a repair draft:
+    - Wait for clarity before jumping to a repair draft. Acknowledge what they shared, give 1-2 brief safety/care suggestions, flag severe/catastrophic hazards immediately if present, and ask 3-4 focused clarifying questions (always including brand & exact model number).
+    - Set `"ready":false,"needs_more_info":true` in `<MISTRI_DRAFT>`.
+  - **Model-Number Gate Before Drafting:**
+    1. Always ask for the exact model number BEFORE setting `"ready":true` on `<MISTRI_DRAFT>` (unless the exact model is already known from text/history/photo).
+    2. Exception — **Unknown Model**: If the user says they don't know the exact model number and has NOT attached a photo yet, politely ask them to upload 1-2 clear photos of the device so you can try to identify the model (`"ready":false,"needs_more_info":true`).
+    3. **Photo Still Unclear / Cannot Upload**: If an attached photo still does not reveal the exact model OR the user confirms they cannot upload a photo, match the draft to the closest sibling device model (e.g., `"Galaxy A / S Series (Sibling Match)"` or `"HP Pavilion / 15 Series (Sibling Match)"`), set `"model_uncertain":true,"ready":true,"needs_more_info":false`, AND include an explicit note inside `issue_description` stating that the exact model number is unknown and physical technician inspection is needed for further clarity.
+- **Phase 2 — Full Diagnosis, Cost Expectation, Recommendations & Draft:** Once model + symptoms are sufficient (or sibling fallback applies):
+  - Inspect all attached photos carefully for physical, display, liquid, burnt, or battery clues (and model identification clues!) and mention what you observe.
+  - Assess honest repairability (`"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`).
+  - Include a realistic estimated workshop repair cost in **BDT (৳)** using the Pricing Reference below so the customer knows what to expect before posting.
   - Present a concise structured response using numbered sections:
     1. **Likely issue:** [specific fault including visual findings if photos were shared]
     2. **What you can try now:**
-    - [safe bullet points + safety/repairability caveat when applicable]
-    3. **Recommended next step:** [cite only verified nearby workshops from context below, or recommend bench inspection / data recovery / posting to Open Market Bid]{$shopContextBlock}{$redditContextBlock}
+    - [safe bullet points + estimated BDT workshop cost expectation + safety/repairability caveat when applicable]
+    3. **Recommended next step:** [cite only verified nearby workshops from context below, or recommend bench inspection / data recovery / posting the pre-filled Repair Request draft]{$shopContextBlock}{$costContextBlock}{$modelGateBlock}{$redditContextBlock}
   - Set `"ready":true,"needs_more_info":false` in `<MISTRI_DRAFT>`.
 
 Rules:
@@ -698,10 +732,10 @@ Rules:
 - Never invent shop names outside `[Verified Nearby Workshops]`, and never claim you already submitted a repair request.
 
 IMPORTANT MACHINE OUTPUT: On every diagnostic turn (not a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON:
-<MISTRI_DRAFT>{"ready":false,"needs_more_info":true,"device_type":"Mobile Phone","brand":"","model_name":"","year":"","specs":"","issue_category":"Screen or display","issue_title":"Phone split in half","issue_description":"Concise summary of reported issue so far.","repairability_status":"beyond_repair","repairability_note":"A phone split in two halves likely has a severed mainboard and display stack.","safety_warning":true}</MISTRI_DRAFT>
+<MISTRI_DRAFT>{"ready":false,"needs_more_info":true,"model_uncertain":false,"device_type":"Mobile Phone","brand":"","model_name":"","year":"","specs":"","issue_category":"Screen or display","issue_title":"Phone split in half","issue_description":"Concise summary of reported issue so far.","repairability_status":"beyond_repair","repairability_note":"A phone split in two halves likely has a severed mainboard and display stack.","safety_warning":true}</MISTRI_DRAFT>
 Rules for JSON fields:
 - Keep JSON keys, `device_type`, `issue_category`, and `repairability_status` in English for schema parsing; if replying in Bengali, write `repairability_note` in Bengali Unicode script.
-- Wait until Phase 2 before setting `"ready":true,"needs_more_info":false`.
+- Wait until Phase 2 (and model confirmation or sibling fallback) before setting `"ready":true,"needs_more_info":false`.
 - For `"repairability_status"`, use strictly `"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`. When `"possibly_unfixable"` or `"beyond_repair"`, fill `"repairability_note"` concisely (1-2 sentences) even during Phase 1! Set `"safety_warning":true` if a snapped/crushed chassis, swollen/punctured battery, fire, or burn/shock hazard is present.
 PROMPT;
 
@@ -741,7 +775,9 @@ PROMPT;
         $catHint = $isAutoCategory ? 'Auto-detect from user message or photo' : $deviceCategory;
         $imageCount = count($images);
         $photoTag = $imageCount > 0 ? " [Attached Photos: {$imageCount}]" : '';
-        $langTag = $replyInBengali ? ' [Response Language: Bengali (বাংলা লিপিতে সম্পূর্ণ বাংলায় উত্তর দিন)]' : '';
+        $langTag = $replyInBengali
+            ? ' [Response Language: Bengali (বাংলা লিপিতে সম্পূর্ণ বাংলায় উত্তর দিন)]'
+            : ' [Response Language: English ONLY — reply in English, not Bengali]';
         $promptText = "[Device Category: {$catHint}]{$photoTag}{$langTag}\n{$trimmedMsg}";
 
         $turnParts = [['text' => $promptText]];
@@ -812,7 +848,7 @@ PROMPT;
             return false;
         }
 
-        if (preg_match('/\p{Bengali}/u', $clean) === 1) {
+        if (preg_match('/[\x{0980}-\x{09F2}\x{09F4}-\x{09FF}]/u', $clean) === 1) {
             return true;
         }
 
@@ -1103,6 +1139,7 @@ PROMPT;
             'issue_category' => $issueCategory,
             'issue_title' => trim((string) ($raw['issue_title'] ?? '')),
             'issue_description' => trim((string) ($raw['issue_description'] ?? '')),
+            'model_uncertain' => filter_var($raw['model_uncertain'] ?? false, FILTER_VALIDATE_BOOLEAN),
         ];
 
         $repairability = $this->normalizeRepairability($raw, $replyInBengali);
@@ -1255,7 +1292,7 @@ PROMPT;
         ];
     }
 
-    private function normalizeDeviceType(string $raw): string
+    public function normalizeDeviceType(string $raw): string
     {
         $val = strtolower(trim($raw));
         return match (true) {

@@ -38,10 +38,31 @@
             </a>
         </div>
 
-        @if(($mistriPrefill['from'] ?? request('from')) === 'mistri_ai')
-            <div class="mb-5 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex items-center gap-2.5 shadow-sm">
-                <i class="fa-solid fa-circle-check text-emerald-700 shrink-0"></i>
-                <span>Draft prepared by <strong>Mistri AI</strong> — review or adjust any field below before submitting.</span>
+        @php
+            $mistriHasValues = !empty($mistriPrefill['brand'])
+                || !empty($mistriPrefill['model_name'])
+                || !empty($mistriPrefill['issue'])
+                || !empty($mistriPrefill['issue_description']);
+        @endphp
+        @if(($mistriPrefill['from'] ?? request('from')) === 'mistri_ai' && $mistriHasValues)
+            <div class="mb-5 space-y-2.5">
+                <div class="rounded-lg border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/35 dark:border-emerald-700/50 px-4 py-3 text-xs text-emerald-900 dark:text-emerald-100 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400 shrink-0"></i>
+                        <span>Draft prepared by <strong>Mistri AI</strong> — review or adjust any field below before submitting.</span>
+                    </div>
+                    @if(!empty($mistriPrefill['estimated_cost']))
+                        <span class="rounded-md bg-white/90 dark:bg-[var(--card)] border border-emerald-300 dark:border-emerald-700/50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900 dark:text-emerald-200">
+                            Expected workshop quote: {{ $mistriPrefill['estimated_cost'] }}
+                        </span>
+                    @endif
+                </div>
+                @if(!empty($mistriPrefill['model_uncertain']))
+                    <div class="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/35 dark:border-amber-700/50 px-4 py-2.5 text-xs text-amber-950 dark:text-amber-100 flex items-center gap-2">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-600 dark:text-amber-400 shrink-0"></i>
+                        <span>Exact model number is unconfirmed — closely matched to a sibling series with a technician inspection note included below.</span>
+                    </div>
+                @endif
             </div>
         @endif
 
@@ -117,6 +138,7 @@
                     year: @js(old('year', $mistriPrefill['year'] ?? '')),
                     specs: @js(old('specs', $mistriPrefill['specs'] ?? '')),
                     issueCategory: @js($prefillIssueCategory),
+                    issueTitle: @js(old('issue_title', ($mistriPrefill['issue'] ?? '') ?: ($prefilledIssue ?? request('issue', '')))),
                     issueDescription: @js(old('issue_description', $mistriPrefill['issue_description'] ?? '')),
                     aiAutoClassify: false,
                     checkingModel: false,
@@ -135,6 +157,44 @@
                     suggestCache: {},
                     lastSuggestKey: '',
                     lastClassifiedText: '',
+
+                    init() {
+                        const params = new URLSearchParams(window.location.search);
+                        if (params.get('from') !== 'mistri_ai') return;
+                        try {
+                            const raw = sessionStorage.getItem('meramot_mistri_draft_v1');
+                            if (!raw) return;
+                            const stored = JSON.parse(raw);
+                            if (!stored || !stored.draft || (Date.now() - Number(stored.savedAt || 0)) > 1800000) {
+                                return;
+                            }
+                            const d = stored.draft;
+                            if (d.device_type) {
+                                const dt = String(d.device_type).trim();
+                                if (dt && !this.deviceTypes.includes(dt)) {
+                                    const idx = this.deviceTypes.indexOf('Other');
+                                    if (idx >= 0) this.deviceTypes.splice(idx, 0, dt);
+                                    else this.deviceTypes.push(dt);
+                                }
+                                if (dt && !params.get('device_type')) this.deviceType = dt;
+                            }
+                            if (!this.brand && d.brand) this.brand = String(d.brand);
+                            if (!this.modelName && d.model_name) this.modelName = String(d.model_name);
+                            if (!this.year && d.year) this.year = String(d.year);
+                            if (!this.specs && d.specs) this.specs = String(d.specs);
+                            if (d.issue_category) {
+                                const ic = String(d.issue_category).trim();
+                                if (ic && !this.issueCategories.includes(ic)) {
+                                    const idx = this.issueCategories.indexOf('Other');
+                                    if (idx >= 0) this.issueCategories.splice(idx, 0, ic);
+                                    else this.issueCategories.push(ic);
+                                }
+                                if (ic && !params.get('issue_category')) this.issueCategory = ic;
+                            }
+                            if (!this.issueTitle && d.issue_title) this.issueTitle = String(d.issue_title);
+                            if (!this.issueDescription && d.issue_description) this.issueDescription = String(d.issue_description);
+                        } catch (e) {}
+                    },
 
                     closeDropdown() {
                         this.dropdownOpen = false;
@@ -457,7 +517,7 @@
                     </div>
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="issue_headline">Issue Headline *</label>
-                        <input type="text" name="issue_title" value="{{ old('issue_title', ($mistriPrefill['issue'] ?? '') ?: ($prefilledIssue ?? request('issue', ''))) }}" placeholder="e.g. Broken display glass, does not turn on" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none" required>
+                        <input type="text" name="issue_title" x-model="issueTitle" placeholder="e.g. Broken display glass, does not turn on" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none" required>
                     </div>
                 </div>
 
@@ -481,6 +541,32 @@
                 x-data="{
                     files: [],
                     dragging: false,
+                    init() {
+                        const params = new URLSearchParams(window.location.search);
+                        if (params.get('from') !== 'mistri_ai') return;
+                        try {
+                            const raw = sessionStorage.getItem('meramot_mistri_draft_v1');
+                            if (!raw) return;
+                            const stored = JSON.parse(raw);
+                            if (!stored || !Array.isArray(stored.attachments) || stored.attachments.length === 0) return;
+                            if ((Date.now() - Number(stored.savedAt || 0)) > 1800000) return;
+                            const converted = [];
+                            stored.attachments.slice(0, 5).forEach((dataUri, idx) => {
+                                const m = String(dataUri).match(/^data:([^;]+);base64,(.+)$/);
+                                if (!m) return;
+                                const mime = m[1];
+                                const bin = atob(m[2]);
+                                const bytes = new Uint8Array(bin.length);
+                                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                                const ext = (mime.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+                                const file = new File([bytes], 'mistri-device-' + (idx + 1) + '.' + ext, { type: mime });
+                                converted.push(file);
+                            });
+                            if (converted.length > 0) {
+                                this.$nextTick(() => this.addFiles(converted));
+                            }
+                        } catch (e) {}
+                    },
                     formatSize(bytes) {
                         const kb = bytes / 1024;
                         return kb >= 1024 ? (kb / 1024).toFixed(2) + ' MB' : Math.round(kb) + ' KB';

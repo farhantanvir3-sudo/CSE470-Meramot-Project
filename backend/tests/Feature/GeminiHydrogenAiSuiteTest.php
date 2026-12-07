@@ -7,7 +7,9 @@ use App\Models\AIChatSession;
 use App\Models\AiServiceSuggestion;
 use App\Models\RepairRequest;
 use App\Models\RepairShop;
+use App\Models\ServicePackage;
 use App\Models\ShopService;
+use App\Models\SparePartListing;
 use App\Models\User;
 use App\Models\VendorProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -1410,5 +1412,347 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->assertSame('reddit_oauth2', $result['source']);
         $this->assertSame('common', $result['commonality']);
         $this->assertSame('thinkpad', $result['posts'][0]['subreddit'] ?? null);
+    }
+
+    /** @test */
+    public function prepare_draft_asks_for_model_number_first_when_model_is_missing_and_returns_db_cost_estimate(): void
+    {
+        $this->enableHydrogenKey();
+
+        $shop = RepairShop::factory()->create([
+            'name' => 'Mirpur Display Lab',
+            'slug' => 'mirpur-display-lab',
+            'city' => 'Dhaka',
+            'area' => 'Mirpur',
+            'is_active' => true,
+            'is_public' => true,
+            'categories' => ['COURIER_PICKUP', 'IN_SHOP_REPAIR', 'DEVICE_REPAIR'],
+            'specialties' => ['Phone', 'Mobile Phone', 'Samsung'],
+        ]);
+        $vp = VendorProfile::create([
+            'user_id' => User::factory()->create(['role' => 'vendor'])->id,
+            'shop_name' => 'Mirpur Display Lab',
+            'brand_name' => 'Mirpur Display Lab',
+            'business_license_no' => 'TRAD/DNCC/110022',
+            'nid_number' => '1991112233445',
+            'verification_status' => 'approved',
+            'shop_address' => 'Mirpur 10, Dhaka',
+            'gps_address' => 'Mirpur 10, Dhaka',
+            'city' => 'Dhaka',
+            'area' => 'Mirpur',
+            'shop_latitude' => 23.8069,
+            'shop_longitude' => 90.3687,
+            'categories' => ['Mobile Phone'],
+            'specialties' => ['Mobile Phone'],
+        ]);
+        SparePartListing::create([
+            'shop_id' => $shop->id,
+            'vendor_profile_id' => $vp->id,
+            'slug' => 'samsung-amoled-display-assembly',
+            'product_group_key' => 'grp-samsung-amoled-disp',
+            'sku' => 'SKU-SAM-DISP-01',
+            'title' => 'Samsung AMOLED Display & Touch Assembly',
+            'part_category' => 'Display & Touch',
+            'brand' => 'Samsung',
+            'compatible_model' => 'Galaxy A54 / S23',
+            'base_price' => 4200,
+            'assembly_fee' => 800,
+            'stock_quantity' => 5,
+            'is_active' => true,
+        ]);
+
+        // Even if upstream AI returns HTTP 400 (e.g. unsupported region on Render),
+        // Mistri AI gracefully enforces the model gate and includes DB cost estimate.
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['code' => 400, 'message' => 'User location is not supported for the API use.'],
+            ], 400),
+        ]);
+
+        $res = $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Prepare a repair request draft for this issue and recommend the best nearby workshop.',
+            'history' => [
+                ['role' => 'user', 'text' => 'My Samsung phone screen is flickering and blacking out'],
+            ],
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'needs_more_info' => true,
+                'repair_draft' => null,
+                'model_gate' => 'ask_model',
+                'detected_device_category' => 'Phone',
+            ]);
+
+        $this->assertStringContainsString('model number', strtolower((string) $res->json('reply')));
+        $this->assertNotEmpty($res->json('cost_estimate.formatted'));
+        $this->assertGreaterThanOrEqual(500, (int) $res->json('cost_estimate.min'));
+    }
+
+    /** @test */
+    public function unknown_model_prompts_photo_upload_then_matches_sibling_device_with_inspection_note(): void
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['code' => 400, 'message' => 'User location is not supported for the API use.'],
+            ], 400),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+
+        // 1. User says they don't know the exact model number & no photo uploaded yet -> asks for photo
+        $askPhotoRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => "I don't know the exact model number.",
+            'history' => [
+                ['role' => 'user', 'text' => 'My Samsung phone screen is flickering'],
+                ['role' => 'assistant', 'text' => 'Please share the exact model number before drafting.'],
+                ['role' => 'user', 'text' => "I don't know the exact model number."],
+            ],
+        ]);
+
+        $askPhotoRes->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'needs_more_info' => true,
+                'repair_draft' => null,
+                'model_gate' => 'ask_photo_for_model',
+            ]);
+        $this->assertStringContainsString('photo', strtolower((string) $askPhotoRes->json('reply')));
+
+        // 2. Photo is uploaded, still model cannot be pinpointed -> falls back to closest sibling device + inspection note
+        $photo = $this->fakePngUpload('unidentified-phone.png');
+        $siblingRes = $this->actingAs($user)->post('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => 'Here is a photo of my phone, still not sure of the model number',
+            'images' => [$photo],
+            'history' => json_encode([
+                ['role' => 'user', 'text' => 'My Samsung phone screen is flickering'],
+                ['role' => 'assistant', 'text' => 'Please upload 1-2 clear photos of the device so I can try to identify the model.'],
+                ['role' => 'user', 'text' => "I don't know the exact model number."],
+            ]),
+        ], ['Accept' => 'application/json']);
+
+        $siblingRes->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'needs_more_info' => false,
+                'model_gate' => 'sibling_fallback',
+                'repair_draft' => [
+                    'ready' => true,
+                    'device_type' => 'Mobile Phone',
+                    'brand' => 'Samsung',
+                    'model_uncertain' => true,
+                    'issue_category' => 'Screen or display',
+                ],
+            ]);
+
+        $modelName = (string) $siblingRes->json('repair_draft.model_name');
+        $desc = (string) $siblingRes->json('repair_draft.issue_description');
+        $this->assertStringContainsString('Sibling Match', $modelName);
+        $this->assertStringContainsString('Exact model number is unknown', $desc);
+        $this->assertStringContainsString('inspection is needed', $desc);
+    }
+
+    /** @test */
+    public function known_model_generates_complete_draft_persists_in_sessions_and_prefills_all_request_form_fields(): void
+    {
+        $this->enableHydrogenKey();
+
+        $shop = RepairShop::factory()->create([
+            'name' => 'Banani OLED Fixers',
+            'slug' => 'banani-oled-fixers',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'is_active' => true,
+            'is_public' => true,
+            'categories' => ['COURIER_PICKUP', 'IN_SHOP_REPAIR', 'DEVICE_REPAIR'],
+            'specialties' => ['Phone', 'Mobile Phone', 'OnePlus'],
+        ]);
+        ShopService::create([
+            'shop_id' => $shop->id,
+            'slug' => 'oneplus-amoled-laser-fix',
+            'name' => 'OnePlus AMOLED Laser Flex-Bonding & Display Replacement',
+            'device_type' => 'Mobile Phone',
+            'issue_category' => 'Screen or display',
+            'base_price' => 3500,
+            'price_max' => 11500,
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['code' => 400, 'message' => 'User location is not supported for the API use.'],
+            ], 400),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+        $sessionRes = $this->actingAs($user)->postJson('/ai-consultant/sessions', [
+            'title' => 'New Chat',
+            'device_category' => 'Auto',
+        ])->assertStatus(201);
+        $sessionId = (int) $sessionRes->json('id');
+
+        $draftRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'session_id' => $sessionId,
+            'user_message' => 'Prepare a repair request draft for this issue and recommend the best nearby workshop.',
+            'history' => [
+                ['role' => 'user', 'text' => 'OnePlus 8 green line screen er upar, fate nai software update er karone hoisee'],
+            ],
+        ]);
+
+        $draftRes->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'needs_more_info' => false,
+                'detected_device_category' => 'Phone',
+                'reply_language' => 'bn',
+                'repair_draft' => [
+                    'ready' => true,
+                    'device_type' => 'Mobile Phone',
+                    'brand' => 'OnePlus',
+                    'model_name' => 'OnePlus 8',
+                    'issue_category' => 'Screen or display',
+                    'model_uncertain' => false,
+                ],
+            ]);
+
+        $draft = $draftRes->json('repair_draft');
+        $this->assertNotEmpty($draft['issue_title']);
+        $this->assertNotEmpty($draft['issue_description']);
+        $this->assertStringNotContainsString('Prepare a repair request draft', (string) $draft['issue_title']);
+        $this->assertNotEmpty($draftRes->json('cost_estimate.formatted'));
+        $this->assertNotEmpty($draftRes->json('recommended_shops'));
+
+        // Persisted draft & cost estimate reload cleanly from /ai-consultant/sessions
+        $sessions = $this->actingAs($user)->getJson('/ai-consultant/sessions')->assertOk();
+        $this->assertSame('OnePlus 8', $sessions->json('0.messages.1.repair_draft.model_name'));
+        $this->assertNotEmpty($sessions->json('0.messages.1.cost_estimate.formatted'));
+
+        // Request creation form normalizes device_type and renders every pre-filled field
+        $query = http_build_query([
+            'from' => 'mistri_ai',
+            'device_type' => 'Phone',
+            'brand' => $draft['brand'],
+            'model_name' => $draft['model_name'],
+            'issue_category' => $draft['issue_category'],
+            'issue' => $draft['issue_title'],
+            'issue_description' => $draft['issue_description'],
+            'estimated_cost' => $draftRes->json('cost_estimate.formatted'),
+        ]);
+
+        $formHtml = $this->actingAs($user)->get('/requests/create?' . $query)->assertOk()->getContent();
+        $this->assertStringContainsString('Mobile Phone', $formHtml);
+        $this->assertStringContainsString('OnePlus 8', $formHtml);
+        $this->assertStringContainsString($draft['issue_title'], $formHtml);
+        $this->assertStringContainsString('Expected workshop quote:', $formHtml);
+    }
+
+    /** @test */
+    public function cost_estimator_uses_database_parts_services_and_reddit_silently_without_exposing_reddit(): void
+    {
+        Config::set('services.reddit.enabled', true);
+        Config::set('services.reddit.allow_in_testing', true);
+        Config::set('services.reddit.client_id', '');
+        Config::set('services.reddit.client_secret', '');
+
+        $shop = RepairShop::factory()->create([
+            'name' => 'Gulshan Micro Tech',
+            'slug' => 'gulshan-micro-tech',
+            'city' => 'Dhaka',
+            'area' => 'Gulshan',
+            'is_active' => true,
+            'is_public' => true,
+            'categories' => ['COURIER_PICKUP', 'IN_SHOP_REPAIR', 'DEVICE_REPAIR'],
+            'specialties' => ['Laptop', 'Apple'],
+        ]);
+        $vp = VendorProfile::create([
+            'user_id' => User::factory()->create(['role' => 'vendor'])->id,
+            'shop_name' => 'Gulshan Micro Tech',
+            'brand_name' => 'Gulshan Micro Tech',
+            'business_license_no' => 'TRAD/DNCC/223344',
+            'nid_number' => '1992112233445',
+            'verification_status' => 'approved',
+            'shop_address' => 'Gulshan 1, Dhaka',
+            'gps_address' => 'Gulshan 1, Dhaka',
+            'city' => 'Dhaka',
+            'area' => 'Gulshan',
+            'shop_latitude' => 23.7925,
+            'shop_longitude' => 90.4078,
+            'categories' => ['Laptop'],
+            'specialties' => ['Laptop'],
+        ]);
+
+        SparePartListing::create([
+            'shop_id' => $shop->id,
+            'vendor_profile_id' => $vp->id,
+            'slug' => 'macbook-pro-14-display-lvds',
+            'product_group_key' => 'grp-mbp14-disp-lvds',
+            'sku' => 'SKU-MBP14-DISP',
+            'title' => 'MacBook Pro 14 Retina Display Flex & LCD Assembly',
+            'part_category' => 'Display & Touch',
+            'brand' => 'Apple',
+            'compatible_model' => 'MacBook Pro 14 M3',
+            'base_price' => 14000,
+            'assembly_fee' => 1500,
+            'stock_quantity' => 3,
+            'is_active' => true,
+        ]);
+        ShopService::create([
+            'shop_id' => $shop->id,
+            'slug' => 'macbook-flexgate-service',
+            'name' => 'MacBook Display Flex Micro-Soldering',
+            'device_type' => 'Laptop',
+            'issue_category' => 'Screen or display',
+            'base_price' => 5500,
+            'price_max' => 8500,
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            'https://api.pullpush.io/reddit/search/submission/*' => Http::response([
+                'data' => [
+                    [
+                        'title' => 'MacBook Pro display backlight flexgate repair cost around $120',
+                        'subreddit' => 'macbookpro',
+                        'permalink' => '/r/macbookpro/comments/999/flexgate/',
+                        'score' => 30,
+                        'num_comments' => 12,
+                        'selftext' => 'Flex repair saved me from replacing the full $600 lid.',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $redditSvc = app(\App\Services\RedditIssueLookupService::class);
+        $insights = $redditSvc->lookup('Laptop', 'MacBook Pro 14 screen flickers when lid tilts backlight', false);
+
+        $costSvc = app(\App\Services\MistriDraftAndCostService::class);
+        $estimate = $costSvc->estimateRepairCost(
+            'Laptop',
+            'Apple',
+            'MacBook Pro 14',
+            'Screen or display',
+            'MacBook Pro 14 screen flickers when I tilt the lid backlight',
+            $insights,
+            false
+        );
+
+        $this->assertNotNull($estimate);
+        $this->assertGreaterThan(0, $estimate['matched_parts_count']);
+        $this->assertGreaterThan(0, $estimate['matched_services_count']);
+        $this->assertGreaterThanOrEqual(4000, $estimate['min']);
+        $this->assertGreaterThan($estimate['min'], $estimate['max']);
+        $this->assertStringStartsWith('৳', $estimate['formatted']);
+        $this->assertStringNotContainsString('reddit', strtolower($estimate['breakdown_note']));
+        $this->assertStringNotContainsString('reddit', strtolower($estimate['formatted']));
     }
 }

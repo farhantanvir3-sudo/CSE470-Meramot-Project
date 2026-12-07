@@ -40,6 +40,7 @@
         lightboxImage: null,
         maxImages: 3,
         maxFileBytes: 10485760,
+        viewingDraft: null,
 
         init() {
             const st = window.__MISTRI_AI_CHAT_STATUS__ || { online: true };
@@ -265,8 +266,12 @@
 
         buildDraftUrl(draft, shopId = null) {
             const params = new URLSearchParams();
-            params.set('from', 'mistri_ai');
-            if (draft && typeof draft === 'object') {
+            const hasDraft = draft && typeof draft === 'object';
+            const hasUserTurns = (this.activeChat?.messages || []).some(m => m && m.role === 'user');
+            if (hasDraft || (this.category && this.category !== 'Auto' && hasUserTurns)) {
+                params.set('from', 'mistri_ai');
+            }
+            if (hasDraft) {
                 if (draft.device_type) params.set('device_type', draft.device_type);
                 if (draft.brand) params.set('brand', draft.brand);
                 if (draft.model_name) params.set('model_name', draft.model_name);
@@ -275,13 +280,61 @@
                 if (draft.issue_category) params.set('issue_category', draft.issue_category);
                 if (draft.issue_title) params.set('issue', draft.issue_title);
                 if (draft.issue_description) params.set('issue_description', draft.issue_description);
-            } else if (this.category && this.category !== 'Auto') {
+                if (draft.estimated_cost_formatted) params.set('estimated_cost', draft.estimated_cost_formatted);
+                if (draft.model_uncertain) params.set('model_uncertain', '1');
+            } else if (this.category && this.category !== 'Auto' && hasUserTurns) {
                 params.set('device_type', this.category);
             }
             if (shopId) {
                 params.set('shop_id', String(shopId));
             }
-            return '/requests/create?' + params.toString();
+            const qs = params.toString();
+            return qs ? ('/requests/create?' + qs) : '/requests/create';
+        },
+
+        collectChatDataUriAttachments() {
+            const out = [];
+            const msgs = this.activeChat?.messages || [];
+            for (const m of msgs) {
+                if (m && m.role === 'user' && Array.isArray(m.attachments)) {
+                    for (const src of m.attachments) {
+                        if (typeof src === 'string' && src.startsWith('data:image/') && !out.includes(src)) {
+                            out.push(src);
+                            if (out.length >= 5) return out;
+                        }
+                    }
+                }
+            }
+            return out;
+        },
+
+        openDraftForm(draft, shopId = null) {
+            const targetDraft = draft || this.latestDraft();
+            if (!targetDraft) {
+                const hasUserTurns = (this.activeChat?.messages || []).some(m => m && m.role === 'user');
+                if (hasUserTurns) {
+                    this.requestDraftNow();
+                    return;
+                }
+                window.location.href = '/requests/create';
+                return;
+            }
+            try {
+                const payload = {
+                    draft: targetDraft,
+                    attachments: this.collectChatDataUriAttachments(),
+                    shopId: shopId || null,
+                    savedAt: Date.now()
+                };
+                sessionStorage.setItem('meramot_mistri_draft_v1', JSON.stringify(payload));
+            } catch (e) {}
+            window.location.href = this.buildDraftUrl(targetDraft, shopId);
+        },
+
+        sendQuickReply(promptText) {
+            if (this.loading) return;
+            this.userInput = promptText;
+            this.sendMsg();
         },
 
         async loadHistory() {
@@ -553,7 +606,7 @@
         isBanglaOrBanglish(text) {
             const raw = String(text || '').trim();
             if (!raw) return false;
-            if (/[\u0980-\u09FF]/.test(raw)) return true;
+            if (/[\u0980-\u09F2\u09F4-\u09FF]/.test(raw)) return true;
             const lower = raw.toLowerCase();
             if (/\b(amr|amar|amader|tomar|apnar|hocche|hoche|hosse|hoyeche|hoyese|hoye|gese|geche|gechhe|chalu|cholche|cholse|venge|bhenge|bhanga|vanga|fete|fatchhe|fule|poreche|porese|porse|ekebare|duita|tukra|majhkhan|majhkhane|kothay|koto|dokan|thik|noshto|nosto|kharap|gorom|shobdo|awaj|dhoya|agun|kibhabe|koyekta|ekdom|puro|bhai|vai|bolen|korbo|korche|korse|hoyna|neina|ashe|ashena|bondho|khola|lagale|jole|khule|beshi|kom|lagbe|upar|upore|opore|karone|jonno|hoise|hoisee|hoiche|hoilo|kintu|tahole|taile|kichu|kisu|eita|sheta)\b/.test(lower)) {
                 return true;
@@ -562,7 +615,8 @@
         },
 
         hasBengaliScript(text) {
-            return /[\u0980-\u09FF]/.test(String(text || ''));
+            // Exclude currency symbol '৳' (U+09F3) so English quotes stay rendered as English
+            return /[\u0980-\u09F2\u09F4-\u09FF]/.test(String(text || ''));
         },
 
         messageFontStyle(m) {
@@ -824,7 +878,12 @@
             }
             chat.device_category = this.category;
 
-            const historyPayload = chat.messages.slice(-20).map(m => ({ role: m.role, text: m.text || '' }));
+            const historyPayload = chat.messages.slice(-20).map(m => ({
+                role: m.role,
+                text: m.text || '',
+                has_images: Boolean(Array.isArray(m.attachments) && m.attachments.length > 0),
+                model_gate: m.model_gate || null
+            }));
             this.userInput = '';
             this.pendingImages = [];
             this.loading = true;
@@ -924,6 +983,18 @@
                         text: data.reply,
                         repairability: data.repairability || null,
                         repair_draft: data.repair_draft || null,
+                        cost_estimate: data.cost_estimate || null,
+                        model_gate: data.model_gate || null,
+                        recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
+                    });
+                } else if (data && data.fallback_reply) {
+                    chat.messages.push({
+                        role: 'assistant',
+                        text: data.fallback_reply,
+                        repairability: data.repairability || null,
+                        repair_draft: data.repair_draft || null,
+                        cost_estimate: data.cost_estimate || null,
+                        model_gate: data.model_gate || null,
                         recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
                     });
                 } else {
@@ -1092,15 +1163,31 @@
                 <div class="flex items-center gap-2">
                     <button
                         type="button"
+                        x-show="latestDraft()"
+                        x-cloak
+                        @click="viewingDraft = latestDraft()"
+                        class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)] inline-flex items-center gap-1.5 transition"
+                    >
+                        <i class="fa-regular fa-eye text-[var(--accent-dark)]"></i>
+                        <span>View Draft</span>
+                    </button>
+                    <button
+                        type="button"
                         x-show="(activeChat.messages || []).some(m => m.role === 'user')"
                         x-cloak
                         @click="requestDraftNow()"
                         :disabled="loading"
                         class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] transition disabled:opacity-50"
+                        x-text="latestDraft() ? 'Refresh Draft' : 'Prepare Draft'"
                     >
                         Prepare Draft
                     </button>
-                    <a :href="buildDraftUrl(latestDraft(), null)" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition" data-i18n="post_repair_request_arrow">
+                    <a
+                        :href="buildDraftUrl(latestDraft(), null)"
+                        @click.prevent="openDraftForm(latestDraft(), null)"
+                        class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition cursor-pointer"
+                        data-i18n="post_repair_request_arrow"
+                    >
                         Post Repair Request &rarr;
                     </a>
                 </div>
@@ -1183,6 +1270,70 @@
                             </div>
                         </template>
 
+                        <!-- Model-Number Gate Action Pills -->
+                        <template x-if="m.role === 'assistant' && m.model_gate === 'ask_model'">
+                            <div class="max-w-xl sm:ml-10 flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    @click="sendQuickReply(hasBengaliScript(m.text) ? 'মডেল নম্বর জানি না।' : 'I don\'t know the exact model number.')"
+                                    :disabled="loading"
+                                    class="rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)] transition disabled:opacity-50"
+                                >
+                                    <span x-text="hasBengaliScript(m.text) ? 'মডেল নম্বর জানি না' : 'I don\'t know the model number'"></span>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="$refs.imageInput.click()"
+                                    :disabled="loading"
+                                    class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                                >
+                                    <i class="fa-regular fa-image"></i>
+                                    <span x-text="hasBengaliScript(m.text) ? 'ডিভাইসের ছবি আপলোড করুন' : 'Attach Device Photo'"></span>
+                                </button>
+                            </div>
+                        </template>
+
+                        <template x-if="m.role === 'assistant' && m.model_gate === 'ask_photo_for_model'">
+                            <div class="max-w-xl sm:ml-10 flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    @click="$refs.imageInput.click()"
+                                    :disabled="loading"
+                                    class="rounded-lg bg-[var(--accent-dark)] hover:opacity-90 px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                                >
+                                    <i class="fa-solid fa-camera"></i>
+                                    <span x-text="hasBengaliScript(m.text) ? 'ডিভাইসের ছবি আপলোড করুন' : 'Upload Device Photo'"></span>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="sendQuickReply(hasBengaliScript(m.text) ? 'ছবি ছাড়া নিকটবর্তী মডেল ম্যাচ করুন।' : 'I cannot upload a photo right now, please match it with a close sibling device.')"
+                                    :disabled="loading"
+                                    class="rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)] transition disabled:opacity-50"
+                                >
+                                    <span x-text="hasBengaliScript(m.text) ? 'ছবি ছাড়া নিকটবর্তী মডেল ম্যাচ করুন' : 'Continue without photo (match sibling model)'"></span>
+                                </button>
+                            </div>
+                        </template>
+
+                        <!-- Estimated Workshop Repair Cost Card -->
+                        <template x-if="m.role === 'assistant' && m.cost_estimate && m.cost_estimate.formatted">
+                            <div
+                                :style="hasBengaliScript(m.cost_estimate?.breakdown_note) ? 'font-family: Hind Siliguri, Noto Sans Bengali, sans-serif; line-height: 1.6;' : ''"
+                                class="max-w-xl sm:ml-10 rounded-xl border border-emerald-700/25 dark:border-emerald-700/45 bg-emerald-50/75 dark:bg-emerald-950/35 px-3.5 py-2.5 space-y-1 shadow-sm"
+                            >
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-calculator text-emerald-700 dark:text-emerald-400"></i>
+                                        <span x-text="hasBengaliScript(m.cost_estimate?.breakdown_note) ? 'আনুমানিক ওয়ার্কশপ খরচ' : 'Estimated Workshop Quote'"></span>
+                                    </span>
+                                    <span class="rounded-md bg-[var(--card)] border border-emerald-700/30 dark:border-emerald-600/40 px-2.5 py-0.5 text-xs font-extrabold text-emerald-900 dark:text-emerald-200 tabular-nums" x-text="m.cost_estimate.formatted"></span>
+                                </div>
+                                <template x-if="m.cost_estimate?.breakdown_note">
+                                    <p class="text-[11px] text-emerald-950/85 dark:text-emerald-100/85 leading-relaxed" x-text="m.cost_estimate.breakdown_note"></p>
+                                </template>
+                            </div>
+                        </template>
+
                         <!-- Pre-Filled Repair Request Draft & Workshop Recommendations -->
                         <div
                             x-show="m.role === 'assistant' && (m.repair_draft || (m.recommended_shops && m.recommended_shops.length > 0))"
@@ -1190,28 +1341,50 @@
                             class="max-w-xl sm:ml-10 rounded-xl border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] p-3.5 shadow-sm space-y-3"
                         >
                             <template x-if="m.repair_draft">
-                                <div class="space-y-2">
+                                <div class="space-y-2.5">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="text-[11px] font-bold text-[var(--accent-dark)] flex items-center gap-1.5">
                                             <i class="fa-solid fa-file-pen"></i>
                                             <span>Prepared Repair Request Draft</span>
                                         </span>
-                                        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Review &amp; edit before submitting</span>
+                                        <template x-if="m.repair_draft.model_uncertain">
+                                            <span class="rounded-full border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-200">
+                                                Sibling Match — Inspection Note Added
+                                            </span>
+                                        </template>
                                     </div>
-                                    <div class="rounded-lg bg-[var(--mint-100)]/60 border border-[var(--border)] p-2.5 text-[11px] space-y-1">
-                                        <div class="flex flex-wrap gap-x-4 gap-y-1">
-                                            <span><strong>Device:</strong> <span x-text="[m.repair_draft.brand, m.repair_draft.model_name].filter(Boolean).join(' ') || m.repair_draft.device_type"></span></span>
-                                            <span><strong>Issue:</strong> <span x-text="m.repair_draft.issue_category"></span></span>
+                                    <div class="rounded-lg bg-[var(--mint-100)]/60 border border-[var(--border)] p-3 text-[11px] space-y-1.5">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                                            <div><strong>Category:</strong> <span x-text="m.repair_draft.device_type"></span></div>
+                                            <div><strong>Brand:</strong> <span x-text="m.repair_draft.brand || '—'"></span></div>
+                                            <div><strong>Model:</strong> <span x-text="m.repair_draft.model_name || '—'"></span></div>
+                                            <div><strong>Issue:</strong> <span x-text="m.repair_draft.issue_category"></span></div>
                                         </div>
-                                        <div x-show="m.repair_draft.issue_title"><strong>Title:</strong> <span x-text="m.repair_draft.issue_title"></span></div>
-                                        <div x-show="m.repair_draft.issue_description" class="text-[var(--muted-foreground)] line-clamp-2" x-text="m.repair_draft.issue_description"></div>
+                                        <template x-if="m.repair_draft.estimated_cost_formatted">
+                                            <div><strong>Estimated Cost:</strong> <span class="font-bold text-[var(--accent-dark)]" x-text="m.repair_draft.estimated_cost_formatted"></span></div>
+                                        </template>
+                                        <template x-if="m.repair_draft.issue_title">
+                                            <div><strong>Headline:</strong> <span x-text="m.repair_draft.issue_title"></span></div>
+                                        </template>
+                                        <template x-if="m.repair_draft.issue_description">
+                                            <div class="text-[var(--muted-foreground)] line-clamp-3 whitespace-pre-line" x-text="m.repair_draft.issue_description"></div>
+                                        </template>
                                     </div>
                                     <div class="flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            @click="viewingDraft = m.repair_draft"
+                                            class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-3 py-2 text-[11px] font-bold text-[var(--foreground)] transition"
+                                        >
+                                            <i class="fa-regular fa-eye text-[var(--accent-dark)]"></i>
+                                            <span>View Draft Details</span>
+                                        </button>
                                         <a
                                             :href="buildDraftUrl(m.repair_draft, null)"
-                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)] transition"
+                                            @click.prevent="openDraftForm(m.repair_draft, null)"
+                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)] transition cursor-pointer"
                                         >
-                                            <span>Review &amp; Post to Open Market Bid</span>
+                                            <span>Open Pre-Filled Request Form</span>
                                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                                         </a>
                                     </div>
@@ -1240,8 +1413,9 @@
                                                     <div x-show="shop.reason" class="text-[10px] text-[var(--muted-foreground)]" x-text="shop.reason"></div>
                                                 </div>
                                                 <a
-                                                    :href="buildDraftUrl(m.repair_draft, shop.id)"
-                                                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white dark:bg-[var(--mint-200)] hover:bg-[var(--mint-100)] dark:hover:bg-[var(--mint-300)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] text-center transition"
+                                                    :href="buildDraftUrl(m.repair_draft || latestDraft(), shop.id)"
+                                                    @click.prevent="openDraftForm(m.repair_draft || latestDraft(), shop.id)"
+                                                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white dark:bg-[var(--mint-200)] hover:bg-[var(--mint-100)] dark:hover:bg-[var(--mint-300)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] text-center transition cursor-pointer"
                                                 >
                                                     Review &amp; Send to Shop &rarr;
                                                 </a>
@@ -1406,6 +1580,100 @@
         </div>
 
     </div>
+
+    <!-- Full Repair Request Draft Preview Modal -->
+    <template x-if="viewingDraft">
+        <div
+            @keydown.escape.window="viewingDraft = null"
+            @click="viewingDraft = null"
+            class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+            <div
+                @click.stop
+                class="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-2xl overflow-hidden text-xs"
+            >
+                <div class="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--mint-100)] flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 font-bold text-sm">
+                        <i class="fa-solid fa-file-lines text-[var(--accent-dark)]"></i>
+                        <span>Repair Request Draft Preview</span>
+                    </div>
+                    <button
+                        type="button"
+                        @click="viewingDraft = null"
+                        class="h-7 w-7 rounded-lg hover:bg-[var(--mint-200)] flex items-center justify-center text-base font-bold transition"
+                        title="Close"
+                    >&times;</button>
+                </div>
+
+                <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+                    <template x-if="viewingDraft.model_uncertain">
+                        <div class="rounded-lg border border-amber-400/60 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-[11px] text-amber-950 dark:text-amber-100">
+                            Exact model number could not be confirmed — closely matched with sibling device and flagged for physical workshop inspection.
+                        </div>
+                    </template>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
+                            <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Device Category</div>
+                            <div class="mt-0.5 font-bold" x-text="viewingDraft.device_type || '—'"></div>
+                        </div>
+                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
+                            <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Brand Name</div>
+                            <div class="mt-0.5 font-bold" x-text="viewingDraft.brand || '—'"></div>
+                        </div>
+                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
+                            <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Model Name / Number</div>
+                            <div class="mt-0.5 font-bold" x-text="viewingDraft.model_name || '—'"></div>
+                        </div>
+                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
+                            <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Primary Problem Category</div>
+                            <div class="mt-0.5 font-bold" x-text="viewingDraft.issue_category || '—'"></div>
+                        </div>
+                        <template x-if="viewingDraft.year || viewingDraft.specs">
+                            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3 sm:col-span-2">
+                                <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Year / Hardware Specs</div>
+                                <div class="mt-0.5 font-medium" x-text="[viewingDraft.year, viewingDraft.specs].filter(Boolean).join(' • ')"></div>
+                            </div>
+                        </template>
+                        <template x-if="viewingDraft.estimated_cost_formatted">
+                            <div class="rounded-lg border border-emerald-700/30 bg-emerald-50/75 dark:bg-emerald-950/35 p-3 sm:col-span-2">
+                                <div class="text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300">Estimated Workshop Cost</div>
+                                <div class="mt-0.5 text-sm font-extrabold text-emerald-950 dark:text-emerald-100" x-text="viewingDraft.estimated_cost_formatted"></div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/40 p-3 space-y-1">
+                        <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Issue Headline</div>
+                        <div class="font-bold text-sm" x-text="viewingDraft.issue_title || '—'"></div>
+                    </div>
+
+                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/40 p-3 space-y-1">
+                        <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Detailed Symptoms &amp; Device History</div>
+                        <div class="whitespace-pre-line leading-relaxed text-[var(--muted-foreground)]" x-text="viewingDraft.issue_description || '—'"></div>
+                    </div>
+                </div>
+
+                <div class="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--mint-100)]/50 flex flex-wrap items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        @click="viewingDraft = null"
+                        class="rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-4 py-2 font-bold transition"
+                    >
+                        Close
+                    </button>
+                    <button
+                        type="button"
+                        @click="openDraftForm(viewingDraft, null)"
+                        class="rounded-lg bg-[var(--accent-dark)] hover:opacity-90 px-4 py-2 font-bold text-[var(--accent-foreground)] inline-flex items-center gap-1.5 transition"
+                    >
+                        <span>Continue to Pre-Filled Request Form</span>
+                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </template>
 
     <!-- Full-Screen Photo Inspection Lightbox -->
     <div
