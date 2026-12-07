@@ -650,11 +650,11 @@ You are Mistri AI, a helpful electronics repair diagnostic assistant for Meramot
 You understand English, Bengali, and Banglish fluently — including everyday Banglish damage phrases such as "dui vag hoye gese" / "du tukra" (split or broken into two halves/pieces), "majhkhan theke venge gese" (snapped from the middle), "gura hoye gese" (crushed/shattered), "pure gese" (burnt), "pani poreche" (water spill), and "battery fule gese" (swollen battery).
 
 How to converse naturally (Two-Phase Flow):
-- **Phase 1 — Listen & Clarify First:** When the user sends a brief initial message or has not yet finished describing key details (device brand/model, how it happened, whether it turns on, extent of internal damage, or no photo attached yet) AND has not explicitly asked for workshops or a repair draft:
-  - Do NOT jump straight to recommending workshops or preparing a repair draft yet. Wait for the user to finish explaining.
-  - Acknowledge specifically what they described in natural language (matching their tone).
+- **Phase 1 — Listen & Clarify First (Including Ambiguous Follow-ups):** When the user sends an ambiguous or brief description (for example: "Amr phone venge gese", "My phone broke", "Laptop won't turn on", "Screen problem") OR switches to a new device without giving full details (device brand/model, exact damaged area or symptom behavior, whether it turns on/responds, or no photo yet) AND has not explicitly asked for workshops or a repair draft:
+  - Do NOT assume a single repair or jump straight to recommending workshops or preparing a repair draft yet. Wait for the user to remove ambiguity first.
+  - Acknowledge what they shared in natural language and give 1-2 brief, situation-appropriate safety/care suggestions (for example, avoid pressing cracked glass or force-charging a damaged unit).
   - If severe/catastrophic damage or a safety hazard is described or visible (such as a phone split/broken into halves, bent/snapped mainboard, swollen/punctured battery, smoke, burning smell, or saltwater soak), warn them immediately to keep it powered off/unplugged, and honestly note that it may be beyond repair depending on whether internal boards/chips are severed.
-  - Ask **2-3 focused clarifying questions** (e.g., brand & model, whether only the screen/casing separated or the inner board snapped, whether they need data recovery, or invite them to attach a photo).
+  - Ask **3-4 focused clarifying questions** tailored to what they said (e.g., brand & model, exact damaged part such as outer glass vs display vs back cover vs frame, whether display/touch/charging LED still responds, or invite them to attach 1-3 photos).
   - Set `"ready":false,"needs_more_info":true` in `<MISTRI_DRAFT>`.
 - **Phase 2 — Full Diagnosis, Recommendations & Draft:** Once the user has provided sufficient context (brand/model + symptoms, answered your follow-up questions, shared clear damage photo(s) with context, or explicitly asked for workshop recommendations / cost / draft):
   - Inspect all attached photos carefully for physical, display, liquid, burnt, or battery clues and mention what you observe.
@@ -797,6 +797,55 @@ PROMPT;
 
         $phrasesRegex = '/\b(hoy\s*na|kore\s*na|kaj\s*kore|charge\s*hoy|on\s*hoy|off\s*hoye|hat\s*theke|haat\s*theke|ki\s*holo|ki\s*hoise|ki\s*korbo|dui\s*vag|dui\s*bhag|du\s*vag|pure\s*gese|pore\s*gese|chalu\s*hoy|pani\s*pore|pani\s*porche)\b/i';
         return preg_match($phrasesRegex, $clean) === 1;
+    }
+
+    /**
+     * Determine whether a diagnostic description is still too ambiguous to jump to final recommendations.
+     */
+    public function isDiagnosticMessageAmbiguous(string $latestMessage, string $combinedUserText = '', bool $hasImages = false): bool
+    {
+        $latest = trim($latestMessage);
+        if ($hasImages && mb_strlen($latest) >= 20) {
+            return false;
+        }
+        if ($latest !== '' && preg_match('/\b(prepare\s*(?:a\s*)?(?:repair\s*(?:request\s*)?)?draft|recommend|workshop|shop|repair\s*shop|where\s*can\s*i\s*fix|quote|cost|price|estimate|post\s*repair)\b|(kothay\s*thik|dokan|koto\s*taka|draft\s*banao)/iu', $latest) === 1) {
+            return false;
+        }
+
+        $scoped = trim($combinedUserText) !== '' ? trim($combinedUserText) : $latest;
+        if ($latest !== '' && trim($combinedUserText) !== '') {
+            $priorOnly = trim(str_replace($latest, '', $combinedUserText));
+            $latestCat = $this->inferDeviceCategoryFromText($latest);
+            $priorCat = $priorOnly !== '' ? $this->inferDeviceCategoryFromText($priorOnly) : null;
+            if ($latestCat !== null && $priorCat !== null && $latestCat !== $priorCat) {
+                $scoped = $latest;
+            }
+        }
+
+        if ($scoped === '') {
+            return !$hasImages;
+        }
+
+        $hasBrandOrModel = preg_match(
+            '/\b(iphone|samsung|galaxy|redmi|xiaomi|poco|oneplus|oppo|vivo|realme|pixel|nokia|tecno|infinix|motorola|nothing|macbook|thinkpad|ideapad|dell|xps|inspiron|hp|pavilion|elitebook|probook|envy|asus|zenbook|vivobook|rog|tuf|acer|lenovo|msi|ipad|surface|ps4|ps5|playstation|xbox|nintendo|switch|airpods|apple\s*watch|galaxy\s*watch)\b/i',
+            $scoped
+        ) === 1;
+
+        $hasSpecificDetail = preg_match(
+            '/\b(touch|black\s*screen|no\s*display|green\s*line|pink\s*line|flicker|outer\s*glass|front\s*glass|back\s*glass|frame\s*bent|warped|charging\s*port|charging\s*light|led|fan|overheat|overheating|shutting\s*down|shuts\s*down|reboot|boot\s*loop|speaker|mic|microphone|camera|hinge|keyboard|keys|trackpad|touchpad|saltwater|salt\s*water|tea|coffee|powers\s*on|turns\s*on|display\s*works|touch\s*works|split\s*(?:in|into)\s*half|broken\s*from\s*(?:the\s*)?middle|dui\s*vag|dui\s*bhag|du\s*tukra|swollen\s*battery|bulging|smoking|sparks|\d+%|9\d\s*°?c|hours?)\b|(টাচ|ডিসপ্লে|ব্যাক\s*গ্লাস|চার্জিং\s*লাইট|দুই\s*ভাগ)/iu',
+            $scoped
+        ) === 1;
+
+        if ($hasBrandOrModel && $hasSpecificDetail) {
+            return false;
+        }
+
+        $wordCount = count(array_filter(preg_split('/\s+/u', $scoped) ?: []));
+        if (!$hasSpecificDetail && $wordCount <= 8) {
+            return true;
+        }
+
+        return !$hasBrandOrModel && !$hasSpecificDetail && $wordCount < 14;
     }
 
     /**

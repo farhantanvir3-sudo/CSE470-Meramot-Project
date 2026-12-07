@@ -628,6 +628,60 @@
             };
         },
 
+        isAmbiguousIssue(latestText, priorUserText, hasImages) {
+            const latest = String(latestText || '').trim();
+            if (hasImages && latest.length >= 20) return false;
+            if (/\b(prepare\s*(?:a\s*)?(?:repair\s*(?:request\s*)?)?draft|recommend|workshop|shop|repair\s*shop|where\s*can\s*i\s*fix|quote|cost|price|estimate|post\s*repair)\b|(kothay\s*thik|dokan|koto\s*taka|draft\s*banao)/i.test(latest)) {
+                return false;
+            }
+
+            let scoped = [priorUserText, latest].filter(Boolean).join(' ').trim() || latest;
+            const latestCat = this.inferCategoryFromText(latest);
+            const priorCat = priorUserText ? this.inferCategoryFromText(priorUserText) : null;
+            if (latestCat && priorCat && latestCat !== priorCat) {
+                scoped = latest;
+            }
+            if (!scoped) return !hasImages;
+
+            const hasBrandOrModel = /\b(iphone|samsung|galaxy|redmi|xiaomi|poco|oneplus|oppo|vivo|realme|pixel|nokia|tecno|infinix|motorola|nothing|macbook|thinkpad|ideapad|dell|xps|inspiron|hp|pavilion|elitebook|probook|envy|asus|zenbook|vivobook|rog|tuf|acer|lenovo|msi|ipad|surface|ps4|ps5|playstation|xbox|nintendo|switch|airpods|apple\s*watch|galaxy\s*watch)\b/i.test(scoped);
+            const hasSpecificDetail = /\b(touch|black\s*screen|no\s*display|green\s*line|pink\s*line|flicker|outer\s*glass|front\s*glass|back\s*glass|frame\s*bent|warped|charging\s*port|charging\s*light|led|fan|overheat|overheating|shutting\s*down|shuts\s*down|reboot|boot\s*loop|speaker|mic|microphone|camera|hinge|keyboard|keys|trackpad|touchpad|saltwater|salt\s*water|tea|coffee|powers\s*on|turns\s*on|display\s*works|touch\s*works|split\s*(?:in|into)\s*half|broken\s*from\s*(?:the\s*)?middle|dui\s*vag|dui\s*bhag|du\s*tukra|swollen\s*battery|bulging|smoking|sparks|\d+%|9\d\s*°?c|hours?)\b/.test(scoped.toLowerCase())
+                || /টাচ|ডিসপ্লে|ব্যাক\s*গ্লাস|চার্জিং\s*লাইট|দুই\s*ভাগ/.test(scoped);
+
+            if (hasBrandOrModel && hasSpecificDetail) return false;
+            const words = scoped.split(/\s+/).filter(Boolean).length;
+            if (!hasSpecificDetail && words <= 8) return true;
+            return !hasBrandOrModel && !hasSpecificDetail && words < 14;
+        },
+
+        buildClarifyingResponse(text, catLabel, useBn) {
+            const lower = String(text || '').toLowerCase();
+            const isBroken = /\b(venge|bhenge|bhanga|vanga|broken|crack|cracked|shatter|shattered|damaged|dent|fete)\b/.test(lower) || /ভেঙে|ফাটা|নষ্ট/.test(String(text || ''));
+            const isDead = /\b(chalu|on\s*hoy\s*na|not\s*turning\s*on|dead|won\'t\s*turn\s*on|bondho)\b/.test(lower) || /চালু\s*হয়\s*না|চালু\s*হচ্ছে\s*না/.test(String(text || ''));
+            const isLiquid = /\b(pani|water|liquid|spill|wet|rain|tea|coffee)\b/.test(lower) || /পানি|ভিজ/.test(String(text || ''));
+
+            if (isBroken) {
+                return useBn
+                    ? `আপনার ${catLabel}-এর ক্ষতির ধরন না জেনে সরাসরি কোনো মেরামতের পরামর্শ দেওয়া ঠিক হবে না — কারণ \'ভেঙে যাওয়া\' বলতে শুধু ওপরের গ্লাস থেকে শুরু করে ডিসপ্লে, ব্যাক গ্লাস বা ভেতরের ফ্রেমের ক্ষতিও বোঝাতে পারে।\n\nএখনকার জন্য সতর্কতা:\n- ভাঙা অংশে চাপ দেবেন না এবং ফ্রেম বেঁকে থাকলে বা গরম হলে চার্জ দেবেন না।\n- স্ক্রিন চালু থাকলে জরুরি ডেটা ব্যাকআপ করে নিন।\n\nসঠিক দিকনির্দেশনার জন্য অনুগ্রহ করে জানান:\n- আপনার ${catLabel}-টির ব্র্যান্ড ও সঠিক মডেল কী?\n- ঠিক কোন অংশটা ভেঙেছে — শুধু ওপরের গ্লাস, পুরো ডিসপ্লে, ব্যাক গ্লাস, নাকি বডি/হিংজ?\n- ডিভাইসটি কি এখনো চালু হয়, ডিসপ্লেতে ছবি আসে এবং টাচ কাজ করে?\n- চাইলে ভাঙা অংশের ১–৩টি ছবি যুক্ত করতে পারেন।`
+                    : 'Broken can range from a surface glass crack to an internal OLED, back glass, hinge, or board issue, so I shouldn\'t guess a repair yet.\n\nQuick precautions for now:\n- Avoid pressing on cracked glass, and don\'t force-charge the device if the frame looks bent.\n- Back up important data if the screen still responds.\n\nTo narrow this down, could you share:\n- The brand and exact model?\n- Which part is actually damaged (outer glass, screen image, back cover, frame, or hinge)?\n- Does it still power on, show display, and respond to touch?\n- Optional: attach 1–3 clear photos of the damage.';
+            }
+
+            if (isDead) {
+                return useBn
+                    ? `আপনার ${catLabel}-টি চালু না হওয়ার পেছনে চার্জার/পোর্ট, ব্যাটারি কিংবা মাদারবোর্ডের পাওয়ার লাইনের সমস্যা থাকতে পারে।\n\nএখনই যা দেখতে পারেন:\n- পরিচিত ভালো একটি চার্জার ও কেবল দিয়ে ১০–১৫ মিনিট লাগিয়ে দেখুন; তবে গরম বা পোড়া গন্ধ পেলে সাথে সাথে খুলে ফেলুন।\n\nসঠিক কারণ বুঝতে অনুগ্রহ করে জানান:\n- ডিভাইসটির ব্র্যান্ড ও সঠিক মডেল কী?\n- চার্জারে লাগালে কোনো লাইট, ভাইব্রেশন, ফ্যানের শব্দ বা স্ক্রিনে লোগো আসে কি?\n- সমস্যাটি কি হাত থেকে পড়া, পানি লাগা বা হঠাৎ বন্ধ হওয়ার পর শুরু হয়েছে?`
+                    : `Failure to power on can come from a faulty cable/adapter, drained or dead battery, port issue, or motherboard power rail fault.\n\nSafe checks for now:\n- Try another known-good charger for 10–15 minutes, but unplug immediately if the device gets hot or smells burnt.\n\nBefore I suggest repairs, please share:\n- What is the brand and exact model?\n- Any charging LED, vibration, fan spin, or brief screen flicker when plugged in?\n- Did it happen after a drop, liquid spill, or suddenly overnight?`;
+            }
+
+            if (isLiquid) {
+                return useBn
+                    ? `পানি বা তরল ঢুকলে অভ্যন্তরীণ সার্কিটে শর্ট ও ক্ষয় (corrosion) দ্রুত বাড়তে পারে — তাই এখনই ডিভাইসটি পুরোপুরি বন্ধ রাখুন, চার্জারে লাগাবেন না এবং হেয়ার ড্রায়ার ব্যবহার বা চালে ডুবিয়ে রাখবেন না।\n\nসঠিক পরামর্শের জন্য জানান:\n- ডিভাইসটির ব্র্যান্ড ও মডেল কী?\n- কী ধরনের তরল লেগেছিল (সাধারণ পানি, চা/কফি, নাকি নোনা পানি) এবং কতক্ষণ আগে?\n- পানি লাগার পর কি এটি চালু করা বা চার্জ দেওয়া হয়েছিল?`
+                    : `Liquid exposure can quickly corrode internal traces if powered on — keep the device completely OFF and unplugged immediately, and avoid using a hair dryer or putting it in rice.\n\nTo assess urgency and repairability, could you share:\n- What is the brand and exact model?\n- What kind of liquid spilled (plain water, tea/coffee, saltwater) and roughly how long ago?\n- Was it powered on or plugged into a charger afterward?`;
+            }
+
+            return useBn
+                ? `সঠিক মেরামত বা ওয়ার্কশপের পরামর্শ দেওয়ার আগে আপনার ${catLabel}-এর সমস্যাটি আরেকটু পরিষ্কারভাবে বুঝতে চাই।\n\nঅনুগ্রহ করে জানান:\n- ডিভাইসটির ব্র্যান্ড ও সঠিক মডেল কী?\n- ঠিক কী ধরনের লক্ষণ দেখা যাচ্ছে এবং সমস্যাটি কীভাবে শুরু হলো?\n- দৃশ্যমান কোনো ক্ষতি থাকলে ১–৩টি ছবি যুক্ত করতে পারেন।`
+                : `I want to understand your ${catLabel}'s symptoms clearly before recommending a specific repair or workshop.\n\nCould you tell me:\n- The brand and exact model?\n- Exactly what symptoms you're seeing and how the problem started?\n- Feel free to attach 1–3 photos if there is any visible damage.`;
+        },
+
         buildFallbackResponse(text, hasImages, userTurnsCount, apiData, priorUserText = '') {
             const useBn = this.isBanglaOrBanglish(text) || this.isBanglaOrBanglish(priorUserText);
             if (apiData && apiData.error_code === 'AI_KEY_INVALID') {
@@ -644,11 +698,9 @@
             }
             const catRaw = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
             const catLabel = useBn ? this.bengaliCategoryLabel(catRaw) : catRaw;
-            if (userTurnsCount <= 1 && !hasImages) {
+            if ((userTurnsCount <= 1 && !hasImages) || this.isAmbiguousIssue(text, priorUserText, hasImages)) {
                 return {
-                    text: useBn
-                        ? `ওয়ার্কশপ বা মেরামতের পরামর্শ দেওয়ার আগে আপনার ${catLabel}-এর সমস্যাটি ভালোভাবে বুঝতে চাই।\n\nঅনুগ্রহ করে আরেকটু বিস্তারিত জানাবেন কি?\n- ডিভাইসটির ব্র্যান্ড ও সঠিক মডেল কী?\n- সমস্যাটি কীভাবে শুরু হলো (যেমন: পড়ে যাওয়া, পানি লাগা, হঠাৎ বন্ধ হয়ে যাওয়া)? চার্জ দিলে কোনো লাইট বা শব্দ আসে কি?\n- দৃশ্যমান কোনো ক্ষতি থাকলে সর্বোচ্চ ৩টি ছবি সংযুক্ত করতে পারেন।`
-                        : `I want to understand the full problem with your ${catLabel} before recommending a workshop or repair plan.\n\nCould you share a bit more detail?\n- What is the brand and exact model?\n- How did the issue start (e.g., drop, liquid spill, sudden shutdown), and does it still power on?\n- Feel free to attach up to 3 photos if there is visible damage.`,
+                    text: this.buildClarifyingResponse(text, catLabel, useBn),
                     repairability: null
                 };
             }
@@ -859,7 +911,7 @@
                     });
                 } else {
                     const userMsgs = (chat.messages || []).filter(m => m && m.role === 'user');
-                    const priorUserText = userMsgs.map(m => m.text || '').join(' ');
+                    const priorUserText = userMsgs.slice(0, -1).map(m => m.text || '').join(' ');
                     const fb = this.buildFallbackResponse(text, hasImages, userMsgs.length, data, priorUserText);
                     chat.messages.push({
                         role: 'assistant',
@@ -869,7 +921,7 @@
                 }
             } catch (e) {
                 const userMsgs = (chat.messages || []).filter(m => m && m.role === 'user');
-                const priorUserText = userMsgs.map(m => m.text || '').join(' ');
+                const priorUserText = userMsgs.slice(0, -1).map(m => m.text || '').join(' ');
                 const fb = this.buildFallbackResponse(text, hasImages, userMsgs.length, null, priorUserText);
                 chat.messages.push({
                     role: 'assistant',

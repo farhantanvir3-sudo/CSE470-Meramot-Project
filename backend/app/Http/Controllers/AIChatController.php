@@ -353,9 +353,10 @@ class AIChatController extends Controller
                 } elseif (
                     (!is_array($tagMeta) || empty($tagMeta['has_tag']))
                     && $repairDraft === null
-                    && $userTurnCount < 2
-                    && empty($geminiImages)
-                    && mb_strlen($combinedUserText) < 55
+                    && (
+                        ($userTurnCount < 2 && empty($geminiImages) && mb_strlen($combinedUserText) < 55)
+                        || $this->gemini->isDiagnosticMessageAmbiguous($rawUserMessage, $combinedUserText, !empty($geminiImages))
+                    )
                 ) {
                     $needsMoreInfo = true;
                 }

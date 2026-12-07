@@ -1257,4 +1257,28 @@ class GeminiHydrogenAiSuiteTest extends TestCase
             $this->assertTrue($result['safety_warning'], "Expected safety_warning=true for: {$sample}");
         }
     }
+
+    /** @test */
+    public function ambiguous_prompts_trigger_clarifying_questions_even_on_later_turns(): void
+    {
+        $svc = app(\App\Services\GeminiHydrogenService::class);
+
+        $this->assertTrue($svc->isDiagnosticMessageAmbiguous('Amr phone venge gese', 'Amr phone venge gese'));
+        $this->assertTrue($svc->isDiagnosticMessageAmbiguous('Amr phone venge gese', "Amr laptop chalu hocche na\nAmr phone venge gese"));
+        $this->assertTrue($svc->isDiagnosticMessageAmbiguous('My phone broke', 'My phone broke'));
+        $this->assertTrue($svc->isDiagnosticMessageAmbiguous('Laptop kaj korche na', 'Laptop kaj korche na'));
+
+        $this->assertFalse($svc->isDiagnosticMessageAmbiguous(
+            'My Apple MacBook Pro 14 screen flickers when I tilt the lid.',
+            'My Apple MacBook Pro 14 screen flickers when I tilt the lid.'
+        ));
+        $this->assertFalse($svc->isDiagnosticMessageAmbiguous(
+            'iPhone 13 front glass cracked, display and touch still work fine',
+            'iPhone 13 front glass cracked, display and touch still work fine'
+        ));
+
+        $html = $this->get('/ai-consultant/chat')->assertOk()->getContent();
+        $this->assertStringContainsString('isAmbiguousIssue', $html);
+        $this->assertStringContainsString('buildClarifyingResponse', $html);
+    }
 }
