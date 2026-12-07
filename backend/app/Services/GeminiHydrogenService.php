@@ -192,6 +192,7 @@ class GeminiHydrogenService
     private const PRIMARY_COOLDOWN_CACHE_KEY = 'meramot:ai:primary_cooldown:v1';
     private const QUOTA_OFFLINE_CACHE_KEY = 'meramot:ai:quota_offline_state:v1';
     private const LAST_UPSTREAM_ERROR_CACHE_KEY = 'meramot:ai:last_upstream_error:v1';
+    private const LOCATION_UNSUPPORTED_CACHE_KEY = 'meramot:ai:location_unsupported:v1';
 
     /**
      * Live Mistri AI Online / Offline availability status.
@@ -414,6 +415,12 @@ class GeminiHydrogenService
             return null;
         }
 
+        if (!app()->environment('testing') && Cache::get(self::LOCATION_UNSUPPORTED_CACHE_KEY)) {
+            $this->lastUpstreamErrorCode = 'AI_LOCATION_UNSUPPORTED';
+            $this->lastUpstreamErrorSummary = 'Gemini Free Tier blocked in current server region (HTTP 400).';
+            return null;
+        }
+
         // Fast short-circuit if Mistri AI is already in a verified quota-offline window
         $offlineState = $this->getAiStatus();
         if (($offlineState['online'] ?? true) === false && ($offlineState['configured'] ?? true) === true) {
@@ -571,6 +578,18 @@ class GeminiHydrogenService
                     $this->lastUpstreamErrorCode = 'AI_KEY_INVALID';
                 } elseif (in_array($status, [404, 503], true)) {
                     $this->lastUpstreamErrorCode = 'AI_MODEL_UNAVAILABLE';
+                } elseif ($status === 400 && str_contains($lowerDetail, 'user location is not supported')) {
+                    $this->lastUpstreamErrorCode = 'AI_LOCATION_UNSUPPORTED';
+                    $this->lastUpstreamErrorSummary = "{$modelName}: HTTP 400 - " . mb_substr($scrubbedDetail, 0, 140);
+                    if (!app()->environment('testing')) {
+                        Cache::put(self::LOCATION_UNSUPPORTED_CACHE_KEY, true, now()->addMinutes(15));
+                        Cache::put(self::LAST_UPSTREAM_ERROR_CACHE_KEY, [
+                            'code' => $this->lastUpstreamErrorCode,
+                            'hint' => $this->lastUpstreamErrorSummary,
+                        ], now()->addMinutes(15));
+                    }
+                    Log::warning("[GeminiHydrogenService] Gemini API returned status 400 for {$modelName} | {$scrubbedDetail}");
+                    break;
                 } else {
                     $this->lastUpstreamErrorCode = 'AI_UPSTREAM_ERROR';
                 }
@@ -722,15 +741,17 @@ How to converse naturally (Two-Phase Flow & 3-Step Model-Number Protocol):
     2. Exception — **Unknown Model**: If the user says they don't know the exact model number and has NOT attached a photo yet, politely ask them to upload 1-2 clear photos of the device so you can try to identify the model (`"ready":false,"needs_more_info":true`).
     3. **Photo Still Unclear / Cannot Upload**: If an attached photo still does not reveal the exact model OR the user confirms they cannot upload a photo, match the draft to the closest sibling device model cleanly (e.g., `"Galaxy A54"` or `"HP Pavilion 15"` — do not append labels like "(Sibling Match)"), set `"model_uncertain":true,"ready":true,"needs_more_info":false`, AND include an explicit note inside `issue_description` stating that the exact model number is unknown and physical technician inspection is needed for further clarity.
 - **Phase 2 — Full Diagnosis, Cost Expectation, Recommendations & Draft:** Once model + symptoms are sufficient (or sibling fallback applies):
+  - **Address Every Part of the Prompt:** Read every clause of the user's latest message carefully. If they ask multiple things at once (for example, reporting an issue + asking to create a repair request + asking how much a full or original display/part replacement costs), answer EVERY question specifically, including comparing micro-repair/flex-bonding vs compatible part vs full original/OEM replacement in BDT (৳).
+  - **Natural Follow-Up Replies (NEVER Repeat Boilerplate):** When prior assistant turns in this conversation already gave the diagnosis/overview, DO NOT repeat the `1. Likely issue / 2. What you can try now / 3. Recommended next step` template when the user asks a follow-up question (such as original display price, turnaround time, data safety, warranty, or shop comparison). Answer the follow-up directly, naturally, and specifically for that device model.
   - Inspect all attached photos carefully for physical, display, liquid, burnt, or battery clues (and model identification clues!) and mention what you observe.
   - Assess honest repairability (`"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`).
   - Include a realistic estimated workshop repair cost in **BDT (৳)** using the Pricing Reference below so the customer knows what to expect before posting.
-  - Present a concise structured response using numbered sections:
+  - On initial diagnostic turns, present a concise structured response using numbered sections:
     1. **Likely issue:** [specific fault including visual findings if photos were shared]
     2. **What you can try now:**
     - [safe bullet points + estimated BDT workshop cost expectation + safety/repairability caveat when applicable]
     3. **Recommended next step:** [cite only verified nearby workshops from context below, or recommend bench inspection / data recovery / posting the pre-filled Repair Request draft]{$shopContextBlock}{$costContextBlock}{$gadgetContextBlock}{$modelGateBlock}{$redditContextBlock}
-  - Set `"ready":true,"needs_more_info":false` in `<MISTRI_DRAFT>`.
+  - Set `"ready":true,"needs_more_info":false` in `<MISTRI_DRAFT>` (for pure follow-up Q&A turns after a draft was already prepared, you may omit repeating redundant draft promotion).
 
 Rules:
 - Keep replies concise, direct, and honest; do not use Markdown headings (#) or backticks.
@@ -742,6 +763,7 @@ IMPORTANT MACHINE OUTPUT: On every diagnostic turn (not a bare greeting like "he
 Rules for JSON fields:
 - Keep JSON keys, `device_type`, `issue_category`, and `repairability_status` in English for schema parsing; if replying in Bengali, write `repairability_note` in Bengali Unicode script.
 - ALWAYS format `"brand"` in ALL CAPITAL LETTERS (e.g. `"SAMSUNG"`, `"APPLE"`, `"LENOVO"`) and `"model_name"` in ALL CAPITAL LETTERS (e.g. `"GALAXY S21 FE"`, `"IPHONE 15 PRO"`, `"THINKPAD T14 GEN 3"`).
+- Write `"issue_description"` strictly as a clean technician-facing symptom summary (never copy user chatbot commands like `"make a repair request"` or `"ekta repair request banay deo"` or pricing questions like `"koto lagtee pare"` into `issue_description`).
 - Populate `"year"` with the exact 4-digit commercial release year (e.g. `"2022"`) and `"specs"` with concise screen size/panel & chipset (e.g. `"6.4\" Dynamic AMOLED 2X, Snapdragon 888"`).
 - Wait until Phase 2 (and model confirmation or sibling fallback) before setting `"ready":true,"needs_more_info":false`.
 - For `"repairability_status"`, use strictly `"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`. When `"possibly_unfixable"` or `"beyond_repair"`, fill `"repairability_note"` concisely (1-2 sentences) even during Phase 1! Set `"safety_warning":true` if a snapped/crushed chassis, swollen/punctured battery, fire, or burn/shock hazard is present.
@@ -810,7 +832,7 @@ PROMPT;
             $contents[count($contents) - 1]['parts'] = $turnParts;
         }
 
-        $maxTokens = $imageCount > 0 ? 1400 : 1000;
+        $maxTokens = $imageCount > 0 ? 2600 : 2200;
         $timeoutOverride = $imageCount > 0 ? 14.0 : null;
         $res = $this->callDirectGemini($systemPrompt, $contents, false, 0.35, $maxTokens, $timeoutOverride);
         if (!$res) {

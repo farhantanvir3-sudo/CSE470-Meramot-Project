@@ -641,10 +641,22 @@ class MistriDraftAndCostService
         // Guaranteed never to contain the word "reddit"
         $breakdownNote = str_ireplace('reddit', 'community', $breakdownNote);
 
+        $specLookup = app(GadgetSpecLookupService::class);
+        $resolvedSpec = $specLookup->lookup($brand, $modelName, $deviceType);
+        $tierInfo = $this->estimateComponentReplacementTiers(
+            $deviceType,
+            $brand,
+            $modelName,
+            (string) ($resolvedSpec['specs'] ?? ''),
+            $issueCategory,
+            $cleaned
+        );
+
         $promptContext = "Estimated local repair range for {$brand} {$modelName} ({$issueCategory}): {$formatted} "
             . "(derived from {$partsCount} active Meramot spare-part listings with installation labor and {$servicesCount} matching workshop services). "
+            . ($tierInfo['prompt_line'] !== '' ? ($tierInfo['prompt_line'] . ' ') : '')
             . "Note: " . ($communityBounds['note_en'] ?? 'Standard parts + technician bench labor estimate; final quote depends on inspection and part grade (OEM vs. compatible).')
-            . " Share this realistic BDT cost range concisely so the user knows what to expect before booking.";
+            . " Share realistic BDT cost tiers concisely when the user asks about replacement vs. repair costs.";
 
         return [
             'min' => $minBdt,
@@ -786,7 +798,8 @@ class MistriDraftAndCostService
     }
 
     /**
-     * Build a resilient, fluent reply when upstream AI cannot respond or when enforcing model/photo gating.
+     * Build a resilient, multi-turn conversational reply that answers every sub-question
+     * and never repeats prior hardcoded blocks verbatim on follow-up turns.
      *
      * @param array<string, mixed> $identity
      * @param array<string, mixed> $gate
@@ -794,6 +807,7 @@ class MistriDraftAndCostService
      * @param array<string, mixed>|null $redditInsights
      * @param array<int, array<string, mixed>> $recommendedShops
      * @param array<string, mixed>|null $repairability
+     * @param array<int, array<string, mixed>> $history
      */
     public function buildSmartBackendReply(
         array $identity,
@@ -805,13 +819,20 @@ class MistriDraftAndCostService
         array $recommendedShops,
         ?array $repairability,
         bool $hasImages,
-        bool $replyInBengali
+        bool $replyInBengali,
+        string $latestUserMessage = '',
+        array $history = [],
+        bool $askedForDraft = false
     ): string {
         $gateStatus = (string) ($gate['status'] ?? 'ready');
         $deviceType = (string) ($identity['device_type'] ?? 'device');
         $brand = (string) (($gate['brand'] ?? '') ?: ($identity['brand'] ?? ''));
         $modelName = (string) (($gate['model_name'] ?? '') ?: ($identity['model_name'] ?? ''));
-        $deviceLabel = trim($brand . ' ' . $modelName) ?: ($brand !== '' ? "{$brand} {$deviceType}" : $deviceType);
+        if ($modelName !== '' && $brand !== '' && str_starts_with(strtoupper($modelName), strtoupper($brand))) {
+            $deviceLabel = $modelName;
+        } else {
+            $deviceLabel = trim($brand . ' ' . $modelName) ?: ($brand !== '' ? "{$brand} {$deviceType}" : $deviceType);
+        }
         $costStr = $costEstimate['formatted'] ?? null;
 
         if ($gateStatus === 'ask_model') {
@@ -819,8 +840,8 @@ class MistriDraftAndCostService
             $costLineBn = $costStr ? " সাধারণত এই ধরনের সমস্যায় ওয়ার্কশপ খরচ প্রায় **{$costStr}**-এর মধ্যে হতে পারে (সঠিক মডেল অনুযায়ী চূড়ান্ত হবে)।" : '';
 
             return $replyInBengali
-                ? "আপনার {$deviceLabel}-এর রিপেয়ার রিকোয়েস্ট ড্রাফট তৈরি করার আগে অনুগ্রহ করে **সঠিক মডেল নম্বরটি** (যেমন: Galaxy S23, OnePlus 8, iPhone 13 বা ThinkPad T14) লিখুন — এতে সঠিক যন্ত্রাংশ ও আনুমানিক খরচ নির্ধারণ করা সহজ হবে।{$costLineBn}\n\nযদি আপনার সঠিক মডেল নম্বরটি জানা না থাকে, তাহলে নিচে **\"মডেল নম্বর জানি না\"** বলুন অথবা ডিভাইসের একটি পরিষ্কার ছবি আপলোড করুন।"
-                : "Before I prepare and fill out your Repair Request draft for your {$deviceLabel}, could you share the **exact model number** (for example, Galaxy S23, OnePlus 8, iPhone 13, or ThinkPad T14)? That helps match exact parts and pricing.{$costLineEn}\n\nIf you don't know the exact model number, just tell me **\"I don't know the model number\"** or attach a clear photo of the device.";
+                ? "আপনার {$deviceLabel}-এর রিপেয়ার রিকোয়েস্ট ড্রাফট তৈরি করার আগে অনুগ্রহ করে **সঠিক মডেল নম্বরটি** (যেমন: GALAXY S23, ONEPLUS 8, IPHONE 13 বা THINKPAD T14) লিখুন — এতে সঠিক যন্ত্রাংশ ও আনুমানিক খরচ নির্ধারণ করা সহজ হবে।{$costLineBn}\n\nযদি আপনার সঠিক মডেল নম্বরটি জানা না থাকে, তাহলে নিচে **\"মডেল নম্বর জানি না\"** বলুন অথবা ডিভাইসের একটি পরিষ্কার ছবি আপলোড করুন।"
+                : "Before I prepare and fill out your Repair Request draft for your {$deviceLabel}, could you share the **exact model number** (for example, GALAXY S23, ONEPLUS 8, IPHONE 13, or THINKPAD T14)? That helps match exact parts and pricing.{$costLineEn}\n\nIf you don't know the exact model number, just tell me **\"I don't know the model number\"** or attach a clear photo of the device.";
         }
 
         if ($gateStatus === 'ask_photo_for_model') {
@@ -830,6 +851,34 @@ class MistriDraftAndCostService
             return $replyInBengali
                 ? "কোনো সমস্যা নেই! সম্ভব হলে অনুগ্রহ করে আপনার ডিভাইসের পেছনের অংশ, সামনের স্ক্রিন বা নিচের স্টিকার/মডেল লেবেলের **১–২টি পরিষ্কার ছবি আপলোড করুন** যাতে আমি মডেলটি শনাক্ত করার চেষ্টা করতে পারি।{$costLineBn}\n\nআর ছবি তোলা সম্ভব না হলে আমাকে জানালে আমি নিকটবর্তী একটি **সিবলিং (সমতুল্য) মডেলের** সাথে ম্যাচ করে ড্রাফটে টেকনিশিয়ান পরিদর্শনের নোট যুক্ত করে দেব।"
                 : "No problem at all — please **upload 1–2 clear photos** of the device (back panel, camera island, or bottom model sticker) so I can try to identify the exact model for your draft.{$costLineEn}\n\nIf you can't upload a photo right now, let me know and I'll match it with the closest **sibling device** and note that in-person technician inspection is needed.";
+        }
+
+        $tiers = $this->estimateComponentReplacementTiers(
+            $deviceType,
+            $brand,
+            $modelName,
+            (string) ($identity['specs'] ?? ''),
+            $issueCategory,
+            $conversationText . ' ' . $latestUserMessage
+        );
+
+        $latest = trim($latestUserMessage) !== '' ? trim($latestUserMessage) : $conversationText;
+        $subQ = $this->detectUserSubQuestions($latest);
+        $priorReplies = $this->extractPriorDiagnosticAssistantReplies($history);
+
+        // If this is a follow-up question after diagnosis was already provided, answer directly without repeating Turn 1's 3-step template
+        if (!empty($priorReplies) && !$askedForDraft && ($this->isPureFollowupQuestion($latest) || $subQ['has_any_question'])) {
+            return $this->buildConversationalFollowupReply(
+                $deviceLabel,
+                (string) ($identity['specs'] ?? ''),
+                $issueCategory,
+                $tiers,
+                $costEstimate,
+                $recommendedShops,
+                $subQ,
+                $priorReplies,
+                $replyInBengali
+            );
         }
 
         $knownSummary = (is_array($redditInsights) && !empty($redditInsights['summary']))
@@ -857,6 +906,36 @@ class MistriDraftAndCostService
             ? "\n- **আনুমানিক ওয়ার্কশপ খরচ:** **{$costStr}** — " . (string) ($costEstimate['breakdown_note'] ?? 'যন্ত্রাংশ ও সাধারণ সার্ভিস চার্জসহ।')
             : '';
 
+        // Answer explicit Turn 1 replacement-cost / extra sub-questions directly inside the reply
+        $extraLinesEn = [];
+        $extraLinesBn = [];
+
+        if ($subQ['asks_full_or_original_cost'] || $subQ['asks_cheaper_or_grade_diff']) {
+            if ($tiers['component'] === 'display') {
+                $specTag = !empty($tiers['panel_label']) ? " ({$tiers['panel_label']})" : '';
+                $extraLinesEn[] = "**Full Display Replacement Cost ({$deviceLabel}{$specTag}):** Original / Service-Pack OEM display typically costs **{$tiers['oem_range']}**, compatible/aftermarket OLED/panel sits around **{$tiers['compat_range']}**"
+                    . (!empty($tiers['micro_range']) ? ", whereas laser flex-bonding repair (if glass isn't cracked) runs **{$tiers['micro_range']}**." : '.');
+                $extraLinesBn[] = "**ফুল ডিসপ্লে রিপ্লেসমেন্ট খরচ ({$deviceLabel}{$specTag}):** সম্পূর্ণ **অরিজিনাল / সার্ভিস-প্যাক (OEM) ডিসপ্লে** পাল্টাতে সাধারণত **{$tiers['oem_range_bn']}** লাগে, কমপ্যাটিবল/মার্কেট ডিসপ্লে **{$tiers['compat_range_bn']}**"
+                    . (!empty($tiers['micro_range_bn']) ? ", আর স্ক্রিন না ভাঙলে লেজার ফ্লেক্স-বন্ডিংয়ে **{$tiers['micro_range_bn']}**-এর মধ্যে সমাধান হতে পারে।" : '।');
+            } else {
+                $partTitleEn = $tiers['part_title_en'];
+                $partTitleBn = $tiers['part_title_bn'];
+                $extraLinesEn[] = "**Full {$partTitleEn} Replacement ({$deviceLabel}):** Original/OEM **{$tiers['oem_range']}**; compatible grade **{$tiers['compat_range']}** (parts + fitting).";
+                $extraLinesBn[] = "**{$partTitleBn} রিপ্লেসমেন্ট খরচ ({$deviceLabel}):** অরিজিনাল/OEM মানের জন্য আনুমানিক **{$tiers['oem_range_bn']}** এবং ভালো কমপ্যাটিবল যন্ত্রাংশে **{$tiers['compat_range_bn']}** লাগতে পারে।";
+            }
+        }
+        if ($subQ['asks_time']) {
+            $extraLinesEn[] = "**Turnaround time:** Typically 2–6 hours same-day if the part is in stock, or 1–2 days for Service-Pack procurement.";
+            $extraLinesBn[] = "**সম্ভাব্য সময়:** যন্ত্রাংশ স্টকে থাকলে সাধারণত একই দিনে ২–৬ ঘণ্টার মধ্যে (আর অর্ডার করলে ১–২ দিন) সময় লাগে।";
+        }
+        if ($subQ['asks_data']) {
+            $extraLinesEn[] = "**Data safety:** Display/battery swaps normally preserve your internal storage, though backing up sensitive files first is recommended.";
+            $extraLinesBn[] = "**ডেটা নিরাপত্তা:** ডিসপ্লে বা ব্যাটারি পরিবর্তনে সাধারণত ফোনের ডেটা মুছে যায় না, তবে সতর্কতার জন্য ব্যাকআপ রাখা ভালো।";
+        }
+
+        $extraEnBlock = !empty($extraLinesEn) ? ("\n- " . implode("\n- ", $extraLinesEn)) : '';
+        $extraBnBlock = !empty($extraLinesBn) ? ("\n- " . implode("\n- ", $extraLinesBn)) : '';
+
         $siblingNoteEn = ($gateStatus === 'sibling_fallback')
             ? "\n- Since the exact model number could not be confirmed" . ($hasImages ? ' from the photo' : '') . ", the draft uses closest sibling **{$deviceLabel}** and flags that **physical technician inspection is required for exact compatibility**."
             : '';
@@ -864,16 +943,517 @@ class MistriDraftAndCostService
             ? "\n- সঠিক মডেল নম্বর নিশ্চিত করা না যাওয়ায় ড্রাফটে নিকটবর্তী **{$deviceLabel}** নির্বাচন করা হয়েছে এবং টেকনিশিয়ানের সরাসরি পরিদর্শনের নোট যোগ করা হয়েছে।"
             : '';
 
-        $shopAdviceEn = !empty($recommendedShops)
-            ? "Top match nearby: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . '. Review the prepared Repair Request draft below or post to Open Market Bid to compare quotes.'
-            : 'Review the pre-filled Repair Request draft below and post it to compare verified workshop quotes.';
-        $shopAdviceBn = !empty($recommendedShops)
-            ? "নিকটবর্তী সেরা ওয়ার্কশপ: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . '। নিচের তৈরি করা রিপেয়ার রিকোয়েস্ট ড্রাফটটি দেখে সাবমিট করুন।'
-            : 'নিচের প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফটটি যাচাই করে Meramot-এ পোস্ট করুন এবং ওয়ার্কশপগুলোর কোটেশন তুলনা করুন।';
+        if ($askedForDraft) {
+            $shopAdviceEn = !empty($recommendedShops)
+                ? "Your pre-filled Repair Request draft for **{$deviceLabel}** is ready below. Top nearby match: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . " — click **Open Pre-Filled Request Form** to post or compare quotes."
+                : "Your pre-filled Repair Request draft for **{$deviceLabel}** is prepared right below — review and click **Open Pre-Filled Request Form** to submit.";
+            $shopAdviceBn = !empty($recommendedShops)
+                ? "আপনার **{$deviceLabel}**-এর জন্য প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফট নিচে তৈরি করে দেওয়া হয়েছে। নিকটবর্তী সেরা ওয়ার্কশপ: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . " — **Open Pre-Filled Request Form**-এ ক্লিক করে সরাসরি পোস্ট করতে পারেন।"
+                : "আপনার **{$deviceLabel}**-এর জন্য প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফট নিচে তৈরি করা হয়েছে — যাচাই করে **Open Pre-Filled Request Form**-এ ক্লিক করে পোস্ট করুন।";
+        } else {
+            $shopAdviceEn = !empty($recommendedShops)
+                ? "Top match nearby: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . '. Review the prepared Repair Request draft below or post to Open Market Bid to compare quotes.'
+                : 'Review the pre-filled Repair Request draft below and post it to compare verified workshop quotes.';
+            $shopAdviceBn = !empty($recommendedShops)
+                ? "নিকটবর্তী সেরা ওয়ার্কশপ: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . '। নিচের তৈরি করা রিপেয়ার রিকোয়েস্ট ড্রাফটটি দেখে সাবমিট করুন।'
+                : 'নিচের প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফটটি যাচাই করে Meramot-এ পোস্ট করুন এবং ওয়ার্কশপগুলোর কোটেশন তুলনা করুন।';
+        }
 
         return $replyInBengali
-            ? "১. **সম্ভাব্য সমস্যা:** {$likelyIssueBn}\n২. **এখন করণীয় ও খরচ:**\n- ক্ষতিগ্রস্ত অংশে অতিরিক্ত চাপ দেবেন না এবং ডিভাইস চালু থাকলে জরুরি ডেটা ব্যাকআপ রাখুন।{$costLineBn}{$siblingNoteBn}\n৩. **পরবর্তী ধাপ:** {$shopAdviceBn}"
-            : "1. **Likely issue:** {$likelyIssueEn}\n2. **What to expect & repair estimate:**\n- Avoid forcing damaged components and back up important data while the unit still powers on.{$costLineEn}{$siblingNoteEn}\n3. **Recommended next step:** {$shopAdviceEn}";
+            ? "১. **সম্ভাব্য সমস্যা:** {$likelyIssueBn}\n২. **এখন করণীয় ও খরচ:**\n- ক্ষতিগ্রস্ত অংশে অতিরিক্ত চাপ দেবেন না এবং ডিভাইস চালু থাকলে জরুরি ডেটা ব্যাকআপ রাখুন।{$costLineBn}{$extraBnBlock}{$siblingNoteBn}\n৩. **পরবর্তী ধাপ:** {$shopAdviceBn}"
+            : "1. **Likely issue:** {$likelyIssueEn}\n2. **What to expect & repair estimate:**\n- Avoid forcing damaged components and back up important data while the unit still powers on.{$costLineEn}{$extraEnBlock}{$siblingNoteEn}\n3. **Recommended next step:** {$shopAdviceEn}";
+    }
+
+    public function isPureFollowupQuestion(string $message): bool
+    {
+        $clean = trim($message);
+        if ($clean === '') {
+            return false;
+        }
+        $lower = mb_strtolower($clean);
+
+        // If the message describes a fresh acute damage event rather than asking a follow-up question, keep full diagnosis flow
+        $hasNewDamageStory = preg_match(
+            '/\b(broken|crack(?:ed)?|shatter(?:ed)?|split\s*(?:in|into)\s*half|water\s*spill|spilled|dropped|won\'t\s*turn\s*on|not\s*turning\s*on|overheating|shutting\s*down|swollen\s*battery|bulging|venge|bhenge|bhanga|fete|pani\s*porse|chalu\s*hocche\s*na|dui\s*vag|green\s*line\s*(?:ashche|hoise|pore))\b|(ভেঙে|ফাটা|পানি\s*পড়|চালু\s*হচ্ছে\s*না|সবুজ\s*দাগ\s*(?:পড়েছে|হয়েছে))/iu',
+            $clean
+        ) === 1;
+        if ($hasNewDamageStory) {
+            return false;
+        }
+
+        $subQ = $this->detectUserSubQuestions($lower);
+
+        return $subQ['has_any_question'] || str_ends_with($clean, '?');
+    }
+
+    /**
+     * Clean chatbot directives and cost/follow-up questions from user text so drafts contain pure hardware symptoms.
+     */
+    public function cleanSymptomTextForDraft(string $text): string
+    {
+        $lines = preg_split('/\r?\n/', trim($text)) ?: [];
+        $keptLines = [];
+
+        foreach ($lines as $rawLine) {
+            $line = trim($rawLine);
+            if ($line === '' || $this->isMetaControlMessage($line) || $this->isPureFollowupQuestion($line)) {
+                continue;
+            }
+
+            // Remove inline chatbot draft/request commands ("ekta repair request banay deo taratari", "make a draft")
+            $line = (string) preg_replace(
+                '/(?:,|\b)\s*(?:ekta\s+|akti\s+|please\s+|plz\s+)?(?:repair\s*request|request|draft|form)\s*(?:banay|baniye|bani|banao|toiri|create|make|prepare|fill|puron)\s*(?:deo|dao|den|koro|kore\s*dao|kore\s*deo|now|quickly|taratari|fast)?(?:\s+(?:taratari|quickly|fast|please))?[^,.।\n]*/iu',
+                '',
+                $line
+            );
+            $line = (string) preg_replace(
+                '/(?:,|\b)\s*(?:রিপেয়ার\s*রিকোয়েস্ট|ড্রাফট|ফর্ম)\s*(?:বানিয়ে|বানাও|তৈরি|করে)\s*(?:দিন|দাও|দেও)?[^,.।\n]*/iu',
+                '',
+                $line
+            );
+
+            // Remove trailing price/cost inquiry clauses
+            $line = (string) preg_replace(
+                '/(?:,|\b)\s*(?:ar\s+|ebong\s+|and\s+|also\s+)?(?:jodi\s+|if\s+)?[^,.\n]*?(?:full\s*(?:display\s*)?replace|replace\s*kora|palta(?:te|le)|notun\s*lagale|original\s*display)[^.\n]*?(?:koto\s*(?:taka\s*)?(?:lagte+|lagbe|porbe|khoroch|dam)|dam\s*kemon|how\s*much|cost)[^.\n]*/iu',
+                '',
+                $line
+            );
+            $line = (string) preg_replace(
+                '/(?:,|\b)\s*(?:ar\s+|ebong\s+|and\s+|also\s+)?(?:koto\s*(?:taka\s*)?(?:lagte+|lagbe|porbe|khoroch)|dam\s*kemon\s*(?:hote+\s*pare)?|how\s*much\s*(?:will|might|does)\s*it\s*cost|what\s*(?:is|will\s*be)\s*the\s*cost)[^.\n]*/iu',
+                '',
+                $line
+            );
+
+            // Clean doubled commas and trailing connectors
+            $line = (string) preg_replace('/[,;]{2,}/', ',', $line);
+            $line = (string) preg_replace('/\s+/', ' ', $line);
+            $line = trim($line, " \t\n\r\0\x0B,;:-");
+            $line = (string) preg_replace('/\s+(?:ar|ebong|and|also|jodi|tahole)$/iu', '', $line);
+            $line = trim($line, " \t\n\r\0\x0B,;:-");
+
+            if ($line !== '') {
+                $keptLines[] = $line;
+            }
+        }
+
+        $result = trim(implode("\n", $keptLines));
+        if ($result !== '') {
+            return $result;
+        }
+
+        $fallbackFirst = trim(explode(',', trim($text))[0] ?? trim($text));
+        return $fallbackFirst !== '' ? $fallbackFirst : trim($text);
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function detectUserSubQuestions(string $text): array
+    {
+        $lower = mb_strtolower($text);
+
+        $asksFullOrOriginal = preg_match(
+            '/\b(full\s*(?:display|screen|lcd|oled|panel)?\s*(?:replace|replacement|change|palta|lagale|lagan)|original|orginal|origanal|oem|genuine|service\s*pack|ashol|asol)\b.*\b(dam|koto|taka|lagte+|lagbe|porbe|khoroch|cost|price|estimate|rate|kemon)\b|\b(dam|koto|taka|lagte+|lagbe|porbe|khoroch|cost|price|estimate|rate|kemon)\b.*\b(full|display|screen|original|orginal|oem|replace|replacement|palta)\b/iu',
+            $lower
+        ) === 1;
+
+        $asksAnyPrice = $asksFullOrOriginal || preg_match(
+            '/\b(dam|daam|khoroch|price|cost|quote|budget|how\s*much|rate|koto\s*(?:taka|porbe)|koto\s+(?!somoy|shomoy|din|khon|ghonta|time)(?:lagte+|lagbe)|kemon\s*hote\s*pare)\b|(কত\s*টাকা|দাম\s*কেমন|খরচ\s*কত)/iu',
+            $lower
+        ) === 1;
+
+        $asksGradeDiff = preg_match(
+            '/\b(kom\s*(?:e|dam)|sosta|cheaper|copy|duplicate|aftermarket|compatible|market\s*(?:display|part)|difference|parthokko|original\s*vs|grade)\b|(কম\s*দামে|কপি|পার্থক্য)/iu',
+            $lower
+        ) === 1;
+
+        $asksDurabilityOrLaser = preg_match(
+            '/\b(laser|flex\s*bond|tikbe|tickbe|stable|permanent|sthayi|abar\s*(?:ashbe|hoy|hobe)|last\s*long|worth\s*it|kon\s*ta\s*(?:valo|bhalo|better))\b|(টিকবে|আবার\s*আসবে|কোনটা\s*ভালো)/iu',
+            $lower
+        ) === 1;
+
+        $asksTime = preg_match(
+            '/\b(somoy|shomoy|koto\s*(?:din|khon|ghonta|time)|how\s*long|turnaround|same\s*day|wait\s*time)\b|(কত\s*সময়|কতদিন|কতক্ষণ)/iu',
+            $lower
+        ) === 1;
+
+        $asksData = preg_match(
+            '/\b(data|files?|photos?|erase|format|reset|muche|harabe|backup|storage)\b|(ডেটা|ডাটা|মুছে)/iu',
+            $lower
+        ) === 1;
+
+        $asksWarranty = preg_match(
+            '/\b(warranty|warenty|guarantee|coverage|claim)\b|(ওয়ারেন্টি|গ্যারান্টি)/iu',
+            $lower
+        ) === 1;
+
+        $asksOfficial = preg_match(
+            '/\b(official|customer\s*care|service\s*center|authorized|free\s*(?:replace|screen)|voucher)\b|(অফিসিয়াল|সার্ভিস\s*সেন্টার)/iu',
+            $lower
+        ) === 1;
+
+        $asksShop = preg_match(
+            '/\b(kon\s*dokan|which\s*shop|best\s*workshop|kothay\s*(?:jabo|korabo|thik)|near|location|recommend\s*(?:shop|workshop))\b|(কোথায়|কোন\s*দোকান|ওয়ার্কশপ)/iu',
+            $lower
+        ) === 1;
+
+        $asksWhy = preg_match(
+            '/\b(keno\s*(?:holo|hoise|hoye)|why\s*(?:did|does)|ki\s*karone|cause|reason)\b|(কেন\s*হলো|কারণ)/iu',
+            $lower
+        ) === 1;
+
+        $hasAny = $asksAnyPrice || $asksGradeDiff || $asksDurabilityOrLaser || $asksTime || $asksData || $asksWarranty || $asksOfficial || $asksShop || $asksWhy;
+
+        return [
+            'asks_full_or_original_cost' => $asksFullOrOriginal,
+            'asks_any_price' => $asksAnyPrice,
+            'asks_cheaper_or_grade_diff' => $asksGradeDiff,
+            'asks_durability_or_laser_vs_replace' => $asksDurabilityOrLaser,
+            'asks_time' => $asksTime,
+            'asks_data' => $asksData,
+            'asks_warranty' => $asksWarranty,
+            'asks_official' => $asksOfficial,
+            'asks_shop' => $asksShop,
+            'asks_why' => $asksWhy,
+            'has_any_question' => $hasAny,
+        ];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $history
+     * @return string[]
+     */
+    private function extractPriorDiagnosticAssistantReplies(array $history): array
+    {
+        $replies = [];
+        foreach ($history as $turn) {
+            if (!is_array($turn) || strtolower((string) ($turn['role'] ?? '')) !== 'assistant') {
+                continue;
+            }
+            $txt = trim((string) ($turn['text'] ?? ''));
+            if ($txt === '') {
+                continue;
+            }
+            $lower = mb_strtolower($txt);
+            if (
+                str_contains($lower, 'describe your device and issue')
+                || str_contains($lower, 'could you share the **exact model number**')
+                || str_contains($lower, 'সঠিক মডেল নম্বরটি')
+                || str_contains($lower, 'upload 1–2 clear photos')
+                || str_contains($lower, 'পরিষ্কার ছবি আপলোড করুন')
+            ) {
+                continue;
+            }
+            $replies[] = $txt;
+        }
+
+        return $replies;
+    }
+
+    /**
+     * Build realistic model-specific OEM vs compatible vs micro-repair BDT replacement pricing tiers.
+     *
+     * @return array<string, string>
+     */
+    private function estimateComponentReplacementTiers(
+        string $deviceType,
+        string $brand,
+        string $modelName,
+        string $specs,
+        string $issueCategory,
+        string $symptomsText
+    ): array {
+        $blob = strtoupper(trim($brand . ' ' . $modelName . ' ' . $specs));
+        $lowerSym = mb_strtolower($symptomsText);
+        $isDisplay = str_contains(strtolower($issueCategory), 'screen')
+            || preg_match('/\b(display|screen|oled|amoled|lcd|glass|touch|green\s*line|pink\s*line|flicker|panel)\b|(ডিসপ্লে|স্ক্রিন|সবুজ\s*দাগ|গ্রিন\s*লাইন)/iu', $lowerSym) === 1;
+        $isBattery = !$isDisplay && (str_contains(strtolower($issueCategory), 'battery') || preg_match('/\b(battery|drain|swollen|bulging)\b|(ব্যাটারি)/iu', $lowerSym) === 1);
+        $isCharging = !$isDisplay && !$isBattery && preg_match('/\b(charg|port|usb|type-c|lightning|pmic)\b|(চার্জিং|চার্জ\s*হয়)/iu', $lowerSym) === 1;
+        $isLaptop = in_array($deviceType, ['Laptop', 'Desktop'], true);
+
+        if ($isDisplay) {
+            $panelLabel = $specs !== '' ? trim(explode(',', $specs)[0]) : '';
+            if ($isLaptop) {
+                if (str_contains($blob, 'MACBOOK')) {
+                    return [
+                        'component' => 'display',
+                        'panel_label' => $panelLabel ?: 'Retina / Liquid Retina XDR',
+                        'part_title_en' => 'Full Retina Display Assembly',
+                        'part_title_bn' => 'সম্পূর্ণ Retina ডিসপ্লে অ্যাসেম্বলি',
+                        'oem_range' => '৳24,000 – ৳52,000',
+                        'oem_range_bn' => '৳২৪,০০০ – ৳৫২,০০০',
+                        'compat_range' => '৳16,500 – ৳26,000',
+                        'compat_range_bn' => '৳১৬,৫০০ – ৳২৬,০০০',
+                        'micro_range' => '৳4,500 – ৳9,500',
+                        'micro_range_bn' => '৳৪,৫০০ – ৳৯,৫০০',
+                        'prompt_line' => "Display replacement tiers for {$brand} {$modelName}: Original OEM lid assembly ৳24,000–৳52,000, compatible LCD assembly ৳16,500–৳26,000, flex micro-soldering ৳4,500–৳9,500.",
+                    ];
+                }
+                $isOledLaptop = str_contains($blob, 'OLED');
+                $oemMin = $isOledLaptop ? 14000 : 7500;
+                $oemMax = $isOledLaptop ? 24000 : 12500;
+                $cmpMin = $isOledLaptop ? 9000 : 5200;
+                $cmpMax = $isOledLaptop ? 14500 : 8200;
+
+                return [
+                    'component' => 'display',
+                    'panel_label' => $panelLabel ?: ($isOledLaptop ? 'OLED Panel' : 'FHD/WUXGA IPS'),
+                    'part_title_en' => 'Laptop Display Panel',
+                    'part_title_bn' => 'ল্যাপটপ ডিসপ্লে প্যানেল',
+                    'oem_range' => '৳' . number_format($oemMin) . ' – ৳' . number_format($oemMax),
+                    'oem_range_bn' => '৳' . $this->toBengaliDigits(number_format($oemMin)) . ' – ৳' . $this->toBengaliDigits(number_format($oemMax)),
+                    'compat_range' => '৳' . number_format($cmpMin) . ' – ৳' . number_format($cmpMax),
+                    'compat_range_bn' => '৳' . $this->toBengaliDigits(number_format($cmpMin)) . ' – ৳' . $this->toBengaliDigits(number_format($cmpMax)),
+                    'micro_range' => '',
+                    'micro_range_bn' => '',
+                    'prompt_line' => "Laptop panel tiers for {$brand} {$modelName}: OEM panel ৳{$oemMin}–৳{$oemMax}, compatible IPS/OLED ৳{$cmpMin}–৳{$cmpMax}.",
+                ];
+            }
+
+            $isUltraOrFold = preg_match('/\b(ULTRA|FOLD|FLIP|PRO\s*MAX|14\s*PRO|15\s*PRO|16\s*PRO|ONEPLUS\s*(?:11|12|13)\b|XIAOMI\s*(?:13|14)\s*(?:PRO|ULTRA))\b/', $blob) === 1;
+            $isFlagshipOled = preg_match('/\b(GALAXY\s*S\d|S2[0-5]\s*FE|GALAXY\s*NOTE|IPHONE\s*(?:X|1[1-6])|ONEPLUS\s*(?:7|8|9|10|11R|12R|13R)|PIXEL\s*[6-9]|DYNAMIC\s*AMOLED|LTPO|SUPER\s*RETINA|FLUID\s*AMOLED)\b/', $blob) === 1;
+            $isLcd = preg_match('/\b(IPS\s*LCD|PLS\s*LCD|RETINA\s*IPS|GALAXY\s*A14|NORD\s*CE\s*3\s*LITE|NOKIA\s*G42|INFINIX\s*NOTE\s*30)\b/', $blob) === 1;
+
+            if ($isUltraOrFold) {
+                $oem = [22000, 36000];
+                $cmp = [10500, 16500];
+                $micro = [3500, 5800];
+            } elseif ($isFlagshipOled) {
+                $oem = [12500, 18500];
+                $cmp = [6500, 9500];
+                $micro = [2800, 4800];
+            } elseif ($isLcd) {
+                $oem = [2800, 5200];
+                $cmp = [1800, 3200];
+                $micro = [];
+            } else {
+                $oem = [7500, 12500];
+                $cmp = [3800, 6200];
+                $micro = [2500, 4000];
+            }
+
+            $oemStrEn = '৳' . number_format($oem[0]) . ' – ৳' . number_format($oem[1]);
+            $oemStrBn = '৳' . $this->toBengaliDigits(number_format($oem[0])) . ' – ৳' . $this->toBengaliDigits(number_format($oem[1]));
+            $cmpStrEn = '৳' . number_format($cmp[0]) . ' – ৳' . number_format($cmp[1]);
+            $cmpStrBn = '৳' . $this->toBengaliDigits(number_format($cmp[0])) . ' – ৳' . $this->toBengaliDigits(number_format($cmp[1]));
+            $microStrEn = !empty($micro) ? ('৳' . number_format($micro[0]) . ' – ৳' . number_format($micro[1])) : '';
+            $microStrBn = !empty($micro) ? ('৳' . $this->toBengaliDigits(number_format($micro[0])) . ' – ৳' . $this->toBengaliDigits(number_format($micro[1]))) : '';
+
+            return [
+                'component' => 'display',
+                'panel_label' => $panelLabel,
+                'part_title_en' => 'Full Display Assembly',
+                'part_title_bn' => 'সম্পূর্ণ ডিসপ্লে অ্যাসেম্বলি',
+                'oem_range' => $oemStrEn,
+                'oem_range_bn' => $oemStrBn,
+                'compat_range' => $cmpStrEn,
+                'compat_range_bn' => $cmpStrBn,
+                'micro_range' => $microStrEn,
+                'micro_range_bn' => $microStrBn,
+                'prompt_line' => "Component replacement tiers for {$brand} {$modelName}: Original Service-Pack/OEM display {$oemStrEn}, compatible OLED/panel {$cmpStrEn}"
+                    . ($microStrEn !== '' ? ", laser flex-bonding micro-repair {$microStrEn}" : '') . '.',
+            ];
+        }
+
+        if ($isBattery) {
+            $oem = $isLaptop ? [4800, 9500] : [2200, 4200];
+            $cmp = $isLaptop ? [3200, 5500] : [1200, 2200];
+            return [
+                'component' => 'battery',
+                'panel_label' => '',
+                'part_title_en' => 'Original Battery Pack',
+                'part_title_bn' => 'অরিজিনাল ব্যাটারি',
+                'oem_range' => '৳' . number_format($oem[0]) . ' – ৳' . number_format($oem[1]),
+                'oem_range_bn' => '৳' . $this->toBengaliDigits(number_format($oem[0])) . ' – ৳' . $this->toBengaliDigits(number_format($oem[1])),
+                'compat_range' => '৳' . number_format($cmp[0]) . ' – ৳' . number_format($cmp[1]),
+                'compat_range_bn' => '৳' . $this->toBengaliDigits(number_format($cmp[0])) . ' – ৳' . $this->toBengaliDigits(number_format($cmp[1])),
+                'micro_range' => '',
+                'micro_range_bn' => '',
+                'prompt_line' => "Battery replacement tiers: Original OEM ৳{$oem[0]}–৳{$oem[1]}, Grade-A compatible cell ৳{$cmp[0]}–৳{$cmp[1]}.",
+            ];
+        }
+
+        if ($isCharging) {
+            $oem = $isLaptop ? [2800, 5500] : [1500, 3200];
+            $cmp = $isLaptop ? [1500, 3000] : [900, 1800];
+            return [
+                'component' => 'charging_port',
+                'panel_label' => '',
+                'part_title_en' => 'Charging Port / Sub-Board',
+                'part_title_bn' => 'চার্জিং পোর্ট / সাব-বোর্ড',
+                'oem_range' => '৳' . number_format($oem[0]) . ' – ৳' . number_format($oem[1]),
+                'oem_range_bn' => '৳' . $this->toBengaliDigits(number_format($oem[0])) . ' – ৳' . $this->toBengaliDigits(number_format($oem[1])),
+                'compat_range' => '৳' . number_format($cmp[0]) . ' – ৳' . number_format($cmp[1]),
+                'compat_range_bn' => '৳' . $this->toBengaliDigits(number_format($cmp[0])) . ' – ৳' . $this->toBengaliDigits(number_format($cmp[1])),
+                'micro_range' => '',
+                'micro_range_bn' => '',
+                'prompt_line' => '',
+            ];
+        }
+
+        return [
+            'component' => 'general',
+            'panel_label' => '',
+            'part_title_en' => 'Genuine Component',
+            'part_title_bn' => 'অরিজিনাল যন্ত্রাংশ',
+            'oem_range' => $isLaptop ? '৳4,500 – ৳14,000' : '৳2,500 – ৳8,500',
+            'oem_range_bn' => $isLaptop ? '৳৪,৫০০ – ৳১৪,০০০' : '৳২,৫০০ – ৳৮,৫০০',
+            'compat_range' => $isLaptop ? '৳2,500 – ৳7,500' : '৳1,400 – ৳4,500',
+            'compat_range_bn' => $isLaptop ? '৳২,৫০০ – ৳৭,৫০০' : '৳১,৪০০ – ৳৪,৫০০',
+            'micro_range' => '',
+            'micro_range_bn' => '',
+            'prompt_line' => '',
+        ];
+    }
+
+    /**
+     * Build a specific, natural follow-up reply addressing the user's new question without repeating prior text.
+     *
+     * @param array<string, string> $tiers
+     * @param array<string, mixed>|null $costEstimate
+     * @param array<int, array<string, mixed>> $recommendedShops
+     * @param array<string, bool> $subQ
+     * @param string[] $priorReplies
+     */
+    private function buildConversationalFollowupReply(
+        string $deviceLabel,
+        string $specs,
+        string $issueCategory,
+        array $tiers,
+        ?array $costEstimate,
+        array $recommendedShops,
+        array $subQ,
+        array $priorReplies,
+        bool $replyInBengali
+    ): string {
+        $paragraphs = [];
+        $specDetail = $specs !== '' ? " ({$specs})" : '';
+
+        if ($subQ['asks_full_or_original_cost'] || ($subQ['asks_any_price'] && !$subQ['asks_time'] && !$subQ['asks_data'] && !$subQ['asks_warranty'] && !$subQ['asks_shop'])) {
+            if ($tiers['component'] === 'display') {
+                $microBitEn = !empty($tiers['micro_range'])
+                    ? "- **Laser Flex-Bonding (only if glass & touch are intact):** **{$tiers['micro_range']}** — keeps your original factory display without a full swap."
+                    : '';
+                $microBitBn = !empty($tiers['micro_range_bn'])
+                    ? "- **লেজার ফ্লেক্স-বন্ডিং (যদি কাঁচ না ভেঙে থাকে):** **{$tiers['micro_range_bn']}** — এতে আসল প্যানেল ঠিক রেখেই দাগ দূর করা যায়।"
+                    : '';
+
+                $paragraphs[] = $replyInBengali
+                    ? "**{$deviceLabel}**{$specDetail}-এর সম্পূর্ণ **অরিজিনাল (Service Pack / OEM) ডিসপ্লে** পরিবর্তনের খরচ বাংলাদেশি বাজারে সাধারণত **{$tiers['oem_range_bn']}**-এর মধ্যে হয় (যন্ত্রাংশ ও ফিটিং চার্জসহ)।"
+                    : "For **{$deviceLabel}**{$specDetail}, a complete **Original / Service-Pack OEM display** replacement typically costs **{$tiers['oem_range']}** including parts and workshop fitting.";
+
+                $tierListBn = implode("\n", array_filter([
+                    "- **অরিজিনাল / সার্ভিস-প্যাক OEM (ফ্রেমসহ হলে সবচেয়ে টেকসই):** **{$tiers['oem_range_bn']}** — আসল কালার, ব্রাইটনেস, ১২০Hz রিফ্রেশ রেট ও ইন-ডিসপ্লে ফিঙ্গারপ্রিন্ট সম্পূর্ণ ঠিক থাকে।",
+                    "- **কমপ্যাটিবল / মার্কেট OLED বা প্যানেল:** **{$tiers['compat_range_bn']}** — তুলনামূলক সাশ্রয়ী, তবে বেজেল কিছুটা মোটা হতে পারে বা রিফ্রেশ রেট/টাচ রেসপন্স সামান্য কম হতে পারে।",
+                    $microBitBn,
+                ]));
+                $tierListEn = implode("\n", array_filter([
+                    "- **Original / Service-Pack OEM (Best durability, often with frame):** **{$tiers['oem_range']}** — preserves factory color accuracy, brightness, 120Hz smoothness, and fingerprint sensor reliability.",
+                    "- **Compatible / Aftermarket Panel:** **{$tiers['compat_range']}** — budget option, though brightness, bezels, or refresh smoothness can be noticeably lower.",
+                    $microBitEn,
+                ]));
+
+                $paragraphs[] = $replyInBengali
+                    ? "আপনার বাজেট অনুযায়ী প্রধান বিকল্পগুলো হলো:\n{$tierListBn}\n\nটিপস: ওয়ার্কশপে কাজ দেওয়ার আগে ফ্রেমসহ অরিজিনাল সার্ভিস-প্যাক নাকি শুধু প্যানেল, তা নিশ্চিত হয়ে নিন এবং রিকোয়েস্ট পোস্ট করে একাধিক ভেরিফায়েড শপের কোটেশন তুলনা করুন।"
+                    : "Here is how the options compare by budget:\n{$tierListEn}\n\nTip: Before approving work, confirm whether the quote is for a Service-Pack assembly with frame and compare itemized bids across verified workshops.";
+            } else {
+                $paragraphs[] = $replyInBengali
+                    ? "**{$deviceLabel}**-এর অরিজিনাল **{$tiers['part_title_bn']}** পরিবর্তনে সাধারণত **{$tiers['oem_range_bn']}** এবং ভালো কমপ্যাটিবল যন্ত্রাংশে **{$tiers['compat_range_bn']}** খরচ হতে পারে।"
+                    : "Replacing the original **{$tiers['part_title_en']}** on **{$deviceLabel}** typically costs **{$tiers['oem_range']}** for genuine OEM parts or **{$tiers['compat_range']}** for Grade-A compatible parts.";
+            }
+        }
+
+        if ($subQ['asks_cheaper_or_grade_diff'] && !$subQ['asks_full_or_original_cost']) {
+            $paragraphs[] = $replyInBengali
+                ? "**অরিজিনাল বনাম কমপ্যাটিবল পার্থক্য:** **{$deviceLabel}**-এর জন্য অরিজিনাল OEM ডিসপ্লে (**{$tiers['oem_range_bn']}**) নিলে আসল ব্রাইটনেস, ১২০Hz ও ফিঙ্গারপ্রিন্ট ঠিক থাকে। কমপ্যাটিবল ডিসপ্লে (**{$tiers['compat_range_bn']}**) কম খরচে কাজ চালানোর জন্য ভালো, তবে আউটডোর ব্রাইটনেস ও টাচ-স্মুথনেস কিছুটা কম হতে পারে।"
+                : "**OEM vs. Compatible Comparison for {$deviceLabel}:** An original OEM assembly (**{$tiers['oem_range']}**) keeps full brightness, 120Hz fluidity, and optical fingerprint speed, whereas a compatible panel (**{$tiers['compat_range']}**) saves money upfront with slightly thicker bezels and lower peak brightness.";
+        }
+
+        if ($subQ['asks_durability_or_laser_vs_replace']) {
+            $paragraphs[] = $replyInBengali
+                ? "**লেজার ফ্লেক্স-বন্ডিং বনাম ফুল ডিসপ্লে:** ডিসপ্লেতে ফাটল না থাকলে লেজার ফ্লেক্স রিপেয়ারে ({$tiers['micro_range_bn']}) মূল প্যানেল বদলাতে হয় না এবং বেশিরভাগ ক্ষেত্রে স্থায়ী সমাধান দেয়। তবে ডিসপ্লেতে একাধিক দাগ, কালো স্পট বা ফাটল থাকলে সম্পূর্ণ অরিজিনাল ডিসপ্লে (**{$tiers['oem_range_bn']}**) পরিবর্তন করাই দীর্ঘস্থায়ী।"
+                : "**Laser Flex-Bonding vs. Full Replacement:** When the glass is intact and there is only 1–2 vertical lines, laser flex-bonding ({$tiers['micro_range']}) preserves your original panel and usually holds well. If lines are spreading, glass is cracked, or dead pixels/black spots appear, a full OEM swap (**{$tiers['oem_range']}**) is much more reliable.";
+        }
+
+        if ($subQ['asks_time']) {
+            $paragraphs[] = $replyInBengali
+                ? "**সময় কতটুকু লাগবে:** {$deviceLabel}-এর যন্ত্রাংশ ওয়ার্কশপের স্টকে থাকলে সাধারণত **২ থেকে ৬ ঘণ্টার মধ্যেই** কাজ শেষ হয়; অরিজিনাল সার্ভিস-প্যাক আলাদা অর্ডার করতে হলে **১ থেকে ২ দিন** সময় লাগতে পারে।"
+                : "**Estimated Turnaround:** If the part is in stock, repairs for **{$deviceLabel}** usually take **2 to 6 hours** the same day; procuring a factory Service-Pack unit can add **1 to 2 days**.";
+        }
+
+        if ($subQ['asks_data']) {
+            $paragraphs[] = $replyInBengali
+                ? "**আপনার ডেটা নিরাপদ থাকবে কি:** ডিসপ্লে, ব্যাটারি বা চার্জিং পোর্ট পরিবর্তনে সাধারণত ফোনের স্টোরেজ মোছা হয় না। তবে নিরাপত্তার জন্য ওয়ার্কশপে দেওয়ার আগে ব্যাকআপ নিয়ে নেওয়া এবং স্ক্রিন-লক পাসওয়ার্ড শেয়ার না করে মেইনটেন্যান্স মোড ব্যবহার করা ভালো।"
+                : "**Data Safety:** Screen, battery, and port repairs normally leave your internal storage untouched, though taking a backup beforehand and using Samsung Maintenance Mode (or locking sensitive apps) is smart.";
+        }
+
+        if ($subQ['asks_warranty']) {
+            $paragraphs[] = $replyInBengali
+                ? "**ওয়ারেন্টি সুবিধা:** Meramot-এ ওয়ার্কশপগুলো কোটেশনেই নির্দিষ্ট দিনের শপ ওয়ারেন্টি উল্লেখ করতে পারে, আর কোনো ডিসপ্লে বা সার্ভিসে আলাদা শপ ওয়ারেন্টি না থাকলে ৭ দিনের **Meramot প্ল্যাটফর্ম সুরক্ষা** কার্যকর থাকে (তবে পুনরায় হাত থেকে পড়ে ফাটলে ওয়ারেন্টি প্রযোজ্য হয় না)।"
+                : "**Warranty Coverage:** Workshops specify part warranty terms directly in their Meramot bid, and repairs without explicit vendor warranty include Meramot's **7-day platform protection** (physical drops or liquid impact void coverage).";
+        }
+
+        if ($subQ['asks_official']) {
+            $paragraphs[] = $replyInBengali
+                ? "**অফিসিয়াল সার্ভিস সেন্টার যাচাই:** বডিতে বড় আঘাতের চিহ্ন বা পানি ঢোকার দাগ না থাকলে প্রথম কাজ হলো Samsung অনুমোদিত সার্ভিস সেন্টারে গিয়ে কোনো ফ্রি বা ডিসকাউন্টেড ডিসপ্লে রিপ্লেসমেন্ট ক্যাম্পেইন চালু আছে কি না জেনে নেওয়া। না থাকলে Meramot-এ কোটেশন নিন।"
+                : "**Checking Official Support First:** If the frame has no heavy impact dents or water damage, check with an authorized Samsung Service Center first to see if a goodwill or discounted OLED replacement program applies before paying out of pocket.";
+        }
+
+        if ($subQ['asks_shop']) {
+            if (!empty($recommendedShops)) {
+                $shopLines = [];
+                foreach (array_slice($recommendedShops, 0, 3) as $idx => $s) {
+                    $num = $idx + 1;
+                    $area = !empty($s['area']) ? " ({$s['area']})" : '';
+                    $dist = isset($s['distance_km']) && $s['distance_km'] !== null ? " • ~{$s['distance_km']} km" : '';
+                    $shopLines[] = "{$num}. **{$s['name']}**{$area}{$dist}";
+                }
+                $paragraphs[] = ($replyInBengali ? "**নিকটবর্তী উপযুক্ত ওয়ার্কশপ:**\n" : "**Best Matching Nearby Workshops:**\n") . implode("\n", $shopLines);
+            } else {
+                $paragraphs[] = $replyInBengali
+                    ? "আপনি ওপেন মার্কেট বিডিংয়ে রিকোয়েস্ট পোস্ট করলে আপনার এলাকার ভেরিফায়েড শপগুলো সরাসরি অরিজিনাল ও কমপ্যাটিবল দাম উল্লেখ করে কোটেশন পাঠাবে।"
+                    : "Posting to Open Market Bid lets verified local workshops compete with itemized OEM and compatible quotes.";
+            }
+        }
+
+        if ($subQ['asks_why'] && empty($paragraphs)) {
+            $paragraphs[] = $replyInBengali
+                ? "**{$deviceLabel}**-এ এই সমস্যাটি সাধারণত সফটওয়্যার আপডেট বা অতিরিক্ত তাপমাত্রার সময় ডিসপ্লে ফ্লেক্স কেবলের সূক্ষ্ম কন্ডাক্টর ক্ষতিগ্রস্ত হওয়ার কারণে ঘটে — বাইরে থেকে কাঁচ ভাঙা না থাকলেও ভেতরের সংযোগ বিচ্ছিন্ন হওয়ায় দাগ চলে আসে।"
+                : "On **{$deviceLabel}**, this fault commonly happens when heat stress (often during OS updates or fast charging) fatigues micro-traces along the display flex bonding — causing visible lines even when the outer glass looks spotless.";
+        }
+
+        if (empty($paragraphs)) {
+            $paragraphs[] = $replyInBengali
+                ? "**{$deviceLabel}**-এর জন্য আপনি চাইলে **{$tiers['oem_range_bn']}** (অরিজিনাল/সার্ভিস-প্যাক) অথবা **{$tiers['compat_range_bn']}** (কমপ্যাটিবল) রেঞ্জের মধ্যে বাজেট ধরে একাধিক ভেরিফায়েড শপ থেকে কোটেশন তুলনা করতে পারেন। সময়, ওয়ারেন্টি বা পার্টসের মান সম্পর্কে আর কিছু জানতে চাইলে বলুন।"
+                : "For **{$deviceLabel}**, you can expect quotes around **{$tiers['oem_range']}** for genuine OEM parts or **{$tiers['compat_range']}** for compatible replacements. Let me know if you want details on turnaround time, warranty, or nearby shops.";
+        }
+
+        $candidate = implode("\n\n", $paragraphs);
+
+        $normCandidate = mb_strtolower((string) preg_replace('/\s+/', ' ', strip_tags($candidate)));
+        $candTokens = array_values(array_unique(array_filter(preg_split('/[\s,.*:—–\-()]+/u', $normCandidate) ?: [])));
+        foreach ($priorReplies as $prev) {
+            $normPrev = mb_strtolower((string) preg_replace('/\s+/', ' ', strip_tags($prev)));
+            $prevTokens = array_values(array_unique(array_filter(preg_split('/[\s,.*:—–\-()]+/u', $normPrev) ?: [])));
+            $overlapRatio = !empty($candTokens)
+                ? (count(array_intersect($prevTokens, $candTokens)) / count($candTokens))
+                : 0.0;
+            if ($normPrev === $normCandidate || $overlapRatio >= 0.80) {
+                return $replyInBengali
+                    ? "দাম ও যন্ত্রাংশের মান সম্পর্কে আরেকটু বিস্তারিত বলি — **{$deviceLabel}**-এর অরিজিনাল ডিসপ্লের ক্ষেত্রে দুটি ধরন বাজারে পাওয়া যায়:\n- **সার্ভিস-প্যাক উইথ-ফ্রেম (With-Frame OEM — {$tiers['oem_range_bn']}):** সাইডের বর্ডার ফ্রেম ও ওয়াটার-রেজিস্ট্যান্ট আঠাসহ কারখানা থেকে আসে, তাই ফিনিশিং ও হিট ডিসিপেশন একদম নতুনের মতো থাকে।\n- **উইদাউট-ফ্রেম অরিজিনাল / রিমুভড প্যানেল:** দাম সাধারণত ২,০০০–৩,৫০০ টাকা কম হয়, তবে টেকনিশিয়ানকে পুরনো ফ্রেমে নতুন আঠা দিয়ে বসাতে হয়।\n\nরিকোয়েস্ট পোস্ট করার সময় আপনার বাজেট ও কোন গ্রেড চাচ্ছেন উল্লেখ করে দিলে শপগুলো আলাদা আলাদা কোটেশন দেবে।"
+                    : "To break down the pricing nuance further for **{$deviceLabel}**:\n- **With-Frame OEM Service Pack ({$tiers['oem_range']}):** Arrives pre-mounted in a fresh mid-frame with factory seals and thermal adhesive, preserving structural tightness and 120Hz/fingerprint alignment.\n- **Frameless OEM / Pull Panel (usually ৳2,000–৳3,500 lower):** Uses the genuine display glass transferred onto your existing frame.\n\nIf you mention your preferred grade in the Repair Request draft, local workshops can send side-by-side quotes.";
+            }
+        }
+
+        return $candidate;
+    }
+
+    private function toBengaliDigits(string $text): string
+    {
+        return strtr($text, [
+            '0' => '০', '1' => '১', '2' => '২', '3' => '৩', '4' => '৪',
+            '5' => '৫', '6' => '৬', '7' => '৭', '8' => '৮', '9' => '৯',
+        ]);
     }
 
     private function hasCostableSymptom(string $text, string $issueCategory): bool
@@ -1357,7 +1937,8 @@ class MistriDraftAndCostService
         ?array $costEstimate,
         ?array $repairability
     ): string {
-        $text = mb_substr(trim($cleanedSymptoms), 0, 1200);
+        $pureSymptoms = $this->cleanSymptomTextForDraft($cleanedSymptoms);
+        $text = mb_substr(trim($pureSymptoms), 0, 1200);
         if ($repairability !== null && !empty($repairability['note']) && ($repairability['status'] ?? '') !== 'repairable') {
             $text .= "\n\n" . trim((string) $repairability['note']);
         }

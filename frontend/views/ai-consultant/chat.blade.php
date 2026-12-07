@@ -939,6 +939,7 @@
                 role: m.role,
                 text: m.text || '',
                 has_images: Boolean(Array.isArray(m.attachments) && m.attachments.length > 0),
+                has_draft: Boolean(m.repair_draft && m.repair_draft.ready),
                 model_gate: m.model_gate || null
             }));
             this.userInput = '';

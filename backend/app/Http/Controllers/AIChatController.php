@@ -224,13 +224,32 @@ class AIChatController extends Controller
         $userTurnCount = count($userTurnsText);
 
         $askedForDraft = $rawUserMessage !== '' && preg_match(
-            '/\b(prepare\s*(?:a\s*)?(?:repair\s*(?:request\s*)?)?draft|generate\s*(?:a\s*)?draft|create\s*(?:a\s*)?draft|fill\s*(?:the\s*)?form|draft\s*banao|draft\s*toiri)\b|(ড্রাফট)/iu',
+            '/\b(prepare\s*(?:a\s*)?(?:repair\s*(?:request\s*)?)?draft|generate\s*(?:a\s*)?draft|create\s*(?:a\s*)?draft|fill\s*(?:the\s*)?form|(?:repair\s*request|request|draft)\s*(?:banay|baniye|bani|banao|toiri|koro|kore\s*dao|kore\s*deo|make|create)|form\s*(?:puron|filap))\b|(ড্রাফট|রিপেয়ার\s*রিকোয়েস্ট\s*(?:বানিয়ে|বানাও|তৈরি|করে))/iu',
             $rawUserMessage
         ) === 1;
         $explicitlyAskedForAction = $askedForDraft || ($rawUserMessage !== '' && preg_match(
-            '/\b(recommend|workshop|shop|repair\s*shop|where\s*can\s*i\s*fix|quote|cost|price|estimate|post\s*repair)\b|(kothay\s*thik|dokan|koto\s*taka)/iu',
+            '/\b(recommend|workshop|shop|repair\s*shop|where\s*can\s*i\s*fix|quote|cost|price|estimate|post\s*repair|dam|koto|khoroch)\b|(kothay\s*thik|dokan|koto\s*taka)/iu',
             $rawUserMessage
         ) === 1);
+
+        $priorDraftAlreadyDelivered = false;
+        foreach ($history as $hTurn) {
+            if (is_array($hTurn) && strtolower((string) ($hTurn['role'] ?? '')) === 'assistant' && !empty($hTurn['has_draft'])) {
+                $priorDraftAlreadyDelivered = true;
+                break;
+            }
+        }
+        if (!$priorDraftAlreadyDelivered && !empty($validated['session_id']) && Auth::check()) {
+            $priorDraftAlreadyDelivered = AIChatMessage::where('ai_chat_session_id', (int) $validated['session_id'])
+                ->whereHas('session', fn ($q) => $q->where('user_id', (int) Auth::id()))
+                ->whereNotNull('metadata')
+                ->get(['metadata'])
+                ->contains(fn ($msg) => is_array($msg->metadata) && !empty($msg->metadata['repair_draft']));
+        }
+        $isPureFollowupOnSameDevice = $priorDraftAlreadyDelivered
+            && !$askedForDraft
+            && empty($geminiImages)
+            && $this->draftAndCost->isPureFollowupQuestion($rawUserMessage);
 
         $requestedCategory = trim((string) $validated['device_category']);
         $inferredCategory = $combinedUserText !== '' ? $this->gemini->inferDeviceCategoryFromText($combinedUserText) : null;
@@ -497,7 +516,7 @@ class AIChatController extends Controller
 
                     $replyLower = mb_strtolower((string) ($payload['reply'] ?? ''));
                     $alreadyAsksModelOrPhoto = str_contains($replyLower, 'model') || str_contains($replyLower, 'মডেল') || str_contains($replyLower, 'photo') || str_contains($replyLower, 'ছবি');
-                    if (!$alreadyAsksModelOrPhoto || $askedForDraft) {
+                    if (!$alreadyAsksModelOrPhoto) {
                         $gateReply = $this->draftAndCost->buildSmartBackendReply(
                             $finalIdentity,
                             $finalGate,
@@ -508,7 +527,10 @@ class AIChatController extends Controller
                             $recommendedShops,
                             $repairability,
                             $conversationHasImages,
-                            $replyInBengali
+                            $replyInBengali,
+                            $rawUserMessage,
+                            $history,
+                            $askedForDraft
                         );
                         $payload['reply'] = $gateReply;
                     }
@@ -581,7 +603,11 @@ class AIChatController extends Controller
                 $detectedCategory = $effectiveCategory;
             }
 
-            $payload['recommended_shops'] = $needsMoreInfo ? [] : $recommendedShops;
+            if ($isPureFollowupOnSameDevice && !$needsMoreInfo && in_array($modelGate, ['ready', 'sibling_fallback'], true)) {
+                $repairDraft = null;
+            }
+
+            $payload['recommended_shops'] = ($needsMoreInfo || $isPureFollowupOnSameDevice) ? [] : $recommendedShops;
             $payload['repair_draft'] = $repairDraft;
             $payload['cost_estimate'] = $publicCostEstimate;
             $payload['model_gate'] = $modelGate;
@@ -599,7 +625,7 @@ class AIChatController extends Controller
                     $publicCostEstimate !== null
                     && !empty($publicCostEstimate['formatted'])
                     && $this->gemini->isConfigured()
-                    && !preg_match('/(৳|bdt|টাকা)/iu', $payload['reply'])
+                    && !preg_match('/([০-৯]{3,}\s*টাকা|৳|bdt|টাকা)/iu', $payload['reply'])
                 ) {
                     $costLine = $replyInBengali
                         ? "আনুমানিক মেরামত খরচ: যন্ত্রাংশের মান ও পরীক্ষার ওপর নির্ভর করে প্রায় **{$publicCostEstimate['formatted']}** হতে পারে।"
@@ -637,6 +663,9 @@ class AIChatController extends Controller
 
         if (in_array($initialGate['status'], ['ask_model', 'ask_photo_for_model'], true)) {
             $fbNeedsMoreInfo = true;
+        } elseif ($isPureFollowupOnSameDevice) {
+            $fbNeedsMoreInfo = false;
+            $fbRepairDraft = null;
         } elseif (
             !$askedForDraft
             && (
@@ -668,12 +697,15 @@ class AIChatController extends Controller
             $recommendedShops,
             $fbRepairability,
             $conversationHasImages,
-            $replyInBengali
+            $replyInBengali,
+            $rawUserMessage,
+            $history,
+            $askedForDraft
         );
 
         $detectedFallbackCategory = $inferredCategory
             ?: ($initialIdentity['device_type'] !== 'Other' ? $this->gemini->mapDeviceTypeToChatCategory($initialIdentity['device_type']) : 'Auto');
-        $fbShops = $fbNeedsMoreInfo ? [] : $recommendedShops;
+        $fbShops = ($fbNeedsMoreInfo || $isPureFollowupOnSameDevice) ? [] : $recommendedShops;
 
         // When Gemini key is configured in live production (e.g., Render US hitting location 400
         // or local dev without FastAPI on 127.0.0.1:5000), seamlessly serve our DB-backed

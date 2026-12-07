@@ -1975,4 +1975,119 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->assertContains('ifixit_api', $res['sources']);
         $this->assertContains('wikipedia_api', $res['sources']);
     }
+
+    /** @test */
+    public function multi_part_prompt_answers_full_display_cost_cleans_draft_description_and_followup_never_repeats_reply(): void
+    {
+        $this->enableHydrogenKey();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        // Simulate Render EU upstream HTTP 400 region lock
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['code' => 400, 'message' => 'User location is not supported for the API use.'],
+            ], 400),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+        $turn1Msg = 'Samsung galaxy s21 fe te green line issue hoisee, ekta repair request banay deo taratari,, ar jodi display full replace kora lagee, tahole koto lagtee pare etao janao';
+
+        // Turn 1: Mixed symptom + draft command + replacement pricing question
+        $turn1 = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => $turn1Msg,
+            'history' => [
+                ['role' => 'user', 'text' => $turn1Msg],
+            ],
+        ])->assertStatus(200);
+
+        $turn1->assertJson([
+            'status' => 'success',
+            'needs_more_info' => false,
+            'reply_language' => 'bn',
+            'repair_draft' => [
+                'ready' => true,
+                'device_type' => 'Mobile Phone',
+                'brand' => 'SAMSUNG',
+                'model_name' => 'GALAXY S21 FE',
+                'year' => '2022',
+            ],
+        ]);
+
+        $turn1Reply = (string) $turn1->json('reply');
+        $draftDesc = (string) $turn1->json('repair_draft.issue_description');
+        $this->assertStringContainsString('১২,৫০০', $turn1Reply);
+        $this->assertStringContainsString('২,৮০০', $turn1Reply);
+        $this->assertStringNotContainsString('banay deo', strtolower($draftDesc));
+        $this->assertStringNotContainsString('koto lagtee pare', strtolower($draftDesc));
+
+        // Turn 2: Follow-up specifically asking original display price
+        $turn2Msg = 'Full original display er dam kemon hotee pare?';
+        $turn2 = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => $turn2Msg,
+            'history' => [
+                ['role' => 'user', 'text' => $turn1Msg],
+                ['role' => 'assistant', 'text' => $turn1Reply, 'has_draft' => true],
+                ['role' => 'user', 'text' => $turn2Msg],
+            ],
+        ])->assertStatus(200);
+
+        $turn2Reply = (string) $turn2->json('reply');
+        $this->assertNull($turn2->json('repair_draft'));
+        $this->assertStringNotContainsString('১. **সম্ভাব্য সমস্যা:**', $turn2Reply);
+        $this->assertNotSame($turn1Reply, $turn2Reply);
+        $this->assertStringContainsString('১২,৫০০', $turn2Reply);
+
+        // Turn 3: Follow-up asking turnaround time & data safety -> distinct natural reply
+        $turn3Msg = 'Ar koto somoy lagbe ebong amar phone er data ki muche jabe?';
+        $turn3 = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => $turn3Msg,
+            'history' => [
+                ['role' => 'user', 'text' => $turn1Msg],
+                ['role' => 'assistant', 'text' => $turn1Reply, 'has_draft' => true],
+                ['role' => 'user', 'text' => $turn2Msg],
+                ['role' => 'assistant', 'text' => $turn2Reply, 'has_draft' => false],
+                ['role' => 'user', 'text' => $turn3Msg],
+            ],
+        ])->assertStatus(200);
+
+        $turn3Reply = (string) $turn3->json('reply');
+        $this->assertNotSame($turn1Reply, $turn3Reply);
+        $this->assertNotSame($turn2Reply, $turn3Reply);
+        $this->assertStringContainsString('ঘণ্টা', $turn3Reply);
+        $this->assertStringContainsString('ডেটা', $turn3Reply);
+    }
+
+    /** @test */
+    public function live_gemini_chat_uses_expanded_output_token_headroom_for_bengali_and_draft_tags(): void
+    {
+        $this->enableHydrogenKey();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => "পূর্ণ উত্তর এখানে দেওয়া হলো।\n<MISTRI_DRAFT>{\"ready\":true,\"needs_more_info\":false,\"model_uncertain\":false,\"device_type\":\"Mobile Phone\",\"brand\":\"SAMSUNG\",\"model_name\":\"GALAXY S21 FE\",\"year\":\"2022\",\"specs\":\"6.4\\\" Dynamic AMOLED 2X 120Hz, Snapdragon 888\",\"issue_category\":\"Screen or display\",\"issue_title\":\"SAMSUNG GALAXY S21 FE green line\",\"issue_description\":\"AMOLED green vertical line.\",\"repairability_status\":\"repairable\",\"repairability_note\":\"\",\"safety_warning\":false}</MISTRI_DRAFT>",
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $svc = app(\App\Services\GeminiHydrogenService::class);
+        $res = $svc->chat('Phone', 'Samsung galaxy s21 fe te green line issue hoisee');
+
+        $this->assertIsArray($res);
+        $this->assertTrue($res['ok']);
+        $this->assertSame('GALAXY S21 FE', $res['repair_draft']['model_name'] ?? null);
+
+        Http::assertSent(function ($request) {
+            $body = $request->data();
+            $maxOut = $body['generationConfig']['maxOutputTokens'] ?? 0;
+            return $maxOut >= 2000;
+        });
+    }
 }
