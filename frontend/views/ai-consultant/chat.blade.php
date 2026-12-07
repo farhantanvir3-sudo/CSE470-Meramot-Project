@@ -550,9 +550,48 @@
             }
         },
 
-        detectSevereFallback(text) {
+        isBanglaOrBanglish(text) {
+            const raw = String(text || '').trim();
+            if (!raw) return false;
+            if (/[\u0980-\u09FF]/.test(raw)) return true;
+            const lower = raw.toLowerCase();
+            if (/\b(amr|amar|amader|tomar|apnar|hocche|hoche|hosse|hoyeche|hoyese|hoye|gese|geche|gechhe|chalu|cholche|cholse|venge|bhenge|bhanga|vanga|fete|fule|poreche|porese|porse|ekebare|duita|tukra|majhkhan|majhkhane|kothay|koto|dokan|thik|noshto|nosto|kharap|gorom|shobdo|awaj|dhoya|agun|kibhabe|koyekta|ekdom|puro|bhai|vai|bolen|korbo|korche|korse|hoyna|neina|ashe|ashena|bondho|khola|lagale|jole|khule|beshi|kom|lagbe)\b/.test(lower)) {
+                return true;
+            }
+            return /\b(hoy\s*na|kore\s*na|kaj\s*kore|charge\s*hoy|on\s*hoy|off\s*hoye|hat\s*theke|haat\s*theke|ki\s*holo|ki\s*hoise|ki\s*korbo|dui\s*vag|dui\s*bhag|du\s*vag|pure\s*gese|pore\s*gese|chalu\s*hoy|pani\s*pore|pani\s*porche)\b/.test(lower);
+        },
+
+        hasBengaliScript(text) {
+            return /[\u0980-\u09FF]/.test(String(text || ''));
+        },
+
+        messageFontStyle(m) {
+            return this.hasBengaliScript(m?.text)
+                ? 'font-family: Hind Siliguri, Noto Sans Bengali, sans-serif; font-size: 13.5px; line-height: 1.65;'
+                : '';
+        },
+
+        advisoryFontStyle(rep) {
+            return (this.hasBengaliScript(rep?.label) || this.hasBengaliScript(rep?.note))
+                ? 'font-family: Hind Siliguri, Noto Sans Bengali, sans-serif; line-height: 1.6;'
+                : '';
+        },
+
+        bengaliCategoryLabel(cat) {
+            switch (cat) {
+                case 'Laptop': return 'ল্যাপটপ';
+                case 'Phone': return 'ফোন';
+                case 'Tablet': return 'ট্যাবলেট';
+                case 'Console': return 'গেমিং কনসোল';
+                case 'Smartwatch': return 'স্মার্টওয়াচ';
+                default: return 'ডিভাইস';
+            }
+        },
+
+        detectSevereFallback(text, isBn = false) {
             const raw = String(text || '').trim();
             if (!raw) return null;
+            const useBn = Boolean(isBn || this.isBanglaOrBanglish(raw));
             const lower = raw.toLowerCase();
             const isSplit = /\b(split\s*(in|into)\s*(half|two|2)|broken\s*(in|into)\s*(half|two|2)|snapped\s*(in|into)\s*(half|two|2)|bent\s*in\s*half|broken\s*from\s*(the\s*)?middle|split\s*from\s*(the\s*)?middle|in\s*two\s*(halves|pieces|parts)|two\s*halves|dui\s*(vag|bhag|tukra)|du\s*(vag|bhag|tukra)|2\s*(vag|bhag|tukra)|majhkhan\s*theke|majhkhane\s*(venge|bhenge)|ekebare\s*(dui|du|2)\s*(vag|bhag)|venge\s*dui|bhenge\s*dui)\b/.test(lower)
                 || /দুই\s*ভাগ|দুই\s*টুকরা|মাঝখান\s*থেকে\s*ভেঙে|ভেঙে\s*দুই/.test(raw);
@@ -562,54 +601,84 @@
                 || /\b(crushed|ran\s*over|gura\s*hoye|pure\s*gese|motherboard\s*(snapped|cracked|burnt)|beyond\s*repair|unfixable|puro\s*noshto)\b/.test(lower);
             if (!isSevere) return null;
 
-            const note = isSplit
-                ? 'A device split or snapped into two halves likely has a severed mainboard, display, and internal flex stack, making full repair unfeasible or costlier than replacement unless only the outer shell separated. Keep it powered off and unplugged due to lithium battery risk.'
-                : 'Visible or reported structural, burnt, or battery damage suggests the internal motherboard or lithium cell may make full repair unsafe or uneconomical.';
+            const note = useBn
+                ? (isSplit
+                    ? 'ডিভাইস মাঝখান থেকে দুই ভাগ হয়ে গেলে সাধারণত মূল মাদারবোর্ড, ডিসপ্লে ও অভ্যন্তরীণ কেবল বিচ্ছিন্ন হয়ে যায় — শুধু বাইরের কেসিং না খুলে ভেতরের বোর্ড ভেঙে থাকলে মেরামতযোগ্য নাও হতে পারে। ব্যাটারি ঝুঁকির কারণে চার্জ দেবেন না বা চালু করবেন না।'
+                    : 'দৃশ্যমান বা বর্ণিত গুরুতর গঠনগত, পোড়া বা ব্যাটারি ক্ষতির কারণে মূল মাদারবোর্ড স্থায়ীভাবে নষ্ট হতে পারে এবং মেরামত নিরাপদ বা লাভজনক নাও হতে পারে।')
+                : (isSplit
+                    ? 'A device split or snapped into two halves likely has a severed mainboard, display, and internal flex stack, making full repair unfeasible or costlier than replacement unless only the outer shell separated. Keep it powered off and unplugged due to lithium battery risk.'
+                    : 'Visible or reported structural, burnt, or battery damage suggests the internal motherboard or lithium cell may make full repair unsafe or uneconomical.');
 
-            const reply = isSplit
-                ? 'That sounds like severe structural damage — if the device snapped or split through the middle, the motherboard, display, and internal cables may be severed, which can make it beyond repair unless only the outer casing separated. Do not charge or try to power it on because of battery puncture/short risk.\n\nBefore I suggest next steps, could you share:\n- The device brand and exact model?\n- Did only the screen/back glass separate, or did the middle frame/internal board snap as well?\n- Do you mainly need data recovery, and can you attach a photo of the break?'
-                : 'This sounds like severe or potentially hazardous hardware damage — keep the device powered off and unplugged right away. Depending on internal motherboard or battery damage, full repair may not be practical or safe.\n\nBefore I advise on next steps, could you tell me:\n- The device brand and model?\n- Whether there is any smoke, swelling, heat, or burnt smell?\n- Can you attach a photo so we can assess repairability or data recovery options?';
+            const reply = useBn
+                ? (isSplit
+                    ? 'এটি অত্যন্ত গুরুতর ক্ষতি মনে হচ্ছে — ডিভাইসটি মাঝখান থেকে ভেঙে দুই ভাগ হয়ে গেলে মূল মাদারবোর্ড, ডিসপ্লে ও অভ্যন্তরীণ কেবল বিচ্ছিন্ন হয়ে থাকতে পারে, সে ক্ষেত্রে পুরোপুরি মেরামত করা সম্ভব নাও হতে পারে (যদি না শুধু বাইরের স্ক্রিন বা ব্যাক শেল আলাদা হয়ে থাকে)। ব্যাটারি ছিদ্র বা শর্ট-সার্কিট ঝুঁকির কারণে চার্জ দেবেন না বা চালু করার চেষ্টা করবেন না।\n\nসঠিক পরামর্শ দেওয়ার আগে অনুগ্রহ করে জানান:\n- ডিভাইসটির ব্র্যান্ড ও সঠিক মডেল কী?\n- শুধু বাইরের স্ক্রিন/কেসিং আলাদা হয়েছে, নাকি ভেতরের ফ্রেম ও বোর্ডও ভেঙে গেছে?\n- আপনার কি কেবল ডেটা রিকভারি প্রয়োজন? সম্ভব হলে ভাঙা অংশের একটি ছবি সংযুক্ত করুন।'
+                    : 'এটি গুরুতর বা ঝুঁকিপূর্ণ হার্ডওয়্যার ক্ষতি মনে হচ্ছে — অনুগ্রহ করে ডিভাইসটি এখনই বন্ধ রাখুন এবং চার্জারে লাগাবেন না। ভেতরের মাদারবোর্ড বা ব্যাটারির ক্ষতির ওপর নির্ভর করে এটি মেরামতযোগ্য নাও হতে পারে।\n\nপরবর্তী পরামর্শের আগে অনুগ্রহ করে জানান:\n- ডিভাইসটির ব্র্যান্ড ও মডেল কী?\n- ধোঁয়া, ফোলা ভাব, গরম হওয়া বা পোড়া গন্ধ আছে কি?\n- সম্ভব হলে ক্ষতির একটি ছবি আপলোড করুন যাতে মেরামতের সম্ভাবনা বা ডেটা রিকভারি যাচাই করা যায়।')
+                : (isSplit
+                    ? 'That sounds like severe structural damage — if the device snapped or split through the middle, the motherboard, display, and internal cables may be severed, which can make it beyond repair unless only the outer casing separated. Do not charge or try to power it on because of battery puncture/short risk.\n\nBefore I suggest next steps, could you share:\n- The device brand and exact model?\n- Did only the screen/back glass separate, or did the middle frame/internal board snap as well?\n- Do you mainly need data recovery, and can you attach a photo of the break?'
+                    : 'This sounds like severe or potentially hazardous hardware damage — keep the device powered off and unplugged right away. Depending on internal motherboard or battery damage, full repair may not be practical or safe.\n\nBefore I advise on next steps, could you tell me:\n- The device brand and model?\n- Whether there is any smoke, swelling, heat, or burnt smell?\n- Can you attach a photo so we can assess repairability or data recovery options?');
 
             return {
                 reply,
                 repairability: {
                     status: 'beyond_repair',
-                    label: 'Likely Beyond Repair',
+                    label: useBn ? 'সম্ভবত মেরামতযোগ্য নয়' : 'Likely Beyond Repair',
                     note,
                     safety_warning: isSafety
                 }
             };
         },
 
-        buildFallbackResponse(text, hasImages, userTurnsCount, apiData) {
+        buildFallbackResponse(text, hasImages, userTurnsCount, apiData, priorUserText = '') {
+            const useBn = this.isBanglaOrBanglish(text) || this.isBanglaOrBanglish(priorUserText);
             if (apiData && apiData.error_code === 'AI_KEY_INVALID') {
                 return {
-                    text: 'Live AI diagnostics are temporarily offline due to an API configuration issue. You can still submit a Repair Request directly to receive quotes from verified workshops.',
-                    repairability: this.detectSevereFallback(text)?.repairability || null
+                    text: useBn
+                        ? 'এআই কনফিগারেশন সমস্যার কারণে লাইভ ডায়াগনস্টিক সাময়িকভাবে বন্ধ আছে। তবে আপনি সরাসরি রিপেয়ার রিকোয়েস্ট পোস্ট করে ভেরিফায়েড ওয়ার্কশপগুলো থেকে কোটেশন নিতে পারেন।'
+                        : 'Live AI diagnostics are temporarily offline due to an API configuration issue. You can still submit a Repair Request directly to receive quotes from verified workshops.',
+                    repairability: this.detectSevereFallback(text, useBn)?.repairability || null
                 };
             }
-            const severe = this.detectSevereFallback(text);
+            const severe = this.detectSevereFallback(text, useBn);
             if (severe) {
                 return { text: severe.reply, repairability: severe.repairability };
             }
-            const catLabel = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
+            const catRaw = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
+            const catLabel = useBn ? this.bengaliCategoryLabel(catRaw) : catRaw;
             if (userTurnsCount <= 1 && !hasImages) {
                 return {
-                    text: `I want to understand the full problem with your ${catLabel} before recommending a workshop or repair plan.\n\nCould you share a bit more detail?\n- What is the brand and exact model?\n- How did the issue start (e.g., drop, liquid spill, sudden shutdown), and does it still power on?\n- Feel free to attach up to 3 photos if there is visible damage.`,
+                    text: useBn
+                        ? `ওয়ার্কশপ বা মেরামতের পরামর্শ দেওয়ার আগে আপনার ${catLabel}-এর সমস্যাটি ভালোভাবে বুঝতে চাই।\n\nঅনুগ্রহ করে আরেকটু বিস্তারিত জানাবেন কি?\n- ডিভাইসটির ব্র্যান্ড ও সঠিক মডেল কী?\n- সমস্যাটি কীভাবে শুরু হলো (যেমন: পড়ে যাওয়া, পানি লাগা, হঠাৎ বন্ধ হয়ে যাওয়া)? চার্জ দিলে কোনো লাইট বা শব্দ আসে কি?\n- দৃশ্যমান কোনো ক্ষতি থাকলে সর্বোচ্চ ৩টি ছবি সংযুক্ত করতে পারেন।`
+                        : `I want to understand the full problem with your ${catLabel} before recommending a workshop or repair plan.\n\nCould you share a bit more detail?\n- What is the brand and exact model?\n- How did the issue start (e.g., drop, liquid spill, sudden shutdown), and does it still power on?\n- Feel free to attach up to 3 photos if there is visible damage.`,
                     repairability: null
                 };
             }
             const lower = String(text || '').toLowerCase();
+            if (useBn) {
+                let bnHint = `১. **সম্ভাব্য সমস্যা:** আপনার ${catLabel}-এর লক্ষণ অনুযায়ী পাওয়ার সার্কিট, ডিসপ্লে বা অভ্যন্তরীণ হার্ডওয়্যারে ত্রুটি থাকতে পারে, যা বেঞ্চ টেস্টে নিশ্চিত করা প্রয়োজন।\n২. **এখন করণীয়:**\n- পোর্ট বা ভাঙা অংশে জোর করে চাপ দেবেন না এবং ডিভাইস চালু থাকলে গুরুত্বপূর্ণ ডেটা ব্যাকআপ রাখুন।\n৩. **পরবর্তী ধাপ:** Meramot-এ রিপেয়ার রিকোয়েস্ট পোস্ট করে ভেরিফায়েড ওয়ার্কশপের অনুমানিত খরচ তুলনা করুন।`;
+                if (hasImages && !text) {
+                    bnHint = `১. **সম্ভাব্য সমস্যা:** আপনার ডিভাইসের ছবি পাওয়া গেছে, তবে এই মুহূর্তে লাইভ ভিজ্যুয়াল বিশ্লেষণ সংযোগ পাচ্ছে না।\n২. **এখন করণীয়:**\n- গভীর ফাটল, ব্যাটারি ফোলা, পানির দাগ বা পোড়া চিহ্ন থাকলে ডিভাইসটি চালু বা চার্জ করবেন না।\n৩. **পরবর্তী ধাপ:** মডেল ও কী হয়েছে তা লিখে জানান, অথবা সরাসরি রিপেয়ার রিকোয়েস্ট পোস্ট করুন।`;
+                } else if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('venge') || lower.includes('bhenge') || lower.includes('bhanga') || lower.includes('fete') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter') || String(text || '').includes('ভেঙে')) {
+                    bnHint = `১. **সম্ভাব্য সমস্যা:** আঘাতের কারণে আপনার ${catLabel}-এর ডিসপ্লে/গ্লাস অ্যাসেম্বলি ক্ষতিগ্রস্ত হয়েছে বা ডিসপ্লে রিবন সংযোগ আলগা হয়ে গেছে।\n২. **এখন করণীয়:**\n- ফাটা অংশে চাপ দেবেন না এবং স্ক্রিন কাজ করলে জরুরি ডেটা ব্যাকআপ করে রাখুন।\n৩. **পরবর্তী ধাপ:** ডিসপ্লে রিপ্লেসমেন্ট কোটেশনের জন্য একটি রিপেয়ার রিকোয়েস্ট পোস্ট করুন।`;
+                } else if (lower.includes('battery') || lower.includes('drain') || lower.includes('charg')) {
+                    bnHint = `১. **সম্ভাব্য সমস্যা:** দুর্বল ব্যাটারি সেল বা চার্জিং পোর্ট / পাওয়ার আইসি (PMIC)-এর সমস্যা হতে পারে।\n২. **এখন করণীয়:**\n- পোর্টে ময়লা থাকলে আলতো করে দেখুন এবং ঢিলা বা গরম হওয়া চার্জার ব্যবহার করবেন না।\n৩. **পরবর্তী ধাপ:** ব্যাটারি বা চার্জিং পোর্ট পরীক্ষার জন্য ওয়ার্কশপ কোটেশন নিন।`;
+                } else if (lower.includes('heat') || lower.includes('shut') || lower.includes('fan') || lower.includes('gorom')) {
+                    bnHint = `১. **সম্ভাব্য সমস্যা:** শুকিয়ে যাওয়া থার্মাল পেস্ট, ধুলোয় আটকে থাকা ফ্যান বা কুলিং সিস্টেমের ত্রুটি।\n২. **এখন করণীয়:**\n- ভেন্ট খোলা রাখুন এবং সার্ভিসিংয়ের আগে ভারী কাজ বন্ধ রাখুন।\n৩. **পরবর্তী ধাপ:** কুলিং ক্লিনিং ও থার্মাল রিপেস্ট সার্ভিসের জন্য রিকোয়েস্ট দিন।`;
+                } else if (lower.includes('water') || lower.includes('liquid') || lower.includes('spill') || lower.includes('pani')) {
+                    bnHint = `১. **সম্ভাব্য সমস্যা:** ভেতরে পানি ঢুকে মাদারবোর্ড লাইনে শর্ট বা ক্ষয় (corrosion) তৈরি হতে পারে।\n২. **এখন করণীয়:**\n- ডিভাইসটি এখনই পুরোপুরি বন্ধ রাখুন এবং ভুলেও চার্জারে লাগাবেন না।\n৩. **পরবর্তী ধাপ:** দ্রুত আল্ট্রাসনিক বোর্ড ক্লিনিংয়ের জন্য নিকটস্থ ওয়ার্কশপে যোগাযোগ করুন।`;
+                }
+                return { text: bnHint, repairability: null };
+            }
+
             let hint = `1. **Likely issue:** Your ${catLabel} symptoms point to a hardware fault that needs physical bench testing to confirm.\n2. **What you can try now:**\n- Avoid forcing damaged ports or connectors and keep important data backed up if it powers on.\n3. **Recommended next step:** Submit a Repair Request on Meramot to compare estimates from verified workshops.`;
             if (hasImages && !text) {
                 hint = `1. **Likely issue:** Your device photo was received, though live visual analysis is temporarily unavailable right now.\n2. **What you can try now:**\n- Avoid powering on or charging the device if you see deep structural cracks, swelling, liquid stains, or burnt areas.\n3. **Recommended next step:** Describe what happened and the device model below, or post a Repair Request with your photo for technician inspection.`;
-            } else if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('venge') || lower.includes('bhenge') || lower.includes('bhanga') || lower.includes('fete') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter') || String(text || '').includes('ভেঙে')) {
+            } else if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter')) {
                 hint = `1. **Likely issue:** Damaged ${catLabel} display/glass assembly or loose display flex cable from impact.\n2. **What you can try now:**\n- Avoid pressing on cracked glass or flickering areas and back up your data if the screen still responds.\n3. **Recommended next step:** Post a Repair Request on Meramot to compare verified display replacement quotes.`;
             } else if (lower.includes('battery') || lower.includes('drain') || lower.includes('charg')) {
                 hint = `1. **Likely issue:** Degraded lithium-polymer cell or charging port / PMIC fault.\n2. **What you can try now:**\n- Check for debris gently and avoid forcing loose cables or overheating chargers.\n3. **Recommended next step:** Request battery replacement or charging-port estimates on Meramot.`;
             } else if (lower.includes('heat') || lower.includes('shut') || lower.includes('fan')) {
                 hint = `1. **Likely issue:** Dried thermal paste, clogged heatsink fins, or cooling fan wear.\n2. **What you can try now:**\n- Keep vents clear and avoid heavy workloads until serviced.\n3. **Recommended next step:** Book a Cooling & Thermal Repaste inspection.`;
-            } else if (lower.includes('water') || lower.includes('liquid') || lower.includes('spill') || lower.includes('pani')) {
+            } else if (lower.includes('water') || lower.includes('liquid') || lower.includes('spill')) {
                 hint = `1. **Likely issue:** Liquid ingress and corrosion risk on motherboard rails.\n2. **What you can try now:**\n- Keep the device powered OFF immediately and do NOT plug in a charger.\n3. **Recommended next step:** Request urgent Ultrasonic Board Cleaning today.`;
             }
             return { text: hint, repairability: null };
@@ -789,8 +858,9 @@
                         recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
                     });
                 } else {
-                    const userTurnsCount = (chat.messages || []).filter(m => m && m.role === 'user').length;
-                    const fb = this.buildFallbackResponse(text, hasImages, userTurnsCount, data);
+                    const userMsgs = (chat.messages || []).filter(m => m && m.role === 'user');
+                    const priorUserText = userMsgs.map(m => m.text || '').join(' ');
+                    const fb = this.buildFallbackResponse(text, hasImages, userMsgs.length, data, priorUserText);
                     chat.messages.push({
                         role: 'assistant',
                         text: fb.text,
@@ -798,8 +868,9 @@
                     });
                 }
             } catch (e) {
-                const userTurnsCount = (chat.messages || []).filter(m => m && m.role === 'user').length;
-                const fb = this.buildFallbackResponse(text, hasImages, userTurnsCount, null);
+                const userMsgs = (chat.messages || []).filter(m => m && m.role === 'user');
+                const priorUserText = userMsgs.map(m => m.text || '').join(' ');
+                const fb = this.buildFallbackResponse(text, hasImages, userMsgs.length, null, priorUserText);
                 chat.messages.push({
                     role: 'assistant',
                     text: fb.text,
@@ -1002,7 +1073,12 @@
                                         </template>
                                     </div>
                                 </template>
-                                <div x-show="m.text && String(m.text).trim() !== ''" x-html="formatMessageHtml(m.text)" class="space-y-0.5"></div>
+                                <div
+                                    x-show="m.text && String(m.text).trim() !== ''"
+                                    x-html="formatMessageHtml(m.text)"
+                                    :style="messageFontStyle(m)"
+                                    class="space-y-0.5"
+                                ></div>
                             </div>
                         </div>
 
@@ -1013,6 +1089,7 @@
                             :class="m.repairability?.status === 'beyond_repair'
                                 ? 'border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100'
                                 : 'border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/45 text-amber-950 dark:text-amber-100'"
+                            :style="advisoryFontStyle(m.repairability)"
                             class="max-w-xl sm:ml-10 rounded-xl border px-3.5 py-3 shadow-sm space-y-1.5"
                         >
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1025,10 +1102,9 @@
                                 </span>
                                 <span
                                     x-show="m.repairability?.safety_warning"
+                                    x-text="(hasBengaliScript(m.repairability?.label) || hasBengaliScript(m.text)) ? 'নিরাপত্তা সতর্কতা — চার্জ দেবেন না বা চালু করবেন না' : 'Safety Hazard — Do Not Power On or Charge'"
                                     class="rounded-full border border-rose-300 dark:border-rose-700 bg-rose-100 dark:bg-rose-900/70 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-200"
-                                >
-                                    Safety Hazard — Do Not Power On or Charge
-                                </span>
+                                ></span>
                             </div>
                             <p
                                 x-show="m.repairability?.note"

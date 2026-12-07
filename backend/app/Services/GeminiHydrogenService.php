@@ -668,11 +668,13 @@ How to converse naturally (Two-Phase Flow):
 
 Rules:
 - Keep replies concise, direct, and honest; do not use Markdown headings (#) or backticks.
+- **MANDATORY LANGUAGE RULE:** Whenever the user writes in Bengali (বাংলা) OR Banglish (Bengali written in English letters, e.g., "Amr laptop chalu hocche na", "Phone ekebare dui vag hoye gese"), write your ENTIRE user-visible reply in natural, polite **Bengali Unicode script (বাংলা লিপি)** — never reply in English and never reply in Banglish. If the user writes purely in English, reply in English.
 - Never invent shop names outside `[Verified Nearby Workshops]`, and never claim you already submitted a repair request.
 
 IMPORTANT MACHINE OUTPUT: On every diagnostic turn (not a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON:
 <MISTRI_DRAFT>{"ready":false,"needs_more_info":true,"device_type":"Mobile Phone","brand":"","model_name":"","year":"","specs":"","issue_category":"Screen or display","issue_title":"Phone split in half","issue_description":"Concise summary of reported issue so far.","repairability_status":"beyond_repair","repairability_note":"A phone split in two halves likely has a severed mainboard and display stack.","safety_warning":true}</MISTRI_DRAFT>
 Rules for JSON fields:
+- Keep JSON keys, `device_type`, `issue_category`, and `repairability_status` in English for schema parsing; if replying in Bengali, write `repairability_note` in Bengali Unicode script.
 - Wait until Phase 2 before setting `"ready":true,"needs_more_info":false`.
 - For `"repairability_status"`, use strictly `"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`. When `"possibly_unfixable"` or `"beyond_repair"`, fill `"repairability_note"` concisely (1-2 sentences) even during Phase 1! Set `"safety_warning":true` if a snapped/crushed chassis, swollen/punctured battery, fire, or burn/shock hazard is present.
 PROMPT;
@@ -699,11 +701,22 @@ PROMPT;
         }
 
         $trimmedMsg = trim($userMessage);
+        $replyInBengali = $this->isBanglaOrBanglish($trimmedMsg);
+        if (!$replyInBengali) {
+            foreach ($contents as $turn) {
+                if (($turn['role'] ?? '') === 'user' && $this->isBanglaOrBanglish((string) ($turn['parts'][0]['text'] ?? ''))) {
+                    $replyInBengali = true;
+                    break;
+                }
+            }
+        }
+
         $isAutoCategory = trim($deviceCategory) === '' || strcasecmp(trim($deviceCategory), 'Auto') === 0;
         $catHint = $isAutoCategory ? 'Auto-detect from user message or photo' : $deviceCategory;
         $imageCount = count($images);
         $photoTag = $imageCount > 0 ? " [Attached Photos: {$imageCount}]" : '';
-        $promptText = "[Device Category: {$catHint}]{$photoTag}\n{$trimmedMsg}";
+        $langTag = $replyInBengali ? ' [Response Language: Bengali (বাংলা লিপিতে সম্পূর্ণ বাংলায় উত্তর দিন)]' : '';
+        $promptText = "[Device Category: {$catHint}]{$photoTag}{$langTag}\n{$trimmedMsg}";
 
         $turnParts = [['text' => $promptText]];
         foreach ($images as $img) {
@@ -745,16 +758,17 @@ PROMPT;
             return null;
         }
 
-        $tagMeta = $this->extractTagMetaFromReply($res['text']);
-        [$cleanReply, $draft] = $this->extractRepairDraftFromReply($res['text'], $deviceCategory);
+        $tagMeta = $this->extractTagMetaFromReply($res['text'], $replyInBengali);
+        [$cleanReply, $draft] = $this->extractRepairDraftFromReply($res['text'], $deviceCategory, $replyInBengali);
         $draftForRepairability = $draft ?? ($tagMeta['repairability'] ? ['repairability' => $tagMeta['repairability']] : null);
-        $repairability = $this->extractRepairability($draftForRepairability, $cleanReply, $trimmedMsg);
+        $repairability = $this->extractRepairability($draftForRepairability, $cleanReply, $trimmedMsg, $replyInBengali);
 
         return [
             'ok' => true,
             'reply' => $cleanReply,
             'repair_draft' => $draft,
             'repairability' => $repairability,
+            'reply_language' => $replyInBengali ? 'bn' : 'en',
             'needs_more_info' => $tagMeta['needs_more_info'] || ($tagMeta['has_tag'] && !$tagMeta['ready']),
             'tag_device_type' => $tagMeta['device_type'],
             'model' => $res['model'],
@@ -763,11 +777,34 @@ PROMPT;
     }
 
     /**
+     * Detect whether the user's message is written in Bengali Unicode or Banglish.
+     */
+    public function isBanglaOrBanglish(string $text): bool
+    {
+        $clean = trim($text);
+        if ($clean === '') {
+            return false;
+        }
+
+        if (preg_match('/\p{Bengali}/u', $clean) === 1) {
+            return true;
+        }
+
+        $tokensRegex = '/\b(amr|amar|amader|tomar|apnar|hocche|hoche|hosse|hoyeche|hoyese|hoye|gese|geche|gechhe|chalu|cholche|cholse|venge|bhenge|bhanga|vanga|fete|fule|poreche|porese|porse|ekebare|duita|tukra|majhkhan|majhkhane|kothay|koto|dokan|thik|noshto|nosto|kharap|gorom|shobdo|awaj|dhoya|agun|kibhabe|koyekta|ekdom|puro|bhai|vai|bolen|korbo|korche|korse|hoyna|neina|ashe|ashena|bondho|khola|lagale|jole|khule|beshi|kom|lagbe)\b/i';
+        if (preg_match($tokensRegex, $clean) === 1) {
+            return true;
+        }
+
+        $phrasesRegex = '/\b(hoy\s*na|kore\s*na|kaj\s*kore|charge\s*hoy|on\s*hoy|off\s*hoye|hat\s*theke|haat\s*theke|ki\s*holo|ki\s*hoise|ki\s*korbo|dui\s*vag|dui\s*bhag|du\s*vag|pure\s*gese|pore\s*gese|chalu\s*hoy|pani\s*pore|pani\s*porche)\b/i';
+        return preg_match($phrasesRegex, $clean) === 1;
+    }
+
+    /**
      * Inspect metadata inside <MISTRI_DRAFT>{...}</MISTRI_DRAFT> even when ready is false.
      *
      * @return array{has_tag: bool, ready: bool, needs_more_info: bool, device_type: ?string, repairability: ?array}
      */
-    public function extractTagMetaFromReply(string $rawReply): array
+    public function extractTagMetaFromReply(string $rawReply, bool $replyInBengali = false): array
     {
         if (preg_match('/<MISTRI_DRAFT>\s*(\{.*?\})\s*<\/MISTRI_DRAFT>/si', $rawReply, $m)) {
             $parsed = json_decode(trim($m[1]), true);
@@ -783,7 +820,7 @@ PROMPT;
                     'ready' => $ready,
                     'needs_more_info' => $needsMoreInfo,
                     'device_type' => $rawType !== '' ? $this->normalizeDeviceType($rawType) : null,
-                    'repairability' => $this->normalizeRepairability($parsed),
+                    'repairability' => $this->normalizeRepairability($parsed, $replyInBengali),
                 ];
             }
         }
@@ -802,13 +839,13 @@ PROMPT;
      *
      * @return array{0: string, 1: array<string, mixed>|null}
      */
-    public function extractRepairDraftFromReply(string $rawReply, string $fallbackDeviceCategory = 'Laptop'): array
+    public function extractRepairDraftFromReply(string $rawReply, string $fallbackDeviceCategory = 'Laptop', bool $replyInBengali = false): array
     {
         $draft = null;
         if (preg_match('/<MISTRI_DRAFT>\s*(\{.*?\})\s*<\/MISTRI_DRAFT>/si', $rawReply, $m)) {
             $parsed = json_decode(trim($m[1]), true);
             if (is_array($parsed) && !empty($parsed['ready'])) {
-                $draft = $this->normalizeRepairDraft($parsed, $fallbackDeviceCategory);
+                $draft = $this->normalizeRepairDraft($parsed, $fallbackDeviceCategory, $replyInBengali);
             }
             $rawReply = preg_replace('/<MISTRI_DRAFT>.*?<\/MISTRI_DRAFT>/si', '', $rawReply) ?? $rawReply;
         }
@@ -968,7 +1005,7 @@ PROMPT;
      * @param array<string, mixed> $raw
      * @return array<string, mixed>
      */
-    private function normalizeRepairDraft(array $raw, string $fallbackDeviceCategory = 'Laptop'): array
+    private function normalizeRepairDraft(array $raw, string $fallbackDeviceCategory = 'Laptop', bool $replyInBengali = false): array
     {
         $deviceType = $this->normalizeDeviceType((string) ($raw['device_type'] ?? $fallbackDeviceCategory));
         $issueCategory = trim((string) ($raw['issue_category'] ?? ''));
@@ -993,7 +1030,7 @@ PROMPT;
             'issue_description' => trim((string) ($raw['issue_description'] ?? '')),
         ];
 
-        $repairability = $this->normalizeRepairability($raw);
+        $repairability = $this->normalizeRepairability($raw, $replyInBengali);
         if ($repairability !== null) {
             $draft['repairability'] = $repairability;
         }
@@ -1007,7 +1044,7 @@ PROMPT;
      * @param array<string, mixed> $raw
      * @return array{status: string, label: string, note: string, safety_warning: bool}|null
      */
-    public function normalizeRepairability(array $raw): ?array
+    public function normalizeRepairability(array $raw, bool $replyInBengali = false): ?array
     {
         $rawStatus = strtolower(trim((string) ($raw['repairability_status'] ?? $raw['status'] ?? '')));
         $note = trim((string) ($raw['repairability_note'] ?? $raw['note'] ?? ''));
@@ -1023,11 +1060,17 @@ PROMPT;
             default => $safetyWarning ? 'possibly_unfixable' : 'repairable',
         };
 
-        $label = match ($status) {
-            'beyond_repair' => 'Likely Beyond Repair',
-            'possibly_unfixable' => 'May Be Beyond Repair',
-            default => 'Repairable',
-        };
+        $label = $replyInBengali
+            ? match ($status) {
+                'beyond_repair' => 'সম্ভবত মেরামতযোগ্য নয়',
+                'possibly_unfixable' => 'মেরামত করা নাও যেতে পারে',
+                default => 'মেরামতযোগ্য',
+            }
+            : match ($status) {
+                'beyond_repair' => 'Likely Beyond Repair',
+                'possibly_unfixable' => 'May Be Beyond Repair',
+                default => 'Repairable',
+            };
 
         return [
             'status' => $status,
@@ -1043,10 +1086,10 @@ PROMPT;
      * @param array<string, mixed>|null $draft
      * @return array{status: string, label: string, note: string, safety_warning: bool}|null
      */
-    public function extractRepairability(?array $draft, string $replyText = '', string $userText = ''): ?array
+    public function extractRepairability(?array $draft, string $replyText = '', string $userText = '', bool $replyInBengali = false): ?array
     {
         $fromDraft = is_array($draft['repairability'] ?? null) ? $draft['repairability'] : null;
-        $fromText = $this->assessRepairabilityFromText(trim($userText . "\n" . $replyText));
+        $fromText = $this->assessRepairabilityFromText(trim($userText . "\n" . $replyText), $replyInBengali);
 
         if ($fromDraft !== null) {
             if (($fromDraft['status'] ?? 'repairable') === 'repairable' && $fromText !== null) {
@@ -1066,7 +1109,7 @@ PROMPT;
      *
      * @return array{status: string, label: string, note: string, safety_warning: bool}|null
      */
-    public function assessRepairabilityFromText(string $text): ?array
+    public function assessRepairabilityFromText(string $text, bool $replyInBengali = false): ?array
     {
         $clean = trim($text);
         if ($clean === '') {
@@ -1104,8 +1147,10 @@ PROMPT;
         if ($splitInHalfMatch) {
             return [
                 'status' => 'beyond_repair',
-                'label' => 'Likely Beyond Repair',
-                'note' => 'A device split or snapped into two halves likely has a severed mainboard, display, and internal flex stack, making full repair unfeasible or costlier than replacement unless only the outer shell separated. Keep it powered off and unplugged due to lithium battery puncture/short risk; an in-person bench check can confirm whether data recovery is still possible.',
+                'label' => $replyInBengali ? 'সম্ভবত মেরামতযোগ্য নয়' : 'Likely Beyond Repair',
+                'note' => $replyInBengali
+                    ? 'ডিভাইস মাঝখান থেকে দুই ভাগ হয়ে গেলে সাধারণত মূল মাদারবোর্ড, ডিসপ্লে ও অভ্যন্তরীণ কেবল বিচ্ছিন্ন হয়ে যায় — শুধু বাইরের কেসিং না খুলে ভেতরের বোর্ড ভেঙে থাকলে মেরামতযোগ্য নাও হতে পারে। ব্যাটারি ঝুঁকির কারণে চার্জ দেবেন না বা চালু করবেন না; শুধু ডেটা রিকভারি সম্ভব কি না তা ওয়ার্কশপে পরীক্ষা করা যেতে পারে।'
+                    : 'A device split or snapped into two halves likely has a severed mainboard, display, and internal flex stack, making full repair unfeasible or costlier than replacement unless only the outer shell separated. Keep it powered off and unplugged due to lithium battery puncture/short risk; an in-person bench check can confirm whether data recovery is still possible.',
                 'safety_warning' => true,
             ];
         }
@@ -1113,18 +1158,24 @@ PROMPT;
         if ($beyondRepairMatch) {
             return [
                 'status' => 'beyond_repair',
-                'label' => 'Likely Beyond Repair',
-                'note' => 'Reported or visible catastrophic board/structural damage indicates the device may not be practically repairable, or repair cost may exceed replacement value. An in-person bench check can confirm whether data recovery is still possible.',
+                'label' => $replyInBengali ? 'সম্ভবত মেরামতযোগ্য নয়' : 'Likely Beyond Repair',
+                'note' => $replyInBengali
+                    ? 'বর্ণিত বা দৃশ্যমান গুরুতর বোর্ড/গঠনগত ক্ষতির কারণে ডিভাইসটি মেরামত করা নাও যেতে পারে, অথবা মেরামতের খরচ ডিভাইসটির মূল্যের চেয়ে বেশি হতে পারে। ডেটা রিকভারি সম্ভব কি না তা ওয়ার্কশপে সরাসরি পরীক্ষা করে দেখা যাবে।'
+                    : 'Reported or visible catastrophic board/structural damage indicates the device may not be practically repairable, or repair cost may exceed replacement value. An in-person bench check can confirm whether data recovery is still possible.',
                 'safety_warning' => $safetyHazard,
             ];
         }
 
         return [
             'status' => 'possibly_unfixable',
-            'label' => 'May Be Beyond Repair',
-            'note' => $safetyHazard
-                ? 'A swollen, punctured, or burnt battery/component poses a fire risk — do not charge or power on. Repairability depends on whether the motherboard sustained permanent short or structural damage.'
-                : 'Depending on internal mainboard, SoC, or corrosion depth under the visible damage, full repair may be unfeasible or exceed the device value. A physical workshop bench inspection is recommended.',
+            'label' => $replyInBengali ? 'মেরামত করা নাও যেতে পারে' : 'May Be Beyond Repair',
+            'note' => $replyInBengali
+                ? ($safetyHazard
+                    ? 'ফোলা, ছিদ্রযুক্ত বা পোড়া ব্যাটারি আগুন বা শর্ট-সার্কিটের ঝুঁকি তৈরি করে — চার্জ দেবেন না বা চালু করবেন না। ভেতরের মাদারবোর্ড অক্ষত আছে কি না তার ওপর মেরামত নির্ভর করবে।'
+                    : 'বাইরের ক্ষতির নিচে মূল মাদারবোর্ড, প্রসেসর বা ক্ষয়ের গভীরতা বেশি হলে পূর্ণ মেরামত সম্ভব নাও হতে পারে। সরাসরি টেকনিশিয়ান পরীক্ষা করে নিশ্চিত করা উচিত।')
+                : ($safetyHazard
+                    ? 'A swollen, punctured, or burnt battery/component poses a fire risk — do not charge or power on. Repairability depends on whether the motherboard sustained permanent short or structural damage.'
+                    : 'Depending on internal mainboard, SoC, or corrosion depth under the visible damage, full repair may be unfeasible or exceed the device value. A physical workshop bench inspection is recommended.'),
             'safety_warning' => $safetyHazard,
         ];
     }

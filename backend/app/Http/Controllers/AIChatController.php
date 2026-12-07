@@ -194,6 +194,7 @@ class AIChatController extends Controller
             $userTurnsText[] = $rawUserMessage;
         }
         $combinedUserText = implode("\n", array_filter(array_unique($userTurnsText)));
+        $replyInBengali = $this->gemini->isBanglaOrBanglish($combinedUserText);
         $userTurnCount = count($userTurnsText);
         $explicitlyAskedForAction = $rawUserMessage !== '' && preg_match(
             '/\b(prepare\s*(?:a\s*)?(?:repair\s*(?:request\s*)?)?draft|recommend|workshop|shop|repair\s*shop|where\s*can\s*i\s*fix|quote|cost|price|estimate|post\s*repair)\b|(kothay\s*thik|dokan|koto\s*taka|draft\s*banao)/iu',
@@ -332,11 +333,12 @@ class AIChatController extends Controller
         if (is_array($payload)) {
             if (!empty($payload['reply'])) {
                 if ($tagMeta === null) {
-                    $tagMeta = $this->gemini->extractTagMetaFromReply((string) $payload['reply']);
+                    $tagMeta = $this->gemini->extractTagMetaFromReply((string) $payload['reply'], $replyInBengali);
                 }
                 [$cleanReply, $parsedDraft] = $this->gemini->extractRepairDraftFromReply(
                     (string) $payload['reply'],
-                    $effectiveCategory
+                    $effectiveCategory,
+                    $replyInBengali
                 );
                 $payload['reply'] = $cleanReply;
                 if ($repairDraft === null && $parsedDraft !== null) {
@@ -374,7 +376,8 @@ class AIChatController extends Controller
                 $repairability = $this->gemini->extractRepairability(
                     $draftForRepairability,
                     (string) ($payload['reply'] ?? ''),
-                    $combinedUserText
+                    $combinedUserText,
+                    $replyInBengali
                 );
             }
 
@@ -402,6 +405,7 @@ class AIChatController extends Controller
             $payload['repair_draft'] = $repairDraft;
             $payload['needs_more_info'] = $needsMoreInfo;
             $payload['repairability'] = $repairability;
+            $payload['reply_language'] = $replyInBengali ? 'bn' : 'en';
             $payload['user_attachments'] = $attachmentDataUris;
             $payload['detected_device_category'] = $detectedCategory;
 

@@ -1166,12 +1166,77 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'repair_draft' => null,
                 'recommended_shops' => [],
                 'detected_device_category' => 'Phone',
+                'reply_language' => 'bn',
                 'repairability' => [
                     'status' => 'beyond_repair',
-                    'label' => 'Likely Beyond Repair',
+                    'label' => 'সম্ভবত মেরামতযোগ্য নয়',
                     'safety_warning' => true,
                 ],
             ]);
+
+        Http::assertSent(function ($request) {
+            if (!str_contains($request->url(), 'gemini-4-hydrogen:generateContent')) {
+                return false;
+            }
+            $prompt = (string) ($request->data()['contents'][0]['parts'][0]['text'] ?? '');
+            return str_contains($prompt, '[Response Language: Bengali');
+        });
+    }
+
+    /** @test */
+    public function detects_banglish_and_bengali_and_instructs_gemini_to_reply_in_bengali_script(): void
+    {
+        $this->enableHydrogenKey();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [[
+                            'text' => "আপনার ল্যাপটপটি চালু না হওয়ার কারণ বোঝার জন্য অনুগ্রহ করে ব্র্যান্ড ও মডেল এবং চার্জার লাগালে কোনো লাইট জ্বলে কি না জানান।\n<MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":true,\"device_type\":\"Laptop\",\"brand\":\"\",\"model_name\":\"\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Battery or charging\",\"issue_title\":\"\",\"issue_description\":\"\",\"repairability_status\":\"repairable\",\"repairability_note\":\"\",\"safety_warning\":false}</MISTRI_DRAFT>",
+                        ]]],
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => ['parts' => [[
+                            'text' => "Could you tell me the laptop brand/model and whether any charging LED lights up?\n<MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":true,\"device_type\":\"Laptop\",\"brand\":\"\",\"model_name\":\"\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Battery or charging\",\"issue_title\":\"\",\"issue_description\":\"\",\"repairability_status\":\"repairable\",\"repairability_note\":\"\",\"safety_warning\":false}</MISTRI_DRAFT>",
+                        ]]],
+                    ]],
+                ], 200),
+        ]);
+
+        // 1. Banglish input triggers reply_language=bn & Bengali prompt directive
+        $bnRes = $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Amr laptop chalu hocche na',
+        ]);
+        $bnRes->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'reply_language' => 'bn',
+                'detected_device_category' => 'Laptop',
+                'needs_more_info' => true,
+            ]);
+
+        // 2. Pure English input keeps reply_language=en
+        $enRes = $this->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'My laptop does not turn on',
+        ]);
+        $enRes->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'reply_language' => 'en',
+                'detected_device_category' => 'Laptop',
+                'needs_more_info' => true,
+            ]);
+
+        $svc = app(\App\Services\GeminiHydrogenService::class);
+        $this->assertTrue($svc->isBanglaOrBanglish('Amr laptop chalu hocche na'));
+        $this->assertTrue($svc->isBanglaOrBanglish('ফোনটা চালু হচ্ছে না'));
+        $this->assertFalse($svc->isBanglaOrBanglish('My laptop does not turn on'));
     }
 
     /** @test */
