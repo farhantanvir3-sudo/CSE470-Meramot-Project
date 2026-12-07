@@ -626,7 +626,8 @@ class GeminiHydrogenService
         array $images = [],
         array $redditInsights = [],
         ?array $costEstimate = null,
-        ?array $modelGateHint = null
+        ?array $modelGateHint = null,
+        ?string $gadgetContext = null
     ): ?array {
         if (!$this->isChatEnabled()) {
             return [
@@ -677,6 +678,11 @@ class GeminiHydrogenService
             }
         }
 
+        $gadgetContextBlock = '';
+        if (is_string($gadgetContext) && trim($gadgetContext) !== '') {
+            $gadgetContextBlock = "\n\n[Device Hardware & Part Specifications Reference]\n" . trim($gadgetContext);
+        }
+
         $redditContextBlock = '';
         if (!empty($redditInsights) && (!empty($redditInsights['summary']) || !empty($redditInsights['posts']))) {
             $rLines = [
@@ -723,7 +729,7 @@ How to converse naturally (Two-Phase Flow & 3-Step Model-Number Protocol):
     1. **Likely issue:** [specific fault including visual findings if photos were shared]
     2. **What you can try now:**
     - [safe bullet points + estimated BDT workshop cost expectation + safety/repairability caveat when applicable]
-    3. **Recommended next step:** [cite only verified nearby workshops from context below, or recommend bench inspection / data recovery / posting the pre-filled Repair Request draft]{$shopContextBlock}{$costContextBlock}{$modelGateBlock}{$redditContextBlock}
+    3. **Recommended next step:** [cite only verified nearby workshops from context below, or recommend bench inspection / data recovery / posting the pre-filled Repair Request draft]{$shopContextBlock}{$costContextBlock}{$gadgetContextBlock}{$modelGateBlock}{$redditContextBlock}
   - Set `"ready":true,"needs_more_info":false` in `<MISTRI_DRAFT>`.
 
 Rules:
@@ -735,6 +741,8 @@ IMPORTANT MACHINE OUTPUT: On every diagnostic turn (not a bare greeting like "he
 <MISTRI_DRAFT>{"ready":false,"needs_more_info":true,"model_uncertain":false,"device_type":"Mobile Phone","brand":"","model_name":"","year":"","specs":"","issue_category":"Screen or display","issue_title":"Phone split in half","issue_description":"Concise summary of reported issue so far.","repairability_status":"beyond_repair","repairability_note":"A phone split in two halves likely has a severed mainboard and display stack.","safety_warning":true}</MISTRI_DRAFT>
 Rules for JSON fields:
 - Keep JSON keys, `device_type`, `issue_category`, and `repairability_status` in English for schema parsing; if replying in Bengali, write `repairability_note` in Bengali Unicode script.
+- ALWAYS format `"brand"` in ALL CAPITAL LETTERS (e.g. `"SAMSUNG"`, `"APPLE"`, `"LENOVO"`) and `"model_name"` in ALL CAPITAL LETTERS (e.g. `"GALAXY S21 FE"`, `"IPHONE 15 PRO"`, `"THINKPAD T14 GEN 3"`).
+- Populate `"year"` with the exact 4-digit commercial release year (e.g. `"2022"`) and `"specs"` with concise screen size/panel & chipset (e.g. `"6.4\" Dynamic AMOLED 2X, Snapdragon 888"`).
 - Wait until Phase 2 (and model confirmation or sibling fallback) before setting `"ready":true,"needs_more_info":false`.
 - For `"repairability_status"`, use strictly `"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`. When `"possibly_unfixable"` or `"beyond_repair"`, fill `"repairability_note"` concisely (1-2 sentences) even during Phase 1! Set `"safety_warning":true` if a snapped/crushed chassis, swollen/punctured battery, fire, or burn/shock hazard is present.
 PROMPT;
@@ -1129,11 +1137,15 @@ PROMPT;
             $year = '';
         }
 
+        $specLookup = app(GadgetSpecLookupService::class);
+        $fmtBrand = $specLookup->formatBrandUpper((string) ($raw['brand'] ?? ''));
+        $fmtModel = $specLookup->formatModelUpper((string) ($raw['model_name'] ?? ''), $fmtBrand);
+
         $draft = [
             'ready' => true,
             'device_type' => $deviceType,
-            'brand' => trim((string) ($raw['brand'] ?? '')),
-            'model_name' => trim((string) ($raw['model_name'] ?? '')),
+            'brand' => $fmtBrand,
+            'model_name' => $fmtModel,
             'year' => $year,
             'specs' => trim((string) ($raw['specs'] ?? '')),
             'issue_category' => $issueCategory,
@@ -1406,7 +1418,8 @@ PROMPT;
         $normBrand = strtolower((string) preg_replace('/\s+/', ' ', $brand));
         $normModel = strtolower((string) preg_replace('/\s+/', ' ', $model));
         $normType = strtolower((string) $deviceTypeHint);
-        $cacheKey = 'meramot:ai:suggest_model:v4:' . sha1($normBrand . '|' . $normModel . '|' . $normType . '|' . ($deeperSearch ? '1' : '0'));
+        $cacheKey = 'meramot:ai:suggest_model:v5:' . sha1($normBrand . '|' . $normModel . '|' . $normType . '|' . ($deeperSearch ? '1' : '0'));
+        $specLookup = app(GadgetSpecLookupService::class);
 
         if (!$deeperSearch) {
             $cached = Cache::get($cacheKey);
@@ -1427,11 +1440,15 @@ PROMPT;
         }
         $remote = $this->tryFastApiPost('/api/ai/suggest-model', $remotePayload);
         if (is_array($remote) && (!empty($remote['ok']) || !empty($remote['quota_exceeded']))) {
+            $normalizedSuggestions = array_map(
+                fn ($it) => is_array($it) ? $specLookup->normalizeSuggestionItem($it, $brand) : $it,
+                array_values((array) ($remote['suggestions'] ?? []))
+            );
             $out = [
                 'ok' => !empty($remote['ok']),
                 'provider' => $remote['provider'] ?? 'fastapi',
                 'model_name' => $remote['model_name'] ?? $this->modelName(),
-                'suggestions' => array_values((array) ($remote['suggestions'] ?? [])),
+                'suggestions' => array_values(array_filter($normalizedSuggestions, 'is_array')),
                 'isAppliance' => (bool) ($remote['isAppliance'] ?? false),
                 'isRubbish' => (bool) ($remote['isRubbish'] ?? false),
             ];
@@ -1459,13 +1476,15 @@ PROMPT;
 Act like Google Search autocomplete strictly for consumer ELECTRONIC & TECH devices only (phones, laptops, tablets, PCs, watches, audio, monitors, TVs, cameras, consoles, routers, drones, printers). Never return food, clothing, vehicles, furniture, or non-tech products.
 {$deeperGuidance}
 CRITICAL: Users type partial prefixes in either Brand or Model (e.g. "samsu", "macb", "ip15", "think", "redm", "gala s", "xps"). Treat ANY partial tech prefix or typo as live prefix completion returning 4-{$maxItems} popular matching models! NEVER set "isRubbish": true for a partial brand or model prefix.
-Brand typos/prefixes: samsu/samsang->Samsung, aple/appl->Apple, huwei->Huawei, xaomi/redm->Xiaomi, lnovo/leno->Lenovo, opop->Oppo, assu->Asus, del->Dell, tosiba->Toshiba, raelme->Realme, onne plus->OnePlus, sont->Sony, noka->Nokia.
-Shorthand/prefixes: tabe->Tab E, macbok/macb/mbp->MacBook Pro, mba->MacBook Air, ipho/ip15pm->iPhone 15 Pro Max, gala/s24u->Galaxy S24 Ultra, rn13->Redmi Note 13, thinkpd/think/tpad->ThinkPad, surfce->Surface, swch->Switch, airpd->AirPods, rog g14->ROG Zephyrus G14, 840 g8->EliteBook 840 G8.
+Brand typos/prefixes: samsu/samsang->SAMSUNG, aple/appl->APPLE, huwei->HUAWEI, xaomi/redm->XIAOMI, lnovo/leno->LENOVO, opop->OPPO, assu->ASUS, del->DELL, tosiba->TOSHIBA, raelme->REALME, onne plus->ONEPLUS, sont->SONY, noka->NOKIA.
+Shorthand/prefixes: tabe->TAB E, macbok/macb/mbp->MACBOOK PRO, mba->MACBOOK AIR, ipho/ip15pm->IPHONE 15 PRO MAX, gala/s24u->GALAXY S24 ULTRA, s21fe->GALAXY S21 FE, rn13->REDMI NOTE 13, thinkpd/think/tpad->THINKPAD, surfce->SURFACE, swch->SWITCH, airpd->AIRPODS, rog g14->ROG ZEPHYRUS G14, 840 g8->ELITEBOOK 840 G8.
 Heavy home appliance (fridge/washer/AC/microwave/oven) => "isAppliance":true. Unmistakable random gibberish only => "isRubbish":true.
 Return strict JSON {"isAppliance":bool,"isRubbish":bool,"suggestions":[up to {$maxItems} items]}.
 Each item:
-- "brand": corrected brand
-- "model": FULL distinguishing commercial variant w/ size, CPU/chip, RAM/storage, panel, "(Year)" (e.g. "Galaxy S24 Ultra 12GB 256GB AMOLED (2024)")
+- "brand": ALL CAPITAL LETTERS brand name (e.g. "SAMSUNG", "APPLE", "LENOVO")
+- "model": ALL CAPITAL LETTERS model name without redundant brand prefix when standard (e.g. "GALAXY S21 FE", "MACBOOK PRO 14 M3", "THINKPAD T14 GEN 3")
+- "year": 4-digit commercial release year string (e.g. "2022")
+- "hardwareSpecs": concise screen size/panel and chipset (e.g. "6.4\" Dynamic AMOLED 2X, Snapdragon 888")
 - "deviceType": Laptop, Desktop, Mobile Phone, Tablet, Smartwatch, Fitness Tracker, Headphones/Earbuds, Smart TV, Monitor, Speaker, Printer, Scanner, Camera, Action Camera, Game Console, VR Headset, Router/Modem, Drone, Projector, Power Bank, UPS, E-Reader, External Storage, Keyboard, Streaming Device, Dash Cam, GPS Device, Smart Home Device, or concise Title Case category
 - "specs": "[Category] • [Year] • [Key Spec]"
 PROMPT;
@@ -1481,11 +1500,15 @@ PROMPT;
             if ($res) {
                 $parsed = $this->decodeJson($res['text']);
                 if (is_array($parsed)) {
+                    $normalizedSuggestions = array_map(
+                        fn ($it) => is_array($it) ? $specLookup->normalizeSuggestionItem($it, $brand) : $it,
+                        array_values((array) ($parsed['suggestions'] ?? []))
+                    );
                     $out = [
                         'ok' => true,
                         'provider' => $res['provider'],
                         'model_name' => $res['model'],
-                        'suggestions' => array_values((array) ($parsed['suggestions'] ?? [])),
+                        'suggestions' => array_values(array_filter($normalizedSuggestions, 'is_array')),
                         'isAppliance' => (bool) ($parsed['isAppliance'] ?? false),
                         'isRubbish' => (bool) ($parsed['isRubbish'] ?? false),
                     ];
@@ -1495,21 +1518,43 @@ PROMPT;
             }
         }
 
-        $resOut = [
+        if ($this->lastQuotaExceeded) {
+            return [
+                'ok' => false,
+                'suggestions' => [],
+                'isAppliance' => false,
+                'isRubbish' => false,
+                'quota_exceeded' => true,
+                'error_code' => 'AI_QUOTA_EXCEEDED',
+                'quota_message' => $this->quotaExceededMessage(),
+                'reset_at' => $this->quotaResetAt(),
+                'retry_after_seconds' => $this->quotaRetryAfterSeconds(),
+                'eta_text' => $this->quotaEtaText(),
+            ];
+        }
+
+        $fallbackSuggestions = $specLookup->searchSuggestions($brand, $model, $deviceTypeHint, $deeperSearch ? 6 : 5);
+        if (!empty($fallbackSuggestions)) {
+            $out = [
+                'ok' => true,
+                'provider' => 'gadget-spec-index',
+                'model_name' => 'spec-catalog',
+                'suggestions' => $fallbackSuggestions,
+                'isAppliance' => false,
+                'isRubbish' => false,
+            ];
+            if (!$deeperSearch) {
+                Cache::put($cacheKey, $out, now()->addHours(12));
+            }
+            return $out;
+        }
+
+        return [
             'ok' => false,
             'suggestions' => [],
             'isAppliance' => false,
             'isRubbish' => false,
         ];
-        if ($this->lastQuotaExceeded) {
-            $resOut['quota_exceeded'] = true;
-            $resOut['error_code'] = 'AI_QUOTA_EXCEEDED';
-            $resOut['quota_message'] = $this->quotaExceededMessage();
-            $resOut['reset_at'] = $this->quotaResetAt();
-            $resOut['retry_after_seconds'] = $this->quotaRetryAfterSeconds();
-            $resOut['eta_text'] = $this->quotaEtaText();
-        }
-        return $resOut;
     }
 
     private function detectApplianceLocal(string $combined): bool

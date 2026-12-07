@@ -8,6 +8,7 @@ use App\Models\RepairShop;
 use App\Models\ShopService;
 use App\Models\VendorProfile;
 use App\Services\AISummaryService;
+use App\Services\GadgetSpecLookupService;
 use App\Services\GeminiHydrogenService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -63,6 +64,40 @@ class AiFeatureController extends Controller
         $result = $this->gemini->suggestDeviceModel($brand, $model, $deeper, $deviceType !== '' ? $deviceType : null);
 
         return response()->json($result);
+    }
+
+    /**
+     * Resolve formatted uppercase brand/model, release year, and specs (`POST /api/ai/resolve-device-specs`).
+     */
+    public function resolveDeviceSpecs(Request $request, GadgetSpecLookupService $specLookup)
+    {
+        $validated = $request->validate([
+            'brand' => 'nullable|string|max:100',
+            'model' => 'nullable|string|max:150',
+            'deviceType' => 'nullable|string|max:80',
+        ]);
+
+        $brand = trim((string) ($validated['brand'] ?? ''));
+        $model = trim((string) ($validated['model'] ?? ''));
+        $deviceType = trim((string) ($validated['deviceType'] ?? ''));
+
+        if ($brand === '' && $model === '') {
+            return response()->json([
+                'ok' => false,
+                'brand' => '',
+                'model_name' => '',
+                'device_type' => $deviceType,
+                'year' => '',
+                'specs' => '',
+                'sources' => [],
+            ]);
+        }
+
+        return response()->json($specLookup->resolveForForm(
+            $brand,
+            $model,
+            $deviceType !== '' ? $deviceType : null
+        ));
     }
 
     /**

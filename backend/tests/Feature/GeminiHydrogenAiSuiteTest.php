@@ -213,7 +213,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'isAppliance' => false,
                 'isRubbish' => false,
             ])
-            ->assertJsonFragment(['brand' => 'Apple']);
+            ->assertJsonFragment(['brand' => 'APPLE']);
 
         $this->postJson('/api/ai/suggest-model', [
             'brand' => 'LG',
@@ -719,8 +719,8 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'repair_draft' => [
                     'ready' => true,
                     'device_type' => 'Laptop',
-                    'brand' => 'Apple',
-                    'model_name' => 'MacBook Pro 14 M3 (2023)',
+                    'brand' => 'APPLE',
+                    'model_name' => 'MACBOOK PRO 14 M3 (2023)',
                     'issue_category' => 'Screen or display',
                 ],
             ]);
@@ -756,7 +756,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $page->assertSee('Draft prepared by', false);
         $page->assertSee('Mistri AI', false);
         $page->assertSee('Banani Mac Clinic', false);
-        $page->assertSee('MacBook Pro 14 M3 (2023)', false);
+        $page->assertSee('MACBOOK PRO 14 M3 (2023)', false);
         $page->assertDontSee('Gemini Hydrogen', false);
         $page->assertDontSee('Match with AI', false);
 
@@ -770,7 +770,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'ok' => true,
                 'isRubbish' => false,
             ])
-            ->assertJsonFragment(['brand' => 'Samsung']);
+            ->assertJsonFragment(['brand' => 'SAMSUNG']);
     }
 
     /** @test */
@@ -1547,7 +1547,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'repair_draft' => [
                     'ready' => true,
                     'device_type' => 'Mobile Phone',
-                    'brand' => 'Samsung',
+                    'brand' => 'SAMSUNG',
                     'model_uncertain' => true,
                     'issue_category' => 'Screen or display',
                 ],
@@ -1622,8 +1622,9 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'repair_draft' => [
                     'ready' => true,
                     'device_type' => 'Mobile Phone',
-                    'brand' => 'OnePlus',
-                    'model_name' => 'OnePlus 8',
+                    'brand' => 'ONEPLUS',
+                    'model_name' => 'ONEPLUS 8',
+                    'year' => '2020',
                     'issue_category' => 'Screen or display',
                     'model_uncertain' => false,
                 ],
@@ -1638,7 +1639,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         // Persisted draft & cost estimate reload cleanly from /ai-consultant/sessions
         $sessions = $this->actingAs($user)->getJson('/ai-consultant/sessions')->assertOk();
-        $this->assertSame('OnePlus 8', $sessions->json('0.messages.1.repair_draft.model_name'));
+        $this->assertSame('ONEPLUS 8', $sessions->json('0.messages.1.repair_draft.model_name'));
         $this->assertNotEmpty($sessions->json('0.messages.1.cost_estimate.formatted'));
 
         // Request creation form normalizes device_type and renders every pre-filled field
@@ -1654,7 +1655,8 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         $formHtml = $this->actingAs($user)->get('/requests/create?' . $query)->assertOk()->getContent();
         $this->assertStringContainsString('Mobile Phone', $formHtml);
-        $this->assertStringContainsString('OnePlus 8', $formHtml);
+        $this->assertStringContainsString('ONEPLUS 8', $formHtml);
+        $this->assertStringContainsString('2020', $formHtml);
         $this->assertStringContainsString($draft['issue_title'], $formHtml);
         $this->assertStringContainsString('Draft prepared by', $formHtml);
         $this->assertStringNotContainsString('Expected workshop quote:', $formHtml);
@@ -1793,8 +1795,9 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'status' => 'success',
                 'repair_draft' => [
                     'ready' => true,
-                    'brand' => 'Samsung',
-                    'model_name' => 'Galaxy S23',
+                    'brand' => 'SAMSUNG',
+                    'model_name' => 'GALAXY S23',
+                    'year' => '2023',
                 ],
             ]);
 
@@ -1844,5 +1847,132 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         auth()->logout();
         $loginHtml = $this->get('/login')->assertOk()->getContent();
         $this->assertStringNotContainsString('x-data="meramotFloatingLauncher()"', $loginHtml);
+    }
+
+    /** @test */
+    public function galaxy_s21_fe_draft_formats_brand_and_model_uppercase_and_fills_release_year_and_specs(): void
+    {
+        $this->enableHydrogenKey();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['code' => 400, 'message' => 'User location is not supported for the API use.'],
+            ], 400),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+        $res = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => 'Prepare a repair request draft',
+            'history' => [
+                ['role' => 'user', 'text' => 'Samsung galaxy s21 FE te green line pore gecche'],
+            ],
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'repair_draft' => [
+                    'ready' => true,
+                    'device_type' => 'Mobile Phone',
+                    'brand' => 'SAMSUNG',
+                    'model_name' => 'GALAXY S21 FE',
+                    'year' => '2022',
+                ],
+            ]);
+
+        $specs = (string) $res->json('repair_draft.specs');
+        $this->assertStringContainsString('AMOLED', $specs);
+        $this->assertStringContainsString('Snapdragon 888', $specs);
+
+        $formHtml = $this->actingAs($user)->get('/requests/create?' . http_build_query([
+            'from' => 'mistri_ai',
+            'brand' => 'Samsung',
+            'model_name' => 'galaxy s21 FE',
+        ]))->assertOk()->getContent();
+
+        $this->assertStringContainsString('SAMSUNG', $formHtml);
+        $this->assertStringContainsString('GALAXY S21 FE', $formHtml);
+        $this->assertStringContainsString('2022', $formHtml);
+
+        $resolveRes = $this->postJson('/api/ai/resolve-device-specs', [
+            'brand' => 'samsung',
+            'model' => 'galaxy s21 fe',
+            'deviceType' => 'Mobile Phone',
+        ]);
+        $resolveRes->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'brand' => 'SAMSUNG',
+                'model_name' => 'GALAXY S21 FE',
+                'year' => '2022',
+            ]);
+        $this->assertNotEmpty($resolveRes->json('specs'));
+    }
+
+    /** @test */
+    public function gadget_spec_lookup_enriches_from_live_ifixit_wikipedia_wikidata_and_open_rss_sources(): void
+    {
+        \Illuminate\Support\Facades\Cache::flush();
+        Config::set('services.gadget_specs.enabled', true);
+        Config::set('services.gadget_specs.allow_in_testing', true);
+
+        Http::fake([
+            'https://www.ifixit.com/api/2.0/search/*' => Http::response([
+                'results' => [[
+                    'title' => 'Fairphone 5',
+                    'summary' => 'Modular smartphone released in August 2023.',
+                ]],
+            ], 200),
+            'https://www.ifixit.com/api/2.0/wikis/CATEGORY/*' => Http::response([
+                'info' => [
+                    ['name' => 'model_year', 'value' => '2023'],
+                    ['name' => 'Device Brand', 'value' => 'Fairphone'],
+                ],
+                'parts' => [
+                    ['title' => 'Fairphone 5 OLED Display Module'],
+                    ['title' => 'Fairphone 5 Replacement Battery'],
+                ],
+            ], 200),
+            'https://en.wikipedia.org/w/api.php*' => Http::sequence()
+                ->push([
+                    'query' => [
+                        'search' => [['title' => 'Fairphone 5']],
+                    ],
+                ], 200)
+                ->push([
+                    'query' => [
+                        'pages' => [
+                            '991122' => [
+                                'extract' => 'The Fairphone 5 is a modular Android smartphone released in 2023.',
+                                'revisions' => [[
+                                    'slots' => [
+                                        'main' => [
+                                            '*' => "| released = {{Start date|2023|08|30}}\n| display = {{convert|6.46|in|mm}} OLED 90 Hz\n| soc = Qualcomm QCM6490\n",
+                                        ],
+                                    ],
+                                ]],
+                            ],
+                        ],
+                    ],
+                ], 200),
+            'https://www.wikidata.org/*' => Http::response(['search' => []], 200),
+            'https://www.gsmarena.com/*' => Http::response('', 403),
+            'https://www.notebookcheck.net/*' => Http::response('', 403),
+        ]);
+
+        $svc = app(\App\Services\GadgetSpecLookupService::class);
+        $res = $svc->lookup('Fairphone', 'fairphone 5', 'Mobile Phone');
+
+        $this->assertNotNull($res);
+        $this->assertSame('FAIRPHONE', $res['brand']);
+        $this->assertSame('FAIRPHONE 5', $res['model_name']);
+        $this->assertSame('2023', $res['year']);
+        $this->assertStringContainsString('OLED', $res['specs']);
+        $this->assertStringContainsString('Fairphone 5 OLED Display Module', $res['part_info']);
+        $this->assertContains('ifixit_api', $res['sources']);
+        $this->assertContains('wikipedia_api', $res['sources']);
     }
 }

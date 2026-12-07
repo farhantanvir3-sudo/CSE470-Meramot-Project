@@ -145,6 +145,34 @@ class RepairRequestController extends Controller
             'from' => trim((string) $request->query('from', '')),
         ];
 
+        if ($mistriPrefill['brand'] !== '' || $mistriPrefill['model_name'] !== '') {
+            $specLookup = app(\App\Services\GadgetSpecLookupService::class);
+            if ($mistriPrefill['brand'] !== '') {
+                $mistriPrefill['brand'] = $specLookup->formatBrandUpper($mistriPrefill['brand']);
+            }
+            if ($mistriPrefill['model_name'] !== '') {
+                $mistriPrefill['model_name'] = $specLookup->formatModelUpper($mistriPrefill['model_name'], $mistriPrefill['brand']);
+                if (!$mistriPrefill['model_uncertain'] && ($mistriPrefill['year'] === '' || $mistriPrefill['specs'] === '')) {
+                    $resolvedSpec = $specLookup->lookup(
+                        $mistriPrefill['brand'],
+                        $mistriPrefill['model_name'],
+                        $normalizedDeviceType !== '' ? $normalizedDeviceType : null
+                    );
+                    if (is_array($resolvedSpec)) {
+                        if ($mistriPrefill['brand'] === '' && !empty($resolvedSpec['brand'])) {
+                            $mistriPrefill['brand'] = $resolvedSpec['brand'];
+                        }
+                        if ($mistriPrefill['year'] === '' && !empty($resolvedSpec['year'])) {
+                            $mistriPrefill['year'] = $resolvedSpec['year'];
+                        }
+                        if ($mistriPrefill['specs'] === '' && !empty($resolvedSpec['specs'])) {
+                            $mistriPrefill['specs'] = $resolvedSpec['specs'];
+                        }
+                    }
+                }
+            }
+        }
+
         $mistriDraftPhotos = [];
         if ($request->filled('chat_session_id') && ($authUser = $request->user())) {
             $attachmentGroups = AIChatMessage::where('ai_chat_session_id', (int) $request->query('chat_session_id'))

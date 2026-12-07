@@ -361,7 +361,8 @@ class AIChatController extends Controller
                 $geminiImages,
                 $redditInsights ?? [],
                 $costEstimateFull,
-                $initialGate
+                $initialGate,
+                $initialIdentity['gadget_context'] ?? null
             );
             if (!empty($direct['quota_exceeded'])) {
                 $quotaExceeded = true;

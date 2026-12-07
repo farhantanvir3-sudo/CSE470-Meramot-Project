@@ -52,4 +52,11 @@ return [
         'timeout' => (float) env('REDDIT_TIMEOUT', 6.5),
         'allow_in_testing' => false,
     ],
+
+    'gadget_specs' => [
+        'enabled' => filter_var(env('GADGET_SPECS_LOOKUP_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'user_agent' => env('GADGET_SPECS_USER_AGENT', 'MeramotHardwareSpecService/1.0 (https://cse470-meramot-project.onrender.com)'),
+        'timeout' => (float) env('GADGET_SPECS_TIMEOUT', 3.5),
+        'allow_in_testing' => false,
+    ],
 ];

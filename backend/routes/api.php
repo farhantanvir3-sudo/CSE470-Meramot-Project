@@ -44,6 +44,7 @@ Route::prefix('ai-consultant')->group(function () {
 Route::prefix('ai')->middleware('throttle:60,1')->group(function () {
     Route::get('/status', [AiFeatureController::class, 'status']);
     Route::post('/suggest-model', [AiFeatureController::class, 'suggestModel']);
+    Route::post('/resolve-device-specs', [AiFeatureController::class, 'resolveDeviceSpecs']);
     Route::post('/classify-issue', [AiFeatureController::class, 'classifyIssue']);
 });
 

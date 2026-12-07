@@ -97,7 +97,7 @@ class MistriDraftAndCostService
             '/\b(OnePlus\s*(?:Nord\s*(?:CE\s*\d*(?:\s*Lite)?|N\d+|\d+T?)?|\d{1,2}(?:[RT]|(?:\s+(?:Pro|R|RT|T)))?|Open|Pad))\b/i' => 'OnePlus',
 
             // Samsung
-            '/\b((?:Samsung\s*)?Galaxy\s*(?:S2[0-5]|S10|S\d{1,2}|A\d{2}s?|M\d{2}|F\d{2}|Z\s*(?:Fold|Flip)\s*\d*|Note\s*\d{1,2}|Tab\s*[A-Z0-9\s]+|Book\s*[A-Z0-9\s]+)(?:\s*(?:Ultra|Plus|\+|FE|5G))?)\b/i' => 'Samsung',
+            '/\b((?:Samsung\s*)?Galaxy\s*(?:S2[0-5]|S10|S\d{1,2}|A\d{2}s?|M\d{2}|F\d{2}|Z\s*(?:Fold|Flip)\s*\d*|Note\s*\d{1,2}|Tab\s*[A-Z0-9\s]+|Book\s*[A-Z0-9\s]+)(?:\s*(?:Ultra|Plus|\+|FE))?(?:\s*5G)?)\b/i' => 'Samsung',
             '/\b(Galaxy\s*Watch\s*\d+\w*|Galaxy\s*Buds\s*\w+)\b/i' => 'Samsung',
 
             // Xiaomi / Redmi / Poco
@@ -205,11 +205,33 @@ class MistriDraftAndCostService
             $year = $ym2[1];
         }
 
-        if ($specs === '' && $modelName !== '' && $this->isSpecificModelName($modelName)) {
-            $specs = $this->lookupSpecsHintFromDatabase($brand, $modelName);
-        }
-
+        $specLookup = app(GadgetSpecLookupService::class);
+        $brand = $specLookup->formatBrandUpper($brand);
+        $modelName = $specLookup->formatModelUpper($modelName, $brand);
         $hasSpecificModel = $modelName !== '' && $this->isSpecificModelName($modelName);
+        $gadgetContext = '';
+
+        if ($hasSpecificModel) {
+            $specData = $specLookup->lookup($brand, $modelName, $normalizedType);
+            if (is_array($specData)) {
+                if ($brand === '' && !empty($specData['brand'])) {
+                    $brand = $specData['brand'];
+                }
+                if (!empty($specData['model_name'])) {
+                    $modelName = $specData['model_name'];
+                }
+                if ($year === '' && !empty($specData['year'])) {
+                    $year = $specData['year'];
+                }
+                if ($specs === '' && !empty($specData['specs'])) {
+                    $specs = $specData['specs'];
+                }
+                if (($normalizedType === 'Other' || $resolvedCategory === 'Other') && !empty($specData['device_type'])) {
+                    $normalizedType = $this->normalizeStandardDeviceType($specData['device_type']);
+                }
+                $gadgetContext = (string) ($specData['prompt_context'] ?? '');
+            }
+        }
 
         return [
             'device_type' => $normalizedType,
@@ -219,6 +241,7 @@ class MistriDraftAndCostService
             'specs' => $specs,
             'has_specific_model' => $hasSpecificModel,
             'cleaned_conversation' => $cleanedText,
+            'gadget_context' => $gadgetContext,
         ];
     }
 
@@ -386,43 +409,43 @@ class MistriDraftAndCostService
         if ($deviceType === 'Mobile Phone') {
             return match ($lowerBrand) {
                 'samsung' => [
-                    'brand' => 'Samsung',
-                    'model_name' => $isAmoledSymptom ? 'Galaxy S22' : 'Galaxy A54',
+                    'brand' => 'SAMSUNG',
+                    'model_name' => $isAmoledSymptom ? 'GALAXY S22' : 'GALAXY A54',
                     'specs' => '',
                 ],
                 'oneplus' => [
-                    'brand' => 'OnePlus',
-                    'model_name' => $isAmoledSymptom ? 'OnePlus 8T' : 'OnePlus Nord CE 3',
+                    'brand' => 'ONEPLUS',
+                    'model_name' => $isAmoledSymptom ? 'ONEPLUS 8T' : 'ONEPLUS NORD CE 3',
                     'specs' => '',
                 ],
                 'apple' => [
-                    'brand' => 'Apple',
-                    'model_name' => 'iPhone 13',
+                    'brand' => 'APPLE',
+                    'model_name' => 'IPHONE 13',
                     'specs' => '',
                 ],
                 'xiaomi' => [
-                    'brand' => 'Xiaomi',
-                    'model_name' => 'Redmi Note 12',
+                    'brand' => 'XIAOMI',
+                    'model_name' => 'REDMI NOTE 12',
                     'specs' => '',
                 ],
                 'google' => [
-                    'brand' => 'Google',
-                    'model_name' => 'Pixel 7',
+                    'brand' => 'GOOGLE',
+                    'model_name' => 'PIXEL 7',
                     'specs' => '',
                 ],
-                'oppo' => ['brand' => 'Oppo', 'model_name' => 'Oppo Reno 8', 'specs' => ''],
-                'vivo' => ['brand' => 'Vivo', 'model_name' => 'Vivo V27', 'specs' => ''],
-                'realme' => ['brand' => 'Realme', 'model_name' => 'Realme 11 Pro', 'specs' => ''],
-                'motorola' => ['brand' => 'Motorola', 'model_name' => 'Moto G84', 'specs' => ''],
-                'nothing' => ['brand' => 'Nothing', 'model_name' => 'Nothing Phone (2a)', 'specs' => ''],
-                'infinix' => ['brand' => 'Infinix', 'model_name' => 'Infinix Note 30', 'specs' => ''],
-                'tecno' => ['brand' => 'Tecno', 'model_name' => 'Tecno Camon 20', 'specs' => ''],
-                'nokia' => ['brand' => 'Nokia', 'model_name' => 'Nokia G42', 'specs' => ''],
-                'huawei' => ['brand' => 'Huawei', 'model_name' => 'Huawei Nova 11', 'specs' => ''],
-                'honor' => ['brand' => 'Honor', 'model_name' => 'Honor X9b', 'specs' => ''],
+                'oppo' => ['brand' => 'OPPO', 'model_name' => 'OPPO RENO 8', 'specs' => ''],
+                'vivo' => ['brand' => 'VIVO', 'model_name' => 'VIVO V27', 'specs' => ''],
+                'realme' => ['brand' => 'REALME', 'model_name' => 'REALME 11 PRO', 'specs' => ''],
+                'motorola' => ['brand' => 'MOTOROLA', 'model_name' => 'MOTO G84', 'specs' => ''],
+                'nothing' => ['brand' => 'NOTHING', 'model_name' => 'NOTHING PHONE (2A)', 'specs' => ''],
+                'infinix' => ['brand' => 'INFINIX', 'model_name' => 'INFINIX NOTE 30', 'specs' => ''],
+                'tecno' => ['brand' => 'TECNO', 'model_name' => 'TECNO CAMON 20', 'specs' => ''],
+                'nokia' => ['brand' => 'NOKIA', 'model_name' => 'NOKIA G42', 'specs' => ''],
+                'huawei' => ['brand' => 'HUAWEI', 'model_name' => 'HUAWEI NOVA 11', 'specs' => ''],
+                'honor' => ['brand' => 'HONOR', 'model_name' => 'HONOR X9B', 'specs' => ''],
                 default => [
-                    'brand' => $cleanBrand !== '' ? $cleanBrand : 'Generic',
-                    'model_name' => 'Android Smartphone',
+                    'brand' => $cleanBrand !== '' ? mb_strtoupper($cleanBrand, 'UTF-8') : 'GENERIC',
+                    'model_name' => 'ANDROID SMARTPHONE',
                     'specs' => '',
                 ],
             };
@@ -431,46 +454,46 @@ class MistriDraftAndCostService
         if ($deviceType === 'Laptop') {
             return match ($lowerBrand) {
                 'apple' => [
-                    'brand' => 'Apple',
-                    'model_name' => 'MacBook Air M1',
+                    'brand' => 'APPLE',
+                    'model_name' => 'MACBOOK AIR M1',
                     'specs' => '',
                 ],
                 'hp' => [
                     'brand' => 'HP',
-                    'model_name' => $isGaming ? 'HP Victus 15' : 'HP Pavilion 15',
+                    'model_name' => $isGaming ? 'VICTUS 15' : 'PAVILION 15',
                     'specs' => '',
                 ],
                 'dell' => [
-                    'brand' => 'Dell',
-                    'model_name' => 'Dell Inspiron 15',
+                    'brand' => 'DELL',
+                    'model_name' => 'INSPIRON 15',
                     'specs' => '',
                 ],
                 'lenovo' => [
-                    'brand' => 'Lenovo',
-                    'model_name' => $isGaming ? 'Lenovo LOQ 15' : 'Lenovo IdeaPad Slim 3',
+                    'brand' => 'LENOVO',
+                    'model_name' => $isGaming ? 'LOQ 15' : 'IDEAPAD SLIM 3',
                     'specs' => '',
                 ],
                 'asus' => [
-                    'brand' => 'Asus',
-                    'model_name' => $isGaming ? 'Asus TUF Gaming A15' : 'Asus Vivobook 15',
+                    'brand' => 'ASUS',
+                    'model_name' => $isGaming ? 'TUF GAMING A15' : 'VIVOBOOK 15',
                     'specs' => '',
                 ],
                 'acer' => [
-                    'brand' => 'Acer',
-                    'model_name' => $isGaming ? 'Acer Nitro 5' : 'Acer Aspire 5',
+                    'brand' => 'ACER',
+                    'model_name' => $isGaming ? 'NITRO 5' : 'ASPIRE 5',
                     'specs' => '',
                 ],
                 default => [
-                    'brand' => $cleanBrand !== '' ? $cleanBrand : 'Generic',
-                    'model_name' => '15.6-inch Laptop',
+                    'brand' => $cleanBrand !== '' ? mb_strtoupper($cleanBrand, 'UTF-8') : 'GENERIC',
+                    'model_name' => '15.6-INCH LAPTOP',
                     'specs' => '',
                 ],
             };
         }
 
         return [
-            'brand' => $cleanBrand !== '' ? $cleanBrand : 'Generic',
-            'model_name' => $deviceType,
+            'brand' => $cleanBrand !== '' ? mb_strtoupper($cleanBrand, 'UTF-8') : 'GENERIC',
+            'model_name' => mb_strtoupper($deviceType, 'UTF-8'),
             'specs' => '',
         ];
     }
@@ -684,6 +707,10 @@ class MistriDraftAndCostService
             }
         }
 
+        $specLookup = app(GadgetSpecLookupService::class);
+        $brand = $specLookup->formatBrandUpper($brand);
+        $modelName = $specLookup->formatModelUpper($modelName, $brand);
+
         $year = trim((string) (($identity['year'] ?? '') !== '' ? $identity['year'] : ($aiDraft['year'] ?? '')));
         $year = preg_replace('/\D/', '', $year) ?? '';
         if (strlen($year) !== 4) {
@@ -691,6 +718,21 @@ class MistriDraftAndCostService
         }
 
         $specs = trim((string) (($identity['specs'] ?? '') !== '' ? $identity['specs'] : ($aiDraft['specs'] ?? '')));
+
+        if (!$modelUncertain && $modelName !== '' && ($year === '' || $specs === '')) {
+            $enrichedSpec = $specLookup->lookup($brand, $modelName, $deviceType);
+            if (is_array($enrichedSpec)) {
+                if ($brand === '' && !empty($enrichedSpec['brand'])) {
+                    $brand = $enrichedSpec['brand'];
+                }
+                if ($year === '' && !empty($enrichedSpec['year'])) {
+                    $year = $enrichedSpec['year'];
+                }
+                if ($specs === '' && !empty($enrichedSpec['specs'])) {
+                    $specs = $enrichedSpec['specs'];
+                }
+            }
+        }
 
         $resolvedIssueCat = trim((string) ($aiDraft['issue_category'] ?? ''));
         if ($resolvedIssueCat === '' || strcasecmp($resolvedIssueCat, 'Other') === 0) {

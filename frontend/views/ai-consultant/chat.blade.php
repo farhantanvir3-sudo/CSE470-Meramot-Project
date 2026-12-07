@@ -1392,6 +1392,12 @@
                                             <div><strong>Brand:</strong> <span x-text="m.repair_draft.brand || '—'"></span></div>
                                             <div><strong>Model:</strong> <span x-text="m.repair_draft.model_name || '—'"></span></div>
                                             <div><strong>Issue:</strong> <span x-text="m.repair_draft.issue_category"></span></div>
+                                            <template x-if="m.repair_draft.year">
+                                                <div><strong>Release Year:</strong> <span x-text="m.repair_draft.year"></span></div>
+                                            </template>
+                                            <template x-if="m.repair_draft.specs">
+                                                <div class="sm:col-span-2"><strong>Specs:</strong> <span x-text="m.repair_draft.specs"></span></div>
+                                            </template>
                                         </div>
                                         <template x-if="m.repair_draft.issue_title">
                                             <div><strong>Headline:</strong> <span x-text="m.repair_draft.issue_title"></span></div>

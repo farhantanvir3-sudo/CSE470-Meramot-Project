@@ -137,7 +137,9 @@
                     modelSuggestions: [],
                     suggestTimer: null,
                     classifyTimer: null,
+                    blurResolveTimer: null,
                     suggestAbort: null,
+                    resolvingSpecs: false,
                     skipNextSuggest: false,
                     suggestCache: {},
                     lastSuggestKey: '',
@@ -148,37 +150,42 @@
                         if (params.get('from') !== 'mistri_ai') return;
                         try {
                             const raw = sessionStorage.getItem('meramot_mistri_draft_v1');
-                            if (!raw) return;
-                            const stored = JSON.parse(raw);
-                            if (!stored || !stored.draft || (Date.now() - Number(stored.savedAt || 0)) > 1800000) {
-                                return;
-                            }
-                            const d = stored.draft;
-                            if (d.device_type) {
-                                const dt = String(d.device_type).trim();
-                                if (dt && !this.deviceTypes.includes(dt)) {
-                                    const idx = this.deviceTypes.indexOf('Other');
-                                    if (idx >= 0) this.deviceTypes.splice(idx, 0, dt);
-                                    else this.deviceTypes.push(dt);
+                            if (raw) {
+                                const stored = JSON.parse(raw);
+                                if (stored && stored.draft && (Date.now() - Number(stored.savedAt || 0)) <= 1800000) {
+                                    const d = stored.draft;
+                                    if (d.device_type) {
+                                        const dt = String(d.device_type).trim();
+                                        if (dt && !this.deviceTypes.includes(dt)) {
+                                            const idx = this.deviceTypes.indexOf('Other');
+                                            if (idx >= 0) this.deviceTypes.splice(idx, 0, dt);
+                                            else this.deviceTypes.push(dt);
+                                        }
+                                        if (dt && !params.get('device_type')) this.deviceType = dt;
+                                    }
+                                    if (!this.brand && d.brand) this.brand = String(d.brand).toUpperCase();
+                                    if (!this.modelName && d.model_name) this.modelName = String(d.model_name).toUpperCase();
+                                    if (!this.year && d.year) this.year = String(d.year);
+                                    if (!this.specs && d.specs) this.specs = String(d.specs);
+                                    if (d.issue_category) {
+                                        const ic = String(d.issue_category).trim();
+                                        if (ic && !this.issueCategories.includes(ic)) {
+                                            const idx = this.issueCategories.indexOf('Other');
+                                            if (idx >= 0) this.issueCategories.splice(idx, 0, ic);
+                                            else this.issueCategories.push(ic);
+                                        }
+                                        if (ic && !params.get('issue_category')) this.issueCategory = ic;
+                                    }
+                                    if (!this.issueTitle && d.issue_title) this.issueTitle = String(d.issue_title);
+                                    if (!this.issueDescription && d.issue_description) this.issueDescription = String(d.issue_description);
                                 }
-                                if (dt && !params.get('device_type')) this.deviceType = dt;
                             }
-                            if (!this.brand && d.brand) this.brand = String(d.brand);
-                            if (!this.modelName && d.model_name) this.modelName = String(d.model_name);
-                            if (!this.year && d.year) this.year = String(d.year);
-                            if (!this.specs && d.specs) this.specs = String(d.specs);
-                            if (d.issue_category) {
-                                const ic = String(d.issue_category).trim();
-                                if (ic && !this.issueCategories.includes(ic)) {
-                                    const idx = this.issueCategories.indexOf('Other');
-                                    if (idx >= 0) this.issueCategories.splice(idx, 0, ic);
-                                    else this.issueCategories.push(ic);
-                                }
-                                if (ic && !params.get('issue_category')) this.issueCategory = ic;
-                            }
-                            if (!this.issueTitle && d.issue_title) this.issueTitle = String(d.issue_title);
-                            if (!this.issueDescription && d.issue_description) this.issueDescription = String(d.issue_description);
                         } catch (e) {}
+                        if (this.brand) this.brand = String(this.brand).trim().toUpperCase();
+                        if (this.modelName) this.modelName = String(this.modelName).trim().toUpperCase();
+                        if (this.modelName && (!this.year || !this.specs)) {
+                            this.$nextTick(() => this.resolveSpecsFromAi());
+                        }
                     },
 
                     closeDropdown() {
@@ -321,8 +328,9 @@
                                     return;
                                 }
                                 if (list.length === 1 && !this.deeperSearch &&
-                                    (list[0].brand || '').toLowerCase() === b.toLowerCase() &&
-                                    (list[0].model || '').toLowerCase() === m.toLowerCase()) {
+                                    (list[0].brand || '') === b &&
+                                    (list[0].model || '') === m &&
+                                    (this.year || !list[0].year)) {
                                     this.modelSuggestions = [];
                                     this.dropdownOpen = false;
                                 } else {
@@ -343,16 +351,21 @@
                     },
 
                     pickSuggestion(sug) {
+                        clearTimeout(this.blurResolveTimer);
                         this.skipNextSuggest = true;
-                        this.brand = sug.brand || this.brand;
-                        this.modelName = sug.model || this.modelName;
+                        this.brand = String(sug.brand || this.brand || '').trim().toUpperCase();
+                        this.modelName = String(sug.model || this.modelName || '').trim().toUpperCase();
 
-                        if (!this.year && sug.model) {
+                        if (sug.year) {
+                            this.year = String(sug.year).replace(/\D/g, '').slice(0, 4);
+                        } else if (sug.model) {
                             const ym = String(sug.model).match(/\((19\d\d|20\d\d)\)/);
                             if (ym) this.year = ym[1];
                         }
-                        if (!this.specs && sug.specs) {
-                            this.specs = String(sug.specs);
+                        if (sug.hardwareSpecs) {
+                            this.specs = String(sug.hardwareSpecs);
+                        } else if (sug.specs) {
+                            this.specs = String(sug.specs).replace(/^[^•]+•\s*(?:(?:19|20)\d{2}\s*•\s*)?/, '').trim();
                         }
 
                         if (sug.deviceType) {
@@ -368,6 +381,49 @@
                         this.modelSuggestions = [];
                         this.checkingModel = false;
                         this.closeDropdown();
+                        if (this.modelName && (!this.year || !this.specs)) {
+                            this.resolveSpecsFromAi();
+                        }
+                    },
+
+                    onDeviceFieldBlur() {
+                        clearTimeout(this.blurResolveTimer);
+                        this.blurResolveTimer = setTimeout(() => {
+                            if (this.brand) this.brand = String(this.brand).trim().toUpperCase();
+                            if (this.modelName) this.modelName = String(this.modelName).trim().toUpperCase();
+                            if ((this.modelName || '').trim().length >= 2 && (!this.year || !this.specs || !this.brand)) {
+                                this.resolveSpecsFromAi();
+                            }
+                        }, 180);
+                    },
+
+                    async resolveSpecsFromAi() {
+                        const b = (this.brand || '').trim();
+                        const m = (this.modelName || '').trim();
+                        if (b.length < 2 && m.length < 2) return;
+                        this.resolvingSpecs = true;
+                        try {
+                            const res = await fetch('/api/ai/resolve-device-specs', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                                body: JSON.stringify({
+                                    brand: b,
+                                    model: m,
+                                    deviceType: this.deviceType
+                                })
+                            });
+                            const data = await res.json().catch(() => ({}));
+                            if (data && data.ok) {
+                                this.skipNextSuggest = true;
+                                if (data.brand) this.brand = String(data.brand).toUpperCase();
+                                if (data.model_name) this.modelName = String(data.model_name).toUpperCase();
+                                if (!this.year && data.year) this.year = String(data.year);
+                                if (!this.specs && data.specs) this.specs = String(data.specs);
+                            }
+                        } catch (e) {
+                        } finally {
+                            this.resolvingSpecs = false;
+                        }
                     },
 
                     searchDeeper() {
@@ -447,10 +503,11 @@
                                 x-model="brand"
                                 @focus="onDeviceFieldFocus('brand')"
                                 @input="onDeviceFieldInput('brand')"
+                                @blur="onDeviceFieldBlur()"
                                 @keydown="onDeviceKeydown($event, 'brand')"
-                                placeholder="e.g. Apple, Dell, Lenovo, Asus, Samsung, HP..."
+                                placeholder="e.g. APPLE, DELL, LENOVO, ASUS, SAMSUNG, HP..."
                                 autocomplete="off"
-                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none"
+                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 uppercase outline-none"
                                 required
                             >
                             @include('partials.device-autocomplete-dropdown', ['field' => 'brand'])
@@ -469,10 +526,11 @@
                                 x-model="modelName"
                                 @focus="onDeviceFieldFocus('model')"
                                 @input="onDeviceFieldInput('model')"
+                                @blur="onDeviceFieldBlur()"
                                 @keydown="onDeviceKeydown($event, 'model')"
-                                placeholder="e.g. MacBook Pro, ThinkPad T14, Galaxy S23"
+                                placeholder="e.g. MACBOOK PRO, THINKPAD T14, GALAXY S23"
                                 autocomplete="off"
-                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none"
+                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 uppercase outline-none"
                                 required
                             >
                             @include('partials.device-autocomplete-dropdown', ['field' => 'model'])
