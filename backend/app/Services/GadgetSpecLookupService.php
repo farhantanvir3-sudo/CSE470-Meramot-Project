@@ -107,6 +107,114 @@ class GadgetSpecLookupService
     }
 
     /**
+     * Detect unreleased or commercially skipped numbered device models so Mistri AI
+     * never invents specs, repair drafts, or fake quotes for non-existent hardware.
+     *
+     * @return array{
+     *   display_name: string,
+     *   reason: string,
+     *   reply_en: string,
+     *   reply_bn: string,
+     *   prompt_warning: string
+     * }|null
+     */
+    public function detectUnreleasedOrInvalidModel(string $rawText, string $brand = '', string $modelName = ''): ?array
+    {
+        $combined = trim($rawText . ' ' . $brand . ' ' . $modelName);
+        if ($combined === '') {
+            return null;
+        }
+
+        $displayName = null;
+        $reason = null;
+        $referenceEn = '';
+        $referenceBn = '';
+
+        $lower = mb_strtolower($combined);
+        $asksDisplay = preg_match('/\b(display|screen|oled|amoled|lcd|glass|panel)\b|(ডিসপ্লে|স্ক্রিন)/iu', $lower) === 1;
+        $asksBattery = !$asksDisplay && preg_match('/\b(battery|cell)\b|(ব্যাটারি)/iu', $lower) === 1;
+        $compEn = $asksDisplay ? 'display replacement' : ($asksBattery ? 'battery replacement' : 'spare parts or repair');
+        $compBn = $asksDisplay ? 'ডিসপ্লে' : ($asksBattery ? 'ব্যাটারি' : 'যন্ত্রাংশ বা রিপেয়ার');
+
+        if (preg_match('/\b(iphone\s*(\d{1,2})(?:\s*(?:pro\s*max|pro|plus|mini|air|ultra|e))*)\b/i', $combined, $m)) {
+            $num = (int) $m[2];
+            if ($num === 9 || $num >= 18) {
+                $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
+                $displayName = str_ireplace('Iphone', 'iPhone', $displayName);
+                $reason = $num === 9 ? 'skipped_model_number' : 'unreleased';
+                $rangeEn = $asksDisplay ? '৳18,000 – ৳45,000 for Original/OEM and ৳8,500 – ৳16,500 for compatible OLED' : ($asksBattery ? '৳3,500 – ৳7,500' : '৳3,000 – ৳45,000');
+                $rangeBn = $asksDisplay ? 'অরিজিনাল/OEM ডিসপ্লে সাধারণত প্রায় **৳১৮,০০০ – ৳৪৫,০০০** এবং কমপ্যাটিবল ডিসপ্লে তুলনামূলক কম খরচে' : ($asksBattery ? 'ব্যাটারি সাধারণত প্রায় **৳৩,৫০০ – ৳৭,৫০০**-এর মধ্যে' : 'যন্ত্রাংশ অনুযায়ী খরচ');
+                $referenceEn = " If you meant a current released model (such as iPhone 15 or iPhone 16 series), {$compEn} typically costs {$rangeEn} depending on the exact variant.";
+                $referenceBn = " আপনি যদি বর্তমান প্রজন্মের কোনো আইফোনের (যেমন **iPhone 15** বা **iPhone 16** সিরিজ) {$compBn}র দাম জানতে চান, তবে মডেলভেদে {$rangeBn} পাওয়া যায় — সঠিক মডেলটি জানালে নির্ভুল ধারণা দিতে পারব।";
+            }
+        } elseif (preg_match('/\b((?:samsung\s+)?galaxy\s*s\s*(\d{2,3})(?:\s*(?:fe|plus|\+|ultra))*)\b/i', $combined, $m)) {
+            $num = (int) $m[2];
+            if (($num >= 11 && $num <= 19) || $num >= 26) {
+                $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
+                $reason = ($num >= 11 && $num <= 19) ? 'skipped_model_number' : 'unreleased';
+                $rangeEn = $asksDisplay ? '৳12,500 – ৳36,000 for Service-Pack OEM AMOLED' : '৳2,500 – ৳28,000';
+                $rangeBn = $asksDisplay ? 'সার্ভিস-প্যাক OEM ডিসপ্লে সাধারণত **৳১২,৫০০ – ৳৩৬,০০০**-এর মধ্যে' : 'যন্ত্রাংশভেদে নির্ধারিত হয়';
+                $referenceEn = " If you meant a released model like Galaxy S23, S24, or S25 series, {$compEn} typically runs {$rangeEn}.";
+                $referenceBn = " আপনি যদি রিলিজ হওয়া **Galaxy S23 / S24 / S25** সিরিজের {$compBn}র দাম জানতে চান, তবে মডেলভেদে {$rangeBn} হয়ে থাকে — সঠিক মডেলটি লিখে জানান।";
+            }
+        } elseif (preg_match('/\b((?:samsung\s+)?galaxy\s*z\s*(?:fold|flip)\s*(\d{1,2}))\b/i', $combined, $m)) {
+            $num = (int) $m[2];
+            if ($num >= 8) {
+                $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
+                $reason = 'unreleased';
+            }
+        } elseif (preg_match('/\b((?:google\s+)?pixel\s*(\d{2,})(?:\s*(?:a|pro|xl|fold))*)\b/i', $combined, $m)) {
+            $num = (int) $m[2];
+            if ($num >= 11) {
+                $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
+                $reason = 'unreleased';
+            }
+        } elseif (preg_match('/\b(oneplus\s*(\d{2,})(?:\s*(?:r|t|pro))*)\b/i', $combined, $m)) {
+            $num = (int) $m[2];
+            if ($num === 14 || $num >= 16) {
+                $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
+                $displayName = str_ireplace('Oneplus', 'OnePlus', $displayName);
+                $reason = $num === 14 ? 'skipped_model_number' : 'unreleased';
+            }
+        } elseif (preg_match('/\b((?:ps|playstation)\s*(\d+)(?:\s*pro)?)\b/i', $combined, $m)) {
+            $num = (int) $m[2];
+            if ($num >= 6) {
+                $displayName = strtoupper(trim((string) preg_replace('/\s+/', ' ', $m[1])));
+                $reason = 'unreleased';
+            }
+        } elseif (preg_match('/\b(macbook\s+(?:air|pro)[^\n,.]*?\bm([6-9]|\d{2})\b)/i', $combined, $m)) {
+            $num = (int) $m[2];
+            if ($num >= 6) {
+                $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
+                $displayName = str_ireplace('Macbook', 'MacBook', $displayName);
+                $reason = 'unreleased';
+            }
+        }
+
+        if ($displayName === null || $reason === null) {
+            return null;
+        }
+
+        if ($reason === 'skipped_model_number') {
+            $replyEn = "**{$displayName}** was skipped in the official lineup and does not exist commercially, so there are no verified {$compEn} prices for it.{$referenceEn}";
+            $replyBn = "**{$displayName}** নামে কোনো অফিশিয়াল মডেল বাজারে রিলিজ হয়নি, তাই এর {$compBn} বা যন্ত্রাংশের কোনো বাজারমূল্য নেই।{$referenceBn}";
+        } else {
+            $replyEn = "**{$displayName}** has not been officially released yet, so replacement parts and local market pricing for {$compEn} are not available yet.{$referenceEn}";
+            $replyBn = "**{$displayName}** এখনো বাজারে রিলিজ হয়নি, তাই এর {$compBn} বা যন্ত্রাংশের কোনো বাজারমূল্য এখনো নির্ধারিত নেই।{$referenceBn}";
+        }
+
+        $promptWarning = "**{$displayName}** is an {$reason} model (not commercially released yet). State clearly and concisely that it has not been released so parts/local prices do not exist yet (you may briefly note typical current-generation reference pricing in case of a typo). Do NOT assume the user's device is broken, do NOT list generic repair precautions, do NOT cite workshops, and output <MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":false}</MISTRI_DRAFT>.";
+
+        return [
+            'display_name' => $displayName,
+            'reason' => $reason,
+            'reply_en' => $replyEn,
+            'reply_bn' => $replyBn,
+            'prompt_warning' => $promptWarning,
+        ];
+    }
+
+    /**
      * Resolve normalized uppercase identity, release year, screen/chipset specs,
      * and compatible parts information across curated + live open public APIs + local DB.
      *

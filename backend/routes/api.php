@@ -40,6 +40,7 @@ Route::get('/geolocation/device-fix', [ShopDiscoveryController::class, 'detectLo
 // Feature R10: AI-Powered Repair Diagnostic Chat & Smart Form Suggestions (Gemini 4 Hydrogen)
 Route::prefix('ai-consultant')->group(function () {
     Route::post('/message', [AIChatController::class, 'sendMessage']);
+    Route::post('/nearby-shops', [AIChatController::class, 'nearbyShops']);
 });
 Route::prefix('ai')->middleware('throttle:60,1')->group(function () {
     Route::get('/status', [AiFeatureController::class, 'status']);

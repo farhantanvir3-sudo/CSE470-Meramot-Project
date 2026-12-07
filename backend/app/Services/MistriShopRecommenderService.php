@@ -10,12 +10,121 @@ use App\Models\RepairShop;
  */
 class MistriShopRecommenderService
 {
-    private const DEFAULT_DHAKA_LAT = 23.7937;
-    private const DEFAULT_DHAKA_LNG = 90.4066;
+    /**
+     * Extract an explicitly mentioned Bangladesh neighborhood or city from user chat text.
+     * Bare "Dhaka" is intentionally omitted as an exact coordinate pin so Dhaka users
+     * are still asked for GPS permission or their specific neighborhood.
+     *
+     * @return array{area: string, city: string, lat: float, lng: float}|null
+     */
+    public function extractLocationFromText(string $text): ?array
+    {
+        $clean = trim($text);
+        if ($clean === '') {
+            return null;
+        }
+
+        $areaMap = [
+            'mirpur' => ['Mirpur', 'Dhaka'],
+            'মিরপুর' => ['Mirpur', 'Dhaka'],
+            'uttara' => ['Uttara', 'Dhaka'],
+            'উত্তরা' => ['Uttara', 'Dhaka'],
+            'dhanmondi' => ['Dhanmondi', 'Dhaka'],
+            'ধানমন্ডি' => ['Dhanmondi', 'Dhaka'],
+            'gulshan' => ['Gulshan', 'Dhaka'],
+            'গুলশান' => ['Gulshan', 'Dhaka'],
+            'banani' => ['Banani', 'Dhaka'],
+            'বনানী' => ['Banani', 'Dhaka'],
+            'bashundhara' => ['Bashundhara', 'Dhaka'],
+            'বসুন্ধরা' => ['Bashundhara', 'Dhaka'],
+            'mohammadpur' => ['Mohammadpur', 'Dhaka'],
+            'মোহাম্মদপুর' => ['Mohammadpur', 'Dhaka'],
+            'farmgate' => ['Farmgate', 'Dhaka'],
+            'ফার্মগেট' => ['Farmgate', 'Dhaka'],
+            'tejgaon' => ['Tejgaon', 'Dhaka'],
+            'তেজগাঁও' => ['Tejgaon', 'Dhaka'],
+            'mohakhali' => ['Mohakhali', 'Dhaka'],
+            'মহাখালী' => ['Mohakhali', 'Dhaka'],
+            'badda' => ['Badda', 'Dhaka'],
+            'বাড্ডা' => ['Badda', 'Dhaka'],
+            'rampura' => ['Rampura', 'Dhaka'],
+            'রামপুরা' => ['Rampura', 'Dhaka'],
+            'new market' => ['New Market', 'Dhaka'],
+            'নিউ মার্কেট' => ['New Market', 'Dhaka'],
+            'motijheel' => ['Motijheel', 'Dhaka'],
+            'মতিঝিল' => ['Motijheel', 'Dhaka'],
+            'wari' => ['Wari', 'Dhaka'],
+            'ওয়ারী' => ['Wari', 'Dhaka'],
+            'panthapath' => ['Panthapath', 'Dhaka'],
+            'পান্থপথ' => ['Panthapath', 'Dhaka'],
+            'shahbag' => ['Shahbag', 'Dhaka'],
+            'শাহবাগ' => ['Shahbag', 'Dhaka'],
+            'khilgaon' => ['Khilgaon', 'Dhaka'],
+            'খিলগাঁও' => ['Khilgaon', 'Dhaka'],
+            'malibagh' => ['Malibagh', 'Dhaka'],
+            'মালিবাগ' => ['Malibagh', 'Dhaka'],
+            'banasree' => ['Banasree', 'Dhaka'],
+            'বনশ্রী' => ['Banasree', 'Dhaka'],
+            'hatirpool' => ['Hatirpool', 'Dhaka'],
+            'হাতিরপুল' => ['Hatirpool', 'Dhaka'],
+            'kalabagan' => ['Kalabagan', 'Dhaka'],
+            'tongi' => ['Tongi', 'Gazipur'],
+            'টঙ্গী' => ['Tongi', 'Gazipur'],
+            'gazipur' => ['Gazipur', 'Gazipur'],
+            'গাজীপুর' => ['Gazipur', 'Gazipur'],
+            'narayanganj' => ['Narayanganj', 'Narayanganj'],
+            'নারায়ণগঞ্জ' => ['Narayanganj', 'Narayanganj'],
+            'agrabad' => ['Agrabad', 'Chattogram'],
+            'আগ্রাবাদ' => ['Agrabad', 'Chattogram'],
+            'chattogram' => ['Chattogram', 'Chattogram'],
+            'chittagong' => ['Chattogram', 'Chattogram'],
+            'চট্টগ্রাম' => ['Chattogram', 'Chattogram'],
+            'চিটাগাং' => ['Chattogram', 'Chattogram'],
+            'sylhet' => ['Sylhet', 'Sylhet'],
+            'সিলেট' => ['Sylhet', 'Sylhet'],
+            'rajshahi' => ['Rajshahi', 'Rajshahi'],
+            'রাজশাহী' => ['Rajshahi', 'Rajshahi'],
+            'khulna' => ['Khulna', 'Khulna'],
+            'খুলনা' => ['Khulna', 'Khulna'],
+            'cumilla' => ['Cumilla', 'Cumilla'],
+            'কুমিল্লা' => ['Cumilla', 'Cumilla'],
+            'rangpur' => ['Rangpur', 'Rangpur'],
+            'রংপুর' => ['Rangpur', 'Rangpur'],
+            'barishal' => ['Barishal', 'Barishal'],
+            'বরিশাল' => ['Barishal', 'Barishal'],
+            'jashore' => ['Jashore', 'Jashore'],
+            'যশোর' => ['Jashore', 'Jashore'],
+            'mymensingh' => ['Mymensingh', 'Mymensingh'],
+            'ময়মনসিংহ' => ['Mymensingh', 'Mymensingh'],
+            'bogura' => ['Bogura', 'Bogura'],
+            'বগুড়া' => ['Bogura', 'Bogura'],
+        ];
+
+        $lower = mb_strtolower($clean);
+        foreach ($areaMap as $needle => [$area, $city]) {
+            $isAscii = preg_match('/^[a-z0-9\s]+$/', $needle) === 1;
+            $matched = $isAscii
+                ? (preg_match('/\b' . preg_quote($needle, '/') . '\b/iu', $lower) === 1)
+                : str_contains($clean, $needle);
+            if ($matched) {
+                $coords = GeolocationService::getAreaCoordinates($area) ?? GeolocationService::getAreaCoordinates($city);
+                if (is_array($coords)) {
+                    return [
+                        'area' => $area,
+                        'city' => $city,
+                        'lat' => (float) $coords['lat'],
+                        'lng' => (float) $coords['lng'],
+                    ];
+                }
+            }
+        }
+
+        return null;
+    }
 
     /**
-     * Recommend top workshops from the database ordered by combined distance,
-     * device specialty, service catalog match, and rating.
+     * Recommend top workshops from the database ordered by combined distance (when user
+     * location is known), device specialty, service catalog match, and rating.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -30,8 +139,22 @@ class MistriShopRecommenderService
         int $limit = 3
     ): array {
         $hasExactCoords = $userLat !== null && $userLng !== null;
-        $refLat = $hasExactCoords ? $userLat : self::DEFAULT_DHAKA_LAT;
-        $refLng = $hasExactCoords ? $userLng : self::DEFAULT_DHAKA_LNG;
+        $normCity = strtolower(trim((string) $userCity));
+        $normArea = strtolower(trim((string) $userArea));
+
+        $areaLookup = null;
+        if (!$hasExactCoords && ($normArea !== '' || ($normCity !== '' && $normCity !== 'dhaka'))) {
+            if ($normArea !== '') {
+                $areaLookup = GeolocationService::getAreaCoordinates((string) $userArea);
+            }
+            if ($areaLookup === null && $normCity !== '' && $normCity !== 'dhaka') {
+                $areaLookup = GeolocationService::getAreaCoordinates((string) $userCity);
+            }
+        }
+
+        $refLat = $hasExactCoords ? $userLat : (isset($areaLookup['lat']) ? (float) $areaLookup['lat'] : null);
+        $refLng = $hasExactCoords ? $userLng : (isset($areaLookup['lng']) ? (float) $areaLookup['lng'] : null);
+        $hasReferenceCoords = $refLat !== null && $refLng !== null;
 
         $shops = RepairShop::where('is_active', true)
             ->where('is_public', true)
@@ -45,27 +168,28 @@ class MistriShopRecommenderService
 
         $deviceKeywords = $this->deviceKeywords($deviceCategory, $symptomsText);
         $issueKeywords = $this->issueKeywords($issueCategory, $symptomsText);
-        $normCity = strtolower(trim((string) $userCity));
-        $normArea = strtolower(trim((string) $userArea));
 
         $scored = [];
         foreach ($shops as $shop) {
             $shopLat = $shop->latitude !== null ? (float) $shop->latitude : null;
             $shopLng = $shop->longitude !== null ? (float) $shop->longitude : null;
-            $distanceKm = ($shopLat !== null && $shopLng !== null)
+            $distanceKm = ($hasReferenceCoords && $shopLat !== null && $shopLng !== null)
                 ? round($this->haversineKm($refLat, $refLng, $shopLat, $shopLng), 1)
                 : null;
 
             $score = 0.0;
             $reasons = [];
 
-            // 1. Proximity & city/area match
+            // 1. Proximity & explicit user city/area match (only when user location is provided)
             if ($distanceKm !== null) {
                 $score += max(0.0, 45.0 - min(45.0, $distanceKm * 2.2));
                 if ($distanceKm <= 4.0) {
-                    $reasons[] = $hasExactCoords ? "{$distanceKm} km away" : "~{$distanceKm} km from center";
+                    $areaLabel = trim((string) ($userArea ?: $userCity));
+                    $reasons[] = $hasExactCoords
+                        ? "{$distanceKm} km away"
+                        : ($areaLabel !== '' ? "~{$distanceKm} km from {$areaLabel}" : "~{$distanceKm} km away");
                 }
-            } else {
+            } elseif ($hasReferenceCoords) {
                 $score -= 5.0;
             }
 
@@ -174,7 +298,9 @@ class MistriShopRecommenderService
             if (empty($reasons)) {
                 $reasons[] = $rating > 0
                     ? number_format($rating, 1) . '★ verified workshop'
-                    : 'Verified workshop in ' . ($shop->area ?: $shop->city ?: 'Dhaka');
+                    : ($shop->area || $shop->city
+                        ? 'Verified workshop in ' . ($shop->area ?: $shop->city)
+                        : 'Verified workshop');
             }
 
             $scored[] = [
@@ -188,7 +314,7 @@ class MistriShopRecommenderService
                 'rating' => round($rating, 1),
                 'review_count' => $reviewCount,
                 'distance_km' => $distanceKm,
-                'distance_estimated' => !$hasExactCoords,
+                'distance_estimated' => ($distanceKm !== null && !$hasExactCoords),
                 'matched_service' => $bestServiceName,
                 'matched_price' => $bestServicePrice,
                 'supports_pickup' => $supportsPickup,
@@ -202,7 +328,10 @@ class MistriShopRecommenderService
             if ($cmp !== 0) {
                 return $cmp;
             }
-            return ($a['distance_km'] ?? 9999.0) <=> ($b['distance_km'] ?? 9999.0);
+            if ($a['distance_km'] !== null || $b['distance_km'] !== null) {
+                return ($a['distance_km'] ?? 9999.0) <=> ($b['distance_km'] ?? 9999.0);
+            }
+            return ($b['rating'] <=> $a['rating']) ?: ($b['review_count'] <=> $a['review_count']);
         });
 
         return array_map(function (array $row) {

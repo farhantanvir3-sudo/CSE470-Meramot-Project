@@ -27,6 +27,7 @@
         userLat: null,
         userLng: null,
         locationStatus: 'idle',
+        locatingMessageIdx: null,
         aiOnline: true,
         aiResetAt: null,
         aiEtaText: '',
@@ -55,6 +56,16 @@
             window.addEventListener('meramot-ai-online', () => {
                 this.setOnlineStatus();
             });
+
+            try {
+                if (localStorage.getItem('meramot-ai-location-consent') === 'granted' && navigator.permissions && navigator.permissions.query) {
+                    navigator.permissions.query({ name: 'geolocation' }).then((perm) => {
+                        if (perm && perm.state === 'granted') {
+                            this.detectLocation();
+                        }
+                    }).catch(() => {});
+                }
+            } catch (e) {}
 
             this.loadHistory();
             if (!this.isLoggedIn) {
@@ -194,23 +205,80 @@
             return pool[idx] + '\n\nNeed repairs right away? You can still post a Repair Request directly to compare bids from verified workshops.';
         },
 
-        detectLocation() {
+        detectLocation(targetMsgIdx = null) {
             if (!navigator.geolocation) {
                 this.locationStatus = 'unsupported';
                 return;
             }
             this.locationStatus = 'locating';
+            if (targetMsgIdx !== null) {
+                this.locatingMessageIdx = targetMsgIdx;
+            }
             navigator.geolocation.getCurrentPosition(
-                (pos) => {
+                async (pos) => {
                     this.userLat = Number(pos.coords.latitude.toFixed(6));
                     this.userLng = Number(pos.coords.longitude.toFixed(6));
                     this.locationStatus = 'ready';
+                    try { localStorage.setItem('meramot-ai-location-consent', 'granted'); } catch (e) {}
+                    await this.refreshShopsWithCoordinates(targetMsgIdx);
+                    this.locatingMessageIdx = null;
                 },
                 () => {
                     this.locationStatus = 'denied';
+                    this.locatingMessageIdx = null;
                 },
                 { enableHighAccuracy: false, timeout: 6000 }
             );
+        },
+
+        async refreshShopsWithCoordinates(targetMsgIdx = null) {
+            if (this.userLat === null || this.userLng === null) return;
+            const msgs = this.activeChat?.messages || [];
+            let idx = targetMsgIdx;
+            if (idx === null) {
+                for (let i = msgs.length - 1; i >= 0; i--) {
+                    if (msgs[i] && msgs[i].role === 'assistant' && (msgs[i].needs_location_permission || msgs[i].repair_draft || (msgs[i].recommended_shops && msgs[i].recommended_shops.length > 0))) {
+                        idx = i;
+                        break;
+                    }
+                }
+            }
+            if (idx === null || !msgs[idx]) return;
+
+            const targetMsg = msgs[idx];
+            const userQueryText = msgs.filter(m => m && m.role === 'user').map(m => m.text || '').join(' ');
+            const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+
+            try {
+                const res = await fetch('/api/ai-consultant/nearby-shops', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf
+                    },
+                    body: JSON.stringify({
+                        latitude: this.userLat,
+                        longitude: this.userLng,
+                        device_category: this.category || 'Auto',
+                        issue_category: targetMsg?.repair_draft?.issue_category || '',
+                        query: userQueryText,
+                        session_id: (this.isLoggedIn && Number.isInteger(Number(this.activeChat?.id))) ? Number(this.activeChat.id) : null
+                    })
+                });
+                if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    if (Array.isArray(data.recommended_shops)) {
+                        targetMsg.recommended_shops = data.recommended_shops;
+                        targetMsg.needs_location_permission = false;
+                        this.saveGuestStorage();
+                    }
+                }
+            } catch (e) {}
+        },
+
+        allowLocationForMessage(msgIdx) {
+            this.detectLocation(msgIdx);
         },
 
         inferCategoryFromText(text) {
@@ -1043,6 +1111,7 @@
                         repair_draft: data.repair_draft || null,
                         cost_estimate: data.cost_estimate || null,
                         model_gate: data.model_gate || null,
+                        needs_location_permission: Boolean(data.needs_location_permission),
                         recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
                     });
                 } else if (data && data.fallback_reply) {
@@ -1053,6 +1122,7 @@
                         repair_draft: data.repair_draft || null,
                         cost_estimate: data.cost_estimate || null,
                         model_gate: data.model_gate || null,
+                        needs_location_permission: Boolean(data.needs_location_permission),
                         recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
                     });
                 } else {
@@ -1375,7 +1445,7 @@
 
                         <!-- Pre-Filled Repair Request Draft & Workshop Recommendations -->
                         <div
-                            x-show="m.role === 'assistant' && (m.repair_draft || (m.recommended_shops && m.recommended_shops.length > 0))"
+                            x-show="m.role === 'assistant' && (m.repair_draft || (m.needs_location_permission && locationStatus !== 'ready') || (m.recommended_shops && m.recommended_shops.length > 0))"
                             x-cloak
                             class="max-w-xl sm:ml-10 rounded-xl border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] p-3.5 shadow-sm space-y-3"
                         >
@@ -1459,11 +1529,29 @@
                                 </div>
                             </template>
 
+                            <template x-if="m.needs_location_permission && locationStatus !== 'ready'">
+                                <div :class="m.repair_draft ? 'pt-2.5 border-t border-[var(--border)]/70' : ''" class="flex flex-wrap items-center justify-between gap-2.5">
+                                    <div class="text-[11px] font-medium text-[var(--foreground)] flex items-center gap-2 min-w-0">
+                                        <i class="fa-solid fa-location-crosshairs text-[var(--accent-dark)] shrink-0"></i>
+                                        <span x-text="locationStatus === 'denied' ? (hasBengaliScript(m.text) ? 'লোকেশন অনুমতি বন্ধ আছে — অনুগ্রহ করে ব্রাউজার সেটিংস থেকে চালু করুন বা চ্যাটে আপনার এলাকার নাম লিখুন।' : 'Location permission denied — enable it in browser settings or type your area in chat.') : (hasBengaliScript(m.text) ? 'সঠিক নিকটবর্তী ওয়ার্কশপ সাজেশন পেতে লোকেশন অনুমতি দিন' : 'Allow location access for accurate nearby workshop recommendations')"></span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        @click="allowLocationForMessage(idx)"
+                                        :disabled="locationStatus === 'locating'"
+                                        class="shrink-0 rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] inline-flex items-center gap-1.5 transition cursor-pointer"
+                                    >
+                                        <i class="fa-solid" :class="locationStatus === 'locating' && locatingMessageIdx === idx ? 'fa-spinner fa-spin' : 'fa-location-dot'"></i>
+                                        <span x-text="locationStatus === 'locating' && locatingMessageIdx === idx ? (hasBengaliScript(m.text) ? 'খোঁজা হচ্ছে...' : 'Locating...') : (hasBengaliScript(m.text) ? 'লোকেশন অনুমতি দিন' : 'Allow Location')"></span>
+                                    </button>
+                                </div>
+                            </template>
+
                             <template x-if="m.recommended_shops && m.recommended_shops.length > 0">
                                 <div class="space-y-2 pt-2 border-t border-[var(--border)]/70">
                                     <div class="text-[11px] font-bold text-[var(--foreground)] flex items-center gap-1.5">
                                         <i class="fa-solid fa-store text-[var(--accent-dark)]"></i>
-                                        <span>Recommended Workshops by Distance &amp; Issue</span>
+                                        <span x-text="m.recommended_shops.some(s => s.distance_km !== null && s.distance_km !== undefined) ? 'Recommended Nearby Workshops' : 'Top Specialist Workshops'"></span>
                                     </div>
                                     <div class="grid gap-2 sm:grid-cols-1">
                                         <template x-for="shop in m.recommended_shops" :key="shop.id">

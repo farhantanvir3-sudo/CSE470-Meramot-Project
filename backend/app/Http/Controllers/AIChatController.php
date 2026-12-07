@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AIChatMessage;
 use App\Models\AIChatSession;
+use App\Services\GadgetSpecLookupService;
 use App\Services\GeminiHydrogenService;
 use App\Services\MediaUploadService;
 use App\Services\MistriDraftAndCostService;
@@ -27,7 +28,8 @@ class AIChatController extends Controller
         private readonly GeminiHydrogenService $gemini,
         private readonly MistriShopRecommenderService $shopRecommender,
         private readonly RedditIssueLookupService $redditLookup,
-        private readonly MistriDraftAndCostService $draftAndCost
+        private readonly MistriDraftAndCostService $draftAndCost,
+        private readonly GadgetSpecLookupService $specLookup
     ) {
     }
 
@@ -80,6 +82,7 @@ class AIChatController extends Controller
                         'repair_draft' => is_array($meta['repair_draft'] ?? null) ? $meta['repair_draft'] : null,
                         'cost_estimate' => is_array($meta['cost_estimate'] ?? null) ? $meta['cost_estimate'] : null,
                         'model_gate' => isset($meta['model_gate']) ? (string) $meta['model_gate'] : null,
+                        'needs_location_permission' => !empty($meta['needs_location_permission']),
                         'recommended_shops' => is_array($meta['recommended_shops'] ?? null) ? $meta['recommended_shops'] : [],
                     ];
                 })->values(),
@@ -133,6 +136,67 @@ class AIChatController extends Controller
             ->delete();
 
         return response()->json(['ok' => true, 'message' => 'Chat deleted']);
+    }
+
+    /**
+     * Resolve accurate nearby workshops once user grants geolocation permission.
+     * Route: POST /api/ai-consultant/nearby-shops
+     */
+    public function nearbyShops(Request $request)
+    {
+        $validated = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'device_category' => 'nullable|string|max:80',
+            'issue_category' => 'nullable|string|max:80',
+            'query' => 'nullable|string|max:2000',
+            'session_id' => 'nullable|integer',
+        ]);
+
+        $rawQuery = trim((string) ($validated['query'] ?? ''));
+        $cat = trim((string) ($validated['device_category'] ?? ''));
+        if ($cat === '' || strcasecmp($cat, 'Auto') === 0) {
+            $cat = ($rawQuery !== '' ? $this->gemini->inferDeviceCategoryFromText($rawQuery) : null) ?: 'Other';
+        }
+
+        $issue = trim((string) ($validated['issue_category'] ?? ''));
+        if ($issue === '' || strcasecmp($issue, 'Other') === 0) {
+            $issue = ($rawQuery !== '' ? $this->gemini->inferIssueCategoryQuick($rawQuery) : null) ?: 'Other';
+        }
+
+        $shops = $this->shopRecommender->recommend(
+            $cat,
+            $issue,
+            $rawQuery !== '' ? $rawQuery : 'device repair diagnosis',
+            (float) $validated['latitude'],
+            (float) $validated['longitude'],
+            null,
+            null,
+            3
+        );
+
+        if (!empty($validated['session_id']) && Auth::check()) {
+            $session = AIChatSession::where('id', (int) $validated['session_id'])
+                ->where('user_id', (int) Auth::id())
+                ->first();
+            if ($session) {
+                $latestAssistant = AIChatMessage::where('ai_chat_session_id', $session->id)
+                    ->where('role', 'assistant')
+                    ->orderByDesc('id')
+                    ->first();
+                if ($latestAssistant) {
+                    $meta = is_array($latestAssistant->metadata) ? $latestAssistant->metadata : [];
+                    $meta['recommended_shops'] = $shops;
+                    $meta['needs_location_permission'] = false;
+                    $latestAssistant->update(['metadata' => $meta]);
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'recommended_shops' => $shops,
+        ]);
     }
 
     /**
@@ -227,10 +291,11 @@ class AIChatController extends Controller
             '/\b(prepare\s*(?:a\s*)?(?:repair\s*(?:request\s*)?)?draft|generate\s*(?:a\s*)?draft|create\s*(?:a\s*)?draft|fill\s*(?:the\s*)?form|(?:repair\s*request|request|draft)\s*(?:banay|baniye|bani|banao|toiri|koro|kore\s*dao|kore\s*deo|make|create)|form\s*(?:puron|filap))\b|(ড্রাফট|রিপেয়ার\s*রিকোয়েস্ট\s*(?:বানিয়ে|বানাও|তৈরি|করে))/iu',
             $rawUserMessage
         ) === 1;
-        $explicitlyAskedForAction = $askedForDraft || ($rawUserMessage !== '' && preg_match(
-            '/\b(recommend|workshop|shop|repair\s*shop|where\s*can\s*i\s*fix|quote|cost|price|estimate|post\s*repair|dam|koto|khoroch)\b|(kothay\s*thik|dokan|koto\s*taka)/iu',
+        $askedForShops = $rawUserMessage !== '' && preg_match(
+            '/\b(recommend|workshop|workshops|shop|shops|repair\s*shop|where\s*can\s*i\s*fix|nearest|nearby)\b|(kothay\s*thik|valo\s*dokan|dokan\s*kothay|কাছের\s*ওয়ার্কশপ|ওয়ার্কশপ|মেরামতের\s*দোকান|কোথায়\s*ঠিক)/iu',
             $rawUserMessage
-        ) === 1);
+        ) === 1;
+        $explicitlyAskedForAction = $askedForDraft || $askedForShops;
 
         $priorDraftAlreadyDelivered = false;
         foreach ($history as $hTurn) {
@@ -257,15 +322,23 @@ class AIChatController extends Controller
         $effectiveCategory = $isAutoRequest ? ($inferredCategory ?? 'Auto') : $requestedCategory;
         $inferredIssue = ($combinedUserText !== '' ? $this->gemini->inferIssueCategoryQuick($combinedUserText) : null) ?: 'Other';
 
-        $authUser = $request->user();
-        $userLat = isset($validated['latitude'])
-            ? (float) $validated['latitude']
-            : ($authUser && $authUser->latitude !== null ? (float) $authUser->latitude : null);
-        $userLng = isset($validated['longitude'])
-            ? (float) $validated['longitude']
-            : ($authUser && $authUser->longitude !== null ? (float) $authUser->longitude : null);
-        $userCity = $validated['city'] ?? ($authUser?->city ?? null);
-        $userArea = $validated['area'] ?? ($authUser?->area ?? null);
+        // Permission-first location resolution: never assume Banani or any default user profile area
+        $userLat = isset($validated['latitude']) ? (float) $validated['latitude'] : null;
+        $userLng = isset($validated['longitude']) ? (float) $validated['longitude'] : null;
+        $userCity = isset($validated['city']) && trim((string) $validated['city']) !== '' ? trim((string) $validated['city']) : null;
+        $userArea = isset($validated['area']) && trim((string) $validated['area']) !== '' ? trim((string) $validated['area']) : null;
+
+        if ($userLat === null && $userLng === null && $userArea === null) {
+            $textLoc = $this->shopRecommender->extractLocationFromText($combinedUserText);
+            if ($textLoc !== null) {
+                $userArea = $textLoc['area'];
+                $userCity = $userCity ?? $textLoc['city'];
+            }
+        }
+
+        $hasUserLocation = ($userLat !== null && $userLng !== null)
+            || $userArea !== null
+            || ($userCity !== null && strcasecmp($userCity, 'Dhaka') !== 0);
 
         $recommendedShops = $this->shopRecommender->recommend(
             $effectiveCategory === 'Auto' ? 'Other' : $effectiveCategory,
@@ -273,10 +346,30 @@ class AIChatController extends Controller
             $combinedUserText !== '' ? $combinedUserText : 'device photo inspection damage check',
             $userLat,
             $userLng,
-            $userArea ? (string) $userArea : null,
-            $userCity ? (string) $userCity : null,
+            $userArea,
+            $userCity,
             3
         );
+
+        $initialIdentity = $this->draftAndCost->extractDeviceIdentity($combinedUserText, $effectiveCategory);
+        $latestIdentity = $rawUserMessage !== ''
+            ? $this->draftAndCost->extractDeviceIdentity($rawUserMessage, $effectiveCategory)
+            : $initialIdentity;
+        $unreleasedScanText = $latestIdentity['model_name'] !== ''
+            ? $rawUserMessage
+            : ($rawUserMessage !== '' ? $rawUserMessage : $combinedUserText);
+        $unreleasedModel = $this->specLookup->detectUnreleasedOrInvalidModel(
+            $unreleasedScanText,
+            $latestIdentity['brand'] !== '' ? $latestIdentity['brand'] : $initialIdentity['brand'],
+            $latestIdentity['model_name']
+        );
+        $isStraightforwardQuestion = ($unreleasedModel !== null)
+            || $this->draftAndCost->isStraightforwardQuestionOnly(
+                $rawUserMessage,
+                $combinedUserText,
+                $conversationHasImages,
+                $askedForDraft
+            );
 
         $redditText = $combinedUserText;
         if ($rawUserMessage !== '' && count($userTurnsText) > 1 && !$this->draftAndCost->isMetaControlMessage($rawUserMessage)) {
@@ -287,7 +380,7 @@ class AIChatController extends Controller
                 $redditText = $rawUserMessage;
             }
         }
-        $redditInsights = $redditText !== ''
+        $redditInsights = ($redditText !== '' && $unreleasedModel === null)
             ? $this->redditLookup->lookup($effectiveCategory, $redditText, $replyInBengali)
             : null;
         $knownIssueHint = (is_array($redditInsights) && !empty($redditInsights['summary']))
@@ -298,7 +391,6 @@ class AIChatController extends Controller
             ]
             : null;
 
-        $initialIdentity = $this->draftAndCost->extractDeviceIdentity($combinedUserText, $effectiveCategory);
         $initialGate = $this->draftAndCost->evaluateModelGate(
             $initialIdentity,
             $rawUserMessage,
@@ -306,15 +398,17 @@ class AIChatController extends Controller
             $conversationHasImages,
             $history
         );
-        $costEstimateFull = $this->draftAndCost->estimateRepairCost(
-            $initialIdentity['device_type'],
-            $initialIdentity['brand'] !== '' ? $initialIdentity['brand'] : (string) ($initialGate['brand'] ?? ''),
-            $initialIdentity['model_name'] !== '' ? $initialIdentity['model_name'] : (string) ($initialGate['model_name'] ?? ''),
-            $inferredIssue,
-            $combinedUserText !== '' ? $combinedUserText : $promptMessage,
-            $redditInsights,
-            $replyInBengali
-        );
+        $costEstimateFull = $unreleasedModel === null
+            ? $this->draftAndCost->estimateRepairCost(
+                $initialIdentity['device_type'],
+                $initialIdentity['brand'] !== '' ? $initialIdentity['brand'] : (string) ($initialGate['brand'] ?? ''),
+                $initialIdentity['model_name'] !== '' ? $initialIdentity['model_name'] : (string) ($initialGate['model_name'] ?? ''),
+                $inferredIssue,
+                $combinedUserText !== '' ? $combinedUserText : $promptMessage,
+                $redditInsights,
+                $replyInBengali
+            )
+            : null;
         $publicCostEstimate = $costEstimateFull ? array_diff_key($costEstimateFull, ['prompt_context' => true]) : null;
 
         $payload = null;
@@ -376,12 +470,15 @@ class AIChatController extends Controller
                 $effectiveCategory,
                 $promptMessage,
                 $history,
-                $recommendedShops,
+                $hasUserLocation ? $recommendedShops : [],
                 $geminiImages,
                 $redditInsights ?? [],
                 $costEstimateFull,
-                $initialGate,
-                $initialIdentity['gadget_context'] ?? null
+                $isStraightforwardQuestion ? null : $initialGate,
+                $unreleasedModel === null ? ($initialIdentity['gadget_context'] ?? null) : null,
+                $hasUserLocation,
+                $unreleasedModel,
+                $isStraightforwardQuestion
             );
             if (!empty($direct['quota_exceeded'])) {
                 $quotaExceeded = true;
@@ -483,41 +580,140 @@ class AIChatController extends Controller
             $needsMoreInfo = false;
             $modelGate = $finalGate['status'];
 
-            $aiEmittedReadyDraft = !$askedForDraft
-                && $repairDraft !== null
-                && empty($tagMeta['needs_more_info']);
+            if ($isStraightforwardQuestion) {
+                $repairDraft = null;
+                $needsMoreInfo = false;
+                $modelGate = 'info';
+                $repairability = null;
 
-            if ($aiEmittedReadyDraft) {
-                if ($finalIdentity['has_specific_model'] || $finalGate['status'] === 'sibling_fallback') {
-                    $repairDraft = $this->draftAndCost->finalizeDraft(
+                $liveReply = (string) ($payload['reply'] ?? '');
+                $leakedBrokenTemplate = preg_match('/(^\s*[1১]\.\s*\*\*?(?:Likely issue|সম্ভাব্য সমস্যা)|Screen or display|ক্ষতিগ্রস্ত অংশে)/imu', $liveReply) === 1;
+                $leakedUnsolicitedBanani = !$hasUserLocation
+                    && stripos($combinedUserText, 'banani') === false
+                    && mb_stripos($combinedUserText, 'বনানী') === false
+                    && preg_match('/(\bBanani\b|বনানী)/iu', $liveReply) === 1;
+                $missedUnreleased = $unreleasedModel !== null
+                    && preg_match('/(unreleased|not\s+(?:yet\s+)?released|রিলিজ\s*হয়নি|বাজারে\s*আসেনি|বের\s*হয়নি|exist|কমেৰ্শিয়াল|রিলিজ\s*করা\s*হয়নি)/iu', $liveReply) !== 1;
+
+                if (trim($liveReply) === '' || $leakedBrokenTemplate || $leakedUnsolicitedBanani || $missedUnreleased) {
+                    $payload['reply'] = $this->draftAndCost->buildStraightforwardAnswer(
                         $finalIdentity,
-                        $finalGate,
-                        $combinedUserText,
+                        $rawUserMessage !== '' ? $rawUserMessage : $combinedUserText,
                         $inferredIssue,
-                        $repairDraft,
                         $publicCostEstimate,
-                        $repairability
+                        $unreleasedModel,
+                        $recommendedShops,
+                        $hasUserLocation,
+                        $askedForShops,
+                        $replyInBengali
                     );
-                } elseif ($publicCostEstimate !== null) {
-                    $repairDraft['estimated_cost_min'] = $publicCostEstimate['min'];
-                    $repairDraft['estimated_cost_max'] = $publicCostEstimate['max'];
-                    $repairDraft['estimated_cost_formatted'] = $publicCostEstimate['formatted'];
                 }
-                if (!empty($repairDraft['model_uncertain'])) {
-                    $modelGate = 'sibling_fallback';
-                } elseif ($finalIdentity['has_specific_model']) {
-                    $modelGate = 'ready';
-                }
-            } elseif ($askedForDraft || in_array($finalGate['status'], ['ask_photo_for_model', 'sibling_fallback'], true)) {
-                if (in_array($finalGate['status'], ['ask_model', 'ask_photo_for_model'], true)) {
-                    $repairDraft = null;
-                    $needsMoreInfo = true;
-                    $modelGate = $finalGate['status'];
+            } else {
+                $aiEmittedReadyDraft = !$askedForDraft
+                    && $repairDraft !== null
+                    && empty($tagMeta['needs_more_info']);
 
-                    $replyLower = mb_strtolower((string) ($payload['reply'] ?? ''));
-                    $alreadyAsksModelOrPhoto = str_contains($replyLower, 'model') || str_contains($replyLower, 'মডেল') || str_contains($replyLower, 'photo') || str_contains($replyLower, 'ছবি');
-                    if (!$alreadyAsksModelOrPhoto) {
-                        $gateReply = $this->draftAndCost->buildSmartBackendReply(
+                if ($aiEmittedReadyDraft) {
+                    if ($finalIdentity['has_specific_model'] || $finalGate['status'] === 'sibling_fallback') {
+                        $repairDraft = $this->draftAndCost->finalizeDraft(
+                            $finalIdentity,
+                            $finalGate,
+                            $combinedUserText,
+                            $inferredIssue,
+                            $repairDraft,
+                            $publicCostEstimate,
+                            $repairability
+                        );
+                    } elseif ($publicCostEstimate !== null) {
+                        $repairDraft['estimated_cost_min'] = $publicCostEstimate['min'];
+                        $repairDraft['estimated_cost_max'] = $publicCostEstimate['max'];
+                        $repairDraft['estimated_cost_formatted'] = $publicCostEstimate['formatted'];
+                    }
+                    if (!empty($repairDraft['model_uncertain'])) {
+                        $modelGate = 'sibling_fallback';
+                    } elseif ($finalIdentity['has_specific_model']) {
+                        $modelGate = 'ready';
+                    }
+                } elseif ($askedForDraft || in_array($finalGate['status'], ['ask_photo_for_model', 'sibling_fallback'], true)) {
+                    if (in_array($finalGate['status'], ['ask_model', 'ask_photo_for_model'], true)) {
+                        $repairDraft = null;
+                        $needsMoreInfo = true;
+                        $modelGate = $finalGate['status'];
+
+                        $replyLower = mb_strtolower((string) ($payload['reply'] ?? ''));
+                        $alreadyAsksModelOrPhoto = str_contains($replyLower, 'model') || str_contains($replyLower, 'মডেল') || str_contains($replyLower, 'photo') || str_contains($replyLower, 'ছবি');
+                        if (!$alreadyAsksModelOrPhoto) {
+                            $gateReply = $this->draftAndCost->buildSmartBackendReply(
+                                $finalIdentity,
+                                $finalGate,
+                                $combinedUserText,
+                                $inferredIssue,
+                                $publicCostEstimate,
+                                $redditInsights,
+                                $recommendedShops,
+                                $repairability,
+                                $conversationHasImages,
+                                $replyInBengali,
+                                $rawUserMessage,
+                                $history,
+                                $askedForDraft,
+                                $hasUserLocation
+                            );
+                            $payload['reply'] = $gateReply;
+                        }
+                    } else {
+                        $needsMoreInfo = false;
+                        $modelGate = $finalGate['status'];
+                        $repairDraft = $this->draftAndCost->finalizeDraft(
+                            $finalIdentity,
+                            $finalGate,
+                            $combinedUserText !== '' ? $combinedUserText : $promptMessage,
+                            $inferredIssue,
+                            $repairDraft,
+                            $publicCostEstimate,
+                            $repairability
+                        );
+                    }
+                } else {
+                    // Non-draft exploratory diagnostic turn (or AI replied with ready:false / no <MISTRI_DRAFT>)
+                    if (is_array($tagMeta) && !empty($tagMeta['has_tag']) && (empty($tagMeta['ready']) || !empty($tagMeta['needs_more_info']))) {
+                        $needsMoreInfo = true;
+                    } elseif (
+                        !$explicitlyAskedForAction
+                        && (!is_array($tagMeta) || empty($tagMeta['has_tag']))
+                        && $repairDraft === null
+                        && (
+                            ($userTurnCount < 2 && empty($geminiImages) && mb_strlen($combinedUserText) < 55)
+                            || $this->gemini->isDiagnosticMessageAmbiguous($rawUserMessage, $combinedUserText, !empty($geminiImages))
+                        )
+                    ) {
+                        $needsMoreInfo = true;
+                    }
+
+                    if ($needsMoreInfo) {
+                        $repairDraft = null;
+                    } elseif ($repairDraft === null && $combinedUserText !== '') {
+                        if ($finalGate['status'] === 'ask_model' || $finalGate['status'] === 'ask_photo_for_model') {
+                            $needsMoreInfo = true;
+                            $repairDraft = null;
+                        } else {
+                            $repairDraft = $this->draftAndCost->finalizeDraft(
+                                $finalIdentity,
+                                $finalGate,
+                                $combinedUserText,
+                                $inferredIssue,
+                                null,
+                                $publicCostEstimate,
+                                $repairability
+                            );
+                        }
+                    }
+                }
+
+                // If Gemini ignored location instructions and hallucinated Banani without permission, sanitize it
+                if (!$hasUserLocation && is_string($payload['reply'] ?? null) && stripos($combinedUserText, 'banani') === false) {
+                    if (preg_match('/\bBanani\b|বনানী|ProTech Solutions/iu', $payload['reply']) === 1) {
+                        $payload['reply'] = $this->draftAndCost->buildSmartBackendReply(
                             $finalIdentity,
                             $finalGate,
                             $combinedUserText,
@@ -530,54 +726,8 @@ class AIChatController extends Controller
                             $replyInBengali,
                             $rawUserMessage,
                             $history,
-                            $askedForDraft
-                        );
-                        $payload['reply'] = $gateReply;
-                    }
-                } else {
-                    $needsMoreInfo = false;
-                    $modelGate = $finalGate['status'];
-                    $repairDraft = $this->draftAndCost->finalizeDraft(
-                        $finalIdentity,
-                        $finalGate,
-                        $combinedUserText !== '' ? $combinedUserText : $promptMessage,
-                        $inferredIssue,
-                        $repairDraft,
-                        $publicCostEstimate,
-                        $repairability
-                    );
-                }
-            } else {
-                // Non-draft exploratory diagnostic turn (or AI replied with ready:false / no <MISTRI_DRAFT>)
-                if (is_array($tagMeta) && !empty($tagMeta['has_tag']) && (empty($tagMeta['ready']) || !empty($tagMeta['needs_more_info']))) {
-                    $needsMoreInfo = true;
-                } elseif (
-                    !$explicitlyAskedForAction
-                    && (!is_array($tagMeta) || empty($tagMeta['has_tag']))
-                    && $repairDraft === null
-                    && (
-                        ($userTurnCount < 2 && empty($geminiImages) && mb_strlen($combinedUserText) < 55)
-                        || $this->gemini->isDiagnosticMessageAmbiguous($rawUserMessage, $combinedUserText, !empty($geminiImages))
-                    )
-                ) {
-                    $needsMoreInfo = true;
-                }
-
-                if ($needsMoreInfo) {
-                    $repairDraft = null;
-                } elseif ($repairDraft === null && $combinedUserText !== '') {
-                    if ($finalGate['status'] === 'ask_model' || $finalGate['status'] === 'ask_photo_for_model') {
-                        $needsMoreInfo = true;
-                        $repairDraft = null;
-                    } else {
-                        $repairDraft = $this->draftAndCost->finalizeDraft(
-                            $finalIdentity,
-                            $finalGate,
-                            $combinedUserText,
-                            $inferredIssue,
-                            null,
-                            $publicCostEstimate,
-                            $repairability
+                            $askedForDraft,
+                            false
                         );
                     }
                 }
@@ -607,7 +757,19 @@ class AIChatController extends Controller
                 $repairDraft = null;
             }
 
-            $payload['recommended_shops'] = ($needsMoreInfo || $isPureFollowupOnSameDevice) ? [] : $recommendedShops;
+            [$outShops, $needsLocPermission] = $this->resolveShopsAndPermissionFlag(
+                $recommendedShops,
+                $hasUserLocation,
+                $askedForShops,
+                $needsMoreInfo,
+                $isPureFollowupOnSameDevice,
+                $isStraightforwardQuestion,
+                $unreleasedModel !== null,
+                $repairDraft !== null
+            );
+
+            $payload['recommended_shops'] = $outShops;
+            $payload['needs_location_permission'] = $needsLocPermission;
             $payload['repair_draft'] = $repairDraft;
             $payload['cost_estimate'] = $publicCostEstimate;
             $payload['model_gate'] = $modelGate;
@@ -622,7 +784,9 @@ class AIChatController extends Controller
             if (is_string($payload['reply'] ?? null)) {
                 $payload['reply'] = trim((string) preg_replace('/\bReddit\b/i', 'community reports', $payload['reply']));
                 if (
-                    $publicCostEstimate !== null
+                    $unreleasedModel === null
+                    && !$isStraightforwardQuestion
+                    && $publicCostEstimate !== null
                     && !empty($publicCostEstimate['formatted'])
                     && $this->gemini->isConfigured()
                     && !preg_match('/([০-৯]{3,}\s*টাকা|৳|bdt|টাকা)/iu', $payload['reply'])
@@ -644,7 +808,8 @@ class AIChatController extends Controller
                 $repairDraft,
                 $publicCostEstimate,
                 $modelGate,
-                $payload['recommended_shops']
+                $payload['recommended_shops'],
+                $needsLocPermission
             );
 
             if ($sessionMeta) {
@@ -661,51 +826,79 @@ class AIChatController extends Controller
         $fbModelGate = $initialGate['status'];
         $fbRepairability = $this->gemini->extractRepairability(null, '', $combinedUserText, $replyInBengali);
 
-        if (in_array($initialGate['status'], ['ask_model', 'ask_photo_for_model'], true)) {
-            $fbNeedsMoreInfo = true;
-        } elseif ($isPureFollowupOnSameDevice) {
+        if ($isStraightforwardQuestion) {
             $fbNeedsMoreInfo = false;
             $fbRepairDraft = null;
-        } elseif (
-            !$askedForDraft
-            && (
-                ($userTurnCount < 2 && !$conversationHasImages && mb_strlen($combinedUserText) < 55)
-                || $this->gemini->isDiagnosticMessageAmbiguous($rawUserMessage, $combinedUserText, $conversationHasImages)
-            )
-        ) {
-            $fbNeedsMoreInfo = true;
-            $fbModelGate = 'clarify';
+            $fbModelGate = 'info';
+            $fbRepairability = null;
+            $smartFallbackReply = $this->draftAndCost->buildStraightforwardAnswer(
+                $initialIdentity,
+                $rawUserMessage !== '' ? $rawUserMessage : $combinedUserText,
+                $inferredIssue,
+                $publicCostEstimate,
+                $unreleasedModel,
+                $recommendedShops,
+                $hasUserLocation,
+                $askedForShops,
+                $replyInBengali
+            );
         } else {
-            $fbRepairDraft = $this->draftAndCost->finalizeDraft(
+            if (in_array($initialGate['status'], ['ask_model', 'ask_photo_for_model'], true)) {
+                $fbNeedsMoreInfo = true;
+            } elseif ($isPureFollowupOnSameDevice) {
+                $fbNeedsMoreInfo = false;
+                $fbRepairDraft = null;
+            } elseif (
+                !$askedForDraft
+                && (
+                    ($userTurnCount < 2 && !$conversationHasImages && mb_strlen($combinedUserText) < 55)
+                    || $this->gemini->isDiagnosticMessageAmbiguous($rawUserMessage, $combinedUserText, $conversationHasImages)
+                )
+            ) {
+                $fbNeedsMoreInfo = true;
+                $fbModelGate = 'clarify';
+            } else {
+                $fbRepairDraft = $this->draftAndCost->finalizeDraft(
+                    $initialIdentity,
+                    $initialGate,
+                    $combinedUserText !== '' ? $combinedUserText : $promptMessage,
+                    $inferredIssue,
+                    null,
+                    $publicCostEstimate,
+                    $fbRepairability
+                );
+            }
+
+            $smartFallbackReply = $this->draftAndCost->buildSmartBackendReply(
                 $initialIdentity,
                 $initialGate,
                 $combinedUserText !== '' ? $combinedUserText : $promptMessage,
                 $inferredIssue,
-                null,
                 $publicCostEstimate,
-                $fbRepairability
+                $redditInsights,
+                $recommendedShops,
+                $fbRepairability,
+                $conversationHasImages,
+                $replyInBengali,
+                $rawUserMessage,
+                $history,
+                $askedForDraft,
+                $hasUserLocation
             );
         }
 
-        $smartFallbackReply = $this->draftAndCost->buildSmartBackendReply(
-            $initialIdentity,
-            $initialGate,
-            $combinedUserText !== '' ? $combinedUserText : $promptMessage,
-            $inferredIssue,
-            $publicCostEstimate,
-            $redditInsights,
-            $recommendedShops,
-            $fbRepairability,
-            $conversationHasImages,
-            $replyInBengali,
-            $rawUserMessage,
-            $history,
-            $askedForDraft
-        );
-
         $detectedFallbackCategory = $inferredCategory
             ?: ($initialIdentity['device_type'] !== 'Other' ? $this->gemini->mapDeviceTypeToChatCategory($initialIdentity['device_type']) : 'Auto');
-        $fbShops = ($fbNeedsMoreInfo || $isPureFollowupOnSameDevice) ? [] : $recommendedShops;
+        [$fbShops, $fbNeedsLocPermission] = $this->resolveShopsAndPermissionFlag(
+            $recommendedShops,
+            $hasUserLocation,
+            $askedForShops,
+            $fbNeedsMoreInfo,
+            $isPureFollowupOnSameDevice,
+            $isStraightforwardQuestion,
+            $unreleasedModel !== null,
+            $fbRepairDraft !== null
+        );
 
         // When Gemini key is configured in live production (e.g., Render US hitting location 400
         // or local dev without FastAPI on 127.0.0.1:5000), seamlessly serve our DB-backed
@@ -721,7 +914,8 @@ class AIChatController extends Controller
                 $fbRepairDraft,
                 $publicCostEstimate,
                 $fbModelGate,
-                $fbShops
+                $fbShops,
+                $fbNeedsLocPermission
             );
 
             $resPayload = [
@@ -730,6 +924,7 @@ class AIChatController extends Controller
                 'model_name' => 'mistri-db-triage',
                 'reply' => $smartFallbackReply,
                 'recommended_shops' => $fbShops,
+                'needs_location_permission' => $fbNeedsLocPermission,
                 'repair_draft' => $fbRepairDraft,
                 'cost_estimate' => $publicCostEstimate,
                 'model_gate' => $fbModelGate,
@@ -779,6 +974,42 @@ class AIChatController extends Controller
     }
 
     /**
+     * Resolve returned workshops and whether the UI should prompt the user for location permission.
+     *
+     * @param array<int, array<string, mixed>> $recommendedShops
+     * @return array{0: array<int, array<string, mixed>>, 1: bool}
+     */
+    private function resolveShopsAndPermissionFlag(
+        array $recommendedShops,
+        bool $hasUserLocation,
+        bool $askedForShops,
+        bool $needsMoreInfo,
+        bool $isPureFollowupOnSameDevice,
+        bool $isStraightforwardQuestion,
+        bool $hasUnreleasedModel,
+        bool $hasDraft
+    ): array {
+        if ($hasUnreleasedModel) {
+            return [[], false];
+        }
+
+        if ($isStraightforwardQuestion) {
+            $shops = ($askedForShops && $hasUserLocation) ? $recommendedShops : [];
+            $needsPermission = ($askedForShops && !$hasUserLocation);
+            return [$shops, $needsPermission];
+        }
+
+        if ($needsMoreInfo || $isPureFollowupOnSameDevice) {
+            return [[], false];
+        }
+
+        $shops = ($hasUserLocation || $askedForShops) ? $recommendedShops : [];
+        $needsPermission = (!$hasUserLocation && ($hasDraft || $askedForShops));
+
+        return [$shops, $needsPermission];
+    }
+
+    /**
      * Save user & assistant messages into `ai_chat_sessions` / `ai_chat_messages`.
      *
      * @param array<int, string> $userAttachments
@@ -797,7 +1028,8 @@ class AIChatController extends Controller
         ?array $repairDraft = null,
         ?array $costEstimate = null,
         ?string $modelGate = null,
-        array $recommendedShops = []
+        array $recommendedShops = [],
+        bool $needsLocationPermission = false
     ): ?array {
         if (!Auth::check()) {
             return null;
@@ -838,6 +1070,7 @@ class AIChatController extends Controller
             'cost_estimate' => $costEstimate,
             'model_gate' => $modelGate,
             'recommended_shops' => !empty($recommendedShops) ? $recommendedShops : null,
+            'needs_location_permission' => $needsLocationPermission ? true : null,
         ], fn ($v) => $v !== null);
 
         if (trim($assistantReply) !== '') {

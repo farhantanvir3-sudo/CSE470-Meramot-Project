@@ -797,6 +797,236 @@ class MistriDraftAndCostService
         return $draft;
     }
 
+    public function bengaliIssueCategoryLabel(string $issueCategory): string
+    {
+        return match (strtolower(trim($issueCategory))) {
+            'screen or display' => 'স্ক্রিন বা ডিসপ্লে',
+            'battery or power' => 'ব্যাটারি বা পাওয়ার',
+            'charging port or cable' => 'চার্জিং পোর্ট বা কেবল',
+            'water or liquid damage' => 'পানি বা তরলজনিত ক্ষতি',
+            'overheating or fan' => 'অতিরিক্ত গরম বা কুলিং ফ্যান',
+            'motherboard or logic board' => 'মাদারবোর্ড বা লজিক বোর্ড',
+            'camera or audio' => 'ক্যামেরা বা অডিও',
+            'keyboard or trackpad' => 'কিবোর্ড বা ট্র্যাকপ্যাড',
+            'software or os' => 'সফটওয়্যার বা ওএস',
+            default => 'হার্ডওয়্যার',
+        };
+    }
+
+    /**
+     * Determine whether the conversation actually reports a physical fault, defect,
+     * malfunction, or repair need on the user's device — as opposed to a pure
+     * informational, pricing, compatibility, or general technical question.
+     */
+    public function hasReportedPersonalDeviceFault(string $text): bool
+    {
+        $clean = $this->stripMetaPrompts($text);
+        if ($clean === '') {
+            return false;
+        }
+
+        // General conceptual "why/how/cause" questions without an active incident on user's unit
+        $isPureGeneralWhyOrHow = preg_match(
+            '/\b(why\s+(?:does|do|is|are)|what\s+causes|how\s+to\s+prevent|how\s+long\s+does|can\s+i\s+upgrade|is\s+it\s+upgradeable|keno\s+hoy|ki\s+karone\s+hoy|upgrade\s+kora\s+jay|kora\s+jay\s+ki)\b|(কেন\s*হয়|কী\s*কারণে\s*হয়|আপগ্রেড\s*করা\s*যায়)/iu',
+            $clean
+        ) === 1;
+
+        $hasIncidentOwnership = preg_match(
+            '/\b(my|amar|amr|hoise|hoisee|hoiche|hoyeche|hoyese|poreche|pore\s*geche|pore\s*gecche|porse|ashche|eseche|er\s+upar|er\s+upore)\b|(আমার|হয়েছে|পড়েছে|এসেছে)/iu',
+            $clean
+        ) === 1;
+
+        if ($isPureGeneralWhyOrHow && !$hasIncidentOwnership) {
+            return false;
+        }
+
+        $hasFaultToken = preg_match(
+            '/\b(broken|broke|crack(?:ed|s|ing)?|shatter(?:ed|s|ing)?|damaged?|flicker(?:s|ing|ed)?|glitch(?:es|ing|ed)?|freeze(?:s|ing)?|froze|crash(?:es|ing|ed)?|black\s*screen|blank\s*screen|no\s*display|unresponsive|ghost\s*touch|dead|loose\s*port|drains?|draining|drained|dies\s*fast|swollen|bulging|puffed|swell(?:s|ing)?|overheat(?:s|ing|ed)?|shut(?:s|ting)?\s*down|fail(?:s|ed|ing)?|jam(?:s|med)?|peel(?:s|ing)?|scratch(?:es|ed)?|dent(?:s|ed)?|leak(?:s|ing|ed)?|buzz(?:es|ing)?|blink(?:s|ing|ed)?|disconnect(?:s|ing|ed)?|restart(?:s|ing|ed)?|boot\s*loop|stuck\s*on\s*logo|water|liquid|spill(?:ed|s|ing)?|wet|dropped|fell|split\s*(?:in|into)\s*(?:half|two)|snapped|bent|warped|hinge\s*broken|no\s*sound|muffled|stick\s*drift|smoke|burn(?:s|t|ing)?|issue|problem|fault|defective|malfunction|venge|bhenge|bhanga|vanga|fete|fata|fatchhe|noshto|nosto|kharap|somossa|shomossha|kaj\s*kore\s*na|kaj\s*korche\s*na|hocche\s*na|hoche\s*na|hoy\s*na|hoyna|chalu\s*hocche\s*na|chalu\s*hoy\s*na|on\s*hoy\s*na|bondho\s*hoye|off\s*hoye|charge\s*hocche\s*na|charge\s*ney\s*na|charge\s*thake\s*na|gorom\s*hoy|gorom\s*hocche|fule\s*gese|fule\s*geche|pani\s*porse|pani\s*poreche|pani\s*dhukse|vije\s*gese|hat\s*theke\s*pore|pore\s*gese|pore\s*geche|pore\s*gecche|dui\s*vag|dui\s*bhag|du\s*tukra|dag\s*porse|dag\s*poreche|line\s*porse|line\s*poreche|line\s*ashche|line\s*hoise|issue\s*hoise|problem\s*hoise)\b|\b(?:does\s*not|doesn\'t|do\s*not|don\'t|cannot|can\'t|cant|will\s*not|won\'t|wont|is\s*not|isn\'t|not)\s*(?:turn(?:ing)?\s*on|power(?:ing)?\s*on|boot(?:ing)?|start(?:ing)?|charg(?:e|ing)|work(?:ing)?|respond(?:ing)?|detect(?:ing)?|connect(?:ing)?|open(?:ing)?|focus(?:ing)?|hold(?:ing)?\s*charge)\b|(ভেঙে|ভাঙা|ফাটা|ফেটে|নষ্ট|সমস্যা|ত্রুটি|কাজ\s*করছে\s*না|কাজ\s*করে\s*না|হচ্ছে\s*না|হয়\s*না|চালু\s*হচ্ছে\s*না|চালু\s*হয়\s*না|বন্ধ\s*হয়ে|চার্জ\s*হচ্ছে\s*না|চার্জ\s*নেয়\s*না|চার্জ\s*থাকে\s*না|গরম\s*হয়ে|গরম\s*হচ্ছে|ফুলে\s*গেছে|পানি\s*পড়|পানি\s*ঢুক|ভিজে|হাত\s*থেকে\s*পড়|দাগ\s*পড়েছে|লাইন\s*পড়েছে|লাইন\s*এসেছে)/iu',
+            $clean
+        ) === 1;
+
+        if ($hasFaultToken) {
+            return true;
+        }
+
+        // Standalone OLED line phrases only count as a reported device fault when not purely a pricing/why inquiry
+        $hasLineWord = preg_match('/\b(green\s*line|pink\s*line|purple\s*line|vertical\s*line)\b|(সবুজ\s*দাগ|গ্রিন\s*লাইন)/iu', $clean) === 1;
+        $isPureInfoQuery = preg_match('/\b(price|cost|quote|dam|koto|khoroch|keno|why|explain|what\s+is)\b|(দাম|কত|খরচ|কেন)/iu', $clean) === 1;
+
+        return $hasLineWord && (!$isPureInfoQuery || $hasIncidentOwnership);
+    }
+
+    /**
+     * Return true when the user is simply asking a straightforward question
+     * (price, specs, upgradeability, or general info) without reporting personal damage
+     * or requesting a repair draft.
+     */
+    public function isStraightforwardQuestionOnly(
+        string $latestMessage,
+        string $combinedText,
+        bool $hasImages,
+        bool $askedForDraft
+    ): bool {
+        if ($askedForDraft || $hasImages) {
+            return false;
+        }
+
+        $trimmed = trim($latestMessage);
+        if ($trimmed === '' || $this->isMetaControlMessage($trimmed)) {
+            return false;
+        }
+
+        if ($this->hasReportedPersonalDeviceFault($combinedText)) {
+            return false;
+        }
+
+        $subQ = $this->detectUserSubQuestions($trimmed);
+        $isInquiry = str_contains($trimmed, '?')
+            || $subQ['has_any_question']
+            || preg_match(
+                '/\b(what|how|why|where|which|when|can|could|is|are|does|do|will|price|cost|quote|estimate|worth|difference|upgrade|upgradeable|compatible|release|available|specs?|koto|dam|daam|khoroch|kemon|keno|kivabe|kibhabe|kon|kothay|jay|lagbe|porbe|somoy|parthokko)\b|(কত|দাম|খরচ|কেমন|কেন|কীভাবে|কোন|কোথায়|যায়|লাগবে|পড়বে|সময়|পার্থক্য|আপগ্রেড)/iu',
+                $trimmed
+            ) === 1;
+
+        return $isInquiry;
+    }
+
+    /**
+     * Build a concise, direct 2-4 sentence answer for straightforward user queries
+     * without assuming damage, using broken-device templates, or pushing unsolicited drafts.
+     *
+     * @param array<string, mixed> $identity
+     * @param array<string, mixed>|null $costEstimate
+     * @param array<string, mixed>|null $unreleasedModel
+     * @param array<int, array<string, mixed>> $recommendedShops
+     */
+    public function buildStraightforwardAnswer(
+        array $identity,
+        string $rawUserMessage,
+        string $issueCategory,
+        ?array $costEstimate,
+        ?array $unreleasedModel,
+        array $recommendedShops,
+        bool $hasUserLocation,
+        bool $askedForShops,
+        bool $replyInBengali
+    ): string {
+        if (is_array($unreleasedModel)) {
+            return $replyInBengali
+                ? (string) ($unreleasedModel['reply_bn'] ?? '')
+                : (string) ($unreleasedModel['reply_en'] ?? '');
+        }
+
+        $brand = (string) ($identity['brand'] ?? '');
+        $modelName = (string) ($identity['model_name'] ?? '');
+        $deviceType = (string) ($identity['device_type'] ?? 'device');
+        if ($modelName !== '' && $brand !== '' && str_starts_with(strtoupper($modelName), strtoupper($brand))) {
+            $deviceLabel = $modelName;
+        } else {
+            $deviceLabel = trim($brand . ' ' . $modelName) ?: ($brand !== '' ? "{$brand} {$deviceType}" : $deviceType);
+        }
+
+        $hasSpecificModel = !empty($identity['has_specific_model']) && $modelName !== '';
+        $lower = mb_strtolower($rawUserMessage);
+        $tiers = $this->estimateComponentReplacementTiers(
+            $deviceType,
+            $brand,
+            $modelName,
+            (string) ($identity['specs'] ?? ''),
+            $issueCategory,
+            $rawUserMessage
+        );
+        $subQ = $this->detectUserSubQuestions($rawUserMessage);
+
+        // 1. Direct workshop / nearby recommendation inquiry
+        if ($askedForShops && !$subQ['asks_any_price']) {
+            if (!$hasUserLocation) {
+                return $replyInBengali
+                    ? "আপনার কাছাকাছি সঠিক ওয়ার্কশপ সাজেশন দিতে নিচের **লোকেশন অনুমতি দিন (Allow Location)** বাটনে ক্লিক করুন অথবা আপনার এলাকার নাম (যেমন মিরপুর, উত্তরা, ধানমন্ডি বা চট্টগ্রাম) লিখে জানান।"
+                    : "To recommend the closest verified workshops accurately, please allow location access using the **Allow Location** button below or tell me your neighborhood/area (for example, Mirpur, Uttara, Dhanmondi, or Chattogram).";
+            }
+
+            if (!empty($recommendedShops)) {
+                $topNames = [];
+                foreach (array_slice($recommendedShops, 0, 2) as $s) {
+                    $area = !empty($s['area']) ? " ({$s['area']})" : '';
+                    $dist = isset($s['distance_km']) && $s['distance_km'] !== null ? " • {$s['distance_km']} km" : '';
+                    $topNames[] = "**{$s['name']}**{$area}{$dist}";
+                }
+                $listStr = implode(', ', $topNames);
+                return $replyInBengali
+                    ? "আপনার এলাকার কাছাকাছি উপযুক্ত ভেরিফায়েড ওয়ার্কশপগুলোর মধ্যে রয়েছে: {$listStr}। নিচের কার্ড থেকে সরাসরি কোটেশন বা বিস্তারিত দেখতে পারেন।"
+                    : "Verified workshops closest to your location include {$listStr}. You can review their details and request a quote from the list below.";
+            }
+        }
+
+        // 2. Hardware upgrade / compatibility inquiry
+        $asksUpgrade = preg_match('/\b(ram|ssd|nvme|storage|memory|upgrade|upgradeable|slot)\b|(আপগ্রেড|বাড়ানো\s*যায়)/iu', $lower) === 1;
+        if ($asksUpgrade) {
+            if (preg_match('/\b(macbook|apple\s*m[1-5]|iphone|ipad)\b/i', $deviceLabel . ' ' . $lower) === 1) {
+                return $replyInBengali
+                    ? "**{$deviceLabel}**-এ RAM এবং SSD সরাসরি লজিক বোর্ডের সাথে সোল্ডার করা (Unified Memory), তাই কেনার পর আলাদাভাবে RAM বা ইন্টারনাল স্টোরেজ আপগ্রেড করা যায় না। প্রয়োজনে অতিরিক্ত স্টোরেজের জন্য ফাস্ট এক্সটারনাল NVMe SSD বা iCloud ব্যবহার করাই বাস্তবসম্মত সমাধান।"
+                    : "On **{$deviceLabel}**, both memory and storage are soldered to the logic board, so RAM and internal SSD capacity cannot be upgraded after purchase. An external Thunderbolt/USB-C NVMe SSD is the practical option if you need extra space.";
+            }
+
+            $targetLabel = $hasSpecificModel ? "**{$deviceLabel}**" : ($replyInBengali ? 'আপনার ডিভাইসটির' : 'most Windows laptops');
+            return $replyInBengali
+                ? "{$targetLabel} মাদারবোর্ডে আলাদা SO-DIMM RAM বা M.2 SSD স্লট খোলা থাকলে সহজেই আপগ্রেড করা যায়; তবে আল্ট্রা-স্লিম মডেলে অনেক সময় RAM সোল্ডার্ড থাকে। মডেলভেদে সাধারণ ল্যাপটপ RAM/SSD আপগ্রেডের সার্ভিস চার্জ ও পার্টস খরচ নির্ভর করে (ক্যাপাসিটি জানালে আনুমানিক বাজেট বলতে পারব)।"
+                : "On {$targetLabel}, RAM or NVMe SSD can be upgraded whenever free SO-DIMM or M.2 slots are available (some ultra-thin models solder RAM onto the board). Share the exact model and target capacity if you want an approximate parts and installation estimate in BDT.";
+        }
+
+        // 3. Pricing / cost inquiry
+        if ($subQ['asks_any_price']) {
+            if (!$hasSpecificModel && !$subQ['asks_durability_or_laser_vs_replace']) {
+                $compNameBn = $tiers['component'] === 'display' ? 'ডিসপ্লে' : ($tiers['component'] === 'battery' ? 'ব্যাটারি' : 'যন্ত্রাংশ');
+                $compNameEn = $tiers['component'] === 'display' ? 'display replacement' : ($tiers['component'] === 'battery' ? 'battery replacement' : 'component replacement');
+                return $replyInBengali
+                    ? "মডেল ও প্যানেলের মান অনুযায়ী বাংলাদেশি বাজারে {$compNameBn} পরিবর্তনের দাম উল্লেখযোগ্যভাবে ভিন্ন হয় (যেমন কমপ্যাটিবল প্যানেল তুলনামূলক কম এবং অরিজিনাল/OEM বেশি)। সঠিক আনুমানিক মূল্য জানতে অনুগ্রহ করে ব্র্যান্ড ও সঠিক মডেলটি (যেমন **iPhone 15** বা **Galaxy S23**) লিখুন।"
+                    : "Pricing for {$compNameEn} varies widely by model and part grade (OEM Service Pack vs. compatible aftermarket). Please mention the exact brand and model name (for example, **iPhone 15** or **Galaxy S23**) for a realistic BDT estimate.";
+            }
+
+            if ($tiers['component'] === 'display') {
+                return $replyInBengali
+                    ? "**{$deviceLabel}**-এর সম্পূর্ণ **অরিজিনাল / সার্ভিস-প্যাক (OEM) ডিসপ্লে** পরিবর্তনে বাংলাদেশি বাজারে সাধারণত **{$tiers['oem_range_bn']}** এবং কমপ্যাটিবল/আফটারমার্কেট প্যানেলে **{$tiers['compat_range_bn']}** খরচ হয় (যন্ত্রাংশ ও ফিটিংসহ)। ওয়ার্কশপভেদে ফ্রেমসহ নাকি শুধু প্যানেল নেওয়া হচ্ছে তার ওপর চূড়ান্ত দর সামান্য কমবেশি হতে পারে।"
+                    : "In Bangladesh, replacing the display on **{$deviceLabel}** typically costs **{$tiers['oem_range']}** for an Original / Service-Pack OEM assembly and **{$tiers['compat_range']}** for a Grade-A compatible panel (including fitting labor). Exact quotes depend on workshop stock and whether the assembly includes the mid-frame.";
+            }
+
+            $costStr = $costEstimate['formatted'] ?? null;
+            if ($costStr) {
+                return $replyInBengali
+                    ? "**{$deviceLabel}**-এর **{$tiers['part_title_bn']}** পরিবর্তন বা সংশ্লিষ্ট মেরামতে বাংলাদেশি বাজারে সাধারণত প্রায় **{$costStr}** (অরিজিনাল মান: **{$tiers['oem_range_bn']}**, কমপ্যাটিবল: **{$tiers['compat_range_bn']}**) খরচ হতে পারে।"
+                    : "**{$deviceLabel}** **{$tiers['part_title_en']}** replacement typically costs around **{$costStr}** (**{$tiers['oem_range']}** for OEM, **{$tiers['compat_range']}** for compatible grade) including standard workshop fitting.";
+            }
+
+            return $replyInBengali
+                ? "**{$deviceLabel}**-এর অরিজিনাল **{$tiers['part_title_bn']}** পরিবর্তনে সাধারণত **{$tiers['oem_range_bn']}** এবং ভালো কমপ্যাটিবল যন্ত্রাংশে **{$tiers['compat_range_bn']}** খরচ হতে পারে।"
+                : "Replacing the **{$tiers['part_title_en']}** on **{$deviceLabel}** typically runs **{$tiers['oem_range']}** for genuine OEM parts and **{$tiers['compat_range']}** for compatible parts.";
+        }
+
+        // 4. Turnaround / Warranty / Data / General why-how questions
+        if ($subQ['asks_time']) {
+            return $replyInBengali
+                ? "যন্ত্রাংশ ওয়ার্কশপের স্টকে থাকলে সাধারণ ডিসপ্লে বা ব্যাটারি পরিবর্তন **২ থেকে ৬ ঘণ্টার মধ্যেই** সম্পন্ন হয়; বিশেষ সার্ভিস-প্যাক পার্ট আলাদা আনতে হলে **১–২ দিন** সময় লাগতে পারে।"
+                : "Most display or battery replacements take **2 to 6 hours** the same day when the part is in stock, or **1–2 days** if a specific OEM unit needs to be sourced.";
+        }
+
+        if ($subQ['asks_data']) {
+            return $replyInBengali
+                ? "ডিসপ্লে, ব্যাটারি বা চার্জিং পোর্ট পরিবর্তনে সাধারণত ফোনের ইন্টারনাল ডেটা মুছে যায় না — তবে সতর্কতার জন্য আগে গুরুত্বপূর্ণ ডেটা ব্যাকআপ রাখা এবং প্রয়োজনে মেইনটেন্যান্স মোড চালু করা নিরাপদ।"
+                : "Display, battery, or charging-port replacements normally do not erase internal storage, though backing up key files or enabling Maintenance Mode beforehand is good practice.";
+        }
+
+        if ($subQ['asks_why'] || preg_match('/\b(green\s*line|pink\s*line|oled|flex)\b|(সবুজ\s*দাগ|গ্রিন\s*লাইন)/iu', $lower) === 1) {
+            return $replyInBengali
+                ? "AMOLED ডিসপ্লেতে কোনো আঘাত ছাড়াই গ্রিন/পিংক লাইন মূলত **তাপমাত্রা বৃদ্ধি (যেমন সফটওয়্যার আপডেট বা ফাস্ট চার্জিংয়ের সময়)** এবং ডিসপ্লে ফ্লেক্স-বন্ডিংয়ের সূক্ষ্ম কন্ডাক্টর দুর্বল হয়ে যাওয়ার কারণে দেখা দেয়। এটি হার্ডওয়্যারজনিত ত্রুটি, তাই সফটওয়্যার রিসেটে ঠিক হয় না এবং সাধারণত লেজার ফ্লেক্স-বন্ডিং বা ডিসপ্লে পরিবর্তনের প্রয়োজন হয়।"
+                : "Vertical green or pink lines on AMOLED screens without physical impact are usually caused by **heat stress** (often during OS updates or charging) fatiguing microscopic traces on the display flex-bonding ribbon. Because it is a physical hardware fault, a factory reset will not remove it — laser flex-bonding or a panel swap is required.";
+        }
+
+        return $replyInBengali
+            ? "আপনার প্রশ্নের উত্তর স্পষ্ট করতে আরেকটু বিস্তারিত জানান — কোন নির্দিষ্ট মডেল, যন্ত্রাংশের দাম, নাকি প্রযুক্তিগত বিষয় সম্পর্কে জানতে চাচ্ছেন? আর কখনো কোনো ডিভাইসে সমস্যা হলে লক্ষণ লিখলে আমি ডায়াগনসিস ও ড্রাফট তৈরি করে দিতে পারব।"
+            : "Could you share a bit more detail on what you'd like to know (specific model, part pricing, turnaround time, or compatibility)? Whenever you need a fault diagnosis or repair request draft, just describe the symptoms anytime.";
+    }
+
     /**
      * Build a resilient, multi-turn conversational reply that answers every sub-question
      * and never repeats prior hardcoded blocks verbatim on follow-up turns.
@@ -822,7 +1052,8 @@ class MistriDraftAndCostService
         bool $replyInBengali,
         string $latestUserMessage = '',
         array $history = [],
-        bool $askedForDraft = false
+        bool $askedForDraft = false,
+        bool $hasUserLocation = false
     ): string {
         $gateStatus = (string) ($gate['status'] ?? 'ready');
         $deviceType = (string) ($identity['device_type'] ?? 'device');
@@ -877,7 +1108,8 @@ class MistriDraftAndCostService
                 $recommendedShops,
                 $subQ,
                 $priorReplies,
-                $replyInBengali
+                $replyInBengali,
+                $hasUserLocation
             );
         }
 
@@ -888,16 +1120,17 @@ class MistriDraftAndCostService
         if ($repairability !== null && ($repairability['status'] ?? '') === 'beyond_repair') {
             $note = (string) ($repairability['note'] ?? '');
             return $replyInBengali
-                ? "১. **সম্ভাব্য সমস্যা:** বর্ণনা অনুযায়ী {$deviceLabel}-এ গুরুতর হার্ডওয়্যার/বোর্ড বা গঠনগত ক্ষতি হয়েছে। {$note}\n২. **এখন করণীয়:**\n- ব্যাটারি বা শর্ট-সার্কিটের ঝুঁকি এড়াতে চার্জ দেবেন না বা চালু করার চেষ্টা করবেন না।\n- সম্পূর্ণ মেরামতের আগে বেঞ্চ পরীক্ষায় ডেটা রিকভারি সম্ভব কি না যাচাই করুন।\n৩. **পরবর্তী ধাপ:** নিচের ড্রাফট ও নিকটবর্তী ওয়ার্কশপ তালিকা থেকে বেঞ্চ পরিদর্শনের জন্য রিপেয়ার রিকোয়েস্ট পোস্ট করুন।"
-                : "1. **Likely issue:** Severe structural or board-level damage on your {$deviceLabel}. {$note}\n2. **What you can try now:**\n- Do not power on or plug into a charger due to short-circuit or lithium battery risk.\n- Request a bench inspection first to confirm repair feasibility or storage/data recovery.\n3. **Recommended next step:** Use the pre-filled Repair Request draft below to contact a verified workshop.";
+                ? "১. **সম্ভাব্য সমস্যা:** বর্ণনা অনুযায়ী {$deviceLabel}-এ গুরুতর হার্ডওয়্যার/বোর্ড বা গঠনগত ক্ষতি হয়েছে। {$note}\n২. **এখন করণীয়:**\n- ব্যাটারি বা শর্ট-সার্কিটের ঝুঁকি এড়াতে চার্জ দেবেন না বা চালু করার চেষ্টা করবেন না।\n- সম্পূর্ণ মেরামতের আগে বেঞ্চ পরীক্ষায় ডেটা রিকভারি সম্ভব কি না যাচাই করুন।\n৩. **পরবর্তী ধাপ:** নিচের ড্রাফটটি যাচাই করে বেঞ্চ পরিদর্শনের জন্য রিপেয়ার রিকোয়েস্ট পোস্ট করুন এবং নিকটবর্তী ওয়ার্কশপ দেখতে চাইলে লোকেশন অনুমতি দিন।"
+                : "1. **Likely issue:** Severe structural or board-level damage on your {$deviceLabel}. {$note}\n2. **What you can try now:**\n- Do not power on or plug into a charger due to short-circuit or lithium battery risk.\n- Request a bench inspection first to confirm repair feasibility or storage/data recovery.\n3. **Recommended next step:** Use the pre-filled Repair Request draft below to request quotes from verified workshops.";
         }
 
+        $issueCategoryBn = $this->bengaliIssueCategoryLabel($issueCategory);
         $likelyIssueEn = $knownSummary !== ''
             ? $knownSummary
             : "Symptoms on your **{$deviceLabel}** point toward a **{$issueCategory}** hardware fault" . ($hasImages ? ' based on your description and attached photo(s).' : '.');
         $likelyIssueBn = $knownSummary !== ''
             ? $knownSummary
-            : "আপনার **{$deviceLabel}**-এর লক্ষণ অনুযায়ী এটি **{$issueCategory}** সংক্রান্ত হার্ডওয়্যার সমস্যা হতে পারে" . ($hasImages ? ' (আপনার বিবরণ ও ছবি অনুযায়ী)।' : '।');
+            : "আপনার **{$deviceLabel}**-এর লক্ষণ অনুযায়ী এটি **{$issueCategoryBn}** সংক্রান্ত হার্ডওয়্যার সমস্যা হতে পারে" . ($hasImages ? ' (আপনার বিবরণ ও ছবি অনুযায়ী)।' : '।');
 
         $costLineEn = $costStr
             ? "\n- **Estimated workshop quote:** **{$costStr}** — " . (string) ($costEstimate['breakdown_note'] ?? 'Includes parts + standard bench labor.')
@@ -944,19 +1177,27 @@ class MistriDraftAndCostService
             : '';
 
         if ($askedForDraft) {
-            $shopAdviceEn = !empty($recommendedShops)
-                ? "Your pre-filled Repair Request draft for **{$deviceLabel}** is ready below. Top nearby match: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . " — click **Open Pre-Filled Request Form** to post or compare quotes."
-                : "Your pre-filled Repair Request draft for **{$deviceLabel}** is prepared right below — review and click **Open Pre-Filled Request Form** to submit.";
-            $shopAdviceBn = !empty($recommendedShops)
-                ? "আপনার **{$deviceLabel}**-এর জন্য প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফট নিচে তৈরি করে দেওয়া হয়েছে। নিকটবর্তী সেরা ওয়ার্কশপ: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . " — **Open Pre-Filled Request Form**-এ ক্লিক করে সরাসরি পোস্ট করতে পারেন।"
-                : "আপনার **{$deviceLabel}**-এর জন্য প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফট নিচে তৈরি করা হয়েছে — যাচাই করে **Open Pre-Filled Request Form**-এ ক্লিক করে পোস্ট করুন।";
+            if ($hasUserLocation && !empty($recommendedShops)) {
+                $shopAdviceEn = "Your pre-filled Repair Request draft for **{$deviceLabel}** is ready below. Top nearby match: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . " — click **Open Pre-Filled Request Form** to post or compare quotes.";
+                $shopAdviceBn = "আপনার **{$deviceLabel}**-এর জন্য প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফট নিচে তৈরি করে দেওয়া হয়েছে। নিকটবর্তী সেরা ওয়ার্কশপ: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . " — **Open Pre-Filled Request Form**-এ ক্লিক করে সরাসরি পোস্ট করতে পারেন।";
+            } elseif (!$hasUserLocation) {
+                $shopAdviceEn = "Your pre-filled Repair Request draft for **{$deviceLabel}** is ready below. To see verified workshops ranked accurately near you, click **Allow Location** below or share your area name.";
+                $shopAdviceBn = "আপনার **{$deviceLabel}**-এর জন্য প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফট নিচে তৈরি করে দেওয়া হয়েছে। আপনার এলাকার কাছাকাছি সঠিক ওয়ার্কশপ দেখতে নিচে **লোকেশন অনুমতি দিন (Allow Location)** অথবা এলাকার নাম জানান।";
+            } else {
+                $shopAdviceEn = "Your pre-filled Repair Request draft for **{$deviceLabel}** is prepared right below — review and click **Open Pre-Filled Request Form** to submit.";
+                $shopAdviceBn = "আপনার **{$deviceLabel}**-এর জন্য প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফট নিচে তৈরি করা হয়েছে — যাচাই করে **Open Pre-Filled Request Form**-এ ক্লিক করে পোস্ট করুন।";
+            }
         } else {
-            $shopAdviceEn = !empty($recommendedShops)
-                ? "Top match nearby: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . '. Review the prepared Repair Request draft below or post to Open Market Bid to compare quotes.'
-                : 'Review the pre-filled Repair Request draft below and post it to compare verified workshop quotes.';
-            $shopAdviceBn = !empty($recommendedShops)
-                ? "নিকটবর্তী সেরা ওয়ার্কশপ: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . '। নিচের তৈরি করা রিপেয়ার রিকোয়েস্ট ড্রাফটটি দেখে সাবমিট করুন।'
-                : 'নিচের প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফটটি যাচাই করে Meramot-এ পোস্ট করুন এবং ওয়ার্কশপগুলোর কোটেশন তুলনা করুন।';
+            if ($hasUserLocation && !empty($recommendedShops)) {
+                $shopAdviceEn = "Top match nearby: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . '. Review the prepared Repair Request draft below or post to Open Market Bid to compare quotes.';
+                $shopAdviceBn = "নিকটবর্তী সেরা ওয়ার্কশপ: **{$recommendedShops[0]['name']}**" . (!empty($recommendedShops[0]['area']) ? " ({$recommendedShops[0]['area']})" : '') . '। নিচের তৈরি করা রিপেয়ার রিকোয়েস্ট ড্রাফটটি দেখে সাবমিট করুন।';
+            } elseif (!$hasUserLocation) {
+                $shopAdviceEn = 'Review the prepared Repair Request draft below, or click **Allow Location** (or share your neighborhood) so I can rank nearby verified workshops accurately.';
+                $shopAdviceBn = 'নিচের তৈরি করা রিপেয়ার রিকোয়েস্ট ড্রাফটটি যাচাই করুন, অথবা কাছাকাছি ওয়ার্কশপ দেখতে **লোকেশন অনুমতি দিন (Allow Location)** / আপনার এলাকার নাম জানান।';
+            } else {
+                $shopAdviceEn = 'Review the pre-filled Repair Request draft below and post it to compare verified workshop quotes.';
+                $shopAdviceBn = 'নিচের প্রি-ফিল্ড রিপেয়ার রিকোয়েস্ট ড্রাফটটি যাচাই করে Meramot-এ পোস্ট করুন এবং ওয়ার্কশপগুলোর কোটেশন তুলনা করুন।';
+            }
         }
 
         return $replyInBengali
@@ -1324,7 +1565,8 @@ class MistriDraftAndCostService
         array $recommendedShops,
         array $subQ,
         array $priorReplies,
-        bool $replyInBengali
+        bool $replyInBengali,
+        bool $hasUserLocation = false
     ): string {
         $paragraphs = [];
         $specDetail = $specs !== '' ? " ({$specs})" : '';
@@ -1400,15 +1642,20 @@ class MistriDraftAndCostService
         }
 
         if ($subQ['asks_shop']) {
-            if (!empty($recommendedShops)) {
+            if ($hasUserLocation && !empty($recommendedShops)) {
                 $shopLines = [];
                 foreach (array_slice($recommendedShops, 0, 3) as $idx => $s) {
                     $num = $idx + 1;
                     $area = !empty($s['area']) ? " ({$s['area']})" : '';
-                    $dist = isset($s['distance_km']) && $s['distance_km'] !== null ? " • ~{$s['distance_km']} km" : '';
+                    $distPrefix = !empty($s['distance_estimated']) ? '~' : '';
+                    $dist = isset($s['distance_km']) && $s['distance_km'] !== null ? " • {$distPrefix}{$s['distance_km']} km" : '';
                     $shopLines[] = "{$num}. **{$s['name']}**{$area}{$dist}";
                 }
                 $paragraphs[] = ($replyInBengali ? "**নিকটবর্তী উপযুক্ত ওয়ার্কশপ:**\n" : "**Best Matching Nearby Workshops:**\n") . implode("\n", $shopLines);
+            } elseif (!$hasUserLocation) {
+                $paragraphs[] = $replyInBengali
+                    ? "আপনার এলাকার কাছাকাছি সঠিক ওয়ার্কশপ সাজেস্ট করতে অনুগ্রহ করে নিচে **লোকেশন অনুমতি দিন (Allow Location)** অথবা আপনার এলাকার নাম (যেমন মিরপুর, উত্তরা, ধানমন্ডি বা চট্টগ্রাম) লিখুন।"
+                    : "To recommend the closest verified workshops accurately, please allow location access using **Allow Location** or share your neighborhood/area.";
             } else {
                 $paragraphs[] = $replyInBengali
                     ? "আপনি ওপেন মার্কেট বিডিংয়ে রিকোয়েস্ট পোস্ট করলে আপনার এলাকার ভেরিফায়েড শপগুলো সরাসরি অরিজিনাল ও কমপ্যাটিবল দাম উল্লেখ করে কোটেশন পাঠাবে।"

@@ -646,7 +646,10 @@ class GeminiHydrogenService
         array $redditInsights = [],
         ?array $costEstimate = null,
         ?array $modelGateHint = null,
-        ?string $gadgetContext = null
+        ?string $gadgetContext = null,
+        bool $hasUserLocation = false,
+        ?array $unreleasedModel = null,
+        bool $straightforwardMode = false
     ): ?array {
         if (!$this->isChatEnabled()) {
             return [
@@ -657,12 +660,12 @@ class GeminiHydrogenService
         }
 
         $shopContextBlock = '';
-        if (!empty($recommendedShops)) {
+        if ($hasUserLocation && !empty($recommendedShops)) {
             $shopLines = [];
             foreach ($recommendedShops as $idx => $s) {
                 $num = $idx + 1;
                 $name = (string) ($s['name'] ?? 'Workshop');
-                $area = (string) ($s['area'] ?: ($s['city'] ?? 'Dhaka'));
+                $area = (string) ($s['area'] ?: ($s['city'] ?? ''));
                 $dist = isset($s['distance_km']) && $s['distance_km'] !== null
                     ? ((empty($s['distance_estimated']) ? '' : '~') . $s['distance_km'] . ' km')
                     : 'distance n/a';
@@ -675,12 +678,24 @@ class GeminiHydrogenService
             $shopContextBlock = "\n\n[Verified Nearby Workshops from Meramot DB]\n"
                 . implode("\n", $shopLines)
                 . "\nWhen recommending workshops, only cite shops from this verified list (never invent shop names). Highlight distance and why each fits.";
+        } elseif (!$hasUserLocation) {
+            $shopContextBlock = "\n\n[User Location Status]\nThe user has NOT granted location permission or specified their area yet. NEVER assume Banani, Gulshan, or any default location, and NEVER recommend a Banani shop by default. If workshop recommendations are relevant, politely ask the user to allow location access (via the Allow Location / Use my location button) or mention their area for accurate nearby recommendations.";
         }
 
         $costContextBlock = '';
-        if (is_array($costEstimate) && !empty($costEstimate['prompt_context'])) {
+        if ($unreleasedModel === null && is_array($costEstimate) && !empty($costEstimate['prompt_context'])) {
             $costContextBlock = "\n\n[Meramot Database Parts & Workshop Pricing Reference]\n"
                 . (string) $costEstimate['prompt_context'];
+        }
+
+        $unreleasedBlock = '';
+        if (is_array($unreleasedModel) && !empty($unreleasedModel['prompt_warning'])) {
+            $unreleasedBlock = "\n\n[Unreleased / Non-Existent Model Guard]\n" . (string) $unreleasedModel['prompt_warning'];
+        }
+
+        $straightforwardBlock = '';
+        if ($straightforwardMode) {
+            $straightforwardBlock = "\n\n[Straightforward Question Mode Active]\nThe user is asking a direct question (e.g., part/repair price, specs, compatibility, or general info) and has NOT reported that their own device is broken or asked for a Repair Request draft. Give a direct, natural 2-4 sentence answer ONLY. DO NOT use the '1. Likely issue / 2. What you can try now / 3. Recommended next step' template, DO NOT tell them not to press on damaged parts, DO NOT assume their device is damaged, and output <MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":false}</MISTRI_DRAFT>.";
         }
 
         $modelGateBlock = '';
@@ -731,7 +746,13 @@ class GeminiHydrogenService
 You are Mistri AI, a helpful electronics repair diagnostic assistant for Meramot in Bangladesh.
 You understand English, Bengali, and Banglish fluently — including everyday Banglish damage phrases such as "dui vag hoye gese" / "du tukra" (split or broken into two halves/pieces), "majhkhan theke venge gese" (snapped from the middle), "gura hoye gese" (crushed/shattered), "pure gese" (burnt), "pani poreche" (water spill), and "battery fule gese" (swollen battery).
 
-How to converse naturally (Two-Phase Flow & 3-Step Model-Number Protocol):
+How to converse naturally (Mode 0 + Two-Phase Flow & 3-Step Model-Number Protocol):
+- **Mode 0 — Straightforward Direct Questions (DO NOT Overdo or Auto-Draft):**
+  - If the user asks a direct price, spec, compatibility, upgradeability, or general technical question (for example: "iPhone 15 er display er price koto?", "Iphone 18 er display er price koto?", "MacBook Air M1 RAM upgrade kora jay?", "OLED green line keno hoy?") AND has NOT reported a broken/malfunctioning device AND has NOT asked to create a repair draft:
+    - Answer ONLY the exact question in 2-4 concise, natural sentences.
+    - NEVER assume their personal device is broken, NEVER tell them "do not press on damaged areas", NEVER use the 3-step `1. Likely issue / 2. What you can try now / 3. Recommended next step` template, and NEVER recommend a workshop unless they explicitly asked for workshops.
+    - If they ask about an **unreleased or non-existent model** (e.g., iPhone 18, Galaxy S26, Galaxy S11-S19, Pixel 11, OnePlus 14, PS6), state honestly that it has not been released so local prices/parts do not exist yet, optionally giving a brief reference for current released models in case of a typo.
+    - Always output `"ready":false,"needs_more_info":false` in `<MISTRI_DRAFT>` so no unsolicited repair request draft card appears.
 - **Phase 1 — Listen & Clarify First (Including Ambiguous Follow-ups & Missing Model):**
   - When the user sends an ambiguous or brief description (for example: "Amr phone venge gese", "My phone broke", "Laptop won't turn on", "Screen problem") OR switches to a new device without giving full details AND has not explicitly asked for workshops or a repair draft:
     - Wait for clarity before jumping to a repair draft. Acknowledge what they shared, give 1-2 brief safety/care suggestions, flag severe/catastrophic hazards immediately if present, and ask 3-4 focused clarifying questions (always including brand & exact model number).
@@ -750,13 +771,13 @@ How to converse naturally (Two-Phase Flow & 3-Step Model-Number Protocol):
     1. **Likely issue:** [specific fault including visual findings if photos were shared]
     2. **What you can try now:**
     - [safe bullet points + estimated BDT workshop cost expectation + safety/repairability caveat when applicable]
-    3. **Recommended next step:** [cite only verified nearby workshops from context below, or recommend bench inspection / data recovery / posting the pre-filled Repair Request draft]{$shopContextBlock}{$costContextBlock}{$gadgetContextBlock}{$modelGateBlock}{$redditContextBlock}
+    3. **Recommended next step:** [cite only verified nearby workshops if user location is known, otherwise ask user for location permission/area or recommend posting the pre-filled Repair Request draft]{$shopContextBlock}{$costContextBlock}{$gadgetContextBlock}{$unreleasedBlock}{$straightforwardBlock}{$modelGateBlock}{$redditContextBlock}
   - Set `"ready":true,"needs_more_info":false` in `<MISTRI_DRAFT>` (for pure follow-up Q&A turns after a draft was already prepared, you may omit repeating redundant draft promotion).
 
 Rules:
 - Keep replies concise, direct, and honest; do not use Markdown headings (#) or backticks.
-- **MANDATORY LANGUAGE RULE:** Whenever the user writes in Bengali (বাংলা) OR Banglish (Bengali written in English letters, e.g., "Amr laptop chalu hocche na", "Phone ekebare dui vag hoye gese"), write your ENTIRE user-visible reply in natural, polite **Bengali Unicode script (বাংলা লিপি)** — never reply in English and never reply in Banglish. If the user writes purely in English, reply in English.
-- Never invent shop names outside `[Verified Nearby Workshops]`, and never claim you already submitted a repair request.
+- **MANDATORY LANGUAGE RULE:** Whenever the user writes in Bengali (বাংলা) OR Banglish (Bengali written in English letters, e.g., "Amr laptop chalu hocche na", "Phone ekebare dui vag hoye gese"), write your ENTIRE user-visible reply in natural, polite **Bengali Unicode script (বাংলা লিপি)** and standard English technical terms ONLY — never reply in English prose, never reply in Banglish, never mix Cyrillic/Hindi/Arabic/CJK characters, and never insert raw English category labels like `"Screen or display"` inside Bengali prose (use natural Bengali such as `ডিসপ্লে` or `স্ক্রিন`). If the user writes purely in English, reply in English.
+- Never invent shop names outside `[Verified Nearby Workshops]`, never assume Banani or any default neighborhood without user location, and never claim you already submitted a repair request.
 
 IMPORTANT MACHINE OUTPUT: On every diagnostic turn (not a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON:
 <MISTRI_DRAFT>{"ready":false,"needs_more_info":true,"model_uncertain":false,"device_type":"Mobile Phone","brand":"","model_name":"","year":"","specs":"","issue_category":"Screen or display","issue_title":"Phone split in half","issue_description":"Concise summary of reported issue so far.","repairability_status":"beyond_repair","repairability_note":"A phone split in two halves likely has a severed mainboard and display stack.","safety_warning":true}</MISTRI_DRAFT>
@@ -994,6 +1015,9 @@ PROMPT;
         $cleanReply = trim($rawReply);
         // Strip accidental trailing unclosed draft tag if truncated
         $cleanReply = trim((string) preg_replace('/<MISTRI_DRAFT>.*$/si', '', $cleanReply));
+        // Strip stray non-Bengali/non-Latin hallucinated foreign script tokens while preserving Bengali danda U+0964/U+0965
+        $cleanReply = (string) preg_replace('/[\x{0400}-\x{04FF}\x{0900}-\x{0963}\x{0966}-\x{097F}\x{4E00}-\x{9FFF}]+/u', '', $cleanReply);
+        $cleanReply = trim((string) preg_replace('/ {2,}/', ' ', $cleanReply));
 
         return [$cleanReply, $draft];
     }

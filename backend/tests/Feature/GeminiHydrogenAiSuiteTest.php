@@ -2090,4 +2090,174 @@ class GeminiHydrogenAiSuiteTest extends TestCase
             return $maxOut >= 2000;
         });
     }
+
+    /** @test */
+    public function straightforward_price_and_unreleased_model_questions_return_direct_answers_without_draft_or_banani(): void
+    {
+        $this->enableHydrogenKey();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['message' => 'User location is not supported for the API use.'],
+            ], 400),
+        ]);
+
+        // Seed a Banani workshop to ensure straightforward pricing questions never drag Banani into the answer
+        RepairShop::factory()->create([
+            'name' => 'ProTech Solutions',
+            'slug' => 'protech-solutions-banani-test',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'latitude' => 23.7937,
+            'longitude' => 90.4066,
+            'rating' => 4.8,
+            'is_active' => true,
+            'is_public' => true,
+            'specialties' => ['Phone', 'Apple iPhone', 'Screen Replacement'],
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer', 'area' => 'Banani']);
+
+        // 1. Unreleased model pricing question ("Iphone 18 er display er price koto?")
+        $unreleasedRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Iphone 18 er display er price koto?',
+        ])->assertStatus(200);
+
+        $unreleasedRes->assertJson([
+            'status' => 'success',
+            'repair_draft' => null,
+            'cost_estimate' => null,
+            'recommended_shops' => [],
+            'needs_more_info' => false,
+            'needs_location_permission' => false,
+            'reply_language' => 'bn',
+        ]);
+
+        $unreleasedReply = (string) $unreleasedRes->json('reply');
+        $this->assertStringContainsString('iPhone 18', $unreleasedReply);
+        $this->assertStringContainsString('রিলিজ হয়নি', $unreleasedReply);
+        $this->assertStringNotContainsString('১. **সম্ভাব্য সমস্যা:**', $unreleasedReply);
+        $this->assertStringNotContainsString('Screen or display', $unreleasedReply);
+        $this->assertStringNotContainsString('ক্ষতিগ্রস্ত অংশে', $unreleasedReply);
+        $this->assertStringNotContainsString('Banani', $unreleasedReply);
+
+        // 2. Released model direct pricing question ("iPhone 15 er display er price koto?")
+        $releasedRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'iPhone 15 er display er price koto?',
+        ])->assertStatus(200);
+
+        $releasedRes->assertJson([
+            'status' => 'success',
+            'repair_draft' => null,
+            'recommended_shops' => [],
+            'needs_more_info' => false,
+            'needs_location_permission' => false,
+            'reply_language' => 'bn',
+        ]);
+
+        $releasedReply = (string) $releasedRes->json('reply');
+        $this->assertStringContainsString('৳', $releasedReply);
+        $this->assertStringNotContainsString('১. **সম্ভাব্য সমস্যা:**', $releasedReply);
+        $this->assertStringNotContainsString('Screen or display', $releasedReply);
+        $this->assertStringNotContainsString('ক্ষতিগ্রস্ত অংশে', $releasedReply);
+        $this->assertStringNotContainsString('Banani', $releasedReply);
+    }
+
+    /** @test */
+    public function mistri_ai_never_defaults_to_banani_without_location_and_resolves_nearby_shops_after_permission(): void
+    {
+        $this->enableHydrogenKey();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['message' => 'User location is not supported for the API use.'],
+            ], 400),
+        ]);
+
+        $bananiShop = RepairShop::factory()->create([
+            'name' => 'Banani Basic Fix',
+            'slug' => 'banani-basic-fix-no-bias',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'latitude' => 23.7937,
+            'longitude' => 90.4066,
+            'rating' => 4.0,
+            'review_count' => 3,
+            'is_active' => true,
+            'is_public' => true,
+            'categories' => ['IN_SHOP_REPAIR', 'DEVICE_REPAIR'],
+            'specialties' => ['Phone'],
+        ]);
+
+        $uttaraShop = RepairShop::factory()->create([
+            'name' => 'Uttara OLED Lab',
+            'slug' => 'uttara-oled-lab-specialist',
+            'city' => 'Dhaka',
+            'area' => 'Uttara',
+            'latitude' => 23.8759,
+            'longitude' => 90.3795,
+            'rating' => 4.9,
+            'review_count' => 45,
+            'is_active' => true,
+            'is_public' => true,
+            'categories' => ['COURIER_PICKUP', 'IN_SHOP_REPAIR', 'DEVICE_REPAIR'],
+            'specialties' => ['Phone', 'Samsung', 'Screen Replacement', 'OLED'],
+        ]);
+        ShopService::create([
+            'shop_id' => $uttaraShop->id,
+            'slug' => 'galaxy-s23-oled-swap',
+            'name' => 'Samsung Galaxy OLED Screen Replacement',
+            'device_type' => 'Mobile Phone',
+            'issue_category' => 'Screen or display',
+            'base_price' => 14500,
+            'is_active' => true,
+        ]);
+
+        // Even if the user profile happens to have a seeded area, chat should NOT silently assume Banani without coordinates or chat mention
+        $user = User::factory()->create(['role' => 'customer', 'area' => 'Banani', 'city' => 'Dhaka']);
+
+        $res = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'My Samsung Galaxy S23 screen cracked, prepare a repair request draft and recommend a workshop.',
+        ])->assertStatus(200);
+
+        $res->assertJson([
+            'status' => 'success',
+            'needs_location_permission' => true,
+            'repair_draft' => [
+                'ready' => true,
+                'brand' => 'SAMSUNG',
+                'model_name' => 'GALAXY S23',
+            ],
+        ]);
+
+        $shops = $res->json('recommended_shops');
+        $this->assertNotEmpty($shops);
+        $this->assertSame($uttaraShop->id, $shops[0]['id']);
+        $this->assertNull($shops[0]['distance_km']);
+        $this->assertFalse($shops[0]['distance_estimated']);
+        $this->assertStringNotContainsString('Banani', (string) $res->json('reply'));
+        $this->assertStringContainsString('Allow Location', (string) $res->json('reply'));
+
+        // Once user clicks Allow Location and grants coordinates near Uttara, nearby-shops resolves accurate distance
+        $nearbyRes = $this->actingAs($user)->postJson('/api/ai-consultant/nearby-shops', [
+            'latitude' => 23.8750,
+            'longitude' => 90.3790,
+            'device_category' => 'Phone',
+            'issue_category' => 'Screen or display',
+            'query' => 'Samsung Galaxy S23 screen cracked',
+        ])->assertStatus(200);
+
+        $nearbyShops = $nearbyRes->json('recommended_shops');
+        $this->assertNotEmpty($nearbyShops);
+        $this->assertSame($uttaraShop->id, $nearbyShops[0]['id']);
+        $this->assertNotNull($nearbyShops[0]['distance_km']);
+        $this->assertLessThan(1.0, (float) $nearbyShops[0]['distance_km']);
+    }
 }
