@@ -7,6 +7,7 @@ use App\Models\AIChatSession;
 use App\Services\GeminiHydrogenService;
 use App\Services\MediaUploadService;
 use App\Services\MistriShopRecommenderService;
+use App\Services\RedditIssueLookupService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -23,7 +24,8 @@ class AIChatController extends Controller
 
     public function __construct(
         private readonly GeminiHydrogenService $gemini,
-        private readonly MistriShopRecommenderService $shopRecommender
+        private readonly MistriShopRecommenderService $shopRecommender,
+        private readonly RedditIssueLookupService $redditLookup
     ) {
     }
 
@@ -227,6 +229,26 @@ class AIChatController extends Controller
             3
         );
 
+        $redditText = $combinedUserText;
+        if ($rawUserMessage !== '' && count($userTurnsText) > 1) {
+            $priorOnly = implode("\n", array_slice($userTurnsText, 0, -1));
+            $latestCat = $this->gemini->inferDeviceCategoryFromText($rawUserMessage);
+            $priorCat = $priorOnly !== '' ? $this->gemini->inferDeviceCategoryFromText($priorOnly) : null;
+            if ($latestCat !== null && $priorCat !== null && $latestCat !== $priorCat) {
+                $redditText = $rawUserMessage;
+            }
+        }
+        $redditInsights = $redditText !== ''
+            ? $this->redditLookup->lookup($effectiveCategory, $redditText, $replyInBengali)
+            : null;
+        $knownIssueHint = (is_array($redditInsights) && !empty($redditInsights['summary']))
+            ? [
+                'commonality' => (string) ($redditInsights['commonality'] ?? 'reported'),
+                'label' => (string) ($redditInsights['commonality_label'] ?? ''),
+                'summary' => (string) $redditInsights['summary'],
+            ]
+            : null;
+
         $payload = null;
         $upstreamStatus = null;
         $connectionError = null;
@@ -286,7 +308,8 @@ class AIChatController extends Controller
                 $promptMessage,
                 $history,
                 $recommendedShops,
-                $geminiImages
+                $geminiImages,
+                $redditInsights ?? []
             );
             if (!empty($direct['quota_exceeded'])) {
                 $quotaExceeded = true;
@@ -430,6 +453,7 @@ class AIChatController extends Controller
         if ($connectionError !== null) {
             return response()->json([
                 'status' => 'error',
+                'known_issue_hint' => $knownIssueHint,
                 'reply' => 'AI Service unavailable: ' . $connectionError,
             ], 503);
         }
@@ -438,6 +462,7 @@ class AIChatController extends Controller
             'status' => 'error',
             'error_code' => $this->gemini->lastUpstreamErrorCode() ?: 'AI_UPSTREAM_UNAVAILABLE',
             'error_hint' => $this->gemini->lastUpstreamErrorSummary(),
+            'known_issue_hint' => $knownIssueHint,
             'reply' => 'Our AI consultant is temporarily busy. Please create a direct repair request.',
         ], $upstreamStatus ? 500 : 500);
     }

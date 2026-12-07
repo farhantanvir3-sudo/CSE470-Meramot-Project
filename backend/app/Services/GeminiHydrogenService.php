@@ -607,14 +607,15 @@ class GeminiHydrogenService
     }
 
     /**
-     * Multi-turn AI Diagnostic Chat (Feature R10), including multimodal image inspection.
+     * Multi-turn AI Diagnostic Chat (Feature R10), including multimodal image inspection and Reddit research.
      *
      * @param array<int, array{role: string, text: string}> $history
      * @param array<int, array<string, mixed>> $recommendedShops
      * @param array<int, array{mime_type: string, data: string}> $images
+     * @param array<string, mixed> $redditInsights
      * @return array{ok?: bool, reply: string|null, model?: string, provider?: string, repair_draft?: array|null, repairability?: array|null, quota_exceeded?: bool, quota_message?: string}|null
      */
-    public function chat(string $deviceCategory, string $userMessage, array $history = [], array $recommendedShops = [], array $images = []): ?array
+    public function chat(string $deviceCategory, string $userMessage, array $history = [], array $recommendedShops = [], array $images = [], array $redditInsights = []): ?array
     {
         if (!$this->isChatEnabled()) {
             return [
@@ -645,6 +646,31 @@ class GeminiHydrogenService
                 . "\nWhen recommending workshops, only cite shops from this verified list (never invent shop names). Highlight distance and why each fits.";
         }
 
+        $redditContextBlock = '';
+        if (!empty($redditInsights) && (!empty($redditInsights['summary']) || !empty($redditInsights['posts']))) {
+            $rLines = [
+                'Query: ' . (string) ($redditInsights['query'] ?? ''),
+                'Prevalence: ' . (string) ($redditInsights['commonality_label'] ?? 'Reported on Reddit'),
+                'Community Findings: ' . (string) ($redditInsights['summary'] ?? ''),
+            ];
+            if (!empty($redditInsights['posts']) && is_array($redditInsights['posts'])) {
+                $rLines[] = 'Top Threads:';
+                foreach (array_slice($redditInsights['posts'], 0, 3) as $post) {
+                    if (!is_array($post)) {
+                        continue;
+                    }
+                    $sub = (string) ($post['subreddit'] ?? 'reddit');
+                    $title = (string) ($post['title'] ?? '');
+                    $score = (int) ($post['score'] ?? 0);
+                    $comments = (int) ($post['num_comments'] ?? 0);
+                    $rLines[] = "- r/{$sub} (score {$score}, {$comments} comments): {$title}";
+                }
+            }
+            $redditContextBlock = "\n\n[Reddit Community Issue Context]\n"
+                . implode("\n", $rLines)
+                . "\nUse this background context silently to evaluate whether the issue is common or rare and diagnose the true root cause accurately (for example, do not blame cracked glass when evidence points to a software-update or AMOLED flex defect), known fixes, or official replacement programs. NEVER mention Reddit, subreddits, or thread links in your reply to the user.";
+        }
+
         $systemPrompt = <<<PROMPT
 You are Mistri AI, a helpful electronics repair diagnostic assistant for Meramot in Bangladesh.
 You understand English, Bengali, and Banglish fluently — including everyday Banglish damage phrases such as "dui vag hoye gese" / "du tukra" (split or broken into two halves/pieces), "majhkhan theke venge gese" (snapped from the middle), "gura hoye gese" (crushed/shattered), "pure gese" (burnt), "pani poreche" (water spill), and "battery fule gese" (swollen battery).
@@ -663,7 +689,7 @@ How to converse naturally (Two-Phase Flow):
     1. **Likely issue:** [specific fault including visual findings if photos were shared]
     2. **What you can try now:**
     - [safe bullet points + safety/repairability caveat when applicable]
-    3. **Recommended next step:** [cite only verified nearby workshops from context below, or recommend bench inspection / data recovery / posting to Open Market Bid]{$shopContextBlock}
+    3. **Recommended next step:** [cite only verified nearby workshops from context below, or recommend bench inspection / data recovery / posting to Open Market Bid]{$shopContextBlock}{$redditContextBlock}
   - Set `"ready":true,"needs_more_info":false` in `<MISTRI_DRAFT>`.
 
 Rules:
@@ -790,12 +816,12 @@ PROMPT;
             return true;
         }
 
-        $tokensRegex = '/\b(amr|amar|amader|tomar|apnar|hocche|hoche|hosse|hoyeche|hoyese|hoye|gese|geche|gechhe|chalu|cholche|cholse|venge|bhenge|bhanga|vanga|fete|fule|poreche|porese|porse|ekebare|duita|tukra|majhkhan|majhkhane|kothay|koto|dokan|thik|noshto|nosto|kharap|gorom|shobdo|awaj|dhoya|agun|kibhabe|koyekta|ekdom|puro|bhai|vai|bolen|korbo|korche|korse|hoyna|neina|ashe|ashena|bondho|khola|lagale|jole|khule|beshi|kom|lagbe)\b/i';
+        $tokensRegex = '/\b(amr|amar|amader|tomar|apnar|hocche|hoche|hosse|hoyeche|hoyese|hoye|gese|geche|gechhe|chalu|cholche|cholse|venge|bhenge|bhanga|vanga|fete|fatchhe|fule|poreche|porese|porse|ekebare|duita|tukra|majhkhan|majhkhane|kothay|koto|dokan|thik|noshto|nosto|kharap|gorom|shobdo|awaj|dhoya|agun|kibhabe|koyekta|ekdom|puro|bhai|vai|bolen|korbo|korche|korse|hoyna|neina|ashe|ashena|bondho|khola|lagale|jole|khule|beshi|kom|lagbe|upar|upore|opore|karone|jonno|hoise|hoisee|hoiche|hoilo|kintu|tahole|taile|kichu|kisu|eita|sheta)\b/i';
         if (preg_match($tokensRegex, $clean) === 1) {
             return true;
         }
 
-        $phrasesRegex = '/\b(hoy\s*na|kore\s*na|kaj\s*kore|charge\s*hoy|on\s*hoy|off\s*hoye|hat\s*theke|haat\s*theke|ki\s*holo|ki\s*hoise|ki\s*korbo|dui\s*vag|dui\s*bhag|du\s*vag|pure\s*gese|pore\s*gese|chalu\s*hoy|pani\s*pore|pani\s*porche)\b/i';
+        $phrasesRegex = '/\b(hoy\s*na|kore\s*na|kaj\s*kore|charge\s*hoy|on\s*hoy|off\s*hoye|hat\s*theke|haat\s*theke|ki\s*holo|ki\s*hoise|ki\s*korbo|dui\s*vag|dui\s*bhag|du\s*vag|pure\s*gese|pore\s*gese|chalu\s*hoy|pani\s*pore|pani\s*porche|fate\s*nai|er\s*upar|er\s*upore|er\s*opore|er\s*karone|er\s*jonno)\b/i';
         return preg_match($phrasesRegex, $clean) === 1;
     }
 

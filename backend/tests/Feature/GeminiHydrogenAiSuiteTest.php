@@ -1280,5 +1280,135 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $html = $this->get('/ai-consultant/chat')->assertOk()->getContent();
         $this->assertStringContainsString('isAmbiguousIssue', $html);
         $this->assertStringContainsString('buildClarifyingResponse', $html);
+        $this->assertStringNotContainsString('Reddit', $html);
+        $this->assertStringNotContainsString('reddit_insights', $html);
+    }
+
+    /** @test */
+    public function ai_chat_uses_reddit_silently_for_diagnosis_without_exposing_reddit_to_frontend(): void
+    {
+        $this->enableHydrogenKey();
+        Config::set('services.reddit.enabled', true);
+        Config::set('services.reddit.allow_in_testing', true);
+        Config::set('services.reddit.client_id', '');
+        Config::set('services.reddit.client_secret', '');
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://api.pullpush.io/reddit/search/submission/*' => Http::response([
+                'data' => [
+                    [
+                        'title' => '[Selling] OnePlus 8 green line 128GB',
+                        'subreddit' => 'delhi_marketplace',
+                        'permalink' => '/r/delhi_marketplace/comments/abc/selling_oneplus/',
+                        'score' => 10,
+                        'num_comments' => 2,
+                        'selftext' => 'Selling phone cheap',
+                    ],
+                    [
+                        'title' => 'OnePlus 8 green line appeared right after OxygenOS software update',
+                        'subreddit' => 'oneplus',
+                        'permalink' => '/r/oneplus/comments/101/oneplus_8_green_line/',
+                        'score' => 84,
+                        'num_comments' => 32,
+                        'selftext' => 'No drop or crack at all, line showed up during OS update heat.',
+                    ],
+                    [
+                        'title' => 'OnePlus 8 green line appeared right after OxygenOS software update',
+                        'subreddit' => 'mobilerepair',
+                        'permalink' => '/r/mobilerepair/comments/102/oneplus_8_green_line_dup/',
+                        'score' => 5,
+                        'num_comments' => 1,
+                        'selftext' => '',
+                    ],
+                    [
+                        'title' => 'OnePlus 8 AMOLED green vertical line repair vs free replacement voucher',
+                        'subreddit' => 'mobilerepair',
+                        'permalink' => '/r/mobilerepair/comments/103/oneplus_8_amoled_green_line/',
+                        'score' => 21,
+                        'num_comments' => 9,
+                        'selftext' => 'Very common OLED flex bonding issue triggered during update thermal spike.',
+                    ],
+                ],
+            ], 200),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => "১. **সম্ভাব্য সমস্যা:** আপনার OnePlus 8 ফোনে সফটওয়্যার আপডেটের পর সবুজ দাগ আসা অত্যন্ত পরিচিত একটি AMOLED ডিসপ্লে ফ্লেক্স-বন্ডিং ত্রুটি — এটি কাঁচ ফাটার সমস্যা নয়।\n২. **এখন করণীয়:**\n- রিসেট করলে এটি ঠিক হবে না; অফিসিয়াল ফ্রি রিপ্লেসমেন্ট বা ভাউচার প্রোগ্রাম প্রযোজ্য কি না আগে যাচাই করুন।\n৩. **পরবর্তী ধাপ:** Meramot-এ কোটেশন নিন।\n<MISTRI_DRAFT>{\"ready\":true,\"needs_more_info\":false,\"device_type\":\"Mobile Phone\",\"brand\":\"OnePlus\",\"model_name\":\"OnePlus 8\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Screen or display\",\"issue_title\":\"OnePlus 8 green line after update\",\"issue_description\":\"AMOLED green vertical line after software update without physical crack.\",\"repairability_status\":\"repairable\",\"repairability_note\":\"\",\"safety_warning\":false}</MISTRI_DRAFT>",
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+        $res = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'OnePlus 8 green line screen er upar, fate nai software update er karone hoisee',
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'detected_device_category' => 'Phone',
+                'reply_language' => 'bn',
+            ])
+            ->assertJsonMissingPath('reddit_insights');
+
+        $this->assertStringNotContainsString('reddit', strtolower((string) $res->getContent()));
+
+        Http::assertSent(function ($request) {
+            if (!str_contains($request->url(), 'gemini-4-hydrogen:generateContent')) {
+                return false;
+            }
+            $sysPrompt = (string) ($request->data()['systemInstruction']['parts'][0]['text'] ?? '');
+            return str_contains($sysPrompt, '[Reddit Community Issue Context]')
+                && str_contains($sysPrompt, 'OnePlus 8 green line appeared right after OxygenOS software update')
+                && str_contains($sysPrompt, 'NEVER mention Reddit')
+                && !str_contains($sysPrompt, 'delhi_marketplace');
+        });
+
+        // Sessions response also stays completely free of reddit_insights
+        $sessionsRes = $this->actingAs($user)->getJson('/ai-consultant/sessions')->assertOk();
+        $this->assertNull($sessionsRes->json('0.messages.1.reddit_insights'));
+    }
+
+    /** @test */
+    public function reddit_lookup_supports_oauth2_when_credentials_are_configured(): void
+    {
+        Config::set('services.reddit.enabled', true);
+        Config::set('services.reddit.allow_in_testing', true);
+        Config::set('services.reddit.client_id', 'test-client-id');
+        Config::set('services.reddit.client_secret', 'test-client-secret');
+
+        Http::fake([
+            'https://www.reddit.com/api/v1/access_token' => Http::response([
+                'access_token' => 'fake-reddit-bearer',
+                'expires_in' => 3600,
+            ], 200),
+            'https://oauth.reddit.com/search*' => Http::response([
+                'data' => [
+                    'children' => [
+                        [
+                            'data' => [
+                                'title' => 'ThinkPad X1 Carbon fan making loud rattling noise',
+                                'subreddit' => 'thinkpad',
+                                'permalink' => '/r/thinkpad/comments/xyz/x1_fan_noise/',
+                                'score' => 42,
+                                'num_comments' => 18,
+                                'selftext' => 'Bearing wore out after 2 years; easy fan module swap.',
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $svc = app(\App\Services\RedditIssueLookupService::class);
+        $result = $svc->lookup('Laptop', 'ThinkPad X1 fan makes noise and shuts down overheating', false);
+
+        $this->assertNotNull($result);
+        $this->assertSame('reddit_oauth2', $result['source']);
+        $this->assertSame('common', $result['commonality']);
+        $this->assertSame('thinkpad', $result['posts'][0]['subreddit'] ?? null);
     }
 }

@@ -555,10 +555,10 @@
             if (!raw) return false;
             if (/[\u0980-\u09FF]/.test(raw)) return true;
             const lower = raw.toLowerCase();
-            if (/\b(amr|amar|amader|tomar|apnar|hocche|hoche|hosse|hoyeche|hoyese|hoye|gese|geche|gechhe|chalu|cholche|cholse|venge|bhenge|bhanga|vanga|fete|fule|poreche|porese|porse|ekebare|duita|tukra|majhkhan|majhkhane|kothay|koto|dokan|thik|noshto|nosto|kharap|gorom|shobdo|awaj|dhoya|agun|kibhabe|koyekta|ekdom|puro|bhai|vai|bolen|korbo|korche|korse|hoyna|neina|ashe|ashena|bondho|khola|lagale|jole|khule|beshi|kom|lagbe)\b/.test(lower)) {
+            if (/\b(amr|amar|amader|tomar|apnar|hocche|hoche|hosse|hoyeche|hoyese|hoye|gese|geche|gechhe|chalu|cholche|cholse|venge|bhenge|bhanga|vanga|fete|fatchhe|fule|poreche|porese|porse|ekebare|duita|tukra|majhkhan|majhkhane|kothay|koto|dokan|thik|noshto|nosto|kharap|gorom|shobdo|awaj|dhoya|agun|kibhabe|koyekta|ekdom|puro|bhai|vai|bolen|korbo|korche|korse|hoyna|neina|ashe|ashena|bondho|khola|lagale|jole|khule|beshi|kom|lagbe|upar|upore|opore|karone|jonno|hoise|hoisee|hoiche|hoilo|kintu|tahole|taile|kichu|kisu|eita|sheta)\b/.test(lower)) {
                 return true;
             }
-            return /\b(hoy\s*na|kore\s*na|kaj\s*kore|charge\s*hoy|on\s*hoy|off\s*hoye|hat\s*theke|haat\s*theke|ki\s*holo|ki\s*hoise|ki\s*korbo|dui\s*vag|dui\s*bhag|du\s*vag|pure\s*gese|pore\s*gese|chalu\s*hoy|pani\s*pore|pani\s*porche)\b/.test(lower);
+            return /\b(hoy\s*na|kore\s*na|kaj\s*kore|charge\s*hoy|on\s*hoy|off\s*hoye|hat\s*theke|haat\s*theke|ki\s*holo|ki\s*hoise|ki\s*korbo|dui\s*vag|dui\s*bhag|du\s*vag|pure\s*gese|pore\s*gese|chalu\s*hoy|pani\s*pore|pani\s*porche|fate\s*nai|er\s*upar|er\s*upore|er\s*opore|er\s*karone|er\s*jonno)\b/.test(lower);
         },
 
         hasBengaliScript(text) {
@@ -684,6 +684,7 @@
 
         buildFallbackResponse(text, hasImages, userTurnsCount, apiData, priorUserText = '') {
             const useBn = this.isBanglaOrBanglish(text) || this.isBanglaOrBanglish(priorUserText);
+            const issueHint = apiData && apiData.known_issue_hint ? apiData.known_issue_hint : null;
             if (apiData && apiData.error_code === 'AI_KEY_INVALID') {
                 return {
                     text: useBn
@@ -698,17 +699,31 @@
             }
             const catRaw = (this.category && this.category !== 'Auto') ? this.category : (this.inferCategoryFromText(text) || 'device');
             const catLabel = useBn ? this.bengaliCategoryLabel(catRaw) : catRaw;
-            if ((userTurnsCount <= 1 && !hasImages) || this.isAmbiguousIssue(text, priorUserText, hasImages)) {
+            const ambiguous = (userTurnsCount <= 1 && !hasImages) || this.isAmbiguousIssue(text, priorUserText, hasImages);
+            if (issueHint && issueHint.summary && (!ambiguous || issueHint.commonality === 'very_common')) {
+                const hintReply = useBn
+                    ? `১. **সম্ভাব্য সমস্যা (${issueHint.label || 'পরিচিত সমস্যা'}):** ${issueHint.summary}\n২. **এখন করণীয়:**\n- স্ক্রিন বা ফ্রেমে অতিরিক্ত চাপ দেবেন না এবং অক্ষত থাকলে জরুরি ডেটা ব্যাকআপ রাখুন।\n- এটি সফটওয়্যার রিসেট বা সাধারণ রিস্টার্টে ঠিক হওয়ার সম্ভাবনা কম, তাই হার্ডওয়্যার ও অফিসিয়াল সাপোর্ট অপশন যাচাই করুন।\n৩. **পরবর্তী ধাপ:** Meramot-এ রিপেয়ার রিকোয়েস্ট পোস্ট করে ভেরিফায়েড ওয়ার্কশপের কোটেশন নিন।`
+                    : `1. **Likely issue (${issueHint.label || 'Known Issue'}):** ${issueHint.summary}\n2. **What you can try now:**\n- Avoid pressing on the screen/frame and back up important data while it still responds.\n- Verify whether official replacement programs apply before paying out of pocket.\n3. **Recommended next step:** Submit a Repair Request on Meramot for verified repair estimates.`;
+                return {
+                    text: hintReply,
+                    repairability: null
+                };
+            }
+            if (ambiguous) {
                 return {
                     text: this.buildClarifyingResponse(text, catLabel, useBn),
                     repairability: null
                 };
             }
+            const combinedLower = String([priorUserText, text].filter(Boolean).join(' ')).toLowerCase();
+            const isOledLineOrUpdate = /\b(green\s*line|pink\s*line|purple\s*line|vertical\s*line|software\s*update|oxygenos|one\s*ui|fate\s*nai)\b/.test(combinedLower);
             const lower = String(text || '').toLowerCase();
             if (useBn) {
                 let bnHint = `১. **সম্ভাব্য সমস্যা:** আপনার ${catLabel}-এর লক্ষণ অনুযায়ী পাওয়ার সার্কিট, ডিসপ্লে বা অভ্যন্তরীণ হার্ডওয়্যারে ত্রুটি থাকতে পারে, যা বেঞ্চ টেস্টে নিশ্চিত করা প্রয়োজন।\n২. **এখন করণীয়:**\n- পোর্ট বা ভাঙা অংশে জোর করে চাপ দেবেন না এবং ডিভাইস চালু থাকলে গুরুত্বপূর্ণ ডেটা ব্যাকআপ রাখুন।\n৩. **পরবর্তী ধাপ:** Meramot-এ রিপেয়ার রিকোয়েস্ট পোস্ট করে ভেরিফায়েড ওয়ার্কশপের অনুমানিত খরচ তুলনা করুন।`;
                 if (hasImages && !text) {
                     bnHint = `১. **সম্ভাব্য সমস্যা:** আপনার ডিভাইসের ছবি পাওয়া গেছে, তবে এই মুহূর্তে লাইভ ভিজ্যুয়াল বিশ্লেষণ সংযোগ পাচ্ছে না।\n২. **এখন করণীয়:**\n- গভীর ফাটল, ব্যাটারি ফোলা, পানির দাগ বা পোড়া চিহ্ন থাকলে ডিভাইসটি চালু বা চার্জ করবেন না।\n৩. **পরবর্তী ধাপ:** মডেল ও কী হয়েছে তা লিখে জানান, অথবা সরাসরি রিপেয়ার রিকোয়েস্ট পোস্ট করুন।`;
+                } else if (isOledLineOrUpdate) {
+                    bnHint = `১. **সম্ভাব্য সমস্যা:** ফোনে কোনো ফাটল না থাকলে এটি সাধারণত সফটওয়্যার আপডেটের সময় অতিরিক্ত তাপে AMOLED ডিসপ্লে ফ্লেক্স-বন্ডিং ক্ষতির কারণে সবুজ/গোলাপি দাগ (গ্রিন লাইন) আসার পরিচিত হার্ডওয়্যার সমস্যা — এটি কাঁচ ফাটার সমস্যা নয়।\n২. **এখন করণীয়:**\n- রিসেট বা সফটওয়্যার ডাউনগ্রেডে এটি সারে না; ডিসপ্লে ও ফ্রেমে কোনো দাগ বা ফাটল না থাকলে অফিসিয়াল সার্ভিস সেন্টারে বিনামূল্যে ডিসপ্লে রিপ্লেসমেন্ট পাওয়া যায় কি না খোঁজ নিন।\n৩. **পরবর্তী ধাপ:** অফিসিয়াল কভারেজ না থাকলে AMOLED ডিসপ্লে রিপ্লেসমেন্ট বা লেজার ফ্লেক্স-বন্ডিং রিপেয়ারের জন্য Meramot-এ কোটেশন নিন।`;
                 } else if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('venge') || lower.includes('bhenge') || lower.includes('bhanga') || lower.includes('fete') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter') || String(text || '').includes('ভেঙে')) {
                     bnHint = `১. **সম্ভাব্য সমস্যা:** আঘাতের কারণে আপনার ${catLabel}-এর ডিসপ্লে/গ্লাস অ্যাসেম্বলি ক্ষতিগ্রস্ত হয়েছে বা ডিসপ্লে রিবন সংযোগ আলগা হয়ে গেছে।\n২. **এখন করণীয়:**\n- ফাটা অংশে চাপ দেবেন না এবং স্ক্রিন কাজ করলে জরুরি ডেটা ব্যাকআপ করে রাখুন।\n৩. **পরবর্তী ধাপ:** ডিসপ্লে রিপ্লেসমেন্ট কোটেশনের জন্য একটি রিপেয়ার রিকোয়েস্ট পোস্ট করুন।`;
                 } else if (lower.includes('battery') || lower.includes('drain') || lower.includes('charg')) {
@@ -724,6 +739,8 @@
             let hint = `1. **Likely issue:** Your ${catLabel} symptoms point to a hardware fault that needs physical bench testing to confirm.\n2. **What you can try now:**\n- Avoid forcing damaged ports or connectors and keep important data backed up if it powers on.\n3. **Recommended next step:** Submit a Repair Request on Meramot to compare estimates from verified workshops.`;
             if (hasImages && !text) {
                 hint = `1. **Likely issue:** Your device photo was received, though live visual analysis is temporarily unavailable right now.\n2. **What you can try now:**\n- Avoid powering on or charging the device if you see deep structural cracks, swelling, liquid stains, or burnt areas.\n3. **Recommended next step:** Describe what happened and the device model below, or post a Repair Request with your photo for technician inspection.`;
+            } else if (isOledLineOrUpdate) {
+                hint = `1. **Likely issue:** Vertical green/pink lines appearing without physical impact (often after a software update) are a known AMOLED display flex-bonding hardware defect — not cracked glass.\n2. **What you can try now:**\n- Factory resetting won't clear an AMOLED hardware line. Check whether the manufacturer offers a free screen replacement program if the frame is undamaged.\n3. **Recommended next step:** Request AMOLED replacement or laser flex-bonding estimates from verified Meramot workshops.`;
             } else if (lower.includes('screen') || lower.includes('display') || lower.includes('touch') || lower.includes('flicker') || lower.includes('broken') || lower.includes('crack') || lower.includes('shatter')) {
                 hint = `1. **Likely issue:** Damaged ${catLabel} display/glass assembly or loose display flex cable from impact.\n2. **What you can try now:**\n- Avoid pressing on cracked glass or flickering areas and back up your data if the screen still responds.\n3. **Recommended next step:** Post a Repair Request on Meramot to compare verified display replacement quotes.`;
             } else if (lower.includes('battery') || lower.includes('drain') || lower.includes('charg')) {

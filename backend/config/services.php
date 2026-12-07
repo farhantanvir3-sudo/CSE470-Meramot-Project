@@ -43,4 +43,13 @@ return [
         'enable_ai_chat' => filter_var(env('ENABLE_AI_CHAT', true), FILTER_VALIDATE_BOOLEAN),
         'timeout' => (float) env('GEMINI_TIMEOUT', 7.0),
     ],
+
+    'reddit' => [
+        'enabled' => filter_var(env('REDDIT_LOOKUP_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'client_id' => env('REDDIT_CLIENT_ID', ''),
+        'client_secret' => env('REDDIT_CLIENT_SECRET', ''),
+        'user_agent' => env('REDDIT_USER_AGENT', 'web:meramot.mistri.ai:v1.0 (by /u/meramot_bd)'),
+        'timeout' => (float) env('REDDIT_TIMEOUT', 6.5),
+        'allow_in_testing' => false,
+    ],
 ];
