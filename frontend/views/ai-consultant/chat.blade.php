@@ -1125,45 +1125,46 @@
                                         </template>
                                     </div>
                                 </template>
-                                <div
-                                    x-show="m.text && String(m.text).trim() !== ''"
-                                    x-html="formatMessageHtml(m.text)"
-                                    :style="messageFontStyle(m)"
-                                    class="space-y-0.5"
-                                ></div>
+                                <template x-if="m.text && String(m.text).trim() !== ''">
+                                    <div
+                                        x-html="formatMessageHtml(m.text)"
+                                        :style="messageFontStyle(m)"
+                                        class="space-y-0.5"
+                                    ></div>
+                                </template>
                             </div>
                         </div>
 
                         <!-- Repairability / Unfixable Advisory Banner -->
-                        <div
-                            x-show="m.role === 'assistant' && m.repairability && (m.repairability.status === 'possibly_unfixable' || m.repairability.status === 'beyond_repair' || m.repairability.safety_warning)"
-                            x-cloak
-                            :class="m.repairability?.status === 'beyond_repair'
-                                ? 'border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100'
-                                : 'border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/45 text-amber-950 dark:text-amber-100'"
-                            :style="advisoryFontStyle(m.repairability)"
-                            class="max-w-xl sm:ml-10 rounded-xl border px-3.5 py-3 shadow-sm space-y-1.5"
-                        >
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-[11px] font-bold flex items-center gap-1.5">
-                                    <i
-                                        class="fa-solid"
-                                        :class="m.repairability?.status === 'beyond_repair' ? 'fa-triangle-exclamation text-rose-600 dark:text-rose-400' : 'fa-circle-exclamation text-amber-600 dark:text-amber-400'"
-                                    ></i>
-                                    <span x-text="m.repairability?.label || 'Repairability Notice'"></span>
-                                </span>
-                                <span
-                                    x-show="m.repairability?.safety_warning"
-                                    x-text="(hasBengaliScript(m.repairability?.label) || hasBengaliScript(m.text)) ? 'নিরাপত্তা সতর্কতা — চার্জ দেবেন না বা চালু করবেন না' : 'Safety Hazard — Do Not Power On or Charge'"
-                                    class="rounded-full border border-rose-300 dark:border-rose-700 bg-rose-100 dark:bg-rose-900/70 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-200"
-                                ></span>
+                        <template x-if="m.role === 'assistant' && m.repairability && (m.repairability.status === 'possibly_unfixable' || m.repairability.status === 'beyond_repair' || m.repairability.safety_warning)">
+                            <div
+                                :class="m.repairability?.status === 'beyond_repair'
+                                    ? 'border-rose-300 dark:border-rose-700/70 bg-rose-50 dark:bg-rose-950/50 text-rose-950 dark:text-rose-100'
+                                    : 'border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/45 text-amber-950 dark:text-amber-100'"
+                                :style="advisoryFontStyle(m.repairability)"
+                                class="max-w-xl sm:ml-10 rounded-xl border px-3.5 py-3 shadow-sm space-y-1.5"
+                            >
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold flex items-center gap-1.5">
+                                        <i
+                                            class="fa-solid"
+                                            :class="m.repairability?.status === 'beyond_repair' ? 'fa-triangle-exclamation text-rose-600 dark:text-rose-400' : 'fa-circle-exclamation text-amber-600 dark:text-amber-400'"
+                                        ></i>
+                                        <span x-text="m.repairability?.label || 'Repairability Notice'"></span>
+                                    </span>
+                                    <span
+                                        x-show="m.repairability?.safety_warning"
+                                        x-text="(hasBengaliScript(m.repairability?.label) || hasBengaliScript(m.text)) ? 'নিরাপত্তা সতর্কতা — চার্জ দেবেন না বা চালু করবেন না' : 'Safety Hazard — Do Not Power On or Charge'"
+                                        class="rounded-full border border-rose-300 dark:border-rose-700 bg-rose-100 dark:bg-rose-900/70 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-200"
+                                    ></span>
+                                </div>
+                                <p
+                                    x-show="m.repairability?.note"
+                                    x-text="m.repairability?.note"
+                                    class="text-[11px] leading-relaxed opacity-90"
+                                ></p>
                             </div>
-                            <p
-                                x-show="m.repairability?.note"
-                                x-text="m.repairability?.note"
-                                class="text-[11px] leading-relaxed opacity-90"
-                            ></p>
-                        </div>
+                        </template>
 
                         <!-- Pre-Filled Repair Request Draft & Workshop Recommendations -->
                         <div
