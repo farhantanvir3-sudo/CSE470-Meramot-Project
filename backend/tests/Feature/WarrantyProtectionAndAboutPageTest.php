@@ -317,12 +317,20 @@ class WarrantyProtectionAndAboutPageTest extends TestCase
 
     public function test_about_page_explains_service_fee_and_warranty_tiers_and_is_linked_in_footer(): void
     {
+        $this->assertFileExists(public_path('images/about/workbench-blueprint.svg'));
+        $this->assertFileExists(public_path('images/about/knolling-calibration.svg'));
+        $this->assertFileExists(public_path('images/about/custody-seal-dossier.svg'));
+
         $this->get('/about')
             ->assertOk()
             ->assertSee('Trusted Intermediary')
             ->assertSee('Why Meramot Charges a Service Fee')
             ->assertSee('Vendor-Verified Extended Warranty')
-            ->assertSee('7-Day Platform Buyer Protection');
+            ->assertSee('7-Day Platform Buyer Protection')
+            ->assertSee('/images/about/workbench-blueprint.svg', false)
+            ->assertSee('/images/about/knolling-calibration.svg', false)
+            ->assertSee('/images/about/custody-seal-dossier.svg', false)
+            ->assertSee('/images/spare-parts/clean/laptop-motherboard.webp', false);
 
         $this->get('/')
             ->assertOk()

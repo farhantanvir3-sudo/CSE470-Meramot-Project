@@ -139,8 +139,9 @@ Route::get('/about', function () {
     $verifiedShopsCount = \App\Models\RepairShop::where('is_active', true)->where('is_public', true)->count();
     $sparePartsCount = \App\Models\SparePartListing::where('is_active', true)->count();
     $fixedPackagesCount = \App\Models\ServicePackage::where('is_active', true)->count();
+    $citiesCount = max(1, \App\Models\RepairShop::where('is_active', true)->where('is_public', true)->whereNotNull('city')->distinct('city')->count('city'));
 
-    return view('pages.about', compact('verifiedShopsCount', 'sparePartsCount', 'fixedPackagesCount'));
+    return view('pages.about', compact('verifiedShopsCount', 'sparePartsCount', 'fixedPackagesCount', 'citiesCount'));
 })->name('about');
 
 // -------------------------------------------------------------

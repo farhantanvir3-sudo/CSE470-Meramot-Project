@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 64" width="720" height="64" role="img" aria-hidden="true">
+  <rect width="720" height="64" fill="#e9f0e6" />
+  <line x1="0" y1="63" x2="720" y2="63" stroke="#b7cab1" stroke-width="1" />
+
+  <!-- Top Technical Header -->
+  <g font-family="JetBrains Mono, ui-monospace, monospace" font-size="9" fill="#35513c" letter-spacing="0.08em">
+    <text x="16" y="21" font-weight="700">SPECIMEN SHEET 02-A</text>
+    <text x="514" y="21">ARCHIVAL LIGHTBOX · 5600K</text>
+  </g>
+
+  <!-- Registration Target Left & Right -->
+  <g stroke="#294330" stroke-opacity="0.7" stroke-width="1" fill="none">
+    <circle cx="240" cy="17" r="5" />
+    <path d="M 232 17 H 248 M 240 9 V 25" />
+    <circle cx="480" cy="17" r="5" />
+    <path d="M 472 17 H 488 M 480 9 V 25" />
+  </g>
+
+  <!-- Bottom Vernier Metric Scale -->
+  <g stroke="#294330" stroke-opacity="0.55" stroke-width="1">
+    <line x1="16" y1="42" x2="704" y2="42" />
+    <path d="M 16 42 V 56 M 35 42 V 50 M 54 42 V 53 M 73 42 V 50 M 92 42 V 56 M 111 42 V 50 M 130 42 V 53 M 149 42 V 50 M 168 42 V 56 M 187 42 V 50 M 206 42 V 53 M 225 42 V 50 M 244 42 V 56 M 263 42 V 50 M 282 42 V 53 M 301 42 V 50 M 320 42 V 56 M 339 42 V 50 M 358 42 V 53 M 377 42 V 50 M 396 42 V 56 M 415 42 V 50 M 434 42 V 53 M 453 42 V 50 M 472 42 V 56 M 491 42 V 50 M 510 42 V 53 M 529 42 V 50 M 548 42 V 56 M 567 42 V 50 M 586 42 V 53 M 605 42 V 50 M 624 42 V 56 M 643 42 V 50 M 662 42 V 53 M 681 42 V 50 M 700 42 V 56" />
+  </g>
+  <g font-family="JetBrains Mono, ui-monospace, monospace" font-size="7.5" fill="#46644d">
+    <text x="20" y="57">0</text>
+    <text x="96" y="57">30</text>
+    <text x="172" y="57">60</text>
+    <text x="248" y="57">90</text>
+    <text x="324" y="57">120</text>
+    <text x="400" y="57">150</text>
+    <text x="476" y="57">180</text>
+    <text x="552" y="57">210</text>
+    <text x="628" y="57">240</text>
+    <text x="680" y="57">mm</text>
+  </g>
+</svg>
