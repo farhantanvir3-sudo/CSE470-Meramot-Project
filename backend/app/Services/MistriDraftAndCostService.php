@@ -969,22 +969,32 @@ class MistriDraftAndCostService
             );
             $activeQuery = $latestText;
 
-            // Inherit previous turn's component/topic when user sends an elliptical query like "what about Galaxy S26 Ultra?"
-            if ($deviceSwitched && empty($topicInfoLatest['tokens']) && !$this->hasReportedPersonalDeviceFault($latestText) && !empty($priorTurns)) {
+            // Inherit previous turn's hardware component/topic when the latest turn has no topic tokens
+            // (both cross-device e.g. "what about Galaxy S26 Ultra?" and same-device e.g. "Show the listings", "cheapest one?")
+            $inheritedTopic = '';
+            if (empty($topicInfoLatest['tokens']) && !$this->hasReportedPersonalDeviceFault($latestText) && !empty($priorTurns)) {
                 for ($k = count($priorTurns) - 1; $k >= 0; $k--) {
                     $prevBrand = $priorSwitchIdx !== null && $k === $priorSwitchIdx ? (string) ($priorIdentity['brand'] ?? '') : '';
                     $prevModel = $priorSwitchIdx !== null && $k === $priorSwitchIdx ? (string) ($priorIdentity['model_name'] ?? '') : '';
                     $prevTopic = $this->extractQueryTopicInfo($priorTurns[$k], $prevBrand, $prevModel);
-                    if (!empty($prevTopic['topic_label_en']) && $prevTopic['topic_label_en'] !== 'replacement part') {
-                        $activeQuery = trim($latestText . ' ' . $prevTopic['topic_label_en']);
+                    if (!empty($prevTopic['tokens']) && $prevTopic['topic_label_en'] !== 'replacement part') {
+                        $inheritedTopic = $prevTopic['topic_label_en'];
                         break;
                     }
                 }
-            } elseif (!$deviceSwitched && !$latestIdentity['has_specific_model'] && $latestIdentity['brand'] === '' && (!empty($activeIdentity['model_name']) || !empty($activeIdentity['brand']))) {
+            }
+
+            if ($deviceSwitched) {
+                $activeQuery = $inheritedTopic !== '' ? trim($latestText . ' ' . $inheritedTopic) : $latestText;
+            } elseif (!$latestIdentity['has_specific_model'] && $latestIdentity['brand'] === '' && (!empty($activeIdentity['model_name']) || !empty($activeIdentity['brand']))) {
                 $devPrefix = trim((string) ($activeIdentity['brand'] ?? '') . ' ' . (string) ($activeIdentity['model_name'] ?? ''));
-                if ($devPrefix !== '') {
+                if ($inheritedTopic !== '') {
+                    $activeQuery = trim($devPrefix . ' ' . $inheritedTopic);
+                } elseif ($devPrefix !== '') {
                     $activeQuery = trim($devPrefix . ' ' . $latestText);
                 }
+            } elseif ($inheritedTopic !== '') {
+                $activeQuery = trim($latestText . ' ' . $inheritedTopic);
             }
         }
 
@@ -1008,9 +1018,10 @@ class MistriDraftAndCostService
 
     /**
      * Dynamically extract component / hardware topic keywords from any user query
-     * (covering English and common Bengali/Banglish hardware terms without fixed category switch ladders).
+     * (filtering conversational/browse/action words so phrases like "Show the listings"
+     * never masquerade as part names).
      *
-     * @return array{tokens: string[], topic_label_en: string, topic_label_bn: string}
+     * @return array{tokens: string[], search_tokens: string[], topic_label_en: string, topic_label_bn: string}
      */
     public function extractQueryTopicInfo(string $rawQuery, string $brand = '', string $modelName = ''): array
     {
@@ -1047,13 +1058,38 @@ class MistriDraftAndCostService
         }
 
         $stopWords = [
-            'then', 'what', 'about', 'how', 'much', 'does', 'will', 'would', 'cost', 'costs', 'price', 'prices',
-            'quote', 'estimate', 'estimated', 'for', 'of', 'the', 'a', 'an', 'in', 'on', 'to', 'is', 'are', 'was',
-            'it', 'this', 'that', 'my', 'your', 'our', 'store', 'meramot', 'available', 'availability', 'stock',
+            // Question / connector / conversational / action words (never hardware part names)
+            'then', 'what', 'about', 'how', 'much', 'many', 'does', 'do', 'did', 'will', 'would', 'could', 'should', 'can',
+            'cost', 'costs', 'price', 'prices', 'pricing', 'quote', 'quotes', 'estimate', 'estimated', 'worth',
+            'for', 'of', 'the', 'a', 'an', 'in', 'on', 'at', 'by', 'to', 'from', 'with', 'without', 'into', 'onto',
+            'is', 'are', 'was', 'were', 'be', 'been', 'being', 'has', 'have', 'had', 'am',
+            'it', 'its', 'this', 'that', 'these', 'those', 'they', 'them', 'their', 'my', 'your', 'our', 'his', 'her',
+            'i', 'we', 'you', 'me', 'us', 'one', 'ones', 'some', 'any', 'all', 'more', 'most', 'other', 'another', 'else',
+            'here', 'there', 'where', 'when', 'which', 'who', 'whom', 'whose', 'why', 'also', 'too', 'very', 'really', 'still',
+            // Store browse / UI action verbs & nouns
+            'show', 'list', 'listing', 'listings', 'link', 'links', 'item', 'items', 'product', 'products',
+            'option', 'options', 'detail', 'details', 'info', 'information', 'result', 'results', 'store', 'meramot',
+            'buy', 'order', 'purchase', 'browse', 'view', 'see', 'open', 'send', 'take', 'redirect', 'goto',
+            'get', 'give', 'find', 'check', 'search', 'want', 'need', 'looking', 'help', 'please', 'plz',
+            'available', 'availability', 'stock', 'stocked',
+            // Repair/grade/quality modifiers & follow-up adjectives
             'replace', 'replacement', 'repair', 'fix', 'change', 'swap', 'original', 'oem', 'compatible', 'aftermarket',
-            'can', 'you', 'tell', 'me', 'give', 'please', 'plz', 'koto', 'taka', 'dam', 'daam', 'khoroch', 'kemon',
-            'lagbe', 'lagte', 'lagtee', 'porbe', 'er', 'ar', 'ebong', 'te', 'ta', 'ki', 'jodi', 'tahole', 'hoy',
-            'hobe', 'hote', 'hotee', 'pare', 'jay', 'janao', 'bolo', 'bolen', 'ekta', 'only', 'just', 'module', 'unit',
+            'genuine', 'authentic', 'copy', 'duplicate', 'pull', 'pulled', 'best', 'good', 'better', 'cheap', 'cheaper',
+            'cheapest', 'budget', 'expensive', 'low', 'lowest', 'high', 'highest', 'top', 'new', 'used', 'same',
+            'fitting', 'installation', 'install', 'labor', 'labour', 'service', 'services', 'warranty', 'guarantee',
+            'delivery', 'courier', 'shipping', 'time', 'long', 'takes', 'today', 'now', 'actually', 'mean', 'meant',
+            'tell', 'say', 'saying',
+            // Generic container nouns without a specific component
+            'part', 'parts', 'spare', 'spares', 'component', 'components', 'module', 'unit', 'assembly',
+            'device', 'devices', 'gadget', 'phone', 'mobile', 'smartphone', 'laptop', 'tablet', 'console',
+            // Polite acknowledgements
+            'yes', 'yeah', 'yep', 'no', 'nah', 'ok', 'okay', 'sure', 'thanks', 'thank', 'alright', 'cool', 'nice', 'got',
+            // Banglish filler words
+            'koto', 'taka', 'dam', 'daam', 'khoroch', 'kemon', 'lagbe', 'lagte', 'lagtee', 'porbe', 'er', 'ar', 'ebong',
+            'te', 'ta', 'ki', 'jodi', 'tahole', 'taile', 'hoy', 'hobe', 'hote', 'hotee', 'pare', 'jay', 'janao', 'bolo',
+            'bolen', 'ekta', 'only', 'just', 'bro', 'bhai', 'vai', 'dekhao', 'dekhaw', 'dekha', 'dao', 'deo', 'din',
+            'pathao', 'kinte', 'chai', 'kothay', 'pabo', 'pawa', 'ache', 'ase', 'naki', 'konta', 'kon', 'valo', 'bhalo',
+            'kom', 'beshi', 'sosta', 'dami', 'aro', 'bistarito', 'shudhu', 'sudhu', 'amr', 'amar', 'amader',
         ];
 
         $rawWords = preg_split('/[^a-z0-9\-]+/i', strtolower($stripped)) ?: [];
@@ -1067,11 +1103,14 @@ class MistriDraftAndCostService
         }
         $tokens = array_values(array_unique($tokens));
 
-        // Preserve "camera module" vs single token cleanly for natural display label
+        // Preserve clean "camera module" label vs concise DB search tokens (e.g. ["camera"])
         $labelWords = [];
         $rawLower = strtolower($stripped);
         if (str_contains($rawLower, 'camera module') || str_contains($rawLower, 'ক্যামেরা মডিউল')) {
             $labelWords = ['camera module'];
+            if (!in_array('camera', $tokens, true)) {
+                $tokens[] = 'camera';
+            }
         } elseif (!empty($tokens)) {
             $labelWords = array_slice($tokens, 0, 3);
         }
@@ -1104,14 +1143,79 @@ class MistriDraftAndCostService
 
         return [
             'tokens' => $tokens,
+            'search_tokens' => array_slice($tokens, 0, 2),
             'topic_label_en' => $topicLabelEn,
             'topic_label_bn' => $topicLabelBn,
         ];
     }
 
     /**
-     * Universally check Meramot's active Spare Parts Store DB for any device & component
-     * (without hardcoded component switch-ladders or false "unreleased" claims).
+     * Detect whether the user explicitly asked to view/open spare part listings in the store.
+     */
+    public function userAskedToShowStoreListings(string $message): bool
+    {
+        $clean = trim($message);
+        if ($clean === '') {
+            return false;
+        }
+
+        return preg_match(
+            '/\b(show\s*(?:me\s*)?(?:all\s*|the\s*)?(?:listings?|parts?|products?|items?|options?|results?)|show\s*(?:them|those|these)|(?:open|view|browse|see|list|give|send)\s*(?:me\s*)?(?:all\s*|the\s*)?(?:listings?|links?|parts?|products?|store|results?)|where\s*(?:can\s*i|to)\s*(?:buy|order|find)\b|take\s*me\s*to\b|dekhao|dekhaw|list\s*(?:dao|deo|dekhao)|link\s*(?:dao|deo|din))\b|(দেখাও|লিস্ট|লিংক\s*দাও|কোথায়\s*কিনব|স্টোরে\s*দেখাও)/iu',
+            $clean
+        ) === 1;
+    }
+
+    /**
+     * Detect brief conversational acknowledgements ("ok", "thanks", "got it", etc.).
+     */
+    public function isPureAcknowledgement(string $message): bool
+    {
+        $clean = trim(preg_replace('/[.!?\s]+/', ' ', mb_strtolower($message)) ?? '');
+        if ($clean === '') {
+            return false;
+        }
+
+        return preg_match(
+            '/^(?:ok|okay|k|thanks|thank you|thx|ty|got it|understood|alright|cool|nice|great|awesome|ধন্যবাদ|ঠিক আছে|আচ্ছা|বুঝেছি)$/iu',
+            $clean
+        ) === 1;
+    }
+
+    /**
+     * Format clean spare-parts marketplace search keywords without redundant brand prefixes
+     * on standard sub-lines so `/spare-parts?q=...` yields accurate catalog hits.
+     */
+    private function buildCleanStoreSearchQuery(string $brand, string $modelName, array $searchTokens): string
+    {
+        $modelClean = trim((string) preg_replace('/\s+/', ' ', $modelName));
+        $brandClean = trim((string) preg_replace('/\s+/', ' ', $brand));
+
+        $humanModel = ucwords(strtolower($modelClean));
+        $humanModel = str_ireplace(
+            ['Iphone', 'Ipad', 'Macbook', 'Oneplus', 'Thinkpad', 'Ideapad', 'Vivobook', 'Zenbook', 'Elitebook', 'Probook', 'Ps5', 'Ps4', 'Hdmi', 'Oled', 'Lcd', 'Fe', 'Se', 'Xr', 'Xs', 'Xl', 'Ultra', 'Pro', 'Max'],
+            ['iPhone', 'iPad', 'MacBook', 'OnePlus', 'ThinkPad', 'IdeaPad', 'VivoBook', 'ZenBook', 'EliteBook', 'ProBook', 'PS5', 'PS4', 'HDMI', 'OLED', 'LCD', 'FE', 'SE', 'XR', 'XS', 'XL', 'Ultra', 'Pro', 'Max'],
+            $humanModel
+        );
+
+        $needsBrandPrefix = $brandClean !== ''
+            && !str_starts_with(strtoupper($modelClean), strtoupper($brandClean))
+            && preg_match('/^(IPHONE|IPAD|MACBOOK|GALAXY|PIXEL|ONEPLUS|THINKPAD|IDEAPAD|VIVOBOOK|ZENBOOK|ELITEBOOK|PROBOOK|XPS|INSPIRON|LATITUDE|PAVILION|PS[45]|PLAYSTATION|XBOX|NINTENDO|STEAM\s*DECK|REDMI|POCO)/i', $modelClean) !== 1;
+
+        $baseDevice = $needsBrandPrefix
+            ? trim(ucwords(strtolower($brandClean)) . ' ' . $humanModel)
+            : $humanModel;
+
+        if ($baseDevice === '' && $brandClean !== '') {
+            $baseDevice = ucwords(strtolower($brandClean));
+        }
+
+        return trim($baseDevice . (!empty($searchTokens) ? (' ' . implode(' ', $searchTokens)) : ''));
+    }
+
+    /**
+     * Universally check Meramot's active Spare Parts Store DB for any device & component,
+     * returning clickable `matched_parts` + pre-filled `/spare-parts?q=...` search metadata
+     * without hardcoded component switch-ladders or false "unreleased" claims.
      *
      * @return array{
      *   in_store: bool,
@@ -1120,6 +1224,8 @@ class MistriDraftAndCostService
      *   min_price: ?int,
      *   max_price: ?int,
      *   sample_titles: string[],
+     *   matched_parts: array<int, array<string, mixed>>,
+     *   store_search: ?array{query: string, url: string, total_count: int, model_fallback?: bool},
      *   topic_label_en: string,
      *   topic_label_bn: string,
      *   prompt_context: string
@@ -1130,28 +1236,43 @@ class MistriDraftAndCostService
         string $brand,
         string $modelName,
         string $issueCategory,
-        string $rawQuery
+        string $rawQuery,
+        string $sortMode = 'relevance'
     ): array {
         $topic = $this->extractQueryTopicInfo($rawQuery, $brand, $modelName);
         $topicTokens = $topic['tokens'];
+        $searchTokens = $topic['search_tokens'];
         $labelEn = $topic['topic_label_en'];
         $labelBn = $topic['topic_label_bn'];
 
         if (empty($topicTokens) && strcasecmp(trim($issueCategory), 'Other') !== 0 && trim($issueCategory) !== '') {
             $issueWords = preg_split('/\s+/', strtolower($issueCategory)) ?: [];
             $topicTokens = array_values(array_filter($issueWords, fn ($w) => strlen($w) >= 4 && !in_array($w, ['issue', 'other', 'damage', 'replacement'], true)));
+            $searchTokens = array_slice($topicTokens, 0, 1);
         }
 
-        $prices = [];
-        $samples = [];
+        $matchedItems = [];
         $totalModelListings = 0;
         $specLookup = app(GadgetSpecLookupService::class);
         $cleanModel = trim($modelName);
         $cleanBrand = trim($brand);
+        $rawLower = mb_strtolower($rawQuery);
+        $wantsCheapest = $sortMode === 'cheapest'
+            || preg_match('/\b(cheap|cheapest|lowest|budget|affordable|kom|sosta)\b|(কম\s*দাম|সবচেয়ে\s*কম)/iu', $rawLower) === 1;
+        $wantsHighestRated = $sortMode === 'highest_rated'
+            || (!$wantsCheapest && preg_match('/\b(highest\s*rated|best\s*rated|top\s*rated|highest\s*rating|best\s*seller)\b/iu', $rawLower) === 1);
+        $wantsGlassOnly = preg_match('/\b(glass|lens\s*glass|protector)\b/i', $rawLower) === 1;
 
         if ($cleanModel !== '' && Schema::hasTable('spare_part_listings')) {
             $query = SparePartListing::query()
-                ->select(['id', 'title', 'part_category', 'brand', 'compatible_model', 'base_price', 'offer_enabled', 'offer_price', 'stock_quantity'])
+                ->with(['shop:id,name,area,city,slug,rating,part_installation_rates,categories,is_active,supports_pickup,supports_onsite_repair'])
+                ->select([
+                    'id', 'shop_id', 'title', 'slug', 'part_category', 'brand', 'compatible_model',
+                    'base_price', 'normal_price', 'regular_price', 'offer_enabled', 'offer_price',
+                    'offer_discount_pct', 'offer_starts_at', 'offer_ends_at', 'assembly_fee',
+                    'stock_quantity', 'image_url', 'condition_label', 'has_specs', 'spec_options',
+                    'warranty_days', 'wholesale_enabled', 'wholesale_min_qty', 'handling_hours',
+                ])
                 ->where('is_active', true)
                 ->where('stock_quantity', '>', 0)
                 ->where('part_category', '!=', 'Tools, Consumables & Soldering');
@@ -1165,7 +1286,10 @@ class MistriDraftAndCostService
                 });
             }
 
-            foreach ($query->limit(120)->get() as $part) {
+            foreach ($query->limit(160)->get() as $part) {
+                if (!$part->shop || !$part->shop->is_active) {
+                    continue;
+                }
                 $blob = strtolower(implode(' ', [
                     (string) $part->title,
                     (string) $part->part_category,
@@ -1189,18 +1313,74 @@ class MistriDraftAndCostService
                     }
                 }
 
-                $eff = ($part->offer_enabled && $part->offer_price !== null && (float) $part->offer_price > 0)
-                    ? (float) $part->offer_price
-                    : (float) ($part->base_price ?? 0);
+                $eff = $part->effectiveBasePrice();
                 if ($eff <= 0) {
                     continue;
                 }
-                $prices[] = (int) round($eff);
-                if (count($samples) < 3) {
-                    $samples[] = trim((string) $part->title);
+
+                $rankScore = 100;
+                $titleLower = strtolower((string) $part->title);
+                if (str_contains($labelEn, 'camera') && !$wantsGlassOnly) {
+                    if (str_contains($titleLower, 'back camera') || str_contains($titleLower, 'rear camera') || str_contains($titleLower, 'camera module') || str_contains($titleLower, 'front camera')) {
+                        $rankScore += 50;
+                    }
+                    if (str_contains($titleLower, 'camera glass') || str_contains($titleLower, 'lens glass')) {
+                        $rankScore -= 40;
+                    }
                 }
+                if (str_contains($titleLower, 'original') || str_contains($titleLower, 'oem') || str_contains($titleLower, 'service pack')) {
+                    $rankScore += 10;
+                }
+
+                $installPolicy = $part->resolveInstallationPricing($part->shop);
+                $specOptions = $part->has_specs ? $part->normalizedSpecOptions() : [];
+
+                $matchedItems[] = [
+                    'rank' => $rankScore,
+                    'id' => (int) $part->id,
+                    'title' => trim((string) $part->title),
+                    'slug' => (string) $part->slug,
+                    'url' => '/spare-parts/' . rawurlencode((string) $part->slug),
+                    'price' => (int) round($eff),
+                    'effective_price' => round($eff, 2),
+                    'base_price' => round((float) $part->base_price, 2),
+                    'sale_price' => $part->isOfferActive() ? round($eff, 2) : null,
+                    'assembly_fee' => $part->assembly_fee !== null ? (int) round((float) $part->assembly_fee) : null,
+                    'installation_eligible' => (bool) ($installPolicy['eligible'] ?? false),
+                    'installation_mode' => (string) ($installPolicy['mode'] ?? 'NONE'),
+                    'installation_fee_per_unit' => isset($installPolicy['fee_per_unit']) ? (float) $installPolicy['fee_per_unit'] : null,
+                    'stock_quantity' => (int) $part->stock_quantity,
+                    'in_stock' => (int) $part->stock_quantity > 0,
+                    'category' => (string) $part->part_category,
+                    'part_category' => (string) $part->part_category,
+                    'condition_label' => (string) ($part->condition_label ?? 'Brand New'),
+                    'warranty_days' => (int) ($part->warranty_days ?? 0),
+                    'has_specs' => (bool) $part->has_specs,
+                    'spec_options' => $specOptions,
+                    'shop_id' => (int) $part->shop->id,
+                    'shop_name' => (string) ($part->shop->name ?? 'Verified Meramot Seller'),
+                    'shop_rating' => round((float) ($part->shop->rating ?? 0), 2),
+                    'shop_area' => (string) ($part->shop->area ?: ($part->shop->city ?? '')),
+                    'shop_city' => (string) ($part->shop->city ?? ''),
+                    'image_url' => $part->image_url ? (string) $part->image_url : null,
+                ];
             }
         }
+
+        if ($wantsCheapest) {
+            usort($matchedItems, fn ($a, $b) => ($a['effective_price'] <=> $b['effective_price']) ?: ($b['rank'] <=> $a['rank']));
+        } elseif ($wantsHighestRated) {
+            usort($matchedItems, fn ($a, $b) => ($b['shop_rating'] <=> $a['shop_rating']) ?: ($b['rank'] <=> $a['rank']) ?: ($a['effective_price'] <=> $b['effective_price']));
+        } else {
+            usort($matchedItems, fn ($a, $b) => ($b['rank'] <=> $a['rank']) ?: ($b['effective_price'] <=> $a['effective_price']));
+        }
+
+        $prices = array_column($matchedItems, 'price');
+        $matchedParts = array_map(function ($it) {
+            unset($it['rank']);
+            return $it;
+        }, array_slice($matchedItems, 0, 5));
+        $samples = array_map(fn ($it) => $it['title'] . ' (৳' . number_format($it['price']) . ')', array_slice($matchedParts, 0, 3));
 
         $count = count($prices);
         $inStore = $count > 0;
@@ -1211,13 +1391,36 @@ class MistriDraftAndCostService
             ? trim("{$cleanBrand} {$cleanModel}")
             : trim($cleanModel ?: $cleanBrand ?: $deviceType);
 
+        $storeSearch = null;
+        if ($inStore) {
+            $searchQuery = $this->buildCleanStoreSearchQuery($cleanBrand, $cleanModel, $searchTokens);
+            if ($searchQuery !== '') {
+                $storeSearch = [
+                    'query' => $searchQuery,
+                    'url' => '/spare-parts?q=' . rawurlencode($searchQuery),
+                    'total_count' => $count,
+                ];
+            }
+        } elseif ($totalModelListings > 0) {
+            $modelOnlyQuery = $this->buildCleanStoreSearchQuery($cleanBrand, $cleanModel, []);
+            if ($modelOnlyQuery !== '') {
+                $storeSearch = [
+                    'query' => $modelOnlyQuery,
+                    'url' => '/spare-parts?q=' . rawurlencode($modelOnlyQuery),
+                    'total_count' => $totalModelListings,
+                    'model_fallback' => true,
+                ];
+            }
+        }
+
         if ($inStore) {
             $priceStr = $minPrice === $maxPrice
                 ? '৳' . number_format((int) $minPrice)
                 : ('৳' . number_format((int) $minPrice) . '–৳' . number_format((int) $maxPrice));
-            $promptContext = "Meramot Spare Parts Store Stock for {$deviceLabel} ({$labelEn}): IN STOCK ({$count} active listing(s) in Meramot's store, part price {$priceStr}; e.g. " . implode('; ', $samples) . ').';
+            $searchUrlText = $storeSearch ? " | Search Page: {$storeSearch['url']} (query: \"{$storeSearch['query']}\")" : '';
+            $promptContext = "Meramot Spare Parts Store Stock for {$deviceLabel} ({$labelEn}): IN STOCK ({$count} active listing(s) in Meramot's store, part price {$priceStr}; top matches: " . implode('; ', $samples) . "{$searchUrlText}). Direct clickable product cards and the search results link are attached automatically in the UI below.";
         } elseif ($cleanModel !== '') {
-            $promptContext = "Meramot Spare Parts Store Stock for {$deviceLabel} ({$labelEn}): 0 active listings currently in stock in Meramot's store (total store listings for {$deviceLabel}: {$totalModelListings}). Distinguish Meramot store stock from commercial device release: state naturally (when asked about parts/availability/pricing) that Meramot's Spare Parts store does not currently stock this part, NEVER say {$deviceLabel} is unreleased, and provide a realistic Bangladesh market/workshop BDT (৳) estimate for the exact component/service asked.";
+            $promptContext = "Meramot Spare Parts Store Stock for {$deviceLabel} ({$labelEn}): 0 active listings currently in stock in Meramot's store (other store listings for {$deviceLabel}: {$totalModelListings}). Distinguish Meramot store stock from commercial device release: state naturally (when asked about parts/availability/pricing) that Meramot's Spare Parts store does not currently stock this part, NEVER say {$deviceLabel} is unreleased, and provide a realistic Bangladesh market/workshop BDT (৳) estimate for the exact component/service asked.";
         } else {
             $promptContext = '';
         }
@@ -1229,6 +1432,8 @@ class MistriDraftAndCostService
             'min_price' => $minPrice,
             'max_price' => $maxPrice,
             'sample_titles' => $samples,
+            'matched_parts' => $matchedParts,
+            'store_search' => $storeSearch,
             'topic_label_en' => $labelEn,
             'topic_label_bn' => $labelBn,
             'prompt_context' => $promptContext,
@@ -1267,6 +1472,8 @@ class MistriDraftAndCostService
             || $subQ['has_any_question']
             || !empty($topicInfo['tokens'])
             || !empty($latestId['has_specific_model'])
+            || $this->userAskedToShowStoreListings($trimmed)
+            || $this->isPureAcknowledgement($trimmed)
             || preg_match(
                 '/\b(what|how|why|where|which|when|can|could|is|are|does|do|will|price|cost|quote|estimate|worth|difference|upgrade|upgradeable|compatible|release|available|specs?|koto|dam|daam|khoroch|kemon|keno|kivabe|kibhabe|kon|kothay|jay|lagbe|porbe|somoy|parthokko)\b|(কত|দাম|খরচ|কেমন|কেন|কীভাবে|কোন|কোথায়|যায়|লাগবে|পড়বে|সময়|পার্থক্য|আপগ্রেড)/iu',
                 $trimmed
@@ -1295,12 +1502,20 @@ class MistriDraftAndCostService
         bool $hasUserLocation,
         bool $askedForShops,
         bool $replyInBengali,
-        ?array $storeInventory = null
+        ?array $storeInventory = null,
+        string $rawOriginalMessage = ''
     ): string {
         if (is_array($unreleasedModel)) {
             return $replyInBengali
                 ? (string) ($unreleasedModel['reply_bn'] ?? '')
                 : (string) ($unreleasedModel['reply_en'] ?? '');
+        }
+
+        $origMsg = trim($rawOriginalMessage) !== '' ? trim($rawOriginalMessage) : trim($rawUserMessage);
+        if ($this->isPureAcknowledgement($origMsg)) {
+            return $replyInBengali
+                ? 'স্বাগতম! আপনার ডিভাইস সংক্রান্ত আর কোনো প্রশ্ন থাকলে বা রিপেয়ার রিকোয়েস্ট তৈরি করতে চাইলে যেকোনো সময় বলুন।'
+                : "You're welcome! Let me know anytime if you want to check another part, ask a question, or prepare a repair request.";
         }
 
         $brand = (string) ($identity['brand'] ?? '');
@@ -1325,6 +1540,51 @@ class MistriDraftAndCostService
         );
         $subQ = $this->detectUserSubQuestions($rawUserMessage);
         $topicInfo = $this->extractQueryTopicInfo($rawUserMessage, $brand, $modelName);
+        $storeInStock = is_array($storeInventory) && !empty($storeInventory['in_store']);
+        $hasStoreCheck = is_array($storeInventory) && !empty($storeInventory['prompt_context']);
+        $storePartEn = (string) ($storeInventory['topic_label_en'] ?? $topicInfo['topic_label_en'] ?? 'replacement part');
+        $storePartBn = (string) ($storeInventory['topic_label_bn'] ?? $topicInfo['topic_label_bn'] ?? 'যন্ত্রাংশ');
+
+        // 0. Explicit "Show the listings" / "Browse store parts" follow-up
+        if ($this->userAskedToShowStoreListings($origMsg)) {
+            if ($storeInStock) {
+                $matchedParts = (array) ($storeInventory['matched_parts'] ?? []);
+                $bullets = [];
+                foreach (array_slice($matchedParts, 0, 5) as $mp) {
+                    $pStr = $replyInBengali
+                        ? ('৳' . $this->toBengaliDigits(number_format((int) ($mp['price'] ?? 0))))
+                        : ('৳' . number_format((int) ($mp['price'] ?? 0)));
+                    $shopStr = !empty($mp['shop_name']) ? " ({$mp['shop_name']})" : '';
+                    $bullets[] = "- **{$mp['title']}** — **{$pStr}**{$shopStr}";
+                }
+                $bulletText = !empty($bullets) ? ("\n" . implode("\n", $bullets)) : '';
+                $searchKw = (string) ($storeInventory['store_search']['query'] ?? "{$deviceLabel} {$storePartEn}");
+                $countTotal = (int) ($storeInventory['store_count'] ?? count($matchedParts));
+
+                return $replyInBengali
+                    ? "**{$deviceLabel}** {$storePartBn}-এর জন্য Meramot Spare Parts স্টোরে **{$countTotal}টি স্টককৃত লিস্টিং** পাওয়া গেছে — আপনার জন্য **\"{$searchKw}\"** সার্চ রেজাল্ট খোলা হচ্ছে:{$bulletText}"
+                    : "Here are matching **{$deviceLabel}** {$storePartEn} listings in Meramot's Spare Parts store (**{$countTotal}** available) — opening the pre-filled search results for **\"{$searchKw}\"** right now:{$bulletText}";
+            }
+
+            if ($hasSpecificModel) {
+                $totalModelListings = (int) ($storeInventory['total_model_listings'] ?? 0);
+                if ($totalModelListings > 0 && !empty($storeInventory['store_search']['query'])) {
+                    $fallbackQ = (string) $storeInventory['store_search']['query'];
+                    return $replyInBengali
+                        ? "**{$deviceLabel}**-এর নির্দিষ্ট **{$storePartBn}** বর্তমানে Meramot Spare Parts স্টোরে স্টকে নেই। তবে এই মডেলের অন্যান্য **{$totalModelListings}টি যন্ত্রাংশ** স্টোরে রয়েছে (সার্চ: **\"{$fallbackQ}\"**) — নিচের বাটন থেকে দেখতে পারেন বা রিপেয়ার রিকোয়েস্ট পোস্ট করতে পারেন।"
+                        : "**{$deviceLabel}** **{$storePartEn}** is not currently stocked in Meramot's Spare Parts store. However, **{$totalModelListings}** other part listing(s) for **{$deviceLabel}** are available in store (\"{$fallbackQ}\") via the button below.";
+                }
+
+                return $replyInBengali
+                    ? "**{$deviceLabel}**-এর **{$storePartBn}** বর্তমানে Meramot Spare Parts স্টোরে স্টকে নেই (০টি লিস্টিং)। চাইলে আপনি রিপেয়ার রিকোয়েস্ট পোস্ট করে ভেরিফায়েড ওয়ার্কশপগুলোর সোর্সিং কোট নিতে পারেন।"
+                    : "**{$deviceLabel}** **{$storePartEn}** has **0 active listings** in Meramot's Spare Parts store right now, so there are no store listings to open. You can post a Repair Request if you'd like verified workshops to source and quote the part.";
+            }
+
+            return $replyInBengali
+                ? "কোন ডিভাইস ও পার্টের স্টোর লিস্টিং দেখতে চান (যেমন **iPhone 16 Pro camera** বা **Galaxy S21 FE display**)? নাম লিখলে আমি সাথে সাথে স্টোর সার্চ রেজাল্ট ওপেন করে দেব।"
+                : "Which device and spare part listings would you like to browse (for example, **iPhone 16 Pro camera** or **Galaxy S21 FE display**)? Tell me the model and part and I'll open the matching store search results.";
+        }
+
         $hasTopicOrPrice = $subQ['asks_any_price'] || !empty($topicInfo['tokens']);
 
         // 1. Direct workshop / nearby recommendation inquiry
@@ -1366,17 +1626,12 @@ class MistriDraftAndCostService
 
         // 3. Universal pricing & spare-part store stock inquiry (any model, any component)
         if ($hasTopicOrPrice) {
-            $storePartEn = (string) ($storeInventory['topic_label_en'] ?? $topicInfo['topic_label_en'] ?? 'replacement part');
-            $storePartBn = (string) ($storeInventory['topic_label_bn'] ?? $topicInfo['topic_label_bn'] ?? 'যন্ত্রাংশ');
-
             if (!$hasSpecificModel && !$subQ['asks_durability_or_laser_vs_replace']) {
                 return $replyInBengali
                     ? "মডেল ও পার্টসের মান অনুযায়ী বাংলাদেশি বাজারে **{$storePartBn}** পরিবর্তনের দাম ভিন্ন হয়। সঠিক আনুমানিক মূল্য ও স্টক তথ্য পেতে অনুগ্রহ করে ব্র্যান্ড ও সঠিক মডেলটি লিখুন।"
                     : "Pricing for **{$storePartEn}** varies significantly by exact model and part grade. Please mention the brand and model name for a specific BDT estimate and store availability check.";
             }
 
-            $storeInStock = is_array($storeInventory) && !empty($storeInventory['in_store']);
-            $hasStoreCheck = is_array($storeInventory) && !empty($storeInventory['prompt_context']);
             $yearBadge = ($releaseYear !== '' && (int) $releaseYear >= 2025 && (int) $releaseYear <= (int) now()->year)
                 ? " ({$releaseYear} release)"
                 : '';
@@ -1414,11 +1669,11 @@ class MistriDraftAndCostService
                     ? '৳' . $this->toBengaliDigits(number_format((int) $storeInventory['min_price']))
                     : ('৳' . $this->toBengaliDigits(number_format((int) $storeInventory['min_price'])) . ' – ৳' . $this->toBengaliDigits(number_format((int) $storeInventory['max_price'])));
                 return $replyInBengali
-                    ? "{$storeNoteBn}ফিটিং সার্ভিস চার্জসহ **{$deviceLabel}**-এর {$storePartBn} প্রতিস্থাপনে মোট খরচ সাধারণত **{$sRangeBn}** (+ সাধারণ ফিটিং চার্জ)-এর মধ্যে থাকে।"
-                    : "{$storeNoteEn}Including typical workshop fitting labor, total replacement for **{$deviceLabel}** {$storePartEn} generally starts around **{$sRangeEn}** + fitting.";
+                    ? "{$storeNoteBn}ফিটিং সার্ভিস চার্জসহ **{$deviceLabel}**-এর {$storePartBn} প্রতিস্থাপনে মোট খরচ সাধারণত **{$sRangeBn}** (+ সাধারণ ফিটিং চার্জ)-এর মধ্যে থাকে। নিচে স্টোরের ম্যাচিং লিস্টিং ও সার্চ লিংক দেওয়া হয়েছে।"
+                    : "{$storeNoteEn}Including typical workshop fitting labor, total replacement for **{$deviceLabel}** {$storePartEn} generally starts around **{$sRangeEn}** + fitting — you can view the matching listings or open the full Spare Parts search below.";
             }
 
-            $costStr = (!empty($costEstimate['matched_parts_count']) || !empty($costEstimate['matched_services_count']))
+            $costStr = !empty($costEstimate['matched_parts_count'])
                 ? ($costEstimate['formatted'] ?? null)
                 : null;
             if ($costStr) {

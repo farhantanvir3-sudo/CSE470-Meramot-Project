@@ -745,15 +745,23 @@ class AdminModerationController extends Controller
             if ($user->role === 'admin') {
                 $myOrders = RepairRequest::latest()->take(25)->get();
                 $myDisputes = DisputeCase::with(['repairRequest', 'notes.author', 'refunds'])->latest()->take(15)->get();
-                $myTickets = SupportTicket::with(['messages.author', 'repairRequest'])->latest()->take(15)->get();
+                $myTickets = SupportTicket::with(['messages.author', 'repairRequest', 'shop'])->latest()->take(15)->get();
             } else {
                 $myOrders = RepairRequest::where('customer_id', $user->id)->latest()->take(25)->get();
                 $myDisputes = DisputeCase::with(['repairRequest', 'notes.author', 'refunds'])
                     ->where(fn ($q) => $q->where('opened_by_id', $user->id)->orWhere('against_id', $user->id))
                     ->latest()
                     ->get();
-                $myTickets = SupportTicket::with(['messages.author', 'repairRequest'])
-                    ->where('user_id', $user->id)
+                $vendorShopIds = $user->role === 'vendor'
+                    ? RepairShop::whereHas('vendorProfile', fn ($q) => $q->where('user_id', $user->id))->pluck('id')->all()
+                    : [];
+                $myTickets = SupportTicket::with(['messages.author', 'repairRequest', 'shop'])
+                    ->where(function ($q) use ($user, $vendorShopIds) {
+                        $q->where('user_id', $user->id);
+                        if (!empty($vendorShopIds)) {
+                            $q->orWhereIn('shop_id', $vendorShopIds);
+                        }
+                    })
                     ->latest()
                     ->get();
             }
@@ -920,8 +928,12 @@ class AdminModerationController extends Controller
             return redirect('/login');
         }
 
-        $ticket = SupportTicket::findOrFail($id);
-        if ($user->role !== 'admin' && (int) $ticket->user_id !== (int) $user->id) {
+        $ticket = SupportTicket::with(['shop.vendorProfile', 'user'])->findOrFail($id);
+        $isTicketShopVendor = $user->role === 'vendor'
+            && $ticket->shop_id
+            && (int) ($ticket->shop?->vendorProfile?->user_id ?? 0) === (int) $user->id;
+
+        if ($user->role !== 'admin' && (int) $ticket->user_id !== (int) $user->id && !$isTicketShopVendor) {
             abort(403);
         }
 
@@ -929,15 +941,37 @@ class AdminModerationController extends Controller
             'message' => 'required|string|min:2|max:1200',
         ]);
 
+        $senderType = $user->role === 'admin'
+            ? 'admin'
+            : ($isTicketShopVendor ? 'vendor' : 'user');
+
         SupportMessage::create([
             'ticket_id' => $ticket->id,
             'author_id' => $user->id,
-            'sender_type' => $user->role === 'admin' ? 'admin' : 'user',
+            'sender_type' => $senderType,
             'message' => trim($validated['message']),
         ]);
 
-        if ($user->role === 'admin' && $ticket->status === 'OPEN') {
-            $ticket->update(['status' => 'IN_PROGRESS', 'assigned_admin_id' => $user->id]);
+        if (($user->role === 'admin' || $isTicketShopVendor) && $ticket->status === 'OPEN') {
+            $ticketUpdates = ['status' => 'IN_PROGRESS'];
+            if ($user->role === 'admin') {
+                $ticketUpdates['assigned_admin_id'] = $user->id;
+            }
+            $ticket->update($ticketUpdates);
+        } else {
+            $ticket->touch();
+        }
+
+        if ($isTicketShopVendor && $ticket->user && Schema::hasTable('user_notifications')) {
+            app(\App\Services\NotificationHubService::class)->notify($ticket->user, [
+                'type' => 'VENDOR_REPLY',
+                'source_key' => 'support_messages',
+                'source_label' => 'Vendor Reply',
+                'severity' => 'info',
+                'title' => ($ticket->shop?->name ?? 'Workshop') . " replied on Ticket #{$ticket->id}",
+                'message' => Str::limit(trim($validated['message']), 140),
+                'action_url' => '/support',
+            ]);
         }
 
         return back()->with('success', "Reply posted to Support Ticket #{$ticket->id}.");

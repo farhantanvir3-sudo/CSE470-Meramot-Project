@@ -130,6 +130,26 @@
         @csrf
         <input type="hidden" name="shop_id" :value="selectedShopId">
 
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-2.5 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+                <input
+                    type="text"
+                    x-model="aiPrompt"
+                    placeholder="Describe parts, prices, labor, warranty & days (AI fills quote below)..."
+                    class="flex-1 min-w-[180px] rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[11px] text-[var(--foreground)] outline-none"
+                >
+                <button
+                    type="button"
+                    @click="generateAiQuote({{ (int) $req->id }})"
+                    :disabled="aiLoading"
+                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] disabled:opacity-50 transition"
+                    x-text="aiLoading ? 'Drafting...' : 'Draft Quote with AI'"
+                ></button>
+            </div>
+            <div x-show="aiError" class="text-[10px] font-semibold text-rose-700" x-text="aiError"></div>
+            <div x-show="aiSummary" class="text-[10px] text-[var(--muted-foreground)]" x-text="aiSummary"></div>
+        </div>
+
         @include('vendor.partials.parts-and-warranty-fields')
 
         <div class="grid grid-cols-2 gap-2.5">

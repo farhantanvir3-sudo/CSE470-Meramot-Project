@@ -22,6 +22,7 @@ use App\Models\VendorProfile;
 use App\Services\BangladeshLocationResolver;
 use App\Services\DeliveryLifecycleService;
 use App\Services\MarketplaceSearchEngine;
+use App\Services\MistriVendorQuoteService;
 use App\Services\NotificationHubService;
 use App\Support\InputSanitizer;
 use Illuminate\Http\Request;
@@ -2064,5 +2065,84 @@ class VendorBranchController extends Controller
             'services' => $servicesAnalytics,
             'spare_parts' => $partsAnalytics,
         ];
+    }
+
+    /**
+     * AI Quote Generator for Vendors (Bid / Final Bench Quote / Installation Quote).
+     * Strictly read-only draft generation — never auto-submits or finalizes.
+     * Route: POST /vendor/ai-quote/generate
+     */
+    public function generateAiQuote(Request $request, MistriVendorQuoteService $quoteService)
+    {
+        if ($redirect = $this->guardUnapprovedAuthenticatedVendor($request)) {
+            if (!$request->expectsJson() && !$request->is('api/*')) {
+                return $redirect;
+            }
+            return response()->json(['status' => 'error', 'message' => 'Approved vendor access required.'], 403);
+        }
+
+        $validated = $request->validate([
+            'prompt' => 'required|string|min:4|max:1500',
+            'quote_type' => 'nullable|in:bid,final_quote,installation_quote',
+            'repair_request_id' => 'nullable|integer|exists:repair_requests,id',
+            'repair_job_id' => 'nullable|integer|exists:repair_jobs,id',
+            'shop_id' => 'nullable|integer|exists:repair_shops,id',
+        ]);
+
+        $vendorProfile = $this->resolveVendorProfile($request);
+        $repairJob = !empty($validated['repair_job_id'])
+            ? RepairJob::with(['repairRequest', 'shop'])->findOrFail((int) $validated['repair_job_id'])
+            : null;
+        if ($repairJob && $request->user()?->role === 'vendor' && (int) ($repairJob->shop?->vendor_profile_id ?? 0) !== (int) $vendorProfile->id) {
+            abort(403, 'You are not authorized to generate quotes for another workshop\'s job.');
+        }
+
+        $repairRequest = !empty($validated['repair_request_id'])
+            ? RepairRequest::with('requestedShop')->findOrFail((int) $validated['repair_request_id'])
+            : $repairJob?->repairRequest;
+
+        $shop = !empty($validated['shop_id'])
+            ? RepairShop::where('vendor_profile_id', $vendorProfile->id)->findOrFail((int) $validated['shop_id'])
+            : ($repairJob?->shop ?? $vendorProfile->shops()->orderBy('id')->first());
+
+        $quote = $quoteService->generateQuoteFromPrompt((string) $validated['prompt'], [
+            'quote_type' => (string) ($validated['quote_type'] ?? ($repairJob ? 'final_quote' : 'bid')),
+            'repair_request' => $repairRequest,
+            'repair_job' => $repairJob,
+            'shop' => $shop,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'quote' => $quote,
+        ]);
+    }
+
+    /**
+     * Prepare all pending vendor orders, bench quotes, bids & customer messages simultaneously.
+     * Route: POST /vendor/ai-queue/prepare-batch
+     */
+    public function prepareAiBatchQueue(Request $request, MistriVendorQuoteService $quoteService)
+    {
+        if ($redirect = $this->guardUnapprovedAuthenticatedVendor($request)) {
+            if (!$request->expectsJson() && !$request->is('api/*')) {
+                return $redirect;
+            }
+            return response()->json(['status' => 'error', 'message' => 'Approved vendor access required.'], 403);
+        }
+
+        $validated = $request->validate([
+            'instruction' => 'nullable|string|max:1000',
+        ]);
+
+        $queue = $quoteService->prepareBatchQueueForVendor(
+            $request->user(),
+            $validated['instruction'] ?? null
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'queue' => $queue,
+        ]);
     }
 }

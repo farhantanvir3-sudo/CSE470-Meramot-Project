@@ -1218,6 +1218,57 @@
 
     <!-- ── TAB 3: DIRECT ORDERS (Direct-Order Cart Queue) ── -->
     <div x-show="activeTab === 'direct_orders'" x-cloak class="space-y-4">
+        @include('vendor.partials.quote-builder-script')
+        <div x-data="window.meramotVendorBatchQueue()" class="meramot-card p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="font-bold text-sm text-[var(--foreground)]">AI Pending Queue</h3>
+                    <p class="text-[11px] text-[var(--muted-foreground)]">Prepare draft quotes and replies across all pending orders, jobs, bids, and messages.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input
+                        type="text"
+                        x-model="instruction"
+                        placeholder="Optional pricing/turnaround note..."
+                        class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none"
+                    >
+                    <button
+                        type="button"
+                        @click="prepareBatch()"
+                        :disabled="loading"
+                        class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-1.5 text-xs font-bold text-white transition"
+                        x-text="loading ? 'Preparing...' : 'Prepare Pending Orders with AI'"
+                    ></button>
+                </div>
+            </div>
+            <div x-show="error" class="text-xs font-semibold text-rose-700" x-text="error"></div>
+            <div x-show="open && hasLoaded" x-cloak class="space-y-2.5 pt-2 border-t border-[var(--border)]">
+                <div x-show="items.length === 0" class="text-xs text-[var(--muted-foreground)]">
+                    No pending orders, installation quotes, bench jobs, open bids, or unanswered customer messages right now.
+                </div>
+                <template x-for="bItem in items" :key="bItem.id">
+                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/45 p-3 space-y-1.5 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="rounded bg-emerald-800 text-white px-2 py-0.5 text-[10px] font-bold uppercase" x-text="bItem.category_label"></span>
+                            <span class="text-[11px] text-[var(--muted-foreground)]" x-text="bItem.shop_name + ' • ' + bItem.customer_name"></span>
+                        </div>
+                        <div class="font-bold text-[var(--foreground)]" x-text="bItem.title"></div>
+                        <div class="text-[11px] text-[var(--muted-foreground)]" x-text="bItem.summary"></div>
+                        <template x-if="bItem.category === 'customer_inquiry'">
+                            <textarea rows="2" x-model="bItem.draft_reply" :disabled="Boolean(bItem._result)" class="w-full rounded border border-[var(--border)] bg-[var(--card)] p-2 text-xs outline-none"></textarea>
+                        </template>
+                        <div x-show="bItem._error" class="text-[11px] font-semibold text-rose-700" x-text="bItem._error"></div>
+                        <div x-show="bItem._result" class="text-[11px] font-bold text-emerald-800" x-text="bItem._result?.message"></div>
+                        <template x-if="!bItem._result">
+                            <div class="flex flex-wrap gap-2 pt-1">
+                                <button type="button" @click="executeItem(bItem, false)" :disabled="bItem._busy" class="rounded bg-[var(--accent-dark)] px-3 py-1.5 text-[11px] font-bold text-white" x-text="bItem._busy ? 'Sending...' : bItem.confirm_label"></button>
+                                <button x-show="bItem.secondary_label" type="button" @click="executeItem(bItem, true)" :disabled="bItem._busy" class="rounded border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)]" x-text="bItem.secondary_label"></button>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </div>
         <div class="meramot-card p-4 sm:p-6 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
@@ -1500,6 +1551,26 @@
                                             <span class="block text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Final Bench Total</span>
                                             <span class="text-base font-bold text-[var(--accent-dark)]">৳<span x-text="formatMoney(totalQuote)">0.00</span></span>
                                         </div>
+                                    </div>
+
+                                    <div class="rounded-lg border border-amber-300/80 bg-white/80 dark:bg-[var(--card)] p-2.5 space-y-1.5">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <input
+                                                type="text"
+                                                x-model="aiPrompt"
+                                                placeholder="Describe parts, prices, labor & warranty for AI to draft this quote..."
+                                                class="flex-1 min-w-[200px] rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/40 px-2.5 py-1.5 text-[11px] text-[var(--foreground)] outline-none"
+                                            >
+                                            <button
+                                                type="button"
+                                                @click="generateAiQuote({{ (int) $job->id }}, {{ (int) ($job->repair_request_id ?? 0) }})"
+                                                :disabled="aiLoading"
+                                                class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] disabled:opacity-50 transition"
+                                                x-text="aiLoading ? 'Drafting...' : 'Draft Quote with AI'"
+                                            ></button>
+                                        </div>
+                                        <div x-show="aiError" class="text-[10px] font-semibold text-rose-700" x-text="aiError"></div>
+                                        <div x-show="aiSummary" class="text-[10px] text-[var(--muted-foreground)]" x-text="aiSummary"></div>
                                     </div>
 
                                     @include('vendor.partials.parts-and-warranty-fields', [

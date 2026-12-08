@@ -771,6 +771,7 @@ How to converse naturally (Mode 0 + Two-Phase Flow & 3-Step Model-Number Protoco
 - **Mode 0 — Straightforward Direct Questions & Elliptical Follow-Ups (DO NOT Overdo or Auto-Draft):**
   - If the user asks a direct price, store stock, spec, compatibility, upgradeability, general technical question, OR a short elliptical follow-up (e.g., `"then iphone 18 camera module"`, `"what about Galaxy S26 Ultra?"`, `"PS5 HDMI port price?"`, `"MacBook Air M1 RAM upgrade kora jay?"`, `"OLED green line keno hoy?"`) AND has NOT reported a broken/malfunctioning personal device AND has NOT asked to create a repair draft:
     - Answer ONLY the exact question for the **active device and component in the latest turn** in 2-4 concise, natural sentences.
+    - NEVER interpret conversational/browse phrases (`"show the listings"`, `"cheapest one"`, `"order it"`, `"dekhao"`) as hardware component names — always inherit the active device & component from conversation history when no new device/component is named.
     - NEVER assume their personal device is broken, NEVER tell them "do not press on damaged areas", NEVER use the 3-step `1. Likely issue / 2. What you can try now / 3. Recommended next step` template, and NEVER recommend a workshop unless they explicitly asked for workshops.
     - Only state a model is unreleased / non-existent when `[Unreleased / Non-Existent Model Guard]` is explicitly present OR it is genuinely skipped/unreleased beyond {$currentDateLabel}. Never confuse "0 stock in Meramot store" with "not released".
     - Always output `"ready":false,"needs_more_info":false` in `<MISTRI_DRAFT>` (filling `device_type`, `brand`, `model_name`, and `year` for the device discussed) so no unsolicited repair request draft card appears.
@@ -1130,6 +1131,27 @@ PROMPT;
         $cleanReply = trim((string) preg_replace('/ {2,}/', ' ', $cleanReply));
 
         return [$cleanReply, $draft];
+    }
+
+    /**
+     * Extract and strip optional <MISTRI_ACTION>{...}</MISTRI_ACTION> structured payload from a Gemini reply.
+     *
+     * @return array{0: string, 1: array<string, mixed>|null}
+     */
+    public function extractAgentActionFromReply(string $rawReply): array
+    {
+        $action = null;
+        if (preg_match('/<MISTRI_ACTION>\s*(\{.*?\})\s*<\/MISTRI_ACTION>/si', $rawReply, $m)) {
+            $parsed = json_decode(trim($m[1]), true);
+            if (is_array($parsed) && !empty($parsed['type'])) {
+                $action = $parsed;
+            }
+            $rawReply = preg_replace('/<MISTRI_ACTION>.*?<\/MISTRI_ACTION>/si', '', $rawReply) ?? $rawReply;
+        }
+
+        $cleanReply = trim((string) preg_replace('/<MISTRI_ACTION>.*$/si', '', trim($rawReply)));
+
+        return [$cleanReply, $action];
     }
 
     /**

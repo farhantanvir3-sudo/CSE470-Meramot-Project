@@ -130,6 +130,10 @@
             estimatedDays: 2,
             technicianNote: '',
             editing: false,
+            aiPrompt: '',
+            aiLoading: false,
+            aiError: '',
+            aiSummary: '',
 
             init: function () {
                 this.syncForShop(false);
@@ -212,6 +216,47 @@
                         warranty_days: 90
                     };
                 });
+            },
+
+            generateAiQuote: async function (repairRequestId) {
+                const promptText = String(this.aiPrompt || '').trim();
+                if (!promptText || this.aiLoading) return;
+                this.aiLoading = true;
+                this.aiError = '';
+                this.aiSummary = '';
+                const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                try {
+                    const res = await fetch('/vendor/ai-quote/generate', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf
+                        },
+                        body: JSON.stringify({
+                            prompt: promptText,
+                            quote_type: 'bid',
+                            repair_request_id: repairRequestId || null,
+                            shop_id: this.selectedShopId ? Number(this.selectedShopId) : null
+                        })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && data.quote) {
+                        const q = data.quote;
+                        this.parts = normalizeRows(q.parts_items || [], 1);
+                        this.laborCost = formatInputNumber(q.labor_cost);
+                        this.estimatedDays = Number(q.estimated_days) || 2;
+                        this.technicianNote = q.diagnosis_notes || this.technicianNote;
+                        this.aiSummary = q.clean_customer_summary || '';
+                        this.editing = true;
+                    } else {
+                        this.aiError = data.message || 'Could not draft quote.';
+                    }
+                } catch (e) {
+                    this.aiError = 'Network error while generating quote.';
+                } finally {
+                    this.aiLoading = false;
+                }
             }
         };
     };
@@ -227,6 +272,10 @@
             parts: normalizeRows(saved.parts_items, 1),
             laborCost: formatInputNumber(saved.labor_cost),
             diagnosisNotes: saved.diagnosis_notes ? String(saved.diagnosis_notes) : '',
+            aiPrompt: '',
+            aiLoading: false,
+            aiError: '',
+            aiSummary: '',
 
             addPart: function () {
                 this.parts.push(defaultPartRow());
@@ -268,6 +317,122 @@
                 this.parts = normalizeRows(this.savedQuote.parts_items, 1);
                 this.laborCost = formatInputNumber(this.savedQuote.labor_cost);
                 this.diagnosisNotes = this.savedQuote.diagnosis_notes ? String(this.savedQuote.diagnosis_notes) : '';
+            },
+
+            generateAiQuote: async function (repairJobId, repairRequestId) {
+                const promptText = String(this.aiPrompt || '').trim();
+                if (!promptText || this.aiLoading) return;
+                this.aiLoading = true;
+                this.aiError = '';
+                this.aiSummary = '';
+                const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                try {
+                    const res = await fetch('/vendor/ai-quote/generate', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf
+                        },
+                        body: JSON.stringify({
+                            prompt: promptText,
+                            quote_type: 'final_quote',
+                            repair_job_id: repairJobId || null,
+                            repair_request_id: repairRequestId || null
+                        })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && data.quote) {
+                        const q = data.quote;
+                        this.parts = normalizeRows(q.parts_items || [], 1);
+                        this.laborCost = formatInputNumber(q.labor_cost);
+                        this.diagnosisNotes = q.diagnosis_notes || this.diagnosisNotes;
+                        this.aiSummary = q.clean_customer_summary || '';
+                        this.editingQuote = true;
+                    } else {
+                        this.aiError = data.message || 'Could not draft quote.';
+                    }
+                } catch (e) {
+                    this.aiError = 'Network error while generating quote.';
+                } finally {
+                    this.aiLoading = false;
+                }
+            }
+        };
+    };
+
+    window.meramotVendorBatchQueue = function () {
+        return {
+            open: false,
+            instruction: '',
+            loading: false,
+            error: '',
+            items: [],
+            totalPrepared: 0,
+            hasLoaded: false,
+
+            prepareBatch: async function () {
+                if (this.loading) return;
+                this.loading = true;
+                this.error = '';
+                const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                try {
+                    const res = await fetch('/vendor/ai-queue/prepare-batch', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf
+                        },
+                        body: JSON.stringify({ instruction: this.instruction || null })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && data.queue) {
+                        this.items = (data.queue.items || []).map(it => ({ ...it, _busy: false, _error: '', _result: null }));
+                        this.totalPrepared = Number(data.queue.total_prepared || this.items.length);
+                        this.hasLoaded = true;
+                        this.open = true;
+                    } else {
+                        this.error = data.message || 'Could not load pending queue.';
+                    }
+                } catch (e) {
+                    this.error = 'Network error while preparing queue.';
+                } finally {
+                    this.loading = false;
+                }
+            },
+
+            executeItem: async function (item, useSecondary = false) {
+                if (!item || item._busy || item._result) return;
+                item._busy = true;
+                item._error = '';
+                const actionType = useSecondary ? item.secondary_action_type : item.execute_action_type;
+                const payload = useSecondary ? { ...(item.secondary_payload || {}) } : { ...(item.payload || {}) };
+                if (!useSecondary && item.category === 'customer_inquiry' && item.draft_reply !== undefined) {
+                    payload.message = item.draft_reply;
+                }
+                const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                try {
+                    const res = await fetch('/ai-consultant/actions/execute', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf
+                        },
+                        body: JSON.stringify({ action_type: actionType, payload })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && (data.status === 'success' || data.ok)) {
+                        item._result = data;
+                    } else {
+                        item._error = data.message || 'Action failed.';
+                    }
+                } catch (e) {
+                    item._error = 'Network error.';
+                } finally {
+                    item._busy = false;
+                }
             }
         };
     };

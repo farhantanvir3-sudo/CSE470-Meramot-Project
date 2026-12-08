@@ -90,20 +90,24 @@
                 return [{ role: 'assistant', text: this.defaultGreeting }];
             }
             return msgs.map(m => {
+                if (!m || typeof m !== 'object') return m;
+                const copy = { ...m };
+                if (copy.store_search && typeof copy.store_search === 'object') {
+                    copy.store_search = { ...copy.store_search, auto_navigate: false };
+                }
                 if (
-                    m &&
-                    m.role === 'assistant' &&
-                    typeof m.text === 'string' &&
+                    copy.role === 'assistant' &&
+                    typeof copy.text === 'string' &&
                     (
-                        m.text.includes('powered by Gemini Hydrogen') ||
-                        m.text.includes('Tell me your device model and what\u2019s wrong with it') ||
-                        m.text.includes('Tell me your device model and what\'s wrong with it') ||
-                        m.text.includes('Describe your device and the issue you\'re facing')
+                        copy.text.includes('powered by Gemini Hydrogen') ||
+                        copy.text.includes('Tell me your device model and what\u2019s wrong with it') ||
+                        copy.text.includes('Tell me your device model and what\'s wrong with it') ||
+                        copy.text.includes('Describe your device and the issue you\'re facing')
                     )
                 ) {
-                    return { ...m, text: this.defaultGreeting };
+                    copy.text = this.defaultGreeting;
                 }
-                return m;
+                return copy;
             });
         },
 
@@ -250,7 +254,7 @@
             const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
 
             try {
-                const res = await fetch('/api/ai-consultant/nearby-shops', {
+                const res = await fetch('/ai-consultant/nearby-shops', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -1032,7 +1036,7 @@
                     }
                     filesToSend.forEach((f, idx) => formData.append('images[' + idx + ']', f));
 
-                    res = await fetch('/api/ai-consultant/message', {
+                    res = await fetch('/ai-consultant/message', {
                         method: 'POST',
                         headers: {
                             'Accept': 'application/json',
@@ -1054,7 +1058,7 @@
                         bodyPayload.session_id = Number(chat.id);
                     }
 
-                    res = await fetch('/api/ai-consultant/message', {
+                    res = await fetch('/ai-consultant/message', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -1104,6 +1108,9 @@
                         this.category = data.detected_device_category;
                         chat.device_category = data.detected_device_category;
                     }
+                    const persistedSearch = (data.store_search && typeof data.store_search === 'object')
+                        ? { ...data.store_search, auto_navigate: false }
+                        : null;
                     chat.messages.push({
                         role: 'assistant',
                         text: data.reply,
@@ -1112,8 +1119,17 @@
                         cost_estimate: data.cost_estimate || null,
                         model_gate: data.model_gate || null,
                         needs_location_permission: Boolean(data.needs_location_permission),
-                        recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
+                        recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : [],
+                        matched_parts: Array.isArray(data.matched_parts) ? data.matched_parts : [],
+                        store_search: persistedSearch,
+                        assistant_action: data.assistant_action || null,
+                        action_result: null
                     });
+                    if (data.store_search && data.store_search.auto_navigate && data.store_search.url) {
+                        this.saveGuestStorage();
+                        const targetSearchUrl = data.store_search.url;
+                        setTimeout(() => { window.location.href = targetSearchUrl; }, 120);
+                    }
                 } else if (data && data.fallback_reply) {
                     chat.messages.push({
                         role: 'assistant',
@@ -1123,7 +1139,13 @@
                         cost_estimate: data.cost_estimate || null,
                         model_gate: data.model_gate || null,
                         needs_location_permission: Boolean(data.needs_location_permission),
-                        recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : []
+                        recommended_shops: Array.isArray(data.recommended_shops) ? data.recommended_shops : [],
+                        matched_parts: Array.isArray(data.matched_parts) ? data.matched_parts : [],
+                        store_search: (data.store_search && typeof data.store_search === 'object')
+                            ? { ...data.store_search, auto_navigate: false }
+                            : null,
+                        assistant_action: data.assistant_action || null,
+                        action_result: null
                     });
                 } else {
                     const userMsgs = (chat.messages || []).filter(m => m && m.role === 'user');
@@ -1148,6 +1170,134 @@
                 this.loading = false;
                 this.saveGuestStorage();
                 this.scrollToBottom();
+            }
+        },
+
+        async executeAssistantAction(msgIdx, overrideActionType = null, extraPayload = {}, batchItemIdx = null) {
+            const chat = this.activeChat;
+            const msg = chat?.messages?.[msgIdx];
+            if (!msg || !msg.assistant_action) return;
+
+            const act = msg.assistant_action;
+            const batchItem = (batchItemIdx !== null && Array.isArray(act.items)) ? act.items[batchItemIdx] : null;
+            if (batchItem && (batchItem._busy || batchItem._result)) return;
+            if (!batchItem && (msg._actionBusy || msg.action_result)) return;
+
+            let actionType = overrideActionType || (batchItem ? batchItem.execute_action_type : act.execute_action_type);
+            let payload = {};
+
+            if (batchItem) {
+                payload = { ...(batchItem.payload || {}), ...(extraPayload || {}) };
+                if (batchItem.category === 'customer_inquiry' && batchItem.draft_reply !== undefined && !payload.message) {
+                    payload.message = batchItem.draft_reply;
+                }
+            } else if (act.type === 'prepare_spare_part_order') {
+                payload = {
+                    spare_part_id: act.listing?.id,
+                    spec_code: act.listing?.spec_code || null,
+                    quantity: Number(act.quantity || 1),
+                    include_installation: Boolean(act.include_installation),
+                    delivery_method: act.delivery_method || 'COURIER',
+                    payment_method: act.payment_method || 'CASH',
+                    contact_phone: act.contact_phone || '',
+                    delivery_address: act.delivery_address || '',
+                    area: act.area || '',
+                    voucher_code: act.voucher_code || '',
+                    ...extraPayload
+                };
+            } else if (act.type === 'prepare_repair_request') {
+                payload = {
+                    ...(act.draft || {}),
+                    shop_id: act.target_shop?.id || null,
+                    service_mode: act.service_mode || 'walk_in',
+                    contact_phone: act.contact_phone || '',
+                    pickup_address: act.pickup_address || '',
+                    ...extraPayload
+                };
+            } else if (act.type === 'confirm_cancel_order') {
+                payload = {
+                    repair_request_id: act.order?.id,
+                    reason: act.reason || '',
+                    ...extraPayload
+                };
+            } else if (act.type === 'confirm_update_order') {
+                payload = {
+                    repair_request_id: act.order?.id,
+                    contact_phone: act.updates?.contact_phone || '',
+                    pickup_address: act.updates?.pickup_address || '',
+                    notes: act.updates?.notes || '',
+                    ...extraPayload
+                };
+            } else if (act.type === 'confirm_accept_bid') {
+                payload = {
+                    repair_request_id: act.order?.id,
+                    bid_id: act.selected_bid?.id,
+                    ...extraPayload
+                };
+            } else if (act.type === 'confirm_quote_response') {
+                payload = {
+                    repair_request_id: act.order?.id,
+                    ...extraPayload
+                };
+            } else if (act.type === 'confirm_vendor_message') {
+                payload = {
+                    shop_id: act.shop?.id,
+                    repair_request_id: act.repair_request_id || null,
+                    subject: act.subject || 'Customer Inquiry',
+                    message: act.message || '',
+                    ...extraPayload
+                };
+            } else if (act.type === 'vendor_quote_draft') {
+                payload = { ...(act.payload || {}), ...(extraPayload || {}) };
+            } else {
+                payload = { ...(extraPayload || {}) };
+            }
+
+            if (batchItem) {
+                batchItem._busy = true;
+                batchItem._error = '';
+            } else {
+                msg._actionBusy = true;
+                msg._actionError = '';
+            }
+
+            const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+            try {
+                const res = await fetch('/ai-consultant/actions/execute', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf
+                    },
+                    body: JSON.stringify({
+                        action_type: actionType,
+                        payload,
+                        session_id: (this.isLoggedIn && Number.isInteger(Number(chat.id))) ? Number(chat.id) : null
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && (data.status === 'success' || data.ok)) {
+                    if (batchItem) {
+                        batchItem._result = data;
+                    } else {
+                        msg.action_result = data;
+                    }
+                    this.saveGuestStorage();
+                    if (data.redirect_url) {
+                        setTimeout(() => { window.location.href = data.redirect_url; }, 180);
+                    }
+                } else {
+                    const errText = data.message || 'Could not complete action.';
+                    if (batchItem) batchItem._error = errText;
+                    else msg._actionError = errText;
+                }
+            } catch (e) {
+                if (batchItem) batchItem._error = 'Network error. Please try again.';
+                else msg._actionError = 'Network error. Please try again.';
+            } finally {
+                if (batchItem) batchItem._busy = false;
+                else msg._actionBusy = false;
             }
         },
 
@@ -1366,6 +1516,307 @@
                                 </template>
                             </div>
                         </div>
+
+                        <!-- Matching Spare Parts & Pre-Filled Store Search Card -->
+                        <template x-if="m.role === 'assistant' && ((m.matched_parts && m.matched_parts.length > 0) || m.store_search)">
+                            <div class="max-w-xl sm:ml-10 rounded-xl border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] p-3.5 shadow-sm space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold text-[var(--accent-dark)] flex items-center gap-1.5">
+                                        <i class="fa-solid fa-microchip"></i>
+                                        <span>Meramot Spare Parts Store</span>
+                                    </span>
+                                    <template x-if="m.store_search && m.store_search.url">
+                                        <a
+                                            :href="m.store_search.url"
+                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3 py-1.5 text-[11px] font-bold text-white transition"
+                                        >
+                                            <span>Browse Store Listings</span>
+                                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                        </a>
+                                    </template>
+                                </div>
+                                <template x-if="m.matched_parts && m.matched_parts.length > 0">
+                                    <div class="space-y-1.5">
+                                        <template x-for="part in m.matched_parts" :key="part.id">
+                                            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/45 dark:bg-[var(--card)] px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]">
+                                                <div class="min-w-0">
+                                                    <div class="font-bold text-[var(--foreground)] truncate" x-text="part.title"></div>
+                                                    <div class="text-[10px] text-[var(--muted-foreground)]">
+                                                        <span x-text="part.shop_name"></span>
+                                                        <span x-show="part.shop_rating > 0" x-text="' • ' + Number(part.shop_rating).toFixed(1) + '★'"></span>
+                                                        <span x-text="' • Stock: ' + (part.stock_quantity || 0)"></span>
+                                                    </div>
+                                                </div>
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <span class="font-bold text-[var(--accent-dark)]" x-text="'৳' + Number(part.price || part.effective_price || 0).toLocaleString()"></span>
+                                                    <a :href="part.url" class="rounded border border-[var(--border)] bg-white dark:bg-[var(--mint-200)] px-2.5 py-1 text-[10px] font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)]">View</a>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+
+                        <!-- Human-in-the-Loop Interactive System Action Card -->
+                        <template x-if="m.role === 'assistant' && m.assistant_action && m.assistant_action.type !== 'notice'">
+                            <div class="max-w-xl sm:ml-10 rounded-xl border border-emerald-600/35 bg-white dark:bg-[var(--mint-100)] p-3.5 shadow-sm space-y-3 text-xs">
+                                <!-- Guest Auth Required -->
+                                <template x-if="m.assistant_action.type === 'auth_required'">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="font-semibold text-[var(--foreground)]">Sign in required to proceed.</span>
+                                        <div class="flex items-center gap-2">
+                                            <a :href="m.assistant_action.register_url || '/register'" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)]">Create Account</a>
+                                            <a :href="m.assistant_action.login_url || '/login'" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-white">Sign In</a>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <!-- Orders List -->
+                                <template x-if="m.assistant_action.type === 'orders_list'">
+                                    <div class="space-y-2">
+                                        <div class="font-bold text-[var(--accent-dark)]">Your Orders</div>
+                                        <template x-for="ord in (m.assistant_action.orders || [])" :key="ord.id">
+                                            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 dark:bg-[var(--card)] p-2.5 flex items-center justify-between gap-2 text-[11px]">
+                                                <div class="min-w-0">
+                                                    <div class="font-bold text-[var(--foreground)] truncate" x-text="'#' + ord.id + ' • ' + ord.title"></div>
+                                                    <div class="text-[10px] text-[var(--muted-foreground)]">
+                                                        <span class="font-semibold" x-text="ord.status"></span>
+                                                        <span x-text="' • ' + ord.shop_name"></span>
+                                                        <span x-show="ord.total_payable > 0" x-text="' • ৳' + Number(ord.total_payable).toLocaleString()"></span>
+                                                        <span x-show="ord.active_bids_count > 0" class="text-emerald-700 font-bold" x-text="' • ' + ord.active_bids_count + ' bid(s)'"></span>
+                                                    </div>
+                                                </div>
+                                                <a :href="ord.track_url" class="shrink-0 rounded-md border border-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)]">Track &rarr;</a>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Prepare Spare Part Direct Order -->
+                                <template x-if="m.assistant_action.type === 'prepare_spare_part_order'">
+                                    <div class="space-y-2.5">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <span class="font-bold text-[var(--accent-dark)]">Order Summary</span>
+                                            <span class="font-bold text-sm text-[var(--accent-dark)]" x-text="'৳' + Number(m.assistant_action.pricing?.total_payable || 0).toLocaleString()"></span>
+                                        </div>
+                                        <div class="rounded-lg bg-[var(--mint-100)]/60 border border-[var(--border)] p-2.5 text-[11px] space-y-1">
+                                            <div class="font-bold text-[var(--foreground)]" x-text="m.assistant_action.listing?.title"></div>
+                                            <div class="text-[var(--muted-foreground)]" x-text="m.assistant_action.listing?.shop_name + ' • ৳' + Number(m.assistant_action.listing?.unit_price || 0).toLocaleString() + '/unit'"></div>
+                                            <div x-show="m.assistant_action.voucher_code" class="text-emerald-700 font-semibold" x-text="'Voucher applied: ' + m.assistant_action.voucher_code"></div>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Quantity</label>
+                                                <input type="number" min="1" :max="m.assistant_action.listing?.stock_quantity || 10" x-model.number="m.assistant_action.quantity" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Delivery Method</label>
+                                                <select x-model="m.assistant_action.delivery_method" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                                    <option value="COURIER">Courier Delivery</option>
+                                                    <option value="IN_SHOP" x-show="m.assistant_action.listing?.can_store_pickup">Pick up at Store (৳0)</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Contact Phone *</label>
+                                                <input type="text" x-model="m.assistant_action.contact_phone" placeholder="01XXXXXXXXX" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                            </div>
+                                            <div x-show="m.assistant_action.delivery_method === 'COURIER'">
+                                                <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Delivery Address *</label>
+                                                <input type="text" x-model="m.assistant_action.delivery_address" placeholder="House, Road, Area" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                            </div>
+                                        </div>
+                                        <template x-if="m.assistant_action.listing?.installation_eligible">
+                                            <label class="flex items-center gap-2 text-[11px] font-semibold text-[var(--foreground)] cursor-pointer">
+                                                <input type="checkbox" x-model="m.assistant_action.include_installation" :disabled="Boolean(m.action_result)" class="rounded border-[var(--border)]">
+                                                <span x-text="m.assistant_action.listing?.installation_mode === 'FIXED' ? ('Include Workshop Installation (+৳' + m.assistant_action.listing?.installation_fee_per_unit + '/unit)') : 'Request Workshop Installation Quote'"></span>
+                                            </label>
+                                        </template>
+                                        <template x-if="!m.action_result">
+                                            <div class="flex flex-wrap gap-2 pt-1">
+                                                <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white transition">
+                                                    <span x-text="m._actionBusy ? 'Placing...' : (m.assistant_action.confirm_label || 'Confirm & Place Order')"></span>
+                                                </button>
+                                                <button type="button" @click="executeAssistantAction(idx, m.assistant_action.secondary_action_type || 'customer_add_to_cart')" :disabled="Boolean(m._actionBusy)" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] disabled:opacity-50 px-3 py-2 text-[11px] font-bold text-[var(--foreground)] transition">
+                                                    Add to Cart &amp; Checkout
+                                                </button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Prepare Direct Repair Request -->
+                                <template x-if="m.assistant_action.type === 'prepare_repair_request'">
+                                    <div class="space-y-2.5">
+                                        <div class="font-bold text-[var(--accent-dark)]" x-text="'Repair Request: ' + (m.assistant_action.draft?.brand || '') + ' ' + (m.assistant_action.draft?.model_name || '')"></div>
+                                        <div class="text-[11px] text-[var(--muted-foreground)]" x-text="(m.assistant_action.draft?.issue_title || '') + (m.assistant_action.target_shop ? (' • Target: ' + m.assistant_action.target_shop.name) : ' • Open Market Bidding')"></div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Service Mode</label>
+                                                <select x-model="m.assistant_action.service_mode" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                                    <option value="walk_in">Walk-in / In-Shop</option>
+                                                    <option value="pickup_dropoff">Courier Pickup &amp; Return</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Contact Phone *</label>
+                                                <input type="text" x-model="m.assistant_action.contact_phone" placeholder="01XXXXXXXXX" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                            </div>
+                                            <div x-show="m.assistant_action.service_mode === 'pickup_dropoff'" class="sm:col-span-2">
+                                                <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Pickup Address *</label>
+                                                <input type="text" x-model="m.assistant_action.pickup_address" placeholder="House, Road, Area" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                            </div>
+                                        </div>
+                                        <template x-if="!m.action_result">
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">
+                                                <span x-text="m._actionBusy ? 'Submitting...' : (m.assistant_action.confirm_label || 'Confirm & Post Repair Request')"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Confirm Cancel Order -->
+                                <template x-if="m.assistant_action.type === 'confirm_cancel_order'">
+                                    <div class="space-y-2">
+                                        <div class="font-bold text-rose-700" x-text="'Cancel Order #' + (m.assistant_action.order?.id || '') + ' • ' + (m.assistant_action.order?.title || '')"></div>
+                                        <input type="text" x-model="m.assistant_action.reason" placeholder="Cancellation reason (optional)" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                        <template x-if="!m.action_result">
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-rose-600 hover:bg-rose-700 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">
+                                                <span x-text="m._actionBusy ? 'Cancelling...' : (m.assistant_action.confirm_label || 'Confirm Cancellation')"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Confirm Update Order -->
+                                <template x-if="m.assistant_action.type === 'confirm_update_order'">
+                                    <div class="space-y-2">
+                                        <div class="font-bold text-[var(--accent-dark)]" x-text="'Update Order #' + (m.assistant_action.order?.id || '')"></div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                                            <input type="text" x-model="m.assistant_action.updates.contact_phone" placeholder="Contact Phone" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                            <input type="text" x-model="m.assistant_action.updates.pickup_address" placeholder="Pickup / Delivery Address" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                            <input type="text" x-model="m.assistant_action.updates.notes" placeholder="Order Note / Instructions" :disabled="Boolean(m.action_result)" class="sm:col-span-2 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                        </div>
+                                        <template x-if="!m.action_result">
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">Save Order Update</button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Confirm Accept Bid -->
+                                <template x-if="m.assistant_action.type === 'confirm_accept_bid'">
+                                    <div class="space-y-2">
+                                        <div class="font-bold text-[var(--accent-dark)]" x-text="'Accept Bid for #' + (m.assistant_action.order?.id || '')"></div>
+                                        <div class="rounded-lg bg-[var(--mint-100)]/60 border border-[var(--border)] p-2.5 text-[11px]">
+                                            <div class="font-bold" x-text="m.assistant_action.selected_bid?.shop_name + ' • ৳' + Number(m.assistant_action.selected_bid?.proposed_cost || 0).toLocaleString()"></div>
+                                            <div class="text-[var(--muted-foreground)]" x-text="(m.assistant_action.selected_bid?.warranty_summary || '') + ' • ' + (m.assistant_action.selected_bid?.estimated_days || 2) + 'd'"></div>
+                                        </div>
+                                        <template x-if="!m.action_result">
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">Confirm &amp; Accept Bid</button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Confirm Quote Response -->
+                                <template x-if="m.assistant_action.type === 'confirm_quote_response'">
+                                    <div class="space-y-2">
+                                        <div class="font-bold text-[var(--accent-dark)]" x-text="'Order #' + (m.assistant_action.order?.id || '') + ' • ' + (m.assistant_action.order?.shop_name || '')"></div>
+                                        <template x-if="!m.action_result">
+                                            <div class="flex flex-wrap gap-2">
+                                                <button x-show="m.assistant_action.primary_label" type="button" @click="executeAssistantAction(idx, null, { decision: m.assistant_action.primary_decision })" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white" x-text="m.assistant_action.primary_label"></button>
+                                                <button type="button" @click="executeAssistantAction(idx, null, { decision: m.assistant_action.secondary_decision })" :disabled="Boolean(m._actionBusy)" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] disabled:opacity-50 px-3 py-2 text-[11px] font-bold text-[var(--foreground)]" x-text="m.assistant_action.secondary_label"></button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Confirm Vendor Message -->
+                                <template x-if="m.assistant_action.type === 'confirm_vendor_message'">
+                                    <div class="space-y-2">
+                                        <div class="font-bold text-[var(--accent-dark)]" x-text="'Message ' + (m.assistant_action.shop?.name || 'Workshop')"></div>
+                                        <input type="text" x-model="m.assistant_action.subject" placeholder="Subject" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                        <textarea rows="2" x-model="m.assistant_action.message" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none"></textarea>
+                                        <div x-show="m.assistant_action.offline_catalog_brief" class="rounded bg-[var(--mint-100)]/60 border border-[var(--border)] px-2.5 py-1.5 text-[10px] text-[var(--muted-foreground)]" x-text="m.assistant_action.offline_catalog_brief"></div>
+                                        <template x-if="!m.action_result">
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">Send Message to Vendor</button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Vendor Replies -->
+                                <template x-if="m.assistant_action.type === 'vendor_replies'">
+                                    <div class="space-y-2">
+                                        <div class="flex items-center justify-between">
+                                            <span class="font-bold text-[var(--accent-dark)]">Vendor Messages</span>
+                                            <a href="/support" class="text-[11px] font-bold text-[var(--accent-dark)] hover:underline">Open Support &rarr;</a>
+                                        </div>
+                                        <template x-for="tk in (m.assistant_action.tickets || [])" :key="tk.id">
+                                            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-2.5 text-[11px] space-y-1">
+                                                <div class="font-bold text-[var(--foreground)]" x-text="tk.shop_name + ' • ' + tk.subject"></div>
+                                                <div class="text-[var(--muted-foreground)]" x-text="tk.vendor_replied ? ('Reply: ' + tk.latest_reply) : 'Awaiting vendor reply...'"></div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Vendor Single Quote Draft -->
+                                <template x-if="m.assistant_action.type === 'vendor_quote_draft'">
+                                    <div class="space-y-2">
+                                        <div class="flex items-center justify-between">
+                                            <span class="font-bold text-[var(--accent-dark)]">AI Drafted Vendor Quote</span>
+                                            <span class="font-bold text-sm text-[var(--accent-dark)]" x-text="'৳' + Number(m.assistant_action.quote?.total_amount || 0).toLocaleString()"></span>
+                                        </div>
+                                        <div class="text-[11px] text-[var(--muted-foreground)]" x-text="m.assistant_action.quote?.clean_customer_summary"></div>
+                                        <template x-if="!m.action_result && m.assistant_action.requires_manual_click">
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white" x-text="m.assistant_action.confirm_label || 'Send Quote to Customer'"></button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Vendor Multi-Order Simultaneous Queue -->
+                                <template x-if="m.assistant_action.type === 'vendor_batch_queue'">
+                                    <div class="space-y-2.5">
+                                        <div class="flex items-center justify-between">
+                                            <span class="font-bold text-[var(--accent-dark)]" x-text="'Pending Queue (' + (m.assistant_action.total_prepared || 0) + ')'"></span>
+                                            <a href="/vendor/dashboard" class="text-[11px] font-bold text-[var(--accent-dark)] hover:underline">Open Dashboard &rarr;</a>
+                                        </div>
+                                        <template x-for="(bItem, bIdx) in (m.assistant_action.items || [])" :key="bItem.id">
+                                            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/45 p-2.5 space-y-1.5 text-[11px]">
+                                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                                    <span class="rounded bg-emerald-800 text-white px-2 py-0.5 text-[10px] font-bold uppercase" x-text="bItem.category_label"></span>
+                                                    <span class="text-[10px] text-[var(--muted-foreground)]" x-text="bItem.shop_name + ' • ' + bItem.customer_name"></span>
+                                                </div>
+                                                <div class="font-bold text-[var(--foreground)]" x-text="bItem.title"></div>
+                                                <div class="text-[var(--muted-foreground)]" x-text="bItem.summary"></div>
+                                                <template x-if="bItem.category === 'customer_inquiry'">
+                                                    <textarea rows="2" x-model="bItem.draft_reply" :disabled="Boolean(bItem._result)" class="w-full rounded border border-[var(--border)] bg-[var(--card)] p-1.5 text-[11px] outline-none"></textarea>
+                                                </template>
+                                                <div x-show="bItem._error" class="text-rose-700 font-semibold" x-text="bItem._error"></div>
+                                                <div x-show="bItem._result" class="text-emerald-800 font-bold" x-text="bItem._result?.message"></div>
+                                                <template x-if="!bItem._result">
+                                                    <div class="flex flex-wrap gap-2">
+                                                        <button type="button" @click="executeAssistantAction(idx, bItem.execute_action_type, {}, bIdx)" :disabled="Boolean(bItem._busy)" class="rounded bg-[var(--accent-dark)] px-3 py-1.5 text-[10px] font-bold text-white" x-text="bItem._busy ? 'Sending...' : bItem.confirm_label"></button>
+                                                        <button x-show="bItem.secondary_label" type="button" @click="executeAssistantAction(idx, bItem.secondary_action_type, bItem.secondary_payload || {}, bIdx)" :disabled="Boolean(bItem._busy)" class="rounded border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--foreground)]" x-text="bItem.secondary_label"></button>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Shared Card Error / Execution Receipt -->
+                                <div x-show="m._actionError" class="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800" x-text="m._actionError"></div>
+                                <template x-if="m.action_result">
+                                    <div class="rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                                        <span class="font-bold" x-text="m.action_result.message"></span>
+                                        <div class="flex items-center gap-2">
+                                            <a x-show="m.action_result.track_url" :href="m.action_result.track_url" class="font-bold text-[var(--accent-dark)] hover:underline">Track Order &rarr;</a>
+                                            <a x-show="m.action_result.support_url" :href="m.action_result.support_url" class="font-bold text-[var(--accent-dark)] hover:underline">View Messages &rarr;</a>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
 
                         <!-- Repairability / Unfixable Advisory Banner -->
                         <template x-if="m.role === 'assistant' && m.repairability && (m.repairability.status === 'possibly_unfixable' || m.repairability.status === 'beyond_repair' || m.repairability.safety_warning)">

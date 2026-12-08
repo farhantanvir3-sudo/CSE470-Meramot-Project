@@ -198,6 +198,9 @@ Route::put('/reviews/{id}', [ReviewController::class, 'update'])->name('reviews.
 Route::delete('/reviews/{id}', [ReviewController::class, 'destroy'])->name('reviews.destroy');         // R9 Delete own review
 Route::post('/reviews/bulk-delete', [ReviewController::class, 'bulkDestroy'])->name('reviews.bulk-destroy'); // R9 Bulk delete own reviews
 Route::get('/ai-consultant/chat', [AIChatController::class, 'index'])->name('ai-consultant.chat');     // R10
+Route::post('/ai-consultant/message', [AIChatController::class, 'sendMessage'])->name('ai-consultant.message');
+Route::post('/ai-consultant/nearby-shops', [AIChatController::class, 'nearbyShops'])->name('ai-consultant.nearby-shops');
+Route::post('/ai-consultant/actions/execute', [AIChatController::class, 'executeAction'])->name('ai-consultant.actions.execute');
 Route::get('/ai-consultant/sessions', [AIChatController::class, 'sessions'])->name('ai-consultant.sessions.index');
 Route::post('/ai-consultant/sessions', [AIChatController::class, 'createSession'])->name('ai-consultant.sessions.store');
 Route::delete('/ai-consultant/sessions/{sessionId}', [AIChatController::class, 'deleteSession'])->name('ai-consultant.sessions.destroy');
@@ -263,6 +266,10 @@ Route::prefix('vendor')->group(function () {
     Route::post('/ai-suggestions/generate', [AiFeatureController::class, 'generateVendorServiceSuggestions'])->name('vendor.ai-suggestions.generate');
     Route::post('/ai-suggestions/{suggestion}/accept', [AiFeatureController::class, 'acceptVendorServiceSuggestion'])->name('vendor.ai-suggestions.accept');
     Route::post('/ai-suggestions/{suggestion}/reject', [AiFeatureController::class, 'rejectVendorServiceSuggestion'])->name('vendor.ai-suggestions.reject');
+
+    // Vendor AI Quote Generator & Simultaneous Batch Queue Assistant
+    Route::post('/ai-quote/generate', [VendorBranchController::class, 'generateAiQuote'])->name('vendor.ai-quote.generate');
+    Route::post('/ai-queue/prepare-batch', [VendorBranchController::class, 'prepareAiBatchQueue'])->name('vendor.ai-queue.prepare-batch');
 });
 
 // -------------------------------------------------------------

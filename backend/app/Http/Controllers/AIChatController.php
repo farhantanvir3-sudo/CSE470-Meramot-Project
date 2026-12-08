@@ -7,13 +7,16 @@ use App\Models\AIChatSession;
 use App\Services\GadgetSpecLookupService;
 use App\Services\GeminiHydrogenService;
 use App\Services\MediaUploadService;
+use App\Services\MistriAgentActionService;
 use App\Services\MistriDraftAndCostService;
 use App\Services\MistriShopRecommenderService;
 use App\Services\RedditIssueLookupService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 
 /**
  * ============================================================================
@@ -29,7 +32,8 @@ class AIChatController extends Controller
         private readonly MistriShopRecommenderService $shopRecommender,
         private readonly RedditIssueLookupService $redditLookup,
         private readonly MistriDraftAndCostService $draftAndCost,
-        private readonly GadgetSpecLookupService $specLookup
+        private readonly GadgetSpecLookupService $specLookup,
+        private readonly MistriAgentActionService $agentActions
     ) {
     }
 
@@ -84,6 +88,12 @@ class AIChatController extends Controller
                         'model_gate' => isset($meta['model_gate']) ? (string) $meta['model_gate'] : null,
                         'needs_location_permission' => !empty($meta['needs_location_permission']),
                         'recommended_shops' => is_array($meta['recommended_shops'] ?? null) ? $meta['recommended_shops'] : [],
+                        'matched_parts' => is_array($meta['matched_parts'] ?? null) ? $meta['matched_parts'] : [],
+                        'store_search' => is_array($meta['store_search'] ?? null)
+                            ? array_merge($meta['store_search'], ['auto_navigate' => false])
+                            : null,
+                        'assistant_action' => is_array($meta['assistant_action'] ?? null) ? $meta['assistant_action'] : null,
+                        'action_result' => is_array($meta['action_result'] ?? null) ? $meta['action_result'] : null,
                     ];
                 })->values(),
             ])->values()
@@ -420,13 +430,24 @@ class AIChatController extends Controller
             $conversationHasImages,
             $history
         );
+        $rawLowerMsg = mb_strtolower($rawUserMessage);
+        $storeSortMode = 'relevance';
+        if (preg_match('/\b(cheap|cheapest|lowest|budget|affordable|kom|sosta)\b|(কম\s*দাম|সবচেয়ে\s*কম)/iu', $rawLowerMsg) === 1) {
+            $storeSortMode = 'cheapest';
+        } elseif (preg_match('/\b(highest\s*rated|best\s*rated|top\s*rated)\b/i', $rawLowerMsg) === 1) {
+            $storeSortMode = 'highest_rated';
+        }
+        $userAskedToShowListings = $unreleasedModel === null
+            && $this->draftAndCost->userAskedToShowStoreListings($rawUserMessage);
+
         $storeInventory = $unreleasedModel === null
             ? $this->draftAndCost->inspectStoreInventory(
                 (string) ($initialIdentity['device_type'] ?? 'Other'),
                 (string) ($initialIdentity['brand'] ?? '') !== '' ? (string) $initialIdentity['brand'] : (string) ($initialGate['brand'] ?? ''),
                 (string) ($initialIdentity['model_name'] ?? '') !== '' ? (string) $initialIdentity['model_name'] : (string) ($initialGate['model_name'] ?? ''),
                 $inferredIssue,
-                $activeQuery !== '' ? $activeQuery : $promptMessage
+                $activeQuery !== '' ? $activeQuery : $promptMessage,
+                $storeSortMode
             )
             : null;
         $costEstimateFull = $unreleasedModel === null
@@ -441,8 +462,84 @@ class AIChatController extends Controller
             )
             : null;
         $publicCostEstimate = $costEstimateFull ? array_diff_key($costEstimateFull, ['prompt_context' => true]) : null;
-        if ($isStraightforwardQuestion && ($unreleasedModel !== null || ($costEstimateFull !== null && empty($costEstimateFull['matched_parts_count']) && empty($costEstimateFull['matched_services_count'])))) {
+        if ($isStraightforwardQuestion && ($unreleasedModel !== null || ($costEstimateFull !== null && empty($costEstimateFull['matched_parts_count'])))) {
             $publicCostEstimate = null;
+        }
+
+        // Check whether the user is requesting a human-in-the-loop system action
+        // (orders, bids, quotes, cancellations, updates, vendor messaging, or vendor AI queue)
+        if ($unreleasedModel === null && empty($geminiImages)) {
+            $agentResult = $this->agentActions->detectAndPrepareAction(
+                $request->user(),
+                $rawUserMessage,
+                $history,
+                $convContext,
+                $storeInventory,
+                $recommendedShops,
+                $hasUserLocation,
+                $replyInBengali,
+                $userLat,
+                $userLng,
+                $userArea,
+                $userCity
+            );
+            if (is_array($agentResult)) {
+                $agentMatchedParts = is_array($agentResult['matched_parts'] ?? null)
+                    ? $agentResult['matched_parts']
+                    : (is_array($storeInventory['matched_parts'] ?? null) ? $storeInventory['matched_parts'] : []);
+                $agentStoreSearch = array_key_exists('store_search', $agentResult)
+                    ? $agentResult['store_search']
+                    : ($storeInventory['store_search'] ?? null);
+                if (is_array($agentStoreSearch)) {
+                    $agentStoreSearch['auto_navigate'] = false;
+                }
+                $agentShops = is_array($agentResult['recommended_shops'] ?? null) ? $agentResult['recommended_shops'] : [];
+                $agentNeedsLoc = !empty($agentResult['needs_location_permission']);
+                $agentAction = $agentResult['assistant_action'] ?? null;
+
+                $sessionMeta = $this->persistAuthenticatedTurn(
+                    $validated['session_id'] ?? null,
+                    $inferredCategory ?: $effectiveCategory,
+                    $rawUserMessage,
+                    (string) ($agentResult['reply'] ?? ''),
+                    $attachmentDataUris,
+                    null,
+                    null,
+                    null,
+                    (string) ($agentResult['model_gate'] ?? 'action'),
+                    $agentShops,
+                    $agentNeedsLoc,
+                    $agentMatchedParts,
+                    $agentStoreSearch,
+                    $agentAction
+                );
+
+                $agentPayload = [
+                    'status' => 'success',
+                    'provider' => 'mistri-agent-assistant',
+                    'model_name' => 'mistri-agent-v1',
+                    'reply' => (string) ($agentResult['reply'] ?? ''),
+                    'assistant_action' => $agentAction,
+                    'matched_parts' => $agentMatchedParts,
+                    'store_search' => $agentStoreSearch,
+                    'recommended_shops' => $agentShops,
+                    'needs_location_permission' => $agentNeedsLoc,
+                    'repair_draft' => null,
+                    'cost_estimate' => null,
+                    'model_gate' => (string) ($agentResult['model_gate'] ?? 'action'),
+                    'needs_more_info' => false,
+                    'repairability' => null,
+                    'reply_language' => $replyInBengali ? 'bn' : 'en',
+                    'user_attachments' => $attachmentDataUris,
+                    'detected_device_category' => $inferredCategory ?: $effectiveCategory,
+                ];
+                if ($sessionMeta) {
+                    $agentPayload['session_id'] = $sessionMeta['id'];
+                    $agentPayload['session_title'] = $sessionMeta['title'];
+                }
+
+                return response()->json($agentPayload);
+            }
         }
 
         $promptPackage = $this->gemini->buildChatPromptPackage(
@@ -634,7 +731,7 @@ class AIChatController extends Controller
                 );
                 if ($updatedCost !== null) {
                     $costEstimateFull = $updatedCost;
-                    $publicCostEstimate = ($isStraightforwardQuestion && empty($updatedCost['matched_parts_count']) && empty($updatedCost['matched_services_count']))
+                    $publicCostEstimate = ($isStraightforwardQuestion && empty($updatedCost['matched_parts_count']))
                         ? null
                         : array_diff_key($updatedCost, ['prompt_context' => true]);
                 }
@@ -644,7 +741,8 @@ class AIChatController extends Controller
                         $finalIdentity['brand'] !== '' ? $finalIdentity['brand'] : (string) ($finalGate['brand'] ?? ''),
                         $finalIdentity['model_name'] !== '' ? $finalIdentity['model_name'] : (string) ($finalGate['model_name'] ?? ''),
                         !empty($repairDraft['issue_category']) ? (string) $repairDraft['issue_category'] : $inferredIssue,
-                        $activeQuery !== '' ? $activeQuery : $promptMessage
+                        $activeQuery !== '' ? $activeQuery : $promptMessage,
+                        $storeSortMode
                     );
                 }
             }
@@ -667,7 +765,7 @@ class AIChatController extends Controller
                 $needsMoreInfo = false;
                 $modelGate = 'info';
                 $repairability = null;
-                if ($unreleasedModel !== null || ($costEstimateFull !== null && empty($costEstimateFull['matched_parts_count']) && empty($costEstimateFull['matched_services_count']))) {
+                if ($unreleasedModel !== null || ($costEstimateFull !== null && empty($costEstimateFull['matched_parts_count']))) {
                     $publicCostEstimate = null;
                 }
 
@@ -686,8 +784,9 @@ class AIChatController extends Controller
                 $hallucinatedUnreleasedOnReleased = $unreleasedModel === null
                     && ($isVerifiedReleasedModel || stripos($liveReply, 'knowledge cutoff') !== false)
                     && preg_match('/(\bknowledge\s+cutoff\b|\b(?:has|have|was)\s+not\s+(?:yet\s+)?(?:been\s+)?(?:officially\s+|commercially\s+)?released\b|\bnot\s+(?:yet\s+)?released\b|\bhasn\'t\s+(?:been\s+)?released\b|\bunreleased\s+(?:model|device)\b|এখনো[^\n।.]*রিলিজ\s*হয়নি|বাজারে\s*রিলিজ\s*হয়নি)/iu', $liveReply) === 1;
+                $leakedLiteralActionWords = preg_match('/\b(show\s+listings|show\s+the\s+listings)\b/i', $liveReply) === 1;
 
-                if (trim($liveReply) === '' || $leakedBrokenTemplate || $leakedUnsolicitedBanani || $missedUnreleased || $hallucinatedUnreleasedOnReleased) {
+                if (trim($liveReply) === '' || $leakedBrokenTemplate || $leakedUnsolicitedBanani || $missedUnreleased || $hallucinatedUnreleasedOnReleased || $leakedLiteralActionWords || $userAskedToShowListings) {
                     $payload['reply'] = $this->draftAndCost->buildStraightforwardAnswer(
                         $finalIdentity,
                         $activeQuery !== '' ? $activeQuery : $combinedUserText,
@@ -698,7 +797,8 @@ class AIChatController extends Controller
                         $hasUserLocation,
                         $askedForShops,
                         $replyInBengali,
-                        $storeInventory
+                        $storeInventory,
+                        $rawUserMessage
                     );
                 }
             } else {
@@ -861,6 +961,15 @@ class AIChatController extends Controller
                 $repairDraft !== null
             );
 
+            $outMatchedParts = ($unreleasedModel === null && is_array($storeInventory['matched_parts'] ?? null))
+                ? $storeInventory['matched_parts']
+                : [];
+            $outStoreSearch = ($unreleasedModel === null && is_array($storeInventory['store_search'] ?? null))
+                ? array_merge($storeInventory['store_search'], [
+                    'auto_navigate' => $userAskedToShowListings && !empty($storeInventory['store_search']['url']),
+                ])
+                : null;
+
             $payload['recommended_shops'] = $outShops;
             $payload['needs_location_permission'] = $needsLocPermission;
             $payload['repair_draft'] = $repairDraft;
@@ -868,6 +977,9 @@ class AIChatController extends Controller
             $payload['model_gate'] = $modelGate;
             $payload['needs_more_info'] = $needsMoreInfo;
             $payload['repairability'] = $repairability;
+            $payload['matched_parts'] = $outMatchedParts;
+            $payload['store_search'] = $outStoreSearch;
+            $payload['assistant_action'] = null;
             $payload['reply_language'] = $replyInBengali ? 'bn' : 'en';
             $payload['user_attachments'] = $attachmentDataUris;
             $payload['detected_device_category'] = $detectedCategory;
@@ -891,6 +1003,9 @@ class AIChatController extends Controller
                 }
             }
 
+            $persistedStoreSearch = is_array($outStoreSearch)
+                ? array_merge($outStoreSearch, ['auto_navigate' => false])
+                : null;
             $sessionMeta = $this->persistAuthenticatedTurn(
                 $validated['session_id'] ?? null,
                 $detectedCategory ?: $effectiveCategory,
@@ -902,7 +1017,10 @@ class AIChatController extends Controller
                 $publicCostEstimate,
                 $modelGate,
                 $payload['recommended_shops'],
-                $needsLocPermission
+                $needsLocPermission,
+                $outMatchedParts,
+                $persistedStoreSearch,
+                null
             );
 
             if ($sessionMeta) {
@@ -934,7 +1052,8 @@ class AIChatController extends Controller
                 $hasUserLocation,
                 $askedForShops,
                 $replyInBengali,
-                $storeInventory
+                $storeInventory,
+                $rawUserMessage
             );
         } else {
             if (in_array($initialGate['status'], ['ask_model', 'ask_photo_for_model'], true)) {
@@ -994,6 +1113,18 @@ class AIChatController extends Controller
             $fbRepairDraft !== null
         );
 
+        $fbMatchedParts = ($unreleasedModel === null && is_array($storeInventory['matched_parts'] ?? null))
+            ? $storeInventory['matched_parts']
+            : [];
+        $fbStoreSearch = ($unreleasedModel === null && is_array($storeInventory['store_search'] ?? null))
+            ? array_merge($storeInventory['store_search'], [
+                'auto_navigate' => $userAskedToShowListings && !empty($storeInventory['store_search']['url']),
+            ])
+            : null;
+        $fbPersistedStoreSearch = is_array($fbStoreSearch)
+            ? array_merge($fbStoreSearch, ['auto_navigate' => false])
+            : null;
+
         // When Gemini key is configured in live production (e.g., Render US hitting location 400
         // or local dev without FastAPI on 127.0.0.1:5000), seamlessly serve our DB-backed
         // diagnostic + draft + cost response with HTTP 200.
@@ -1009,7 +1140,10 @@ class AIChatController extends Controller
                 $publicCostEstimate,
                 $fbModelGate,
                 $fbShops,
-                $fbNeedsLocPermission
+                $fbNeedsLocPermission,
+                $fbMatchedParts,
+                $fbPersistedStoreSearch,
+                null
             );
 
             $resPayload = [
@@ -1024,6 +1158,9 @@ class AIChatController extends Controller
                 'model_gate' => $fbModelGate,
                 'needs_more_info' => $fbNeedsMoreInfo,
                 'repairability' => $fbRepairability,
+                'matched_parts' => $fbMatchedParts,
+                'store_search' => $fbStoreSearch,
+                'assistant_action' => null,
                 'reply_language' => $replyInBengali ? 'bn' : 'en',
                 'user_attachments' => $attachmentDataUris,
                 'detected_device_category' => $detectedFallbackCategory,
@@ -1061,10 +1198,70 @@ class AIChatController extends Controller
             'cost_estimate' => $publicCostEstimate,
             'model_gate' => $fbModelGate,
             'recommended_shops' => $fbShops,
+            'matched_parts' => $fbMatchedParts,
+            'store_search' => $fbStoreSearch,
             'repairability' => $fbRepairability,
             'detected_device_category' => $detectedFallbackCategory,
             'reply' => 'Our AI consultant is temporarily busy. Please create a direct repair request.',
         ], $upstreamStatus ? 500 : 500);
+    }
+
+    /**
+     * Execute a user-confirmed action triggered by a manual button click in Mistri AI.
+     * Route: POST /ai-consultant/actions/execute
+     */
+    public function executeAction(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Authentication required. Please sign in first.',
+                'login_url' => '/login',
+            ], 401);
+        }
+
+        $validated = $request->validate([
+            'action_type' => 'required|string|max:80',
+            'payload' => 'required|array',
+            'session_id' => 'nullable|integer',
+        ]);
+
+        try {
+            $result = $this->agentActions->executeConfirmedAction(
+                $user,
+                (string) $validated['action_type'],
+                (array) $validated['payload']
+            );
+        } catch (AuthorizationException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $e->getMessage() ?: 'Forbidden.',
+            ], 403);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => collect($e->errors())->flatten()->first() ?: $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        if (!empty($validated['session_id'])) {
+            $session = AIChatSession::where('id', (int) $validated['session_id'])
+                ->where('user_id', (int) $user->id)
+                ->first();
+            if ($session && !empty($result['message'])) {
+                AIChatMessage::create([
+                    'ai_chat_session_id' => $session->id,
+                    'role' => 'assistant',
+                    'text' => (string) $result['message'],
+                    'metadata' => ['action_result' => $result],
+                ]);
+                $session->touch();
+            }
+        }
+
+        return response()->json(array_merge(['status' => 'success'], $result));
     }
 
     /**
@@ -1123,7 +1320,10 @@ class AIChatController extends Controller
         ?array $costEstimate = null,
         ?string $modelGate = null,
         array $recommendedShops = [],
-        bool $needsLocationPermission = false
+        bool $needsLocationPermission = false,
+        array $matchedParts = [],
+        ?array $storeSearch = null,
+        ?array $assistantAction = null
     ): ?array {
         if (!Auth::check()) {
             return null;
@@ -1158,6 +1358,10 @@ class AIChatController extends Controller
             'attachments' => !empty($userAttachments) ? $userAttachments : null,
         ]);
 
+        if (is_array($storeSearch)) {
+            $storeSearch['auto_navigate'] = false;
+        }
+
         $meta = array_filter([
             'repairability' => $repairability,
             'repair_draft' => $repairDraft,
@@ -1165,6 +1369,9 @@ class AIChatController extends Controller
             'model_gate' => $modelGate,
             'recommended_shops' => !empty($recommendedShops) ? $recommendedShops : null,
             'needs_location_permission' => $needsLocationPermission ? true : null,
+            'matched_parts' => !empty($matchedParts) ? $matchedParts : null,
+            'store_search' => $storeSearch,
+            'assistant_action' => $assistantAction,
         ], fn ($v) => $v !== null);
 
         if (trim($assistantReply) !== '') {
