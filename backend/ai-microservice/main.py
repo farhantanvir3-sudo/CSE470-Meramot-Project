@@ -76,6 +76,9 @@ class DiagnosticChatRequest(BaseModel):
     device_category: str = "Laptop"
     user_message: str
     history: Optional[List[ChatTurn]] = None
+    system_prompt: Optional[str] = None
+    prompt_text: Optional[str] = None
+    max_output_tokens: Optional[int] = None
 
 
 class DiagnosticChatResponse(BaseModel):
@@ -600,25 +603,20 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
     Feature R10: Multi-turn AI-Powered Repair Diagnostic Conversational Consultant
     """
     user_query = payload.user_message.strip()
-    system_prompt = (
-        "You are Mistri AI, a repair diagnostic assistant for Meramot in Bangladesh.\n\n"
-        "Your job:\n"
-        "- Help users describe device issues clearly\n"
-        "- Suggest likely causes in simple language\n"
-        "- Suggest safe next steps\n"
-        "- Recommend when the user should stop using the device\n"
-        "- Help prepare a repair request draft for the user to review and submit\n\n"
-        "Rules:\n"
-        "- Do not claim certainty when diagnosis is uncertain\n"
-        "- Do not give dangerous repair instructions\n"
+    today_label = datetime.now().strftime("%B %d, %Y")
+    default_system_prompt = (
+        f"You are Mistri AI, a repair diagnostic assistant for Meramot in Bangladesh. Current Date: {today_label}.\n\n"
+        "Mode 0 — Direct Questions: If the user asks a direct price, store stock, spec, compatibility, upgradeability, or technical question without reporting damage on their own device or requesting a draft, answer ONLY that question naturally in 2-4 sentences (do NOT use '1. Likely issue:' and do NOT say a currently released device is unreleased).\n\n"
+        "Diagnostic Mode:\n"
+        "- Help users describe device issues clearly and suggest likely causes & safe next steps\n"
         "- If there is smoke, sparks, swelling battery, burning smell, or electric shock risk, tell the user to stop using the device immediately\n"
-        "- Keep replies concise, practical, and user-friendly\n"
-        "- Do not use Markdown headings (#) or backticks\n"
-        "- Use structured numbered sections:\n"
+        "- Keep replies concise, practical, and user-friendly; do not use Markdown headings (#) or backticks\n"
+        "- On initial diagnostic turns, use structured numbered sections:\n"
         "  1. **Likely issue:** [short description of issue]\n"
         "  2. **What you can try now:**\n  - [safe step bullet list]\n"
         "  3. **Recommended next step:** [clear guidance to review the repair draft or compare workshops on Meramot]"
     )
+    active_system_prompt = (payload.system_prompt or "").strip() or default_system_prompt
 
     contents: List[Dict[str, Any]] = []
     if payload.history:
@@ -629,11 +627,14 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
             role = "model" if turn.role.lower() in {"assistant", "ai", "model"} else "user"
             contents.append({"role": role, "parts": [{"text": text}]})
 
+    turn_text = (payload.prompt_text or "").strip() or f"[Device Category: {payload.device_category}]\n{user_query}"
     if not contents or contents[-1]["role"] != "user" or contents[-1]["parts"][0]["text"] != user_query:
         contents.append({
             "role": "user",
-            "parts": [{"text": f"[Device Category: {payload.device_category}]\n{user_query}"}],
+            "parts": [{"text": turn_text}],
         })
+    else:
+        contents[-1]["parts"] = [{"text": turn_text}]
 
     triage = _heuristic_triage(
         SummarizeRequest(
@@ -645,12 +646,13 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
         )
     )
 
+    out_tokens = payload.max_output_tokens if (payload.max_output_tokens and payload.max_output_tokens > 0) else 2200
     gem, quota_exceeded, reset_meta = _call_gemini_with_quota(
-        system_prompt,
+        active_system_prompt,
         contents,
         expect_json=False,
-        temperature=0.4,
-        max_output_tokens=800,
+        temperature=0.35 if payload.system_prompt else 0.4,
+        max_output_tokens=out_tokens,
     )
     if gem is not None:
         reply_text, used_model = gem
@@ -764,8 +766,9 @@ def suggest_device_model(payload: SuggestModelRequest):
         else ""
     )
 
+    today_label = datetime.now().strftime("%B %d, %Y")
     system_prompt = (
-        "Act like Google Search autocomplete strictly for consumer ELECTRONIC & TECH devices only (phones, laptops, tablets, PCs, watches, audio, monitors, TVs, cameras, consoles, routers, drones, printers). Never return food, clothing, vehicles, furniture, or non-tech products.\n"
+        f"Today's Date: {today_label}. Act like Google Search autocomplete strictly for consumer ELECTRONIC & TECH devices only (phones, laptops, tablets, PCs, watches, audio, monitors, TVs, cameras, consoles, routers, drones, printers). Never return food, clothing, vehicles, furniture, or non-tech products.\n"
         f"{deeper_note}\n"
         'CRITICAL: Users type partial prefixes in either Brand or Model (e.g. "samsu", "macb", "ip15", "think", "redm", "gala s", "xps"). Treat ANY partial tech prefix or typo as live prefix completion returning 4-'
         f'{max_items} popular matching models! NEVER set "isRubbish": true for a partial brand or model prefix.\n'

@@ -2120,10 +2120,10 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         $user = User::factory()->create(['role' => 'customer', 'area' => 'Banani']);
 
-        // 1. Unreleased model pricing question ("Iphone 18 er display er price koto?")
+        // 1. Genuinely unreleased future model pricing question ("Iphone 21 er display er price koto?")
         $unreleasedRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
             'device_category' => 'Auto',
-            'user_message' => 'Iphone 18 er display er price koto?',
+            'user_message' => 'Iphone 21 er display er price koto?',
         ])->assertStatus(200);
 
         $unreleasedRes->assertJson([
@@ -2137,14 +2137,36 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         ]);
 
         $unreleasedReply = (string) $unreleasedRes->json('reply');
-        $this->assertStringContainsString('iPhone 18', $unreleasedReply);
+        $this->assertStringContainsString('iPhone 21', $unreleasedReply);
         $this->assertStringContainsString('রিলিজ হয়নি', $unreleasedReply);
         $this->assertStringNotContainsString('১. **সম্ভাব্য সমস্যা:**', $unreleasedReply);
         $this->assertStringNotContainsString('Screen or display', $unreleasedReply);
         $this->assertStringNotContainsString('ক্ষতিগ্রস্ত অংশে', $unreleasedReply);
         $this->assertStringNotContainsString('Banani', $unreleasedReply);
 
-        // 2. Released model direct pricing question ("iPhone 15 er display er price koto?")
+        // 2. Commercially released 2026 model with 0 store stock ("Iphone 18 er display er price koto?") must NOT lie that it isn't released
+        $released18Res = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'Iphone 18 er display er price koto?',
+        ])->assertStatus(200);
+
+        $released18Res->assertJson([
+            'status' => 'success',
+            'repair_draft' => null,
+            'cost_estimate' => null,
+            'recommended_shops' => [],
+            'needs_more_info' => false,
+            'needs_location_permission' => false,
+            'reply_language' => 'bn',
+        ]);
+
+        $released18Reply = (string) $released18Res->json('reply');
+        $this->assertStringContainsString('স্টকে নেই', $released18Reply);
+        $this->assertStringContainsString('৳', $released18Reply);
+        $this->assertStringNotContainsString('রিলিজ হয়নি', $released18Reply);
+        $this->assertStringNotContainsString('Banani', $released18Reply);
+
+        // 3. Released model direct pricing question ("iPhone 15 er display er price koto?")
         $releasedRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
             'device_category' => 'Auto',
             'user_message' => 'iPhone 15 er display er price koto?',
@@ -2259,5 +2281,176 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->assertSame($uttaraShop->id, $nearbyShops[0]['id']);
         $this->assertNotNull($nearbyShops[0]['distance_km']);
         $this->assertLessThan(1.0, (float) $nearbyShops[0]['distance_km']);
+    }
+
+    /** @test */
+    public function multi_scenario_store_stock_device_switching_and_cutoff_guard_work_across_all_gadgets(): void
+    {
+        $this->enableHydrogenKey();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        // Seed 1 stocked part for iPhone 18 Display (while iPhone 18 Camera Module is out of stock)
+        $shop = RepairShop::factory()->create([
+            'name' => 'Dhaka Parts Hub',
+            'slug' => 'dhaka-parts-hub-test',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'is_active' => true,
+            'is_public' => true,
+        ]);
+        $vendorUser = User::factory()->create(['role' => 'vendor']);
+        $vendor = VendorProfile::create([
+            'user_id' => $vendorUser->id,
+            'shop_name' => 'Dhaka Parts Hub',
+            'brand_name' => 'Dhaka Parts Hub',
+            'business_license_no' => 'TRAD/DNCC/556677',
+            'nid_number' => '1993112233446',
+            'verification_status' => 'approved',
+            'shop_address' => 'Banani, Dhaka',
+            'gps_address' => 'Banani, Dhaka',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'shop_latitude' => 23.7937,
+            'shop_longitude' => 90.4066,
+            'categories' => ['Mobile Phone'],
+            'specialties' => ['Mobile Phone', 'Apple'],
+        ]);
+        SparePartListing::create([
+            'shop_id' => $shop->id,
+            'vendor_profile_id' => $vendor->id,
+            'title' => 'Apple iPhone 18 Original OLED Display Assembly',
+            'slug' => 'iphone-18-original-oled-display-' . uniqid(),
+            'product_group_key' => 'grp-ip18-disp-' . uniqid(),
+            'sku' => 'SKU-IP18-DISP',
+            'part_category' => 'Display',
+            'brand' => 'Apple',
+            'compatible_model' => 'iPhone 18',
+            'base_price' => 24500,
+            'stock_quantity' => 4,
+            'is_active' => true,
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+
+        // Scenario A: Cutoff-hallucination guard intercepts an outdated LLM claiming iPhone 18 Pro Max isn't released
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::sequence()
+                ->push([
+                    'status' => 'success',
+                    'provider' => 'gemini-hydrogen',
+                    'model_name' => 'gemini-4-hydrogen',
+                    'reply' => 'The iPhone 18 Pro Max has not been officially released yet as of my knowledge cutoff. <MISTRI_DRAFT>{"ready":false,"needs_more_info":false,"brand":"APPLE","model_name":"IPHONE 18 PRO MAX","year":"2026"}</MISTRI_DRAFT>',
+                ], 200)
+                ->push([], 503)
+                ->push([], 503)
+                ->push([], 503)
+                ->push([], 503)
+                ->push([], 503),
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['message' => 'User location is not supported for the API use.'],
+            ], 400),
+        ]);
+
+        // 1. Turn 1: "iPhone 18 Pro Max display" (0 store stock, officially released 2026)
+        $turn1 = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'iPhone 18 Pro Max display',
+        ])->assertStatus(200);
+
+        $t1Reply = (string) $turn1->json('reply');
+        $this->assertNull($turn1->json('repair_draft'));
+        $this->assertSame('info', $turn1->json('model_gate'));
+        $this->assertStringContainsString('not currently in stock', strtolower($t1Reply));
+        $this->assertStringNotContainsString('not been officially released', strtolower($t1Reply));
+        $this->assertStringContainsString('৳', $t1Reply);
+
+        // 2. Turn 2: Elliptical switch to another model & part ("then iphone 18 camera module")
+        $turn2 = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => 'then iphone 18 camera module',
+            'history' => [
+                ['role' => 'user', 'text' => 'iPhone 18 Pro Max display'],
+                ['role' => 'assistant', 'text' => $t1Reply],
+                ['role' => 'user', 'text' => 'then iphone 18 camera module'],
+            ],
+        ])->assertStatus(200);
+
+        $t2Reply = (string) $turn2->json('reply');
+        $this->assertNull($turn2->json('repair_draft'));
+        $this->assertSame('info', $turn2->json('model_gate'));
+        $this->assertStringContainsString('IPHONE 18', $t2Reply);
+        $this->assertStringContainsString('camera module', strtolower($t2Reply));
+        $this->assertStringContainsString('not currently in stock', strtolower($t2Reply));
+        $this->assertStringNotContainsString('iPhone 18 Pro Max', $t2Reply);
+        $this->assertStringNotContainsString('display assembly', strtolower($t2Reply));
+        $this->assertStringNotContainsString('not been officially released', strtolower($t2Reply));
+
+        // 3. Turn 3: Elliptical cross-brand switch ("what about Galaxy S26 Ultra?") inherits camera module topic
+        $turn3 = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Phone',
+            'user_message' => 'what about Galaxy S26 Ultra?',
+            'history' => [
+                ['role' => 'user', 'text' => 'iPhone 18 Pro Max display'],
+                ['role' => 'assistant', 'text' => $t1Reply],
+                ['role' => 'user', 'text' => 'then iphone 18 camera module'],
+                ['role' => 'assistant', 'text' => $t2Reply],
+                ['role' => 'user', 'text' => 'what about Galaxy S26 Ultra?'],
+            ],
+        ])->assertStatus(200);
+
+        $t3Reply = (string) $turn3->json('reply');
+        $this->assertNull($turn3->json('repair_draft'));
+        $this->assertSame('info', $turn3->json('model_gate'));
+        $this->assertStringContainsString('GALAXY S26 ULTRA', $t3Reply);
+        $this->assertStringContainsString('camera module', strtolower($t3Reply));
+        $this->assertStringNotContainsString('not been officially released', strtolower($t3Reply));
+
+        // 4. Stocked exact-model match ("iPhone 18 display price?") cites exact store stock & price
+        $stockedRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'iPhone 18 display price?',
+        ])->assertStatus(200);
+
+        $stockedReply = (string) $stockedRes->json('reply');
+        $this->assertNull($stockedRes->json('repair_draft'));
+        $this->assertStringContainsString('in stock', strtolower($stockedReply));
+        $this->assertStringContainsString('24,500', $stockedReply);
+
+        // 5. Arbitrary non-phone console/drone queries handled cleanly without broken-device assumptions
+        $ps5Res = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'PS5 HDMI port replacement price?',
+        ])->assertStatus(200);
+        $ps5Res->assertJson([
+            'status' => 'success',
+            'repair_draft' => null,
+            'model_gate' => 'info',
+            'detected_device_category' => 'Console',
+        ]);
+        $this->assertStringContainsString('PS5', (string) $ps5Res->json('reply'));
+        $this->assertStringContainsString('hdmi', strtolower((string) $ps5Res->json('reply')));
+
+        // 6. Switching from Turn 1 straightforward PS5 price question to Turn 2 real broken iPhone repair draft cleanly scopes draft
+        $draftTurn = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+            'device_category' => 'Auto',
+            'user_message' => 'My iPhone 15 screen cracked, prepare a repair request draft.',
+            'history' => [
+                ['role' => 'user', 'text' => 'PS5 HDMI port replacement price?'],
+                ['role' => 'assistant', 'text' => (string) $ps5Res->json('reply')],
+                ['role' => 'user', 'text' => 'My iPhone 15 screen cracked, prepare a repair request draft.'],
+            ],
+        ])->assertStatus(200);
+
+        $draftTurn->assertJson([
+            'status' => 'success',
+            'detected_device_category' => 'Phone',
+            'repair_draft' => [
+                'ready' => true,
+                'device_type' => 'Mobile Phone',
+                'brand' => 'APPLE',
+                'model_name' => 'IPHONE 15',
+            ],
+        ]);
+        $this->assertStringNotContainsString('PS5', (string) $draftTurn->json('repair_draft.issue_description'));
     }
 }

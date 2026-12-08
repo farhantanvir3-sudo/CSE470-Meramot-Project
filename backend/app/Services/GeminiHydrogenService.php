@@ -626,8 +626,8 @@ class GeminiHydrogenService
     }
 
     /**
-     * Multi-turn AI Diagnostic Chat (Feature R10), including multimodal image inspection,
-     * DB cost estimation context, and silent community research.
+     * Build the grounded system prompt, turn contents, token headroom, and language metadata
+     * for both direct Gemini calls and the FastAPI microservice proxy.
      *
      * @param array<int, array{role: string, text: string}> $history
      * @param array<int, array<string, mixed>> $recommendedShops
@@ -635,9 +635,18 @@ class GeminiHydrogenService
      * @param array<string, mixed> $redditInsights
      * @param array<string, mixed>|null $costEstimate
      * @param array<string, mixed>|null $modelGateHint
-     * @return array{ok?: bool, reply: string|null, model?: string, provider?: string, repair_draft?: array|null, repairability?: array|null, quota_exceeded?: bool, quota_message?: string}|null
+     * @param array<string, mixed>|null $unreleasedModel
+     * @param array<string, mixed>|null $storeInventory
+     * @return array{
+     *   system_prompt: string,
+     *   prompt_text: string,
+     *   contents: array<int, array<string, mixed>>,
+     *   reply_in_bengali: bool,
+     *   max_output_tokens: int,
+     *   timeout_override: ?float
+     * }
      */
-    public function chat(
+    public function buildChatPromptPackage(
         string $deviceCategory,
         string $userMessage,
         array $history = [],
@@ -649,15 +658,11 @@ class GeminiHydrogenService
         ?string $gadgetContext = null,
         bool $hasUserLocation = false,
         ?array $unreleasedModel = null,
-        bool $straightforwardMode = false
-    ): ?array {
-        if (!$this->isChatEnabled()) {
-            return [
-                'reply' => 'AI chat is currently disabled.',
-                'model' => $this->modelName(),
-                'provider' => 'disabled',
-            ];
-        }
+        bool $straightforwardMode = false,
+        ?array $storeInventory = null
+    ): array {
+        $currentDateLabel = Carbon::now()->format('F j, Y');
+        $currentYear = (int) Carbon::now()->year;
 
         $shopContextBlock = '';
         if ($hasUserLocation && !empty($recommendedShops)) {
@@ -682,8 +687,19 @@ class GeminiHydrogenService
             $shopContextBlock = "\n\n[User Location Status]\nThe user has NOT granted location permission or specified their area yet. NEVER assume Banani, Gulshan, or any default location, and NEVER recommend a Banani shop by default. If workshop recommendations are relevant, politely ask the user to allow location access (via the Allow Location / Use my location button) or mention their area for accurate nearby recommendations.";
         }
 
+        $storeInventoryBlock = '';
+        if (is_array($storeInventory) && !empty($storeInventory['prompt_context'])) {
+            $storeInventoryBlock = "\n\n[Meramot Spare Parts Store Inventory]\n"
+                . trim((string) $storeInventory['prompt_context']);
+        }
+
         $costContextBlock = '';
-        if ($unreleasedModel === null && is_array($costEstimate) && !empty($costEstimate['prompt_context'])) {
+        if (
+            $unreleasedModel === null
+            && is_array($costEstimate)
+            && !empty($costEstimate['prompt_context'])
+            && (!$straightforwardMode || !empty($costEstimate['matched_parts_count']))
+        ) {
             $costContextBlock = "\n\n[Meramot Database Parts & Workshop Pricing Reference]\n"
                 . (string) $costEstimate['prompt_context'];
         }
@@ -695,7 +711,7 @@ class GeminiHydrogenService
 
         $straightforwardBlock = '';
         if ($straightforwardMode) {
-            $straightforwardBlock = "\n\n[Straightforward Question Mode Active]\nThe user is asking a direct question (e.g., part/repair price, specs, compatibility, or general info) and has NOT reported that their own device is broken or asked for a Repair Request draft. Give a direct, natural 2-4 sentence answer ONLY. DO NOT use the '1. Likely issue / 2. What you can try now / 3. Recommended next step' template, DO NOT tell them not to press on damaged parts, DO NOT assume their device is damaged, and output <MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":false}</MISTRI_DRAFT>.";
+            $straightforwardBlock = "\n\n[Straightforward Question Mode Active]\nThe user is asking a direct question or elliptical follow-up (e.g., part/repair price, store availability, specs, compatibility, or technical Q&A) and has NOT reported that their own device is broken or asked for a Repair Request draft. Answer ONLY their exact question in 2-4 concise, natural sentences for the SPECIFIC device and component/topic in the latest turn. DO NOT use the '1. Likely issue / 2. What you can try now / 3. Recommended next step' template, DO NOT assume their device is damaged, DO NOT carry over old components from an earlier turn when they named a new one, and always end with <MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":false,\"device_type\":\"...\",\"brand\":\"...\",\"model_name\":\"...\",\"year\":\"...\"}</MISTRI_DRAFT>.";
         }
 
         $modelGateBlock = '';
@@ -744,17 +760,22 @@ class GeminiHydrogenService
 
         $systemPrompt = <<<PROMPT
 You are Mistri AI, a helpful electronics repair diagnostic assistant for Meramot in Bangladesh.
+Current Date: {$currentDateLabel} (Year: {$currentYear}).
+GROUNDING RULE: Always trust `[Device Hardware & Part Specifications Reference]`, `[Meramot Spare Parts Store Inventory]`, and the current date ({$currentDateLabel}) over any older pre-{$currentYear} training cutoff!
+- If a device is marked `Officially Released` in `[Device Hardware & Part Specifications Reference]` OR is a current {$currentYear} (or earlier) model, NEVER claim it has not been released or is beyond your knowledge cutoff.
+- Always distinguish **Meramot Spare Parts Store availability** from **commercial device release**: if `[Meramot Spare Parts Store Inventory]` reports `0 active listings`, state honestly that the part is not currently stocked in Meramot's Spare Parts store while still giving a realistic Bangladesh market/workshop BDT (৳) estimate for the exact device & component requested (comparing OEM vs compatible or component-level repair vs full assembly swap whenever helpful).
+
 You understand English, Bengali, and Banglish fluently — including everyday Banglish damage phrases such as "dui vag hoye gese" / "du tukra" (split or broken into two halves/pieces), "majhkhan theke venge gese" (snapped from the middle), "gura hoye gese" (crushed/shattered), "pure gese" (burnt), "pani poreche" (water spill), and "battery fule gese" (swollen battery).
 
 How to converse naturally (Mode 0 + Two-Phase Flow & 3-Step Model-Number Protocol):
-- **Mode 0 — Straightforward Direct Questions (DO NOT Overdo or Auto-Draft):**
-  - If the user asks a direct price, spec, compatibility, upgradeability, or general technical question (for example: "iPhone 15 er display er price koto?", "Iphone 18 er display er price koto?", "MacBook Air M1 RAM upgrade kora jay?", "OLED green line keno hoy?") AND has NOT reported a broken/malfunctioning device AND has NOT asked to create a repair draft:
-    - Answer ONLY the exact question in 2-4 concise, natural sentences.
+- **Mode 0 — Straightforward Direct Questions & Elliptical Follow-Ups (DO NOT Overdo or Auto-Draft):**
+  - If the user asks a direct price, store stock, spec, compatibility, upgradeability, general technical question, OR a short elliptical follow-up (e.g., `"then iphone 18 camera module"`, `"what about Galaxy S26 Ultra?"`, `"PS5 HDMI port price?"`, `"MacBook Air M1 RAM upgrade kora jay?"`, `"OLED green line keno hoy?"`) AND has NOT reported a broken/malfunctioning personal device AND has NOT asked to create a repair draft:
+    - Answer ONLY the exact question for the **active device and component in the latest turn** in 2-4 concise, natural sentences.
     - NEVER assume their personal device is broken, NEVER tell them "do not press on damaged areas", NEVER use the 3-step `1. Likely issue / 2. What you can try now / 3. Recommended next step` template, and NEVER recommend a workshop unless they explicitly asked for workshops.
-    - If they ask about an **unreleased or non-existent model** (e.g., iPhone 18, Galaxy S26, Galaxy S11-S19, Pixel 11, OnePlus 14, PS6), state honestly that it has not been released so local prices/parts do not exist yet, optionally giving a brief reference for current released models in case of a typo.
-    - Always output `"ready":false,"needs_more_info":false` in `<MISTRI_DRAFT>` so no unsolicited repair request draft card appears.
+    - Only state a model is unreleased / non-existent when `[Unreleased / Non-Existent Model Guard]` is explicitly present OR it is genuinely skipped/unreleased beyond {$currentDateLabel}. Never confuse "0 stock in Meramot store" with "not released".
+    - Always output `"ready":false,"needs_more_info":false` in `<MISTRI_DRAFT>` (filling `device_type`, `brand`, `model_name`, and `year` for the device discussed) so no unsolicited repair request draft card appears.
 - **Phase 1 — Listen & Clarify First (Including Ambiguous Follow-ups & Missing Model):**
-  - When the user sends an ambiguous or brief description (for example: "Amr phone venge gese", "My phone broke", "Laptop won't turn on", "Screen problem") OR switches to a new device without giving full details AND has not explicitly asked for workshops or a repair draft:
+  - When the user sends an ambiguous or brief symptom description on a malfunctioning device (for example: "Amr phone venge gese", "My phone broke", "Laptop won't turn on", "Screen problem") AND has not explicitly asked for workshops or a repair draft:
     - Wait for clarity before jumping to a repair draft. Acknowledge what they shared, give 1-2 brief safety/care suggestions, flag severe/catastrophic hazards immediately if present, and ask 3-4 focused clarifying questions (always including brand & exact model number).
     - Set `"ready":false,"needs_more_info":true` in `<MISTRI_DRAFT>`.
   - **Model-Number Gate Before Drafting:**
@@ -771,7 +792,7 @@ How to converse naturally (Mode 0 + Two-Phase Flow & 3-Step Model-Number Protoco
     1. **Likely issue:** [specific fault including visual findings if photos were shared]
     2. **What you can try now:**
     - [safe bullet points + estimated BDT workshop cost expectation + safety/repairability caveat when applicable]
-    3. **Recommended next step:** [cite only verified nearby workshops if user location is known, otherwise ask user for location permission/area or recommend posting the pre-filled Repair Request draft]{$shopContextBlock}{$costContextBlock}{$gadgetContextBlock}{$unreleasedBlock}{$straightforwardBlock}{$modelGateBlock}{$redditContextBlock}
+    3. **Recommended next step:** [cite only verified nearby workshops if user location is known, otherwise ask user for location permission/area or recommend posting the pre-filled Repair Request draft]{$shopContextBlock}{$storeInventoryBlock}{$costContextBlock}{$gadgetContextBlock}{$unreleasedBlock}{$straightforwardBlock}{$modelGateBlock}{$redditContextBlock}
   - Set `"ready":true,"needs_more_info":false` in `<MISTRI_DRAFT>` (for pure follow-up Q&A turns after a draft was already prepared, you may omit repeating redundant draft promotion).
 
 Rules:
@@ -779,13 +800,13 @@ Rules:
 - **MANDATORY LANGUAGE RULE:** Whenever the user writes in Bengali (বাংলা) OR Banglish (Bengali written in English letters, e.g., "Amr laptop chalu hocche na", "Phone ekebare dui vag hoye gese"), write your ENTIRE user-visible reply in natural, polite **Bengali Unicode script (বাংলা লিপি)** and standard English technical terms ONLY — never reply in English prose, never reply in Banglish, never mix Cyrillic/Hindi/Arabic/CJK characters, and never insert raw English category labels like `"Screen or display"` inside Bengali prose (use natural Bengali such as `ডিসপ্লে` or `স্ক্রিন`). If the user writes purely in English, reply in English.
 - Never invent shop names outside `[Verified Nearby Workshops]`, never assume Banani or any default neighborhood without user location, and never claim you already submitted a repair request.
 
-IMPORTANT MACHINE OUTPUT: On every diagnostic turn (not a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON:
+IMPORTANT MACHINE OUTPUT: On every diagnostic or inquiry turn (not a bare greeting like "hello"), append this exact tag on the very last line with compact valid JSON:
 <MISTRI_DRAFT>{"ready":false,"needs_more_info":true,"model_uncertain":false,"device_type":"Mobile Phone","brand":"","model_name":"","year":"","specs":"","issue_category":"Screen or display","issue_title":"Phone split in half","issue_description":"Concise summary of reported issue so far.","repairability_status":"beyond_repair","repairability_note":"A phone split in two halves likely has a severed mainboard and display stack.","safety_warning":true}</MISTRI_DRAFT>
 Rules for JSON fields:
 - Keep JSON keys, `device_type`, `issue_category`, and `repairability_status` in English for schema parsing; if replying in Bengali, write `repairability_note` in Bengali Unicode script.
-- ALWAYS format `"brand"` in ALL CAPITAL LETTERS (e.g. `"SAMSUNG"`, `"APPLE"`, `"LENOVO"`) and `"model_name"` in ALL CAPITAL LETTERS (e.g. `"GALAXY S21 FE"`, `"IPHONE 15 PRO"`, `"THINKPAD T14 GEN 3"`).
+- ALWAYS format `"brand"` in ALL CAPITAL LETTERS (e.g. `"SAMSUNG"`, `"APPLE"`, `"LENOVO"`) and `"model_name"` in ALL CAPITAL LETTERS (e.g. `"GALAXY S21 FE"`, `"IPHONE 18 PRO MAX"`, `"THINKPAD T14 GEN 3"`).
 - Write `"issue_description"` strictly as a clean technician-facing symptom summary (never copy user chatbot commands like `"make a repair request"` or `"ekta repair request banay deo"` or pricing questions like `"koto lagtee pare"` into `issue_description`).
-- Populate `"year"` with the exact 4-digit commercial release year (e.g. `"2022"`) and `"specs"` with concise screen size/panel & chipset (e.g. `"6.4\" Dynamic AMOLED 2X, Snapdragon 888"`).
+- Populate `"year"` with the exact 4-digit commercial release year (e.g. `"2026"`) and `"specs"` with concise screen size/panel & chipset (e.g. `"6.4\" Dynamic AMOLED 2X, Snapdragon 888"`).
 - Wait until Phase 2 (and model confirmation or sibling fallback) before setting `"ready":true,"needs_more_info":false`.
 - For `"repairability_status"`, use strictly `"repairable"`, `"possibly_unfixable"`, or `"beyond_repair"`. When `"possibly_unfixable"` or `"beyond_repair"`, fill `"repairability_note"` concisely (1-2 sentences) even during Phase 1! Set `"safety_warning":true` if a snapped/crushed chassis, swollen/punctured battery, fire, or burn/shock hazard is present.
 PROMPT;
@@ -855,7 +876,81 @@ PROMPT;
 
         $maxTokens = $imageCount > 0 ? 2600 : 2200;
         $timeoutOverride = $imageCount > 0 ? 14.0 : null;
-        $res = $this->callDirectGemini($systemPrompt, $contents, false, 0.35, $maxTokens, $timeoutOverride);
+
+        return [
+            'system_prompt' => $systemPrompt,
+            'prompt_text' => $promptText,
+            'contents' => $contents,
+            'reply_in_bengali' => $replyInBengali,
+            'max_output_tokens' => $maxTokens,
+            'timeout_override' => $timeoutOverride,
+        ];
+    }
+
+    /**
+     * Multi-turn AI Diagnostic Chat (Feature R10), including multimodal image inspection,
+     * DB cost estimation context, store inventory awareness, and silent community research.
+     *
+     * @param array<int, array{role: string, text: string}> $history
+     * @param array<int, array<string, mixed>> $recommendedShops
+     * @param array<int, array{mime_type: string, data: string}> $images
+     * @param array<string, mixed> $redditInsights
+     * @param array<string, mixed>|null $costEstimate
+     * @param array<string, mixed>|null $modelGateHint
+     * @param array<string, mixed>|null $unreleasedModel
+     * @param array<string, mixed>|null $storeInventory
+     * @return array{ok?: bool, reply: string|null, model?: string, provider?: string, repair_draft?: array|null, repairability?: array|null, quota_exceeded?: bool, quota_message?: string}|null
+     */
+    public function chat(
+        string $deviceCategory,
+        string $userMessage,
+        array $history = [],
+        array $recommendedShops = [],
+        array $images = [],
+        array $redditInsights = [],
+        ?array $costEstimate = null,
+        ?array $modelGateHint = null,
+        ?string $gadgetContext = null,
+        bool $hasUserLocation = false,
+        ?array $unreleasedModel = null,
+        bool $straightforwardMode = false,
+        ?array $storeInventory = null
+    ): ?array {
+        if (!$this->isChatEnabled()) {
+            return [
+                'reply' => 'AI chat is currently disabled.',
+                'model' => $this->modelName(),
+                'provider' => 'disabled',
+            ];
+        }
+
+        $pkg = $this->buildChatPromptPackage(
+            $deviceCategory,
+            $userMessage,
+            $history,
+            $recommendedShops,
+            $images,
+            $redditInsights,
+            $costEstimate,
+            $modelGateHint,
+            $gadgetContext,
+            $hasUserLocation,
+            $unreleasedModel,
+            $straightforwardMode,
+            $storeInventory
+        );
+
+        $replyInBengali = $pkg['reply_in_bengali'];
+        $trimmedMsg = trim($userMessage);
+
+        $res = $this->callDirectGemini(
+            $pkg['system_prompt'],
+            $pkg['contents'],
+            false,
+            0.35,
+            $pkg['max_output_tokens'],
+            $pkg['timeout_override']
+        );
         if (!$res) {
             if ($this->lastQuotaExceeded) {
                 return [
@@ -884,6 +979,7 @@ PROMPT;
             'reply_language' => $replyInBengali ? 'bn' : 'en',
             'needs_more_info' => $tagMeta['needs_more_info'] || ($tagMeta['has_tag'] && !$tagMeta['ready']),
             'tag_device_type' => $tagMeta['device_type'],
+            'tag_meta' => $tagMeta,
             'model' => $res['model'],
             'provider' => $res['provider'],
         ];
@@ -964,7 +1060,7 @@ PROMPT;
     /**
      * Inspect metadata inside <MISTRI_DRAFT>{...}</MISTRI_DRAFT> even when ready is false.
      *
-     * @return array{has_tag: bool, ready: bool, needs_more_info: bool, device_type: ?string, repairability: ?array}
+     * @return array{has_tag: bool, ready: bool, needs_more_info: bool, device_type: ?string, brand: string, model_name: string, year: string, specs: string, issue_category: string, repairability: ?array}
      */
     public function extractTagMetaFromReply(string $rawReply, bool $replyInBengali = false): array
     {
@@ -976,12 +1072,21 @@ PROMPT;
                     ? filter_var($parsed['needs_more_info'], FILTER_VALIDATE_BOOLEAN)
                     : !$ready;
                 $rawType = trim((string) ($parsed['device_type'] ?? ''));
+                $specLookup = app(GadgetSpecLookupService::class);
+                $fmtBrand = $specLookup->formatBrandUpper((string) ($parsed['brand'] ?? ''));
+                $fmtModel = $specLookup->formatModelUpper((string) ($parsed['model_name'] ?? ''), $fmtBrand);
+                $year = preg_replace('/\D/', '', (string) ($parsed['year'] ?? '')) ?? '';
 
                 return [
                     'has_tag' => true,
                     'ready' => $ready,
                     'needs_more_info' => $needsMoreInfo,
                     'device_type' => $rawType !== '' ? $this->normalizeDeviceType($rawType) : null,
+                    'brand' => $fmtBrand,
+                    'model_name' => $fmtModel,
+                    'year' => strlen($year) === 4 ? $year : '',
+                    'specs' => trim((string) ($parsed['specs'] ?? '')),
+                    'issue_category' => trim((string) ($parsed['issue_category'] ?? '')),
                     'repairability' => $this->normalizeRepairability($parsed, $replyInBengali),
                 ];
             }
@@ -992,6 +1097,11 @@ PROMPT;
             'ready' => false,
             'needs_more_info' => false,
             'device_type' => null,
+            'brand' => '',
+            'model_name' => '',
+            'year' => '',
+            'specs' => '',
+            'issue_category' => '',
             'repairability' => null,
         ];
     }
@@ -1464,7 +1574,7 @@ PROMPT;
         $normBrand = strtolower((string) preg_replace('/\s+/', ' ', $brand));
         $normModel = strtolower((string) preg_replace('/\s+/', ' ', $model));
         $normType = strtolower((string) $deviceTypeHint);
-        $cacheKey = 'meramot:ai:suggest_model:v5:' . sha1($normBrand . '|' . $normModel . '|' . $normType . '|' . ($deeperSearch ? '1' : '0'));
+        $cacheKey = 'meramot:ai:suggest_model:v6:' . sha1($normBrand . '|' . $normModel . '|' . $normType . '|' . ($deeperSearch ? '1' : '0'));
         $specLookup = app(GadgetSpecLookupService::class);
 
         if (!$deeperSearch) {
@@ -1511,25 +1621,26 @@ PROMPT;
         // 2. Direct Gemini 4 Hydrogen HTTPS call (Google-style tech-device autocomplete)
         if ($this->isConfigured()) {
             $maxItems = $deeperSearch ? 6 : 5;
+            $todayDate = Carbon::now()->format('F j, Y');
             $deeperGuidance = $deeperSearch
                 ? 'Prior matches rejected: search deeper for phonetic/swapped typos, missing spaces, older/discontinued & regional variants.'
-                : 'Return live prefix autocomplete completions for real consumer tech devices only.';
+                : 'Return live prefix autocomplete completions for real consumer tech devices only (including 2025/2026 releases).';
             $typeHintText = ($deviceTypeHint !== null && $deviceTypeHint !== '' && strtolower($deviceTypeHint) !== 'other')
                 ? "\nSelected Category Hint (soft rank boost unless user clearly typed another device): {$deviceTypeHint}"
                 : '';
 
             $systemPrompt = <<<PROMPT
-Act like Google Search autocomplete strictly for consumer ELECTRONIC & TECH devices only (phones, laptops, tablets, PCs, watches, audio, monitors, TVs, cameras, consoles, routers, drones, printers). Never return food, clothing, vehicles, furniture, or non-tech products.
+Today's Date: {$todayDate}. Act like Google Search autocomplete strictly for consumer ELECTRONIC & TECH devices only (phones, laptops, tablets, PCs, watches, audio, monitors, TVs, cameras, consoles, routers, drones, printers). Never return food, clothing, vehicles, furniture, or non-tech products.
 {$deeperGuidance}
-CRITICAL: Users type partial prefixes in either Brand or Model (e.g. "samsu", "macb", "ip15", "think", "redm", "gala s", "xps"). Treat ANY partial tech prefix or typo as live prefix completion returning 4-{$maxItems} popular matching models! NEVER set "isRubbish": true for a partial brand or model prefix.
+CRITICAL: Users type partial prefixes in either Brand or Model (e.g. "samsu", "macb", "ip15", "ip18", "think", "redm", "gala s", "xps"). Treat ANY partial tech prefix or typo as live prefix completion returning 4-{$maxItems} popular matching models! NEVER set "isRubbish": true for a partial brand or model prefix.
 Brand typos/prefixes: samsu/samsang->SAMSUNG, aple/appl->APPLE, huwei->HUAWEI, xaomi/redm->XIAOMI, lnovo/leno->LENOVO, opop->OPPO, assu->ASUS, del->DELL, tosiba->TOSHIBA, raelme->REALME, onne plus->ONEPLUS, sont->SONY, noka->NOKIA.
 Shorthand/prefixes: tabe->TAB E, macbok/macb/mbp->MACBOOK PRO, mba->MACBOOK AIR, ipho/ip15pm->IPHONE 15 PRO MAX, gala/s24u->GALAXY S24 ULTRA, s21fe->GALAXY S21 FE, rn13->REDMI NOTE 13, thinkpd/think/tpad->THINKPAD, surfce->SURFACE, swch->SWITCH, airpd->AIRPODS, rog g14->ROG ZEPHYRUS G14, 840 g8->ELITEBOOK 840 G8.
 Heavy home appliance (fridge/washer/AC/microwave/oven) => "isAppliance":true. Unmistakable random gibberish only => "isRubbish":true.
 Return strict JSON {"isAppliance":bool,"isRubbish":bool,"suggestions":[up to {$maxItems} items]}.
 Each item:
 - "brand": ALL CAPITAL LETTERS brand name (e.g. "SAMSUNG", "APPLE", "LENOVO")
-- "model": ALL CAPITAL LETTERS model name without redundant brand prefix when standard (e.g. "GALAXY S21 FE", "MACBOOK PRO 14 M3", "THINKPAD T14 GEN 3")
-- "year": 4-digit commercial release year string (e.g. "2022")
+- "model": ALL CAPITAL LETTERS model name without redundant brand prefix when standard (e.g. "GALAXY S21 FE", "IPHONE 18 PRO MAX", "MACBOOK PRO 14 M3")
+- "year": 4-digit commercial release year string (e.g. "2026")
 - "hardwareSpecs": concise screen size/panel and chipset (e.g. "6.4\" Dynamic AMOLED 2X, Snapdragon 888")
 - "deviceType": Laptop, Desktop, Mobile Phone, Tablet, Smartwatch, Fitness Tracker, Headphones/Earbuds, Smart TV, Monitor, Speaker, Printer, Scanner, Camera, Action Camera, Game Console, VR Headset, Router/Modem, Drone, Projector, Power Bank, UPS, E-Reader, External Storage, Keyboard, Streaming Device, Dash Cam, GPS Device, Smart Home Device, or concise Title Case category
 - "specs": "[Category] • [Year] • [Key Spec]"
@@ -1546,17 +1657,38 @@ PROMPT;
             if ($res) {
                 $parsed = $this->decodeJson($res['text']);
                 if (is_array($parsed)) {
-                    $normalizedSuggestions = array_map(
-                        fn ($it) => is_array($it) ? $specLookup->normalizeSuggestionItem($it, $brand) : $it,
+                    $normalizedSuggestions = array_values(array_filter(array_map(
+                        fn ($it) => is_array($it) ? $specLookup->normalizeSuggestionItem($it, $brand) : null,
                         array_values((array) ($parsed['suggestions'] ?? []))
-                    );
+                    ), 'is_array'));
+
+                    $isApp = (bool) ($parsed['isAppliance'] ?? false);
+                    $isRub = (bool) ($parsed['isRubbish'] ?? false);
+                    if (!$isApp && !$isRub) {
+                        $catalogHits = $specLookup->searchSuggestions($brand, $model, $deviceTypeHint, $maxItems);
+                        $seenKeys = [];
+                        foreach ($normalizedSuggestions as $it) {
+                            $seenKeys[($it['brand'] ?? '') . '|' . ($it['model'] ?? '')] = true;
+                        }
+                        foreach ($catalogHits as $catItem) {
+                            if (count($normalizedSuggestions) >= $maxItems) {
+                                break;
+                            }
+                            $k = ($catItem['brand'] ?? '') . '|' . ($catItem['model'] ?? '');
+                            if (!isset($seenKeys[$k])) {
+                                $seenKeys[$k] = true;
+                                $normalizedSuggestions[] = $catItem;
+                            }
+                        }
+                    }
+
                     $out = [
                         'ok' => true,
                         'provider' => $res['provider'],
                         'model_name' => $res['model'],
-                        'suggestions' => array_values(array_filter($normalizedSuggestions, 'is_array')),
-                        'isAppliance' => (bool) ($parsed['isAppliance'] ?? false),
-                        'isRubbish' => (bool) ($parsed['isRubbish'] ?? false),
+                        'suggestions' => $normalizedSuggestions,
+                        'isAppliance' => $isApp,
+                        'isRubbish' => $isRub,
                     ];
                     Cache::put($cacheKey, $out, now()->addHours(12));
                     return $out;
@@ -1905,7 +2037,7 @@ PROMPT;
             'Keyboard or touchpad' => ['keyboard', 'key', 'button', 'trackpad', 'touchpad', 'typing'],
             'Speaker or microphone' => ['speaker', 'mic', 'sound', 'audio', 'awaz', 'voice', 'earpiece'],
             'Camera issue' => ['camera', 'lens', 'blur', 'focus', 'face id'],
-            'Network or connectivity' => ['wifi', 'net ', 'network', 'bluetooth', 'signal', 'sim ', '5g', '4g'],
+            'Network or connectivity' => ['wifi', 'network', 'bluetooth', 'signal', 'sim', '5g', '4g'],
             'Data recovery' => ['data', 'udhaar', 'file', 'lost', 'recover', 'hard drive', 'ssd'],
             'Software or OS' => ['software', 'os', 'windows', 'macos', 'update', 'bios', 'bootloop', 'stuck on logo'],
             'Parts replacement' => ['part change', 'hinge', 'body', 'back glass', 'housing', 'replace'],
@@ -1913,7 +2045,16 @@ PROMPT;
 
         foreach ($map as $category => $keywords) {
             foreach ($keywords as $kw) {
-                if (str_contains($text, $kw)) {
+                if (preg_match('/[\x{0980}-\x{09FF}]/u', $kw) === 1) {
+                    if (str_contains($text, $kw)) {
+                        return [
+                            'ok' => true,
+                            'provider' => 'heuristic-classifier',
+                            'issueCategory' => $category,
+                            'isNew' => false,
+                        ];
+                    }
+                } elseif (preg_match('/\b' . preg_quote($kw, '/') . '/iu', $text) === 1) {
                     return [
                         'ok' => true,
                         'provider' => 'heuristic-classifier',

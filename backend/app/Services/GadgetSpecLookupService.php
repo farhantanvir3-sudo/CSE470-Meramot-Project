@@ -107,8 +107,9 @@ class GadgetSpecLookupService
     }
 
     /**
-     * Detect unreleased or commercially skipped numbered device models so Mistri AI
-     * never invents specs, repair drafts, or fake quotes for non-existent hardware.
+     * Detect unreleased (strictly future beyond current calendar generation) or historically
+     * skipped model numbers so Mistri AI never claims a real released 2025/2026 device is
+     * unreleased, while still honestly flagging non-existent / future hardware.
      *
      * @return array{
      *   display_name: string,
@@ -125,68 +126,82 @@ class GadgetSpecLookupService
             return null;
         }
 
-        $displayName = null;
-        $reason = null;
-        $referenceEn = '';
-        $referenceBn = '';
+        $now = now();
+        $curYear = (int) $now->year;
+        $curMonth = (int) $now->month;
 
-        $lower = mb_strtolower($combined);
-        $asksDisplay = preg_match('/\b(display|screen|oled|amoled|lcd|glass|panel)\b|(ডিসপ্লে|স্ক্রিন)/iu', $lower) === 1;
-        $asksBattery = !$asksDisplay && preg_match('/\b(battery|cell)\b|(ব্যাটারি)/iu', $lower) === 1;
-        $compEn = $asksDisplay ? 'display replacement' : ($asksBattery ? 'battery replacement' : 'spare parts or repair');
-        $compBn = $asksDisplay ? 'ডিসপ্লে' : ($asksBattery ? 'ব্যাটারি' : 'যন্ত্রাংশ বা রিপেয়ার');
+        // Latest commercially launched generations as of the current calendar date
+        // In Dec 2026: iPhone 18 (Sep 2026), Galaxy S26 (Feb 2026), Z Fold/Flip 8 (Jul 2026),
+        // Pixel 11 (Aug 2026), OnePlus 15/16, MacBook M5/M6
+        $latestIphone = 16 + max(0, $curYear - 2024) - ($curMonth < 9 ? 1 : 0);
+        $latestGalaxyS = 24 + max(0, $curYear - 2024);
+        $latestGalaxyZ = 6 + max(0, $curYear - 2024) - ($curMonth < 7 ? 1 : 0);
+        $latestPixel = 9 + max(0, $curYear - 2024) - ($curMonth < 8 ? 1 : 0);
+        $latestOnePlus = 12 + max(0, $curYear - 2024) + ($curYear >= 2025 ? 1 : 0);
+        $latestMacM = 4 + max(0, $curYear - 2024);
+
+        $displayName = null;
+        $formattedCandidate = '';
+        $inferredBrand = '';
+        $reason = null;
 
         if (preg_match('/\b(iphone\s*(\d{1,2})(?:\s*(?:pro\s*max|pro|plus|mini|air|ultra|e))*)\b/i', $combined, $m)) {
             $num = (int) $m[2];
-            if ($num === 9 || $num >= 18) {
+            if ($num === 9 || $num > $latestIphone) {
                 $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
                 $displayName = str_ireplace('Iphone', 'iPhone', $displayName);
+                $formattedCandidate = $this->formatModelUpper($displayName, 'APPLE');
+                $inferredBrand = 'APPLE';
                 $reason = $num === 9 ? 'skipped_model_number' : 'unreleased';
-                $rangeEn = $asksDisplay ? '৳18,000 – ৳45,000 for Original/OEM and ৳8,500 – ৳16,500 for compatible OLED' : ($asksBattery ? '৳3,500 – ৳7,500' : '৳3,000 – ৳45,000');
-                $rangeBn = $asksDisplay ? 'অরিজিনাল/OEM ডিসপ্লে সাধারণত প্রায় **৳১৮,০০০ – ৳৪৫,০০০** এবং কমপ্যাটিবল ডিসপ্লে তুলনামূলক কম খরচে' : ($asksBattery ? 'ব্যাটারি সাধারণত প্রায় **৳৩,৫০০ – ৳৭,৫০০**-এর মধ্যে' : 'যন্ত্রাংশ অনুযায়ী খরচ');
-                $referenceEn = " If you meant a current released model (such as iPhone 15 or iPhone 16 series), {$compEn} typically costs {$rangeEn} depending on the exact variant.";
-                $referenceBn = " আপনি যদি বর্তমান প্রজন্মের কোনো আইফোনের (যেমন **iPhone 15** বা **iPhone 16** সিরিজ) {$compBn}র দাম জানতে চান, তবে মডেলভেদে {$rangeBn} পাওয়া যায় — সঠিক মডেলটি জানালে নির্ভুল ধারণা দিতে পারব।";
             }
-        } elseif (preg_match('/\b((?:samsung\s+)?galaxy\s*s\s*(\d{2,3})(?:\s*(?:fe|plus|\+|ultra))*)\b/i', $combined, $m)) {
+        } elseif (preg_match('/\b((?:samsung\s+)?galaxy\s*s\s*(\d{2,3})(?:\s*(?:fe|plus|\+|ultra|edge))*)\b/i', $combined, $m)) {
             $num = (int) $m[2];
-            if (($num >= 11 && $num <= 19) || $num >= 26) {
+            if (($num >= 11 && $num <= 19) || $num > $latestGalaxyS) {
                 $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
+                $formattedCandidate = $this->formatModelUpper($displayName, 'SAMSUNG');
+                $inferredBrand = 'SAMSUNG';
                 $reason = ($num >= 11 && $num <= 19) ? 'skipped_model_number' : 'unreleased';
-                $rangeEn = $asksDisplay ? '৳12,500 – ৳36,000 for Service-Pack OEM AMOLED' : '৳2,500 – ৳28,000';
-                $rangeBn = $asksDisplay ? 'সার্ভিস-প্যাক OEM ডিসপ্লে সাধারণত **৳১২,৫০০ – ৳৩৬,০০০**-এর মধ্যে' : 'যন্ত্রাংশভেদে নির্ধারিত হয়';
-                $referenceEn = " If you meant a released model like Galaxy S23, S24, or S25 series, {$compEn} typically runs {$rangeEn}.";
-                $referenceBn = " আপনি যদি রিলিজ হওয়া **Galaxy S23 / S24 / S25** সিরিজের {$compBn}র দাম জানতে চান, তবে মডেলভেদে {$rangeBn} হয়ে থাকে — সঠিক মডেলটি লিখে জানান।";
             }
         } elseif (preg_match('/\b((?:samsung\s+)?galaxy\s*z\s*(?:fold|flip)\s*(\d{1,2}))\b/i', $combined, $m)) {
             $num = (int) $m[2];
-            if ($num >= 8) {
+            if ($num > $latestGalaxyZ) {
                 $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
+                $formattedCandidate = $this->formatModelUpper($displayName, 'SAMSUNG');
+                $inferredBrand = 'SAMSUNG';
                 $reason = 'unreleased';
             }
         } elseif (preg_match('/\b((?:google\s+)?pixel\s*(\d{2,})(?:\s*(?:a|pro|xl|fold))*)\b/i', $combined, $m)) {
             $num = (int) $m[2];
-            if ($num >= 11) {
+            if ($num > $latestPixel) {
                 $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
+                $formattedCandidate = $this->formatModelUpper($displayName, 'GOOGLE');
+                $inferredBrand = 'GOOGLE';
                 $reason = 'unreleased';
             }
-        } elseif (preg_match('/\b(oneplus\s*(\d{2,})(?:\s*(?:r|t|pro))*)\b/i', $combined, $m)) {
+        } elseif (preg_match('/\b(oneplus\s*(\d{1,2})(?:\s*(?:r|t|pro))*)\b/i', $combined, $m)) {
             $num = (int) $m[2];
-            if ($num === 14 || $num >= 16) {
+            if ($num === 4 || $num === 14 || $num > $latestOnePlus) {
                 $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
                 $displayName = str_ireplace('Oneplus', 'OnePlus', $displayName);
-                $reason = $num === 14 ? 'skipped_model_number' : 'unreleased';
+                $formattedCandidate = $this->formatModelUpper($displayName, 'ONEPLUS');
+                $inferredBrand = 'ONEPLUS';
+                $reason = ($num === 4 || $num === 14) ? 'skipped_model_number' : 'unreleased';
             }
         } elseif (preg_match('/\b((?:ps|playstation)\s*(\d+)(?:\s*pro)?)\b/i', $combined, $m)) {
             $num = (int) $m[2];
             if ($num >= 6) {
                 $displayName = strtoupper(trim((string) preg_replace('/\s+/', ' ', $m[1])));
+                $formattedCandidate = $displayName;
+                $inferredBrand = 'SONY';
                 $reason = 'unreleased';
             }
-        } elseif (preg_match('/\b(macbook\s+(?:air|pro)[^\n,.]*?\bm([6-9]|\d{2})\b)/i', $combined, $m)) {
+        } elseif (preg_match('/\b(macbook\s+(?:air|pro)[^\n,.]*?\bm(\d{1,2})\b)/i', $combined, $m)) {
             $num = (int) $m[2];
-            if ($num >= 6) {
+            if ($num > $latestMacM) {
                 $displayName = trim((string) preg_replace('/\s+/', ' ', ucwords(strtolower($m[1]))));
                 $displayName = str_ireplace('Macbook', 'MacBook', $displayName);
+                $formattedCandidate = $this->formatModelUpper($displayName, 'APPLE');
+                $inferredBrand = 'APPLE';
                 $reason = 'unreleased';
             }
         }
@@ -195,15 +210,29 @@ class GadgetSpecLookupService
             return null;
         }
 
-        if ($reason === 'skipped_model_number') {
-            $replyEn = "**{$displayName}** was skipped in the official lineup and does not exist commercially, so there are no verified {$compEn} prices for it.{$referenceEn}";
-            $replyBn = "**{$displayName}** নামে কোনো অফিশিয়াল মডেল বাজারে রিলিজ হয়নি, তাই এর {$compBn} বা যন্ত্রাংশের কোনো বাজারমূল্য নেই।{$referenceBn}";
-        } else {
-            $replyEn = "**{$displayName}** has not been officially released yet, so replacement parts and local market pricing for {$compEn} are not available yet.{$referenceEn}";
-            $replyBn = "**{$displayName}** এখনো বাজারে রিলিজ হয়নি, তাই এর {$compBn} বা যন্ত্রাংশের কোনো বাজারমূল্য এখনো নির্ধারিত নেই।{$referenceBn}";
+        // Cross-check curated catalog & token-verified live public APIs so released hardware is never flagged unreleased
+        if ($reason === 'unreleased' && $formattedCandidate !== '') {
+            $catalogHit = $this->matchCuratedCatalog($inferredBrand, $formattedCandidate);
+            if ($catalogHit !== null && !empty($catalogHit['year']) && (int) $catalogHit['year'] <= $curYear) {
+                return null;
+            }
+            if ($this->shouldExecuteLiveLookup()) {
+                $live = $this->fetchFromLivePublicSources($inferredBrand, $formattedCandidate);
+                if (!empty($live['year']) && (int) $live['year'] <= $curYear) {
+                    return null;
+                }
+            }
         }
 
-        $promptWarning = "**{$displayName}** is an {$reason} model (not commercially released yet). State clearly and concisely that it has not been released so parts/local prices do not exist yet (you may briefly note typical current-generation reference pricing in case of a typo). Do NOT assume the user's device is broken, do NOT list generic repair precautions, do NOT cite workshops, and output <MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":false}</MISTRI_DRAFT>.";
+        if ($reason === 'skipped_model_number') {
+            $replyEn = "**{$displayName}** was skipped in the official lineup and does not exist commercially, so verified parts or market pricing do not exist for it.";
+            $replyBn = "**{$displayName}** নামে কোনো অফিশিয়াল মডেল বাজারে রিলিজ হয়নি, তাই এর যন্ত্রাংশ বা বাজারমূল্য নেই।";
+        } else {
+            $replyEn = "**{$displayName}** has not been officially released yet, so replacement parts and local market pricing are not available yet.";
+            $replyBn = "**{$displayName}** এখনো বাজারে রিলিজ হয়নি, তাই এর যন্ত্রাংশ বা বাজারমূল্য এখনো নির্ধারিত নেই।";
+        }
+
+        $promptWarning = "**{$displayName}** is an {$reason} model (not commercially released yet as of " . $now->format('F Y') . "). State clearly and concisely that it has not been released so parts/local prices do not exist yet (you may briefly note typical current-generation reference pricing in case of a typo). Do NOT assume the user's device is broken, do NOT list generic repair precautions, do NOT cite workshops, and output <MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":false}</MISTRI_DRAFT>.";
 
         return [
             'display_name' => $displayName,
@@ -238,7 +267,7 @@ class GadgetSpecLookupService
             return null;
         }
 
-        $cacheKey = 'meramot:gadget_specs:v1:' . sha1($fmtBrand . '|' . $fmtModel . '|' . strtoupper(trim((string) $deviceType)));
+        $cacheKey = 'meramot:gadget_specs:v3:' . sha1($fmtBrand . '|' . $fmtModel . '|' . strtoupper(trim((string) $deviceType)));
         $cached = Cache::get($cacheKey);
         if (is_array($cached) && !empty($cached['model_name'])) {
             return $cached;
@@ -249,6 +278,7 @@ class GadgetSpecLookupService
         $resolvedSpecs = '';
         $resolvedType = trim((string) $deviceType);
         $partInfo = '';
+        $liveSummary = '';
 
         // Layer 1: Curated GSMArena & Notebookcheck index + series rules
         $catalogHit = $this->matchCuratedCatalog($fmtBrand, $fmtModel);
@@ -264,7 +294,7 @@ class GadgetSpecLookupService
             $sources[] = 'gsmarena_notebookcheck_index';
         }
 
-        if ($resolvedYear === '' && preg_match('/\b(201[5-9]|202[0-6])\b/', $fmtModel, $ym)) {
+        if ($resolvedYear === '' && preg_match('/\b(20[12]\d)\b/', $fmtModel, $ym)) {
             $resolvedYear = $ym[1];
         }
 
@@ -283,10 +313,13 @@ class GadgetSpecLookupService
             if (!empty($live['part_info'])) {
                 $partInfo = $live['part_info'];
             }
+            if (!empty($live['live_summary'])) {
+                $liveSummary = (string) $live['live_summary'];
+            }
             $sources = array_values(array_unique(array_merge($sources, $live['sources'] ?? [])));
         }
 
-        // Fallback series year heuristic if live sources unavailable / testing
+        // Fallback algebraic / series timeline year if live sources unavailable / testing
         if ($resolvedYear === '') {
             $resolvedYear = $this->inferSeriesReleaseYear($fmtBrand, $fmtModel);
             if ($resolvedYear !== '') {
@@ -307,10 +340,17 @@ class GadgetSpecLookupService
 
         $summaryParts = [];
         if ($resolvedYear !== '') {
-            $summaryParts[] = "Release Year: {$resolvedYear}";
+            if ((int) $resolvedYear <= (int) now()->year) {
+                $summaryParts[] = "VERIFIED RELEASE STATUS: Officially Released ({$resolvedYear}) — NEVER claim this model is unreleased or beyond your knowledge cutoff";
+            } else {
+                $summaryParts[] = "Release Year: {$resolvedYear}";
+            }
         }
         if ($resolvedSpecs !== '') {
             $summaryParts[] = "Hardware Specs: {$resolvedSpecs}";
+        }
+        if ($liveSummary !== '') {
+            $summaryParts[] = "Live Reference: {$liveSummary}";
         }
         if ($partInfo !== '') {
             $summaryParts[] = "Compatible Replacement Parts: {$partInfo}";
@@ -532,9 +572,10 @@ class GadgetSpecLookupService
 
     /**
      * Query iFixit REST API v2.0, Wikipedia MediaWiki API, Wikidata API, and cached open RSS feeds.
-     * Strictly uses open HTTP 200 JSON/XML endpoints; never bypasses anti-bot/CAPTCHA gates.
+     * Strictly uses open HTTP 200 JSON/XML endpoints and token-verifies generation matches;
+     * never bypasses anti-bot/CAPTCHA gates or treats generic parent articles as model matches.
      *
-     * @return array{brand: string, year: string, specs: string, part_info: string, sources: string[]}
+     * @return array{brand: string, year: string, specs: string, part_info: string, live_summary: string, sources: string[]}
      */
     private function fetchFromLivePublicSources(string $brand, string $model): array
     {
@@ -547,6 +588,7 @@ class GadgetSpecLookupService
             'year' => '',
             'specs' => '',
             'part_info' => '',
+            'live_summary' => '',
             'sources' => [],
         ];
 
@@ -561,46 +603,49 @@ class GadgetSpecLookupService
             if ($searchRes->successful() && is_array($searchRes->json())) {
                 $first = $searchRes->json()['results'][0] ?? null;
                 if (is_array($first) && !empty($first['title'])) {
+                    $firstTitle = (string) $first['title'];
                     $summaryText = (string) ($first['summary'] ?? $first['text'] ?? '');
-                    if (preg_match('/\b(199\d|20[0-2]\d)\b/', $summaryText, $ym)) {
-                        $out['year'] = $ym[1];
-                        $out['sources'][] = 'ifixit_api';
-                    }
-
-                    $wikiTitle = str_replace(' ', '_', (string) $first['title']);
-                    $wikiRes = Http::withHeaders(['User-Agent' => $ua, 'Accept' => 'application/json'])
-                        ->connectTimeout(2.0)
-                        ->timeout($timeout)
-                        ->get('https://www.ifixit.com/api/2.0/wikis/CATEGORY/' . rawurlencode($wikiTitle));
-
-                    if ($wikiRes->successful() && is_array($wikiJson = $wikiRes->json())) {
-                        $out['sources'][] = 'ifixit_api';
-                        foreach ((array) ($wikiJson['info'] ?? []) as $infoRow) {
-                            if (!is_array($infoRow)) {
-                                continue;
-                            }
-                            $name = strtolower((string) ($infoRow['name'] ?? ''));
-                            $val = trim((string) ($infoRow['value'] ?? ''));
-                            if ($out['year'] === '' && $name === 'model_year' && preg_match('/^(199\d|20[0-2]\d)$/', $val)) {
-                                $out['year'] = $val;
-                            }
-                            if ($out['brand'] === '' && $name === 'device brand' && $val !== '') {
-                                $out['brand'] = $this->formatBrandUpper($val);
-                            }
+                    if ($this->modelGenerationTokensMatch($model, $firstTitle, $summaryText)) {
+                        if (preg_match('/\b(199\d|20[0-2]\d)\b/', $summaryText, $ym)) {
+                            $out['year'] = $ym[1];
+                            $out['sources'][] = 'ifixit_api';
                         }
 
-                        if ($out['year'] === '' && preg_match('/\b(199\d|20[0-2]\d)\b/', (string) ($wikiJson['description'] ?? ''), $dym)) {
-                            $out['year'] = $dym[1];
-                        }
+                        $wikiTitle = str_replace(' ', '_', $firstTitle);
+                        $wikiRes = Http::withHeaders(['User-Agent' => $ua, 'Accept' => 'application/json'])
+                            ->connectTimeout(2.0)
+                            ->timeout($timeout)
+                            ->get('https://www.ifixit.com/api/2.0/wikis/CATEGORY/' . rawurlencode($wikiTitle));
 
-                        $partNames = [];
-                        foreach (array_slice((array) ($wikiJson['parts'] ?? []), 0, 3) as $p) {
-                            if (is_array($p) && !empty($p['title'])) {
-                                $partNames[] = trim((string) $p['title']);
+                        if ($wikiRes->successful() && is_array($wikiJson = $wikiRes->json())) {
+                            $out['sources'][] = 'ifixit_api';
+                            foreach ((array) ($wikiJson['info'] ?? []) as $infoRow) {
+                                if (!is_array($infoRow)) {
+                                    continue;
+                                }
+                                $name = strtolower((string) ($infoRow['name'] ?? ''));
+                                $val = trim((string) ($infoRow['value'] ?? ''));
+                                if ($out['year'] === '' && $name === 'model_year' && preg_match('/^(199\d|20[0-2]\d)$/', $val)) {
+                                    $out['year'] = $val;
+                                }
+                                if ($out['brand'] === '' && $name === 'device brand' && $val !== '') {
+                                    $out['brand'] = $this->formatBrandUpper($val);
+                                }
                             }
-                        }
-                        if (!empty($partNames)) {
-                            $out['part_info'] = implode(', ', $partNames);
+
+                            if ($out['year'] === '' && preg_match('/\b(199\d|20[0-2]\d)\b/', (string) ($wikiJson['description'] ?? ''), $dym)) {
+                                $out['year'] = $dym[1];
+                            }
+
+                            $partNames = [];
+                            foreach (array_slice((array) ($wikiJson['parts'] ?? []), 0, 3) as $p) {
+                                if (is_array($p) && !empty($p['title'])) {
+                                    $partNames[] = trim((string) $p['title']);
+                                }
+                            }
+                            if (!empty($partNames)) {
+                                $out['part_info'] = implode(', ', $partNames);
+                            }
                         }
                     }
                 }
@@ -609,52 +654,87 @@ class GadgetSpecLookupService
             // Skip failed external call silently
         }
 
-        // 2. Wikipedia Official MediaWiki Infobox API (variant release year, SoC/CPU, Display)
-        if ($out['year'] === '' || $out['specs'] === '') {
+        // 2. Wikipedia Official MediaWiki Generator Search + Infobox API (variant release year, SoC/CPU, Display)
+        if ($out['year'] === '' || $out['specs'] === '' || $out['live_summary'] === '') {
             try {
-                $wpSearch = Http::withHeaders(['User-Agent' => $ua, 'Accept' => 'application/json'])
+                $wpRes = Http::withHeaders(['User-Agent' => $ua, 'Accept' => 'application/json'])
                     ->connectTimeout(2.0)
                     ->timeout($timeout)
                     ->get('https://en.wikipedia.org/w/api.php', [
                         'action' => 'query',
-                        'list' => 'search',
-                        'srsearch' => $query,
-                        'srlimit' => 1,
+                        'generator' => 'search',
+                        'gsrsearch' => $query,
+                        'gsrlimit' => 3,
+                        'prop' => 'revisions|extracts',
+                        'rvprop' => 'content',
+                        'rvsection' => 0,
+                        'rvslots' => 'main',
+                        'exintro' => 1,
+                        'explaintext' => 1,
+                        'exchars' => 450,
                         'format' => 'json',
                     ]);
 
-                $wpTitle = $wpSearch->successful() ? (string) ($wpSearch->json()['query']['search'][0]['title'] ?? '') : '';
-                if ($wpTitle !== '') {
-                    $wpPage = Http::withHeaders(['User-Agent' => $ua, 'Accept' => 'application/json'])
-                        ->connectTimeout(2.0)
-                        ->timeout($timeout)
-                        ->get('https://en.wikipedia.org/w/api.php', [
-                            'action' => 'query',
-                            'prop' => 'revisions|extracts',
-                            'titles' => $wpTitle,
-                            'rvprop' => 'content',
-                            'rvsection' => 0,
-                            'rvslots' => 'main',
-                            'exintro' => 1,
-                            'explaintext' => 1,
-                            'format' => 'json',
-                        ]);
+                $wpPages = $wpRes->successful() ? (array) ($wpRes->json()['query']['pages'] ?? []) : [];
 
-                    if ($wpPage->successful() && is_array($wpJson = $wpPage->json())) {
-                        $pages = (array) ($wpJson['query']['pages'] ?? []);
-                        $page = reset($pages);
-                        if (is_array($page)) {
-                            $out['sources'][] = 'wikipedia_api';
-                            $extract = (string) ($page['extract'] ?? '');
-                            $wikitext = (string) ($page['revisions'][0]['slots']['main']['*'] ?? '');
-
-                            if ($out['year'] === '') {
-                                $out['year'] = $this->extractYearFromWikipedia($model, $wikitext, $extract);
+                // Seamless fallback if a mock or proxy returned list=search without generator=search pages
+                if (empty($wpPages) && $wpRes->successful()) {
+                    $wpTitle = (string) ($wpRes->json()['query']['search'][0]['title'] ?? '');
+                    if ($wpTitle !== '') {
+                        $wpPage = Http::withHeaders(['User-Agent' => $ua, 'Accept' => 'application/json'])
+                            ->connectTimeout(2.0)
+                            ->timeout($timeout)
+                            ->get('https://en.wikipedia.org/w/api.php', [
+                                'action' => 'query',
+                                'prop' => 'revisions|extracts',
+                                'titles' => $wpTitle,
+                                'rvprop' => 'content',
+                                'rvsection' => 0,
+                                'rvslots' => 'main',
+                                'exintro' => 1,
+                                'explaintext' => 1,
+                                'format' => 'json',
+                            ]);
+                        if ($wpPage->successful()) {
+                            $wpPages = (array) ($wpPage->json()['query']['pages'] ?? []);
+                            foreach ($wpPages as &$pRef) {
+                                if (is_array($pRef) && empty($pRef['title'])) {
+                                    $pRef['title'] = $wpTitle;
+                                }
                             }
-                            if ($out['specs'] === '') {
-                                $out['specs'] = $this->extractSpecsFromWikipedia($wikitext);
-                            }
+                            unset($pRef);
                         }
+                    }
+                }
+
+                if (!empty($wpPages)) {
+                    $orderedPages = array_values($wpPages);
+                    usort($orderedPages, fn ($a, $b) => ((int) ($a['index'] ?? 99)) <=> ((int) ($b['index'] ?? 99)));
+
+                    foreach ($orderedPages as $page) {
+                        if (!is_array($page)) {
+                            continue;
+                        }
+                        $pageTitle = (string) ($page['title'] ?? '');
+                        $extract = (string) ($page['extract'] ?? '');
+                        $wikitext = (string) ($page['revisions'][0]['slots']['main']['*'] ?? '');
+
+                        if (!$this->modelGenerationTokensMatch($model, $pageTitle !== '' ? $pageTitle : $model, $extract)) {
+                            continue;
+                        }
+
+                        $out['sources'][] = 'wikipedia_api';
+                        if ($out['year'] === '') {
+                            $out['year'] = $this->extractYearFromWikipedia($model, $wikitext, $extract);
+                        }
+                        if ($out['specs'] === '') {
+                            $out['specs'] = $this->extractSpecsFromWikipedia($wikitext);
+                        }
+                        if ($out['live_summary'] === '' && trim($extract) !== '') {
+                            $cleanExtract = trim((string) preg_replace('/\s+/', ' ', $extract));
+                            $out['live_summary'] = mb_substr($cleanExtract, 0, 240);
+                        }
+                        break;
                     }
                 }
             } catch (\Throwable $e) {
@@ -673,10 +753,23 @@ class GadgetSpecLookupService
                         'search' => $query,
                         'language' => 'en',
                         'format' => 'json',
-                        'limit' => 1,
+                        'limit' => 3,
                     ]);
 
-                $qid = $wdSearch->successful() ? (string) ($wdSearch->json()['search'][0]['id'] ?? '') : '';
+                $wdResults = $wdSearch->successful() ? (array) ($wdSearch->json()['search'] ?? []) : [];
+                $qid = '';
+                foreach ($wdResults as $wdItem) {
+                    if (!is_array($wdItem) || empty($wdItem['id'])) {
+                        continue;
+                    }
+                    $label = (string) ($wdItem['label'] ?? '');
+                    $desc = (string) ($wdItem['description'] ?? '');
+                    if ($this->modelGenerationTokensMatch($model, $label, $desc)) {
+                        $qid = (string) $wdItem['id'];
+                        break;
+                    }
+                }
+
                 if ($qid !== '') {
                     $wdEntity = Http::withHeaders(['User-Agent' => $ua, 'Accept' => 'application/json'])
                         ->connectTimeout(2.0)
@@ -703,7 +796,7 @@ class GadgetSpecLookupService
 
         // 4. GSMArena & Notebookcheck Open Public RSS 2.0 XML Feeds (6h cache, strictly open feeds)
         if ($out['year'] === '' || $out['specs'] === '') {
-            $rssHit = $this->searchOpenReviewRssFeeds($query, $ua, $timeout);
+            $rssHit = $this->searchOpenReviewRssFeeds($query, $ua, $timeout, $model);
             if ($rssHit !== null) {
                 if ($out['year'] === '' && !empty($rssHit['year'])) {
                     $out['year'] = $rssHit['year'];
@@ -718,6 +811,84 @@ class GadgetSpecLookupService
         }
 
         return $out;
+    }
+
+    /**
+     * Verify that a live search candidate genuinely matches the target model generation/series
+     * rather than a generic parent article (e.g., matching "iPhone" for "iPhone 21" or
+     * "PlayStation" for "PlayStation 6") or a purely rumored/upcoming entry.
+     */
+    private function modelGenerationTokensMatch(string $targetModelUpper, string $candidateTitle, string $candidateExtract = ''): bool
+    {
+        $titleNorm = strtolower(trim($candidateTitle));
+        $combined = strtolower(trim($candidateTitle . ' ' . $candidateExtract));
+        if ($combined === '') {
+            return false;
+        }
+
+        // Reject articles describing strictly unlaunched / rumored hardware without a past launch date
+        $looksUpcoming = preg_match('/\b(upcoming|rumored|rumoured|expected\s+to\s+be\s+released|scheduled\s+(?:for|to)\s+release|should\s+be\s+released|not\s+yet\s+(?:announced|released))\b/i', $combined) === 1;
+        $hasPastLaunch = preg_match('/\b(was\s+(?:unveiled|announced|released|launched)|released\s+(?:in|on)|launched\s+(?:in|on))\b/i', $combined) === 1;
+        if ($looksUpcoming && !$hasPastLaunch) {
+            return false;
+        }
+
+        $targetUpper = strtoupper(trim($targetModelUpper));
+        $genTokens = [];
+        if (preg_match('/\b(?:PS|PLAYSTATION)\s*(\d+)\b/i', $targetUpper, $pm)) {
+            $genTokens[] = ['ps' . $pm[1], 'playstation ' . $pm[1]];
+        } elseif (preg_match_all('/\b([A-Z]*\d+[A-Z]*)\b/', $targetUpper, $tm)) {
+            foreach ($tm[1] as $tok) {
+                if (in_array($tok, ['5G', '4G', '3G'], true)) {
+                    continue;
+                }
+                $genTokens[] = [strtolower($tok)];
+            }
+        }
+
+        // Require candidate title OR close "<product_family> ... <gen>" phrase in extract
+        // so unrelated infobox specs/numbers (e.g., iPhone 7 "21 bands") never match "iPhone 21".
+        $familyTokens = array_values(array_filter(
+            preg_split('/[\s\-]+/', strtolower($targetUpper)) ?: [],
+            fn ($w) => strlen($w) >= 3 && !preg_match('/\d/', $w) && !in_array($w, ['pro', 'max', 'plus', 'ultra', 'mini', 'lite', 'air', 'slim', 'fe', 'neo'], true)
+        ));
+        $familyPat = !empty($familyTokens)
+            ? ('(?:' . implode('|', array_map(fn ($f) => preg_quote($f, '/'), $familyTokens)) . ')')
+            : '';
+
+        if (!empty($genTokens)) {
+            foreach ($genTokens as $variants) {
+                $matched = false;
+                foreach ($variants as $v) {
+                    $tokPat = preg_replace('/\s+/', '\s*', preg_quote($v, '/'));
+                    $inTitle = preg_match('/(?<![a-z0-9])' . $tokPat . '(?![a-z0-9])/i', $titleNorm) === 1;
+                    $inExtractNearFamily = $familyPat !== ''
+                        && preg_match('/\b' . $familyPat . '\b[^.?!]{0,28}(?<![a-z0-9])' . $tokPat . '(?![a-z0-9])/i', strtolower($candidateExtract)) === 1;
+                    if ($inTitle || $inExtractNearFamily) {
+                        $matched = true;
+                        break;
+                    }
+                }
+                if (!$matched) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // Non-numeric model fallback: require shared brand/model word match
+        $words = array_values(array_filter(
+            preg_split('/[\s\-]+/', strtolower($targetUpper)) ?: [],
+            fn ($w) => strlen($w) >= 3
+        ));
+        $hits = 0;
+        foreach ($words as $w) {
+            if (preg_match('/\b' . preg_quote($w, '/') . '\b/i', $combined) === 1) {
+                $hits++;
+            }
+        }
+
+        return $hits >= min(count($words), 2) && $hits >= 1;
     }
 
     private function extractYearFromWikipedia(string $targetModel, string $wikitext, string $extract): string
@@ -808,7 +979,7 @@ class GadgetSpecLookupService
      *
      * @return array{year: string, specs: string, source: string}|null
      */
-    private function searchOpenReviewRssFeeds(string $query, string $ua, float $timeout): ?array
+    private function searchOpenReviewRssFeeds(string $query, string $ua, float $timeout, string $targetModel = ''): ?array
     {
         $feeds = [
             'gsmarena_rss' => 'https://www.gsmarena.com/rss-news-reviews.php3',
@@ -866,11 +1037,14 @@ class GadgetSpecLookupService
                         }
                     }
                     if ($hits >= min(count($tokens), 2)) {
+                        $desc = trim((string) preg_replace('/\s+/', ' ', (string) ($item['description'] ?? '')));
+                        if ($targetModel !== '' && !$this->modelGenerationTokensMatch($targetModel, (string) ($item['title'] ?? ''), $desc)) {
+                            continue;
+                        }
                         $year = '';
-                        if (preg_match('/\b(202[0-6]|201\d)\b/', (string) ($item['pubDate'] ?? '') . ' ' . ($item['title'] ?? ''), $ym)) {
+                        if (preg_match('/\b(20[12]\d)\b/', (string) ($item['pubDate'] ?? '') . ' ' . ($item['title'] ?? ''), $ym)) {
                             $year = $ym[1];
                         }
-                        $desc = trim((string) preg_replace('/\s+/', ' ', (string) ($item['description'] ?? '')));
                         return [
                             'year' => $year,
                             'specs' => mb_substr($desc, 0, 120),
@@ -884,6 +1058,71 @@ class GadgetSpecLookupService
         }
 
         return null;
+    }
+
+    /**
+     * Strictly verify whether a spare-part listing text matches a specific normalized device model
+     * (never confusing iPhone 11/15 with iPhone 18, or base vs Pro/Pro Max/Ultra variants).
+     */
+    public function listingMatchesExactModel(string $brand, string $modelUpper, string $listingBlob): bool
+    {
+        $cleanModel = trim(preg_replace('/\s+/', ' ', mb_strtoupper($modelUpper, 'UTF-8')) ?? '');
+        if ($cleanModel === '') {
+            return false;
+        }
+        $blobLower = strtolower(preg_replace('/\s+/', ' ', $listingBlob) ?? '');
+        if ($blobLower === '') {
+            return false;
+        }
+
+        // Apple iPhone exact number + tier check
+        if (preg_match('/^IPHONE\s+(\d{1,2}|X|XR|XS|SE)(?:\s+(PRO\s+MAX|PRO|PLUS|MINI|AIR|E))?$/i', $cleanModel, $m)) {
+            $gen = strtolower($m[1]);
+            $variant = strtoupper(trim((string) ($m[2] ?? '')));
+            if ($variant === '') {
+                return preg_match('/\biphone\s*' . preg_quote($gen, '/') . '(?!\s*(?:pro|plus|mini|air|ultra|e))\b/i', $blobLower) === 1;
+            }
+            if ($variant === 'PRO') {
+                return preg_match('/\biphone\s*' . preg_quote($gen, '/') . '\s*pro(?!\s*max)\b/i', $blobLower) === 1;
+            }
+            $varRegex = preg_replace('/\s+/', '\s*', preg_quote(strtolower($variant), '/'));
+            return preg_match('/\biphone\s*' . preg_quote($gen, '/') . '\s*' . $varRegex . '\b/i', $blobLower) === 1;
+        }
+
+        // Samsung Galaxy S / Note / A / Z exact generation + variant check
+        if (preg_match('/^GALAXY\s+(S|NOTE|A|M|F)\s*(\d{1,2}S?)(?:\s+(ULTRA|PLUS|\+|FE))?$/i', $cleanModel, $m)) {
+            $series = strtolower($m[1]);
+            $num = strtolower($m[2]);
+            $variant = strtoupper(trim((string) ($m[3] ?? '')));
+            if ($variant === '') {
+                return preg_match('/\bgalaxy\s*' . $series . '\s*' . preg_quote($num, '/') . '(?!\s*(?:ultra|plus|\+|fe))\b/i', $blobLower) === 1;
+            }
+            $varPat = $variant === '+' ? '\+' : strtolower($variant);
+            return preg_match('/\bgalaxy\s*' . $series . '\s*' . preg_quote($num, '/') . '\s*' . $varPat . '\b/i', $blobLower) === 1;
+        }
+
+        if (preg_match('/^GALAXY\s+Z\s+(FOLD|FLIP)\s*(\d{1,2})$/i', $cleanModel, $m)) {
+            return preg_match('/\bgalaxy\s*z\s*' . strtolower($m[1]) . '\s*' . $m[2] . '\b/i', $blobLower) === 1;
+        }
+
+        // Google Pixel / OnePlus exact generation + variant
+        if (preg_match('/^(PIXEL|ONEPLUS)\s+(\d{1,2}[A-Z]?)(?:\s+(PRO\s+XL|PRO|XL|FOLD|R|T|RT))?$/i', $cleanModel, $m)) {
+            $family = strtolower($m[1]);
+            $num = strtolower($m[2]);
+            $variant = strtoupper(trim((string) ($m[3] ?? '')));
+            if ($variant === '') {
+                return preg_match('/\b' . $family . '\s*' . preg_quote($num, '/') . '(?!\s*(?:pro|xl|fold|r|t))\b/i', $blobLower) === 1;
+            }
+            if ($variant === 'PRO') {
+                return preg_match('/\b' . $family . '\s*' . preg_quote($num, '/') . '\s*pro(?!\s*xl)\b/i', $blobLower) === 1;
+            }
+            $varRegex = preg_replace('/\s+/', '\s*', preg_quote(strtolower($variant), '/'));
+            return preg_match('/\b' . $family . '\s*' . preg_quote($num, '/') . '\s*' . $varRegex . '\b/i', $blobLower) === 1;
+        }
+
+        // Generic exact phrase + numeric token guard
+        $modelPattern = preg_replace('/\s+/', '[\s\-]*', preg_quote(strtolower($cleanModel), '/'));
+        return preg_match('/\b' . $modelPattern . '\b/i', $blobLower) === 1;
     }
 
     private function lookupLocalDatabaseParts(string $fmtBrand, string $fmtModel): string
@@ -903,7 +1142,8 @@ class GadgetSpecLookupService
 
             $query = SparePartListing::query()
                 ->select(['title', 'part_category', 'brand', 'compatible_model'])
-                ->where('is_active', true);
+                ->where('is_active', true)
+                ->where('stock_quantity', '>', 0);
 
             if ($fmtBrand !== '') {
                 $brandLike = '%' . strtolower($fmtBrand) . '%';
@@ -914,15 +1154,12 @@ class GadgetSpecLookupService
                 });
             }
 
-            $rows = $query->limit(25)->get();
+            $rows = $query->limit(40)->get();
             $matchedTitles = [];
             foreach ($rows as $row) {
                 $blob = strtolower((string) $row->title . ' ' . (string) $row->compatible_model);
-                foreach ($tokens as $tok) {
-                    if (str_contains($blob, $tok)) {
-                        $matchedTitles[] = trim((string) $row->title);
-                        break;
-                    }
+                if ($this->listingMatchesExactModel($fmtBrand, $fmtModel, $blob)) {
+                    $matchedTitles[] = trim((string) $row->title);
                 }
                 if (count($matchedTitles) >= 3) {
                     break;
@@ -974,46 +1211,72 @@ class GadgetSpecLookupService
 
     private function inferSeriesReleaseYear(string $brand, string $model): string
     {
+        $now = now();
+        $curYear = (int) $now->year;
+        $curMonth = (int) $now->month;
+
+        $latestIphone = 16 + max(0, $curYear - 2024) - ($curMonth < 9 ? 1 : 0);
+        $latestGalaxyS = 24 + max(0, $curYear - 2024);
+        $latestGalaxyZ = 6 + max(0, $curYear - 2024) - ($curMonth < 7 ? 1 : 0);
+        $latestPixel = 9 + max(0, $curYear - 2024) - ($curMonth < 8 ? 1 : 0);
+
+        // Algebraic calendar release year calculation for annual smartphone lineups
+        if (preg_match('/^IPHONE\s*(\d{2})E\b/', $model, $m)) {
+            $gen = (int) $m[1];
+            if ($gen >= 16 && $gen <= $latestIphone) {
+                return (string) (2009 + $gen);
+            }
+        } elseif (preg_match('/^IPHONE\s*(\d{2})\b/', $model, $m)) {
+            $gen = (int) $m[1];
+            if ($gen >= 11 && $gen <= $latestIphone) {
+                return (string) (2008 + $gen);
+            }
+        } elseif (preg_match('/^GALAXY\s*S21\s*FE\b/', $model)) {
+            return '2022';
+        } elseif (preg_match('/^GALAXY\s*S(\d{2})\b/', $model, $m)) {
+            $gen = (int) $m[1];
+            if ($gen >= 20 && $gen <= $latestGalaxyS) {
+                return (string) (2000 + $gen);
+            }
+        } elseif (preg_match('/^GALAXY\s*A\d(\d)\b/', $model, $m)) {
+            $digit = (int) $m[1];
+            if ($digit >= 1 && (2020 + $digit) <= $curYear) {
+                return (string) (2020 + $digit);
+            }
+        } elseif (preg_match('/^GALAXY\s*Z\s*(?:FOLD|FLIP)\s*(\d{1,2})\b/', $model, $m)) {
+            $gen = (int) $m[1];
+            if ($gen >= 3 && $gen <= $latestGalaxyZ) {
+                return (string) (2018 + $gen);
+            }
+        } elseif (preg_match('/^PIXEL\s*(\d{1,2})A\b/', $model, $m)) {
+            $gen = (int) $m[1];
+            if ($gen >= 6 && $gen <= $latestPixel) {
+                return (string) (2016 + $gen);
+            }
+        } elseif (preg_match('/^PIXEL\s*(\d{1,2})\b/', $model, $m)) {
+            $gen = (int) $m[1];
+            if ($gen >= 6 && $gen <= $latestPixel) {
+                return (string) (2015 + $gen);
+            }
+        }
+
         $rules = [
-            '/^GALAXY\s*S25\b/' => '2025',
-            '/^GALAXY\s*S24\b/' => '2024',
-            '/^GALAXY\s*S23\s*FE\b/' => '2023',
-            '/^GALAXY\s*S23\b/' => '2023',
-            '/^GALAXY\s*S22\b/' => '2022',
-            '/^GALAXY\s*S21\s*FE\b/' => '2022',
-            '/^GALAXY\s*S21\b/' => '2021',
-            '/^GALAXY\s*S20\b/' => '2020',
             '/^GALAXY\s*S10\b/' => '2019',
-            '/^GALAXY\s*A\d5\b/' => '2024',
-            '/^GALAXY\s*A\d4\b/' => '2023',
-            '/^GALAXY\s*A\d3\b/' => '2022',
-            '/^GALAXY\s*A\d2\b/' => '2021',
-            '/^GALAXY\s*A\d1\b/' => '2020',
-            '/^GALAXY\s*Z\s*(?:FOLD|FLIP)\s*6\b/' => '2024',
-            '/^GALAXY\s*Z\s*(?:FOLD|FLIP)\s*5\b/' => '2023',
-            '/^GALAXY\s*Z\s*(?:FOLD|FLIP)\s*4\b/' => '2022',
-            '/^GALAXY\s*Z\s*(?:FOLD|FLIP)\s*3\b/' => '2021',
-            '/^IPHONE\s*16E\b/' => '2025',
-            '/^IPHONE\s*16\b/' => '2024',
-            '/^IPHONE\s*15\b/' => '2023',
-            '/^IPHONE\s*14\b/' => '2022',
-            '/^IPHONE\s*13\b/' => '2021',
-            '/^IPHONE\s*12\b/' => '2020',
-            '/^IPHONE\s*11\b/' => '2019',
+            '/^MACBOOK\b.*\bM5\b/' => '2025',
             '/^MACBOOK\b.*\bM4\b/' => '2024',
             '/^MACBOOK\b.*\bM3\b/' => '2023',
             '/^MACBOOK\b.*\bM2\b/' => '2022',
             '/^MACBOOK\b.*\bM1\b/' => '2020',
+            '/^ONEPLUS\s*15\b/' => '2025',
             '/^ONEPLUS\s*13\b/' => '2025',
             '/^ONEPLUS\s*12\b/' => '2024',
             '/^ONEPLUS\s*11\b/' => '2023',
             '/^ONEPLUS\s*10\b/' => '2022',
             '/^ONEPLUS\s*9\b/' => '2021',
             '/^ONEPLUS\s*8\b/' => '2020',
-            '/^PIXEL\s*9\b/' => '2024',
-            '/^PIXEL\s*8\b/' => '2023',
-            '/^PIXEL\s*7\b/' => '2022',
-            '/^PIXEL\s*6\b/' => '2021',
+            '/^XIAOMI\s*17\b/' => '2026',
+            '/^XIAOMI\s*15\b/' => '2025',
+            '/^NINTENDO\s*SWITCH\s*2\b/' => '2025',
             '/^THINKPAD\s*T14\s*GEN\s*5\b/' => '2024',
             '/^THINKPAD\s*T14\s*GEN\s*4\b/' => '2023',
             '/^THINKPAD\s*T14\s*GEN\s*3\b/' => '2022',
@@ -1083,6 +1346,11 @@ class GadgetSpecLookupService
 
         $items = [
             // Samsung Phones (GSMArena)
+            ['SAMSUNG', 'GALAXY S26 ULTRA', 'Mobile Phone', '2026', '6.9" Dynamic LTPO AMOLED 2X 120Hz, Snapdragon 8 Elite Gen 2'],
+            ['SAMSUNG', 'GALAXY S26+', 'Mobile Phone', '2026', '6.7" Dynamic LTPO AMOLED 2X 120Hz, Snapdragon 8 Elite Gen 2'],
+            ['SAMSUNG', 'GALAXY S26', 'Mobile Phone', '2026', '6.2" Dynamic LTPO AMOLED 2X 120Hz, Snapdragon 8 Elite Gen 2'],
+            ['SAMSUNG', 'GALAXY S25 EDGE', 'Mobile Phone', '2025', '6.7" Dynamic LTPO AMOLED 2X 120Hz, Snapdragon 8 Elite'],
+            ['SAMSUNG', 'GALAXY S25 FE', 'Mobile Phone', '2025', '6.7" Dynamic AMOLED 2X 120Hz, Exynos 2400'],
             ['SAMSUNG', 'GALAXY S25 ULTRA', 'Mobile Phone', '2025', '6.9" Dynamic LTPO AMOLED 2X, Snapdragon 8 Elite'],
             ['SAMSUNG', 'GALAXY S25+', 'Mobile Phone', '2025', '6.7" Dynamic LTPO AMOLED 2X, Snapdragon 8 Elite'],
             ['SAMSUNG', 'GALAXY S25', 'Mobile Phone', '2025', '6.2" Dynamic LTPO AMOLED 2X, Snapdragon 8 Elite'],
@@ -1111,12 +1379,21 @@ class GadgetSpecLookupService
             ['SAMSUNG', 'GALAXY NOTE 20', 'Mobile Phone', '2020', '6.7" Super AMOLED+, Exynos 990 / Snapdragon 865+'],
             ['SAMSUNG', 'GALAXY NOTE 10+', 'Mobile Phone', '2019', '6.8" Dynamic AMOLED, Exynos 9825 / Snapdragon 855'],
             ['SAMSUNG', 'GALAXY NOTE 10', 'Mobile Phone', '2019', '6.3" Dynamic AMOLED, Exynos 9825 / Snapdragon 855'],
+            ['SAMSUNG', 'GALAXY Z FOLD 8', 'Mobile Phone', '2026', '8.0" Foldable Dynamic LTPO AMOLED 2X, Snapdragon 8 Elite Gen 2'],
+            ['SAMSUNG', 'GALAXY Z FOLD 7', 'Mobile Phone', '2025', '8.0" Foldable Dynamic LTPO AMOLED 2X, Snapdragon 8 Elite'],
             ['SAMSUNG', 'GALAXY Z FOLD 6', 'Mobile Phone', '2024', '7.6" Foldable Dynamic LTPO AMOLED 2X, SD 8 Gen 3'],
             ['SAMSUNG', 'GALAXY Z FOLD 5', 'Mobile Phone', '2023', '7.6" Foldable Dynamic AMOLED 2X, Snapdragon 8 Gen 2'],
             ['SAMSUNG', 'GALAXY Z FOLD 4', 'Mobile Phone', '2022', '7.6" Foldable Dynamic AMOLED 2X, Snapdragon 8+ Gen 1'],
+            ['SAMSUNG', 'GALAXY Z FLIP 8', 'Mobile Phone', '2026', '6.8" Foldable Dynamic LTPO AMOLED 2X, Snapdragon 8 Elite Gen 2'],
+            ['SAMSUNG', 'GALAXY Z FLIP 7', 'Mobile Phone', '2025', '6.9" Foldable Dynamic LTPO AMOLED 2X, Exynos 2500'],
             ['SAMSUNG', 'GALAXY Z FLIP 6', 'Mobile Phone', '2024', '6.7" Foldable Dynamic LTPO AMOLED 2X, SD 8 Gen 3'],
             ['SAMSUNG', 'GALAXY Z FLIP 5', 'Mobile Phone', '2023', '6.7" Foldable Dynamic AMOLED 2X, Snapdragon 8 Gen 2'],
             ['SAMSUNG', 'GALAXY Z FLIP 4', 'Mobile Phone', '2022', '6.7" Foldable Dynamic AMOLED 2X, Snapdragon 8+ Gen 1'],
+            ['SAMSUNG', 'GALAXY A57', 'Mobile Phone', '2026', '6.7" Super AMOLED 120Hz, Exynos 1680'],
+            ['SAMSUNG', 'GALAXY A37', 'Mobile Phone', '2026', '6.7" Super AMOLED 120Hz, Exynos 1480'],
+            ['SAMSUNG', 'GALAXY A56', 'Mobile Phone', '2025', '6.7" Super AMOLED 120Hz, Exynos 1580'],
+            ['SAMSUNG', 'GALAXY A36', 'Mobile Phone', '2025', '6.7" Super AMOLED 120Hz, Snapdragon 6 Gen 3'],
+            ['SAMSUNG', 'GALAXY A26', 'Mobile Phone', '2025', '6.7" Super AMOLED 120Hz, Exynos 1380'],
             ['SAMSUNG', 'GALAXY A55', 'Mobile Phone', '2024', '6.6" Super AMOLED 120Hz, Exynos 1480'],
             ['SAMSUNG', 'GALAXY A35', 'Mobile Phone', '2024', '6.6" Super AMOLED 120Hz, Exynos 1380'],
             ['SAMSUNG', 'GALAXY A25', 'Mobile Phone', '2024', '6.5" Super AMOLED 120Hz, Exynos 1280'],
@@ -1135,6 +1412,17 @@ class GadgetSpecLookupService
             ['SAMSUNG', 'GALAXY M34', 'Mobile Phone', '2023', '6.5" Super AMOLED 120Hz, Exynos 1280'],
 
             // Apple iPhones & iPads & MacBooks
+            ['APPLE', 'IPHONE 18 PRO MAX', 'Mobile Phone', '2026', '6.9" LTPO Super Retina XDR OLED 120Hz, Apple A20 Pro, 48MP Triple Camera'],
+            ['APPLE', 'IPHONE 18 PRO', 'Mobile Phone', '2026', '6.3" LTPO Super Retina XDR OLED 120Hz, Apple A20 Pro, 48MP Triple Camera'],
+            ['APPLE', 'IPHONE 18 AIR', 'Mobile Phone', '2026', '6.6" LTPO Super Retina XDR OLED 120Hz, Apple A20'],
+            ['APPLE', 'IPHONE 18 PLUS', 'Mobile Phone', '2026', '6.7" Super Retina XDR OLED 120Hz, Apple A20'],
+            ['APPLE', 'IPHONE 18', 'Mobile Phone', '2026', '6.1" Super Retina XDR OLED 120Hz, Apple A20'],
+            ['APPLE', 'IPHONE 17E', 'Mobile Phone', '2026', '6.1" Super Retina XDR OLED, Apple A19'],
+            ['APPLE', 'IPHONE 17 PRO MAX', 'Mobile Phone', '2025', '6.9" LTPO Super Retina XDR OLED 120Hz, Apple A19 Pro'],
+            ['APPLE', 'IPHONE 17 PRO', 'Mobile Phone', '2025', '6.3" LTPO Super Retina XDR OLED 120Hz, Apple A19 Pro'],
+            ['APPLE', 'IPHONE 17 AIR', 'Mobile Phone', '2025', '6.6" LTPO Super Retina XDR OLED 120Hz, Apple A19'],
+            ['APPLE', 'IPHONE 17 PLUS', 'Mobile Phone', '2025', '6.7" Super Retina XDR OLED 120Hz, Apple A19'],
+            ['APPLE', 'IPHONE 17', 'Mobile Phone', '2025', '6.3" LTPO Super Retina XDR OLED 120Hz, Apple A19'],
             ['APPLE', 'IPHONE 16 PRO MAX', 'Mobile Phone', '2024', '6.9" LTPO Super Retina XDR OLED, A18 Pro'],
             ['APPLE', 'IPHONE 16 PRO', 'Mobile Phone', '2024', '6.3" LTPO Super Retina XDR OLED, A18 Pro'],
             ['APPLE', 'IPHONE 16 PLUS', 'Mobile Phone', '2024', '6.7" Super Retina XDR OLED, Apple A18'],
@@ -1162,6 +1450,8 @@ class GadgetSpecLookupService
             ['APPLE', 'IPHONE XS MAX', 'Mobile Phone', '2018', '6.5" Super Retina OLED, A12 Bionic'],
             ['APPLE', 'IPHONE XR', 'Mobile Phone', '2018', '6.1" Liquid Retina IPS LCD, A12 Bionic'],
             ['APPLE', 'IPHONE X', 'Mobile Phone', '2017', '5.8" Super Retina OLED, A11 Bionic'],
+            ['APPLE', 'MACBOOK PRO 16 M5', 'Laptop', '2026', '16.2" Liquid Retina XDR, Apple M5 Pro / Max'],
+            ['APPLE', 'MACBOOK PRO 14 M5', 'Laptop', '2025', '14.2" Liquid Retina XDR, Apple M5 / M5 Pro'],
             ['APPLE', 'MACBOOK PRO 16 M4', 'Laptop', '2024', '16.2" Liquid Retina XDR, Apple M4 Pro / Max'],
             ['APPLE', 'MACBOOK PRO 14 M4', 'Laptop', '2024', '14.2" Liquid Retina XDR, Apple M4 / M4 Pro'],
             ['APPLE', 'MACBOOK PRO 16 M3', 'Laptop', '2023', '16.2" Liquid Retina XDR, Apple M3 Pro / Max'],
@@ -1171,16 +1461,25 @@ class GadgetSpecLookupService
             ['APPLE', 'MACBOOK PRO 14', 'Laptop', '2023', '14.2" Liquid Retina XDR 120Hz, Apple Silicon M-Series'],
             ['APPLE', 'MACBOOK PRO 13 M2', 'Laptop', '2022', '13.3" Retina IPS, Apple M2'],
             ['APPLE', 'MACBOOK PRO 13 M1', 'Laptop', '2020', '13.3" Retina IPS, Apple M1'],
+            ['APPLE', 'MACBOOK AIR 15 M5', 'Laptop', '2026', '15.3" Liquid Retina IPS, Apple M5'],
+            ['APPLE', 'MACBOOK AIR 13 M5', 'Laptop', '2026', '13.6" Liquid Retina IPS, Apple M5'],
+            ['APPLE', 'MACBOOK AIR 15 M4', 'Laptop', '2025', '15.3" Liquid Retina IPS, Apple M4'],
+            ['APPLE', 'MACBOOK AIR 13 M4', 'Laptop', '2025', '13.6" Liquid Retina IPS, Apple M4'],
             ['APPLE', 'MACBOOK AIR 15 M3', 'Laptop', '2024', '15.3" Liquid Retina IPS, Apple M3'],
             ['APPLE', 'MACBOOK AIR 13 M3', 'Laptop', '2024', '13.6" Liquid Retina IPS, Apple M3'],
             ['APPLE', 'MACBOOK AIR M2', 'Laptop', '2022', '13.6" Liquid Retina IPS, Apple M2'],
             ['APPLE', 'MACBOOK AIR M1', 'Laptop', '2020', '13.3" Retina IPS, Apple M1'],
+            ['APPLE', 'IPAD PRO M5', 'Tablet', '2025', '11"/13" Ultra Retina XDR Tandem OLED, Apple M5'],
             ['APPLE', 'IPAD PRO M4', 'Tablet', '2024', '11"/13" Ultra Retina XDR Tandem OLED, Apple M4'],
+            ['APPLE', 'IPAD AIR M3', 'Tablet', '2025', '11"/13" Liquid Retina IPS, Apple M3'],
             ['APPLE', 'IPAD AIR M2', 'Tablet', '2024', '11"/13" Liquid Retina IPS, Apple M2'],
             ['APPLE', 'IPAD AIR M1', 'Tablet', '2022', '10.9" Liquid Retina IPS, Apple M1'],
             ['APPLE', 'AIRPODS PRO 2', 'Headphones/Earbuds', '2022', 'Active Noise Cancellation, Apple H2 Chip'],
 
             // OnePlus (GSMArena)
+            ['ONEPLUS', 'ONEPLUS 15R', 'Mobile Phone', '2026', '6.78" LTPO AMOLED 120Hz, Snapdragon 8 Elite'],
+            ['ONEPLUS', 'ONEPLUS 15', 'Mobile Phone', '2025', '6.82" LTPO AMOLED 120Hz, Snapdragon 8 Elite Gen 2'],
+            ['ONEPLUS', 'ONEPLUS NORD 5', 'Mobile Phone', '2025', '6.77" AMOLED 120Hz, Dimensity 9400e'],
             ['ONEPLUS', 'ONEPLUS 13R', 'Mobile Phone', '2025', '6.78" LTPO AMOLED 120Hz, Snapdragon 8 Gen 3'],
             ['ONEPLUS', 'ONEPLUS 13', 'Mobile Phone', '2025', '6.82" LTPO AMOLED 120Hz, Snapdragon 8 Elite'],
             ['ONEPLUS', 'ONEPLUS 12R', 'Mobile Phone', '2024', '6.78" LTPO4 AMOLED 120Hz, Snapdragon 8 Gen 2'],
@@ -1209,10 +1508,19 @@ class GadgetSpecLookupService
             ['ONEPLUS', 'ONEPLUS NORD', 'Mobile Phone', '2020', '6.44" Fluid AMOLED 90Hz, Snapdragon 765G'],
 
             // Xiaomi / Redmi / Poco (GSMArena)
+            ['XIAOMI', 'XIAOMI 17 ULTRA', 'Mobile Phone', '2026', '6.73" LTPO AMOLED 120Hz, Snapdragon 8 Elite Gen 2'],
+            ['XIAOMI', 'XIAOMI 17 PRO', 'Mobile Phone', '2026', '6.73" LTPO AMOLED 120Hz, Snapdragon 8 Elite Gen 2'],
+            ['XIAOMI', 'XIAOMI 17', 'Mobile Phone', '2026', '6.36" LTPO AMOLED 120Hz, Snapdragon 8 Elite Gen 2'],
+            ['XIAOMI', 'XIAOMI 15 ULTRA', 'Mobile Phone', '2025', '6.73" LTPO AMOLED 120Hz, Snapdragon 8 Elite'],
+            ['XIAOMI', 'XIAOMI 15 PRO', 'Mobile Phone', '2025', '6.73" LTPO OLED 120Hz, Snapdragon 8 Elite'],
+            ['XIAOMI', 'XIAOMI 15', 'Mobile Phone', '2025', '6.36" LTPO OLED 120Hz, Snapdragon 8 Elite'],
             ['XIAOMI', 'XIAOMI 14 ULTRA', 'Mobile Phone', '2024', '6.73" LTPO AMOLED 120Hz, Snapdragon 8 Gen 3'],
             ['XIAOMI', 'XIAOMI 14', 'Mobile Phone', '2024', '6.36" LTPO OLED 120Hz, Snapdragon 8 Gen 3'],
             ['XIAOMI', 'XIAOMI 13 PRO', 'Mobile Phone', '2023', '6.73" LTPO AMOLED 120Hz, Snapdragon 8 Gen 2'],
             ['XIAOMI', 'XIAOMI 13', 'Mobile Phone', '2023', '6.36" OLED 120Hz, Snapdragon 8 Gen 2'],
+            ['XIAOMI', 'REDMI NOTE 15 PRO+', 'Mobile Phone', '2025', '6.67" AMOLED 120Hz, Snapdragon 7s Gen 4'],
+            ['XIAOMI', 'REDMI NOTE 15 PRO', 'Mobile Phone', '2025', '6.67" AMOLED 120Hz, Dimensity 7400'],
+            ['XIAOMI', 'REDMI NOTE 15', 'Mobile Phone', '2025', '6.67" AMOLED 120Hz, Snapdragon 6 Gen 3'],
             ['XIAOMI', 'REDMI NOTE 14 PRO', 'Mobile Phone', '2024', '6.67" AMOLED 120Hz, Dimensity 7300 Ultra'],
             ['XIAOMI', 'REDMI NOTE 14', 'Mobile Phone', '2024', '6.67" AMOLED 120Hz, Helio G99 Ultra'],
             ['XIAOMI', 'REDMI NOTE 13 PRO+', 'Mobile Phone', '2024', '6.67" AMOLED 120Hz, Dimensity 7200 Ultra'],
@@ -1223,12 +1531,23 @@ class GadgetSpecLookupService
             ['XIAOMI', 'REDMI NOTE 11 PRO', 'Mobile Phone', '2022', '6.67" Super AMOLED 120Hz, Helio G96 / SD 695'],
             ['XIAOMI', 'REDMI NOTE 11', 'Mobile Phone', '2022', '6.43" AMOLED 90Hz, Snapdragon 680'],
             ['XIAOMI', 'REDMI NOTE 10 PRO', 'Mobile Phone', '2021', '6.67" Super AMOLED 120Hz, Snapdragon 732G'],
+            ['XIAOMI', 'POCO F8', 'Mobile Phone', '2026', '6.67" AMOLED 120Hz, Snapdragon 8s Gen 4'],
+            ['XIAOMI', 'POCO F7', 'Mobile Phone', '2025', '6.67" AMOLED 120Hz, Snapdragon 8s Gen 4'],
+            ['XIAOMI', 'POCO X7 PRO', 'Mobile Phone', '2025', '6.67" AMOLED 120Hz, Dimensity 8400 Ultra'],
             ['XIAOMI', 'POCO F6', 'Mobile Phone', '2024', '6.67" AMOLED 120Hz, Snapdragon 8s Gen 3'],
             ['XIAOMI', 'POCO X6 PRO', 'Mobile Phone', '2024', '6.67" AMOLED 120Hz, Dimensity 8300 Ultra'],
             ['XIAOMI', 'POCO F5', 'Mobile Phone', '2023', '6.67" AMOLED 120Hz, Snapdragon 7+ Gen 2'],
             ['XIAOMI', 'POCO X5 PRO', 'Mobile Phone', '2023', '6.67" AMOLED 120Hz, Snapdragon 778G'],
 
             // Google Pixel / Nothing / Oppo / Vivo / Realme / Moto / Infinix / Tecno
+            ['GOOGLE', 'PIXEL 11 PRO XL', 'Mobile Phone', '2026', '6.8" LTPO OLED 120Hz, Google Tensor G6'],
+            ['GOOGLE', 'PIXEL 11 PRO', 'Mobile Phone', '2026', '6.3" LTPO OLED 120Hz, Google Tensor G6'],
+            ['GOOGLE', 'PIXEL 11', 'Mobile Phone', '2026', '6.3" Actua OLED 120Hz, Google Tensor G6'],
+            ['GOOGLE', 'PIXEL 10A', 'Mobile Phone', '2026', '6.3" Actua OLED 120Hz, Google Tensor G5'],
+            ['GOOGLE', 'PIXEL 10 PRO XL', 'Mobile Phone', '2025', '6.8" LTPO OLED 120Hz, Google Tensor G5'],
+            ['GOOGLE', 'PIXEL 10 PRO', 'Mobile Phone', '2025', '6.3" LTPO OLED 120Hz, Google Tensor G5'],
+            ['GOOGLE', 'PIXEL 10', 'Mobile Phone', '2025', '6.3" Actua OLED 120Hz, Google Tensor G5'],
+            ['GOOGLE', 'PIXEL 9A', 'Mobile Phone', '2025', '6.3" pOLED 120Hz, Google Tensor G4'],
             ['GOOGLE', 'PIXEL 9 PRO XL', 'Mobile Phone', '2024', '6.8" LTPO OLED 120Hz, Google Tensor G4'],
             ['GOOGLE', 'PIXEL 9 PRO', 'Mobile Phone', '2024', '6.3" LTPO OLED 120Hz, Google Tensor G4'],
             ['GOOGLE', 'PIXEL 9', 'Mobile Phone', '2024', '6.3" OLED 120Hz, Google Tensor G4'],
@@ -1241,6 +1560,8 @@ class GadgetSpecLookupService
             ['GOOGLE', 'PIXEL 6A', 'Mobile Phone', '2022', '6.1" OLED, Google Tensor'],
             ['GOOGLE', 'PIXEL 6 PRO', 'Mobile Phone', '2021', '6.7" LTPO AMOLED 120Hz, Google Tensor'],
             ['GOOGLE', 'PIXEL 6', 'Mobile Phone', '2021', '6.4" AMOLED 90Hz, Google Tensor'],
+            ['NOTHING', 'NOTHING PHONE (3)', 'Mobile Phone', '2025', '6.77" LTPO AMOLED 120Hz, Snapdragon 8s Gen 4'],
+            ['NOTHING', 'NOTHING PHONE (3A)', 'Mobile Phone', '2025', '6.77" AMOLED 120Hz, Snapdragon 7s Gen 3'],
             ['NOTHING', 'NOTHING PHONE (2A)', 'Mobile Phone', '2024', '6.7" AMOLED 120Hz, Dimensity 7200 Pro'],
             ['NOTHING', 'NOTHING PHONE (2)', 'Mobile Phone', '2023', '6.7" LTPO OLED 120Hz, Snapdragon 8+ Gen 1'],
             ['NOTHING', 'NOTHING PHONE (1)', 'Mobile Phone', '2022', '6.55" OLED 120Hz, Snapdragon 778G+'],
@@ -1305,6 +1626,7 @@ class GadgetSpecLookupService
             ['SONY', 'PS4 PRO', 'Game Console', '2016', 'AMD Jaguar 4.2 TFLOPS, 1TB HDD'],
             ['MICROSOFT', 'XBOX SERIES X', 'Game Console', '2020', 'AMD Zen 2 + RDNA 2 12 TFLOPS, 1TB NVMe SSD'],
             ['MICROSOFT', 'XBOX SERIES S', 'Game Console', '2020', 'AMD Zen 2 + RDNA 2 4 TFLOPS, 512GB NVMe SSD'],
+            ['NINTENDO', 'NINTENDO SWITCH 2', 'Game Console', '2025', '7.9" 1080p 120Hz HDR LCD, Custom NVIDIA Tegra T239'],
             ['NINTENDO', 'NINTENDO SWITCH OLED', 'Game Console', '2021', '7.0" OLED Touchscreen, NVIDIA Tegra X1'],
             ['NINTENDO', 'NINTENDO SWITCH', 'Game Console', '2017', '6.2" IPS LCD, NVIDIA Tegra X1'],
             ['VALVE', 'STEAM DECK OLED', 'Game Console', '2023', '7.4" HDR OLED 90Hz, 6nm AMD Zen 2 APU'],
