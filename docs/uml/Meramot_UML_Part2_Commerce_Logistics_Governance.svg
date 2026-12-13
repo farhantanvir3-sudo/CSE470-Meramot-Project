@@ -1,0 +1,252 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1400" viewBox="0 0 1120 1400" font-family="Segoe UI, Inter, Arial, sans-serif">
+<defs>
+<filter id="cardShadow" x="-4%" y="-4%" width="108%" height="108%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.10"/></filter>
+<marker id="arrowOpen" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 1 2 L 10 6 L 1 10" fill="none" stroke="#334155" stroke-width="1.8"/></marker>
+<marker id="triInherit" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M 1 2 L 12 7 L 1 12 Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.8"/></marker>
+<marker id="diamondComp" viewBox="0 0 14 14" refX="2" refY="7" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1 7 L 7 2 L 13 7 L 7 12 Z" fill="#1e293b" stroke="#1e293b" stroke-width="1.2"/></marker>
+</defs>
+<rect width="1120" height="1400" fill="#f8fafc"/>
+<rect x="14" y="14" width="1092" height="54" rx="10" fill="#112a21"/>
+<text x="30" y="39" fill="#ffffff" font-size="18.5" font-weight="700">Meramot UML 2.5 Class Diagram — Part 2: Commerce, Ledger, Logistics &amp; Governance</text>
+<text x="30" y="59" fill="#a7f3d0" font-size="12.5" font-weight="500">CSE470 Group 06 | Entities &amp; Gateways across Packages, SSLCommerz, Double-Entry Escrow, GPS &amp; Audits</text>
+<text x="1092" y="47" text-anchor="end" fill="#6ee7b7" font-size="13" font-weight="700">Figure 3.1b</text>
+<path d="M 198,488 L 198,545" fill="none" stroke="#1e293b" stroke-width="2.0" marker-start="url(#diamondComp)" marker-end="url(#arrowOpen)"/>
+<path d="M 34,210 L 18,210 L 18,635 L 34,635" fill="none" stroke="#334155" stroke-width="1.9" marker-end="url(#arrowOpen)"/>
+<path d="M 198,1015 L 198,1070" fill="none" stroke="#334155" stroke-width="1.9" marker-end="url(#arrowOpen)"/>
+<path d="M 560,326 L 560,370" fill="none" stroke="#334155" stroke-width="1.9" marker-end="url(#arrowOpen)"/>
+<path d="M 396,260 L 379,260 L 379,710 L 396,710" fill="none" stroke="#334155" stroke-width="1.9" marker-end="url(#arrowOpen)"/>
+<path d="M 922,304 L 922,350" fill="none" stroke="#334155" stroke-width="1.9" marker-end="url(#arrowOpen)"/>
+<path d="M 362,1180 L 379,1180 L 379,1332 L 741,1332 L 741,200 L 758,200" fill="none" stroke="#334155" stroke-width="1.9" marker-end="url(#arrowOpen)"/>
+<path d="M 724,1220 L 758,1220" fill="none" stroke="#475569" stroke-width="1.8" stroke-dasharray="6,4" marker-end="url(#arrowOpen)"/>
+<g filter="url(#cardShadow)">
+<rect x="34" y="98" width="328" height="206" rx="8" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+<rect x="34" y="98" width="328" height="50" rx="8" fill="#0f4c5c"/>
+<rect x="34" y="140" width="328" height="8" fill="#0f4c5c"/>
+<text x="198.0" y="117" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R8»</text>
+<text x="198.0" y="140" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">ServicePackage</text>
+<text x="46" y="167" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="46" y="187" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ title / device_category: string</text>
+<text x="46" y="207" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ fixed_price: decimal</text>
+<text x="46" y="227" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ warranty_months: int</text>
+<text x="46" y="247" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ estimated_turnaround_hrs: int</text>
+<line x1="35" y1="258" x2="361" y2="258" stroke="#0891b2" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="46" y="276" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ calculateEffectivePrice(): float</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="34" y="335" width="328" height="166" rx="8" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+<rect x="34" y="335" width="328" height="50" rx="8" fill="#0f4c5c"/>
+<rect x="34" y="377" width="328" height="8" fill="#0f4c5c"/>
+<text x="198.0" y="354" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R8»</text>
+<text x="198.0" y="377" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">Cart</text>
+<text x="46" y="404" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="46" y="424" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- user_id / shop_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="46" y="444" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ status: enum(ACTIVE,CHECKED_OUT)</text>
+<line x1="35" y1="455" x2="361" y2="455" stroke="#0891b2" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="46" y="473" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ items(): HasMany&lt;CartItem&gt;</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="34" y="545" width="328" height="186" rx="8" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+<rect x="34" y="545" width="328" height="50" rx="8" fill="#0f4c5c"/>
+<rect x="34" y="587" width="328" height="8" fill="#0f4c5c"/>
+<text x="198.0" y="564" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«value entity · R8»</text>
+<text x="198.0" y="587" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">CartItem</text>
+<text x="46" y="614" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="46" y="634" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- cart_id / package_id &lt;&lt;FK&gt;&gt;</text>
+<text x="46" y="654" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ service_name / quantity: int</text>
+<text x="46" y="674" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ price / install_fee: decimal</text>
+<line x1="35" y1="685" x2="361" y2="685" stroke="#0891b2" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="46" y="703" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ cart(): BelongsTo&lt;Cart&gt;</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="34" y="775" width="328" height="226" rx="8" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+<rect x="34" y="775" width="328" height="50" rx="8" fill="#0f4c5c"/>
+<rect x="34" y="817" width="328" height="8" fill="#0f4c5c"/>
+<text x="198.0" y="794" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R17 PDF»</text>
+<text x="198.0" y="817" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">Invoice &amp; LineItem</text>
+<text x="46" y="844" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="46" y="864" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- repair_request_id / shop_id &lt;&lt;FK&gt;&gt;</text>
+<text x="46" y="884" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ invoice_number: string &lt;&lt;unique&gt;&gt;</text>
+<text x="46" y="904" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ subtotal / fee / total: decimal</text>
+<text x="46" y="924" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ status: enum(UNPAID,PAID,REFUND)</text>
+<line x1="35" y1="935" x2="361" y2="935" stroke="#0891b2" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="46" y="953" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ lineItems(): HasMany</text>
+<text x="46" y="973" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ paymentTransactions(): HasMany</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="34" y="1070" width="328" height="206" rx="8" fill="#ffffff" stroke="#ca8a04" stroke-width="2"/>
+<rect x="34" y="1070" width="328" height="50" rx="8" fill="#713f12"/>
+<rect x="34" y="1112" width="328" height="8" fill="#713f12"/>
+<text x="198.0" y="1089" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R17 SSLCommerz»</text>
+<text x="198.0" y="1112" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">PaymentTransaction</text>
+<text x="46" y="1139" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="46" y="1159" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- user_id / invoice_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="46" y="1179" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ gateway_trx_id / method: string</text>
+<text x="46" y="1199" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ amount / status: enum</text>
+<line x1="35" y1="1210" x2="361" y2="1210" stroke="#ca8a04" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="46" y="1228" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ escrowLedgers(): HasMany</text>
+<text x="46" y="1248" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ invoice(): BelongsTo&lt;Invoice&gt;</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="396" y="98" width="328" height="226" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+<rect x="396" y="98" width="328" height="50" rx="8" fill="#7c2d12"/>
+<rect x="396" y="140" width="328" height="8" fill="#7c2d12"/>
+<text x="560.0" y="117" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R2»</text>
+<text x="560.0" y="140" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">DeliveryJob</text>
+<text x="408" y="167" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="408" y="187" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- repair_job_id / request_id &lt;&lt;FK&gt;&gt;</text>
+<text x="408" y="207" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- delivery_agent_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="408" y="227" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ direction: TO_SHOP | TO_CUSTOMER</text>
+<text x="408" y="247" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ status / delivery_fee: decimal</text>
+<line x1="397" y1="258" x2="723" y2="258" stroke="#ea580c" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="408" y="276" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ deliveryAgent(): BelongsTo</text>
+<text x="408" y="296" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ locationLogs(): HasMany</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="396" y="370" width="328" height="206" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+<rect x="396" y="370" width="328" height="50" rx="8" fill="#7c2d12"/>
+<rect x="396" y="412" width="328" height="8" fill="#7c2d12"/>
+<text x="560.0" y="389" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R4 GPS»</text>
+<text x="560.0" y="412" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">LocationLog</text>
+<text x="408" y="439" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="408" y="459" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- delivery_agent_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="408" y="479" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- delivery_job_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="408" y="499" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ latitude / longitude: decimal</text>
+<text x="408" y="519" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ recorded_at: timestamp</text>
+<line x1="397" y1="530" x2="723" y2="530" stroke="#ea580c" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="408" y="548" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ deliveryJob(): BelongsTo</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="396" y="630" width="328" height="186" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+<rect x="396" y="630" width="328" height="50" rx="8" fill="#7c2d12"/>
+<rect x="396" y="672" width="328" height="8" fill="#7c2d12"/>
+<text x="560.0" y="649" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R3 / R5»</text>
+<text x="560.0" y="672" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">RiderEarnings &amp; RiderChat</text>
+<text x="408" y="699" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="408" y="719" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- delivery_agent_id / job_id &lt;&lt;FK&gt;&gt;</text>
+<text x="408" y="739" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ trip_fee / total_earned: decimal</text>
+<text x="408" y="759" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ payout_status / chat_msg: text</text>
+<line x1="397" y1="770" x2="723" y2="770" stroke="#ea580c" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="408" y="788" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ deliveryAgent(): BelongsTo</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="396" y="865" width="328" height="206" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+<rect x="396" y="865" width="328" height="50" rx="8" fill="#7c2d12"/>
+<rect x="396" y="907" width="328" height="8" fill="#7c2d12"/>
+<text x="560.0" y="884" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R2 / R4»</text>
+<text x="560.0" y="907" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">Order &amp; Tracking</text>
+<text x="408" y="934" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="408" y="954" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- repair_request_id / buyer_id &lt;&lt;FK&gt;&gt;</text>
+<text x="408" y="974" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ order_number / tracking_code</text>
+<text x="408" y="994" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ stage / status_label: string</text>
+<line x1="397" y1="1005" x2="723" y2="1005" stroke="#ea580c" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="408" y="1023" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ trackings(): HasMany&lt;Tracking&gt;</text>
+<text x="408" y="1043" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ latestTracking(): HasOne</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="396" y="1105" width="328" height="206" rx="8" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+<rect x="396" y="1105" width="328" height="50" rx="8" fill="#064e3b"/>
+<rect x="396" y="1147" width="328" height="8" fill="#064e3b"/>
+<text x="560.0" y="1124" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«services / gateways»</text>
+<text x="560.0" y="1147" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">Cloud &amp; External Services</text>
+<text x="408" y="1174" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ RealtimeBroadcastService (ap2)</text>
+<text x="408" y="1194" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ GeminiHydrogen / FastAPI AI</text>
+<text x="408" y="1214" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ SmsService (BulkSMS BD API)</text>
+<text x="408" y="1234" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ GmailApiService (HTTPS REST)</text>
+<text x="408" y="1254" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ SslCommerzGateway / PdfInvoice</text>
+<line x1="397" y1="1265" x2="723" y2="1265" stroke="#059669" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="408" y="1283" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ trigger(channel, event, data)</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="758" y="98" width="328" height="206" rx="8" fill="#ffffff" stroke="#ca8a04" stroke-width="2"/>
+<rect x="758" y="98" width="328" height="50" rx="8" fill="#713f12"/>
+<rect x="758" y="140" width="328" height="8" fill="#713f12"/>
+<text x="922.0" y="117" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«immutable ledger · R16»</text>
+<text x="922.0" y="140" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">FinancialLedger &amp; Escrow</text>
+<text x="770" y="167" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="770" y="187" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- shop_id / payment_id &lt;&lt;FK&gt;&gt;</text>
+<text x="770" y="207" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ entry_type / direction (CR|DR)</text>
+<text x="770" y="227" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ amount / reference: string</text>
+<line x1="759" y1="238" x2="1085" y2="238" stroke="#ca8a04" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="770" y="256" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ vendorPayout(): BelongsTo</text>
+<text x="770" y="276" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ recordDoubleEntry(): void</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="758" y="350" width="328" height="186" rx="8" fill="#ffffff" stroke="#ca8a04" stroke-width="2"/>
+<rect x="758" y="350" width="328" height="50" rx="8" fill="#713f12"/>
+<rect x="758" y="392" width="328" height="8" fill="#713f12"/>
+<text x="922.0" y="369" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R18»</text>
+<text x="922.0" y="392" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">VendorPayout &amp; Refund</text>
+<text x="770" y="419" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="770" y="439" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- shop_id / delivery_agent &lt;&lt;FK&gt;&gt;</text>
+<text x="770" y="459" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ amount / commission_deducted</text>
+<text x="770" y="479" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ payout_method / status: enum</text>
+<line x1="759" y1="490" x2="1085" y2="490" stroke="#ca8a04" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="770" y="508" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ processedByAdmin(): BelongsTo</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="758" y="590" width="328" height="206" rx="8" fill="#ffffff" stroke="#e11d48" stroke-width="2"/>
+<rect x="758" y="590" width="328" height="50" rx="8" fill="#7f1d1d"/>
+<rect x="758" y="632" width="328" height="8" fill="#7f1d1d"/>
+<text x="922.0" y="609" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity»</text>
+<text x="922.0" y="632" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">IssuedWarranty &amp; Claim</text>
+<text x="770" y="659" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="770" y="679" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- repair_request_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="770" y="699" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ expires_at / claim_number: str</text>
+<text x="770" y="719" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ status / remedy_choice: string</text>
+<line x1="759" y1="730" x2="1085" y2="730" stroke="#e11d48" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="770" y="748" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ claims(): HasMany&lt;Claim&gt;</text>
+<text x="770" y="768" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ isCurrentlyActive(): bool</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="758" y="845" width="328" height="186" rx="8" fill="#ffffff" stroke="#e11d48" stroke-width="2"/>
+<rect x="758" y="845" width="328" height="50" rx="8" fill="#7f1d1d"/>
+<rect x="758" y="887" width="328" height="8" fill="#7f1d1d"/>
+<text x="922.0" y="864" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R9»</text>
+<text x="922.0" y="887" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">ShopReview</text>
+<text x="770" y="914" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="770" y="934" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">- repair_shop_id / cust_id &lt;&lt;FK&gt;&gt;</text>
+<text x="770" y="954" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ rating: 1..5 / comment: text</text>
+<text x="770" y="974" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ is_verified_purchase: bool</text>
+<line x1="759" y1="985" x2="1085" y2="985" stroke="#e11d48" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="770" y="1003" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ shop(): BelongsTo&lt;RepairShop&gt;</text>
+</g>
+<g filter="url(#cardShadow)">
+<rect x="758" y="1085" width="328" height="206" rx="8" fill="#ffffff" stroke="#e11d48" stroke-width="2"/>
+<rect x="758" y="1085" width="328" height="50" rx="8" fill="#7f1d1d"/>
+<rect x="758" y="1127" width="328" height="8" fill="#7f1d1d"/>
+<text x="922.0" y="1104" text-anchor="middle" fill="#bbf7d0" font-size="12" font-style="italic">«entity · R14 / R19 / R20»</text>
+<text x="922.0" y="1127" text-anchor="middle" fill="#ffffff" font-size="16.5" font-weight="700">Notification, Dispute &amp; Audit</text>
+<text x="770" y="1154" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ Notification &amp; Log (IN_APP/SMS/Mail)</text>
+<text x="770" y="1174" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ DisputeCase &amp; SupportTicket</text>
+<text x="770" y="1194" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ ModerationLog &amp; AuditLog</text>
+<text x="770" y="1214" fill="#0f172a" font-size="13" font-family="Consolas, Courier New, monospace">+ actor_id / action / ip_address</text>
+<line x1="759" y1="1225" x2="1085" y2="1225" stroke="#e11d48" stroke-width="1.3" stroke-opacity="0.45"/>
+<text x="770" y="1243" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ broadcast(notification.created)</text>
+<text x="770" y="1263" fill="#1e293b" font-size="13" font-family="Consolas, Courier New, monospace">+ resolve() / recordAudit()</text>
+</g>
+<rect x="165" y="492" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="180" y="505" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">1</text>
+<rect x="165" y="520" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="180" y="533" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">1..*</text>
+<rect x="206.0" y="505" width="76.0" height="20" rx="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/><text x="244" y="519" text-anchor="middle" fill="#1e293b" font-size="12" font-weight="700">contains</text>
+<rect x="3" y="220" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="18" y="233" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">1</text>
+<rect x="3" y="605" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="18" y="618" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">0..*</text>
+<rect x="165" y="1018" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="180" y="1031" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">1</text>
+<rect x="165" y="1045" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="180" y="1058" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">0..*</text>
+<rect x="207.8" y="1031" width="68.5" height="20" rx="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/><text x="242" y="1045" text-anchor="middle" fill="#1e293b" font-size="12" font-weight="700">paid by</text>
+<rect x="527" y="328" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="542" y="341" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">1</text>
+<rect x="527" y="348" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="542" y="361" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">0..*</text>
+<rect x="364" y="270" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="379" y="283" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">1</text>
+<rect x="364" y="680" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="379" y="693" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">1</text>
+<rect x="885" y="306" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="900" y="319" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">1..*</text>
+<rect x="885" y="328" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="900" y="341" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">0..*</text>
+<rect x="364" y="1190" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="379" y="1203" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">1</text>
+<rect x="726" y="212" width="30" height="17" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.9"/><text x="741" y="225" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">2..*</text>
+<rect x="484.5" y="1321" width="151.0" height="20" rx="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/><text x="560" y="1335" text-anchor="middle" fill="#1e293b" font-size="12" font-weight="700">posts double-entry</text>
+<rect x="710.0" y="1185" width="62.0" height="20" rx="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/><text x="741" y="1199" text-anchor="middle" fill="#1e293b" font-size="12" font-weight="700">alerts</text>
+<rect x="24" y="1354" width="1072" height="32" rx="7" fill="#eef2f6" stroke="#cbd5e1" stroke-width="1.2"/>
+<line x1="42" y1="1370" x2="76" y2="1370" stroke="#1e293b" stroke-width="2" marker-start="url(#diamondComp)" marker-end="url(#arrowOpen)"/>
+<text x="84" y="1375" fill="#0f172a" font-size="12" font-weight="600">Composition (Invoice / Cart Items)</text>
+<line x1="325.0" y1="1370" x2="359.0" y2="1370" stroke="#334155" stroke-width="2" marker-end="url(#arrowOpen)"/>
+<text x="367.0" y="1375" fill="#0f172a" font-size="12" font-weight="600">Association &amp; Ledger Posting</text>
+<line x1="569.0" y1="1370" x2="603.0" y2="1370" stroke="#475569" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+<text x="611.0" y="1375" fill="#0f172a" font-size="12" font-weight="600">External Gateway / Pusher Trigger</text>
+</svg>

@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 1350" width="2400" height="1350" font-family="Inter, Segoe UI, Arial, sans-serif">
+<defs>
+  <marker id="arch-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+    <path d="M1,2 L10,6 L1,10 Z" fill="#163625"/>
+  </marker>
+  <marker id="arch-bi" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+    <path d="M11,2 L2,6 L11,10 Z" fill="#163625"/>
+  </marker>
+  <filter id="sh" x="-4%" y="-4%" width="108%" height="110%">
+    <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0f291e" flood-opacity="0.10"/>
+  </filter>
+</defs>
+<rect width="2400" height="1350" fill="#f4faf2"/>
+<rect x="30" y="20" width="2340" height="74" rx="12" fill="#163625"/>
+<text x="58" y="53" fill="#E4FCD5" font-size="25" font-weight="800">Meramot Platform — 4-Tier Production System Architecture (Updated)</text>
+<text x="58" y="77" fill="#a7f3d0" font-size="14">Strict Laravel 10 MVC Monolith + Isolated FastAPI/Gemini AI Microservice + Pusher Channels WebSockets + Neon PostgreSQL 18 on Render</text>
+<rect x="30" y="114" width="2340" height="205" rx="14" fill="#e8f5ea" fill-opacity="0.7" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text x="50" y="140" fill="#163625" font-size="14" font-weight="800" letter-spacing="1">TIER 1 — PRESENTATION & RESPONSIVE CLIENT SHELL (DESKTOP + ANDROID / iOS MOBILE WEB)</text>
+<g filter="url(#sh)">
+<rect x="55" y="155" width="535" height="145" rx="12" fill="#ffffff" stroke="#2d6a4f" stroke-width="2"/>
+<path d="M 55 167 Q 55 155 67 155 L 578 155 Q 590 155 590 167 L 590 211 L 55 211 Z" fill="#163625"/>
+<text x="75" y="182" fill="#ffffff" font-size="17" font-weight="800">Customer Storefront &amp; Tracking</text>
+<text x="75" y="201" fill="#bbf7d0" font-size="12" font-weight="600">Blade + Tailwind 3 + Alpine.js</text>
+<text x="75" y="237" fill="#1e293b" font-size="13.5" font-weight="500">• Explore Multi-Branch Shops &amp; Filters (/shops)</text>
+<text x="75" y="262" fill="#1e293b" font-size="13.5" font-weight="500">• Spare Parts Catalog, Packages &amp; Cart (/spare-parts, /cart)</text>
+<text x="75" y="287" fill="#1e293b" font-size="13.5" font-weight="500">• Repair Request Posting, Live Bids &amp; Map Tracking</text>
+</g>
+<g filter="url(#sh)">
+<rect x="620" y="155" width="535" height="145" rx="12" fill="#ffffff" stroke="#2d6a4f" stroke-width="2"/>
+<path d="M 620 167 Q 620 155 632 155 L 1143 155 Q 1155 155 1155 167 L 1155 211 L 620 211 Z" fill="#1b4332"/>
+<text x="640" y="182" fill="#ffffff" font-size="17" font-weight="800">Vendor Workbench &amp; Bidding</text>
+<text x="640" y="201" fill="#bbf7d0" font-size="12" font-weight="600">Zero-Refresh Live-Nav + Pusher JS</text>
+<text x="640" y="237" fill="#1e293b" font-size="13.5" font-weight="500">• Live Bidding Board &amp; Itemized Quotes (/vendor/bidding-board)</text>
+<text x="640" y="262" fill="#1e293b" font-size="13.5" font-weight="500">• Inventory, Service Deals, Branch Mgmt &amp; Payouts</text>
+<text x="640" y="287" fill="#1e293b" font-size="13.5" font-weight="500">• bKash Pro SMS Subscription &amp; Alert Settings</text>
+</g>
+<g filter="url(#sh)">
+<rect x="1185" y="155" width="535" height="145" rx="12" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+<path d="M 1185 167 Q 1185 155 1197 155 L 1708 155 Q 1720 155 1720 167 L 1720 211 L 1185 211 Z" fill="#7c2d12"/>
+<text x="1205" y="182" fill="#ffffff" font-size="17" font-weight="800">Delivery Rider Workspace</text>
+<text x="1205" y="201" fill="#bbf7d0" font-size="12" font-weight="600">Mobile Bottom Bar + Leaflet GPS</text>
+<text x="1205" y="237" fill="#1e293b" font-size="13.5" font-weight="500">• Pickup/Return Job Queue &amp; Milestones (/delivery/jobs-queue)</text>
+<text x="1205" y="262" fill="#1e293b" font-size="13.5" font-weight="500">• Real-Time Rider Route Map &amp; GPS Coordinate Ping</text>
+<text x="1205" y="287" fill="#1e293b" font-size="13.5" font-weight="500">• Rider Earnings Ledger &amp; Payout Withdrawals</text>
+</g>
+<g filter="url(#sh)">
+<rect x="1750" y="155" width="595" height="145" rx="12" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<path d="M 1750 167 Q 1750 155 1762 155 L 2333 155 Q 2345 155 2345 167 L 2345 211 L 1750 211 Z" fill="#1e3a5f"/>
+<text x="1770" y="182" fill="#ffffff" font-size="17" font-weight="800">Admin Governance &amp; Compliance</text>
+<text x="1770" y="201" fill="#bbf7d0" font-size="12" font-weight="600">Multi-Column Tick-Mark Server Filters</text>
+<text x="1770" y="237" fill="#1e293b" font-size="13.5" font-weight="500">• Vendor, SMS Pro &amp; Rider Credential Verification (/admin/...)</text>
+<text x="1770" y="262" fill="#1e293b" font-size="13.5" font-weight="500">• Double-Entry Financial Ledger &amp; Batch Commission Payouts</text>
+<text x="1770" y="287" fill="#1e293b" font-size="13.5" font-weight="500">• Disputes, Content Moderation &amp; Security Audit Logs</text>
+</g>
+<rect x="55" y="335" width="2290" height="50" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="1200" y="366" text-anchor="middle" fill="#14532d" font-size="15" font-weight="700">Client Transport Modules:  live-nav.js (Zero-Refresh DOM Swaps)   •   realtime.js (Pusher Channels 8.4)   •   marketplace-client.js   •   geolocation-helper.js (OSM/Leaflet)</text>
+<line x1="320" y1="385" x2="320" y2="435" stroke="#163625" stroke-width="2.5" marker-end="url(#arch-arrow)"/>
+<line x1="885" y1="385" x2="885" y2="435" stroke="#163625" stroke-width="2.5" marker-end="url(#arch-arrow)"/>
+<line x1="1450" y1="385" x2="1450" y2="435" stroke="#163625" stroke-width="2.5" marker-end="url(#arch-arrow)"/>
+<line x1="2045" y1="385" x2="2045" y2="435" stroke="#163625" stroke-width="2.5" marker-end="url(#arch-arrow)"/>
+<rect x="30" y="438" width="2340" height="440" rx="14" fill="#ffffff" stroke="#163625" stroke-width="2.4"/>
+<text x="54" y="468" fill="#163625" font-size="15" font-weight="800" letter-spacing="1">TIER 2 — LARAVEL 10 (PHP 8.2) MVC MONOLITH ON RENDER (web.php + api.php + Middleware + Eloquent ORM)</text>
+<g filter="url(#sh)">
+<rect x="55" y="488" width="540" height="368" rx="12" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<path d="M 55 500 Q 55 488 67 488 L 583 488 Q 595 488 595 500 L 595 544 L 55 544 Z" fill="#1e3a5f"/>
+<text x="75" y="515" fill="#ffffff" font-size="17" font-weight="800">HTTP Routing &amp; Security Layer</text>
+<text x="75" y="534" fill="#bbf7d0" font-size="12" font-weight="600">Controllers (37 Single-CRUD &amp; Domain)</text>
+<text x="75" y="570" fill="#1e293b" font-size="13.5" font-weight="500">• Auth, Role Guard, Passkey/Verification, CSRF, Sanctum</text>
+<text x="75" y="595" fill="#1e293b" font-size="13.5" font-weight="500">• RepairRequestController, BiddingEngineController</text>
+<text x="75" y="620" fill="#1e293b" font-size="13.5" font-weight="500">• SparePartController, ServicePackageController</text>
+<text x="75" y="645" fill="#1e293b" font-size="13.5" font-weight="500">• ShopDiscoveryController, AISummaryController, AIChatController</text>
+<text x="75" y="670" fill="#1e293b" font-size="13.5" font-weight="500">• DeliveryJobController, TrackingController, RiderLedgerController</text>
+<text x="75" y="695" fill="#1e293b" font-size="13.5" font-weight="500">• PaymentGatewayController (SSLCommerz IPN + Invoices)</text>
+<text x="75" y="720" fill="#1e293b" font-size="13.5" font-weight="500">• AdminDashboard, AdminLedger, VendorPayout, AuditLog</text>
+<text x="75" y="745" fill="#1e293b" font-size="13.5" font-weight="500">• RealtimeAuthController (POST /realtime/auth Private Channels)</text>
+</g>
+<g filter="url(#sh)">
+<rect x="625" y="488" width="860" height="368" rx="12" fill="#ffffff" stroke="#16a34a" stroke-width="2"/>
+<path d="M 625 500 Q 625 488 637 488 L 1473 488 Q 1485 488 1485 500 L 1485 544 L 625 544 Z" fill="#163625"/>
+<text x="645" y="515" fill="#ffffff" font-size="17" font-weight="800">Domain Business &amp; Orchestration Services</text>
+<text x="645" y="534" fill="#bbf7d0" font-size="12" font-weight="600">App\Services (27 Cohesive Services)</text>
+<text x="645" y="570" fill="#1e293b" font-size="13.5" font-weight="500">• Search &amp; Pricing: MarketplaceSearchEngine, MarketplacePricingService, OrderPricingEngine</text>
+<text x="645" y="595" fill="#1e293b" font-size="13.5" font-weight="500">• AI &amp; Mistri Agent: GeminiHydrogenService, AISummaryService, MistriAgentActionService</text>
+<text x="645" y="620" fill="#1e293b" font-size="13.5" font-weight="500">• Draft &amp; Shop Reco: MistriDraftAndCostService, MistriShopRecommenderService, MistriVendorQuoteService</text>
+<text x="645" y="645" fill="#1e293b" font-size="13.5" font-weight="500">• Logistics &amp; Geo: DeliveryLifecycleService, GeolocationService, BangladeshLocationResolver</text>
+<text x="645" y="670" fill="#1e293b" font-size="13.5" font-weight="500">• Multi-Channel Dispatch: NotificationHubService, MultiChannelNotificationService</text>
+<text x="645" y="695" fill="#1e293b" font-size="13.5" font-weight="500">• Real-Time &amp; Messaging: RealtimeBroadcastService (Pusher ap2), SmsService (BulkSMS BD), GmailApiService</text>
+<text x="645" y="720" fill="#1e293b" font-size="13.5" font-weight="500">• Trust &amp; Commerce: WarrantyLifecycleService, VoucherService, SparePartInventoryService, PdfInvoiceService</text>
+<text x="645" y="745" fill="#1e293b" font-size="13.5" font-weight="500">• Media Handling: MediaUploadService (Client + Server Optimization)</text>
+</g>
+<g filter="url(#sh)">
+<rect x="1515" y="488" width="830" height="368" rx="12" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+<path d="M 1515 500 Q 1515 488 1527 488 L 2333 488 Q 2345 488 2345 500 L 2345 544 L 1515 544 Z" fill="#0f4c5c"/>
+<text x="1535" y="515" fill="#ffffff" font-size="17" font-weight="800">Eloquent Domain Models &amp; Integrity</text>
+<text x="1535" y="534" fill="#bbf7d0" font-size="12" font-weight="600">App\Models (48 ACID PostgreSQL Entities)</text>
+<text x="1535" y="570" fill="#1e293b" font-size="13.5" font-weight="500">• Actors: User, VendorProfile, DeliveryAgent, VendorSubscriptionRequest</text>
+<text x="1535" y="595" fill="#1e293b" font-size="13.5" font-weight="500">• Catalog: RepairShop, ShopService, SparePartListing, SparePartWarranty, ServicePackage</text>
+<text x="1535" y="620" fill="#1e293b" font-size="13.5" font-weight="500">• Ordering: Cart, CartItem, Order, RepairRequest, Bid, RepairJob</text>
+<text x="1535" y="645" fill="#1e293b" font-size="13.5" font-weight="500">• Logistics: DeliveryJob, LocationLog, Tracking, RiderEarnings, RiderChatMessage</text>
+<text x="1535" y="670" fill="#1e293b" font-size="13.5" font-weight="500">• Finance: PaymentTransaction, EscrowLedger, FinancialLedger (Immutable), VendorPayout, Invoice</text>
+<text x="1535" y="695" fill="#1e293b" font-size="13.5" font-weight="500">• Trust: IssuedWarranty, WarrantyClaim, DisputeCase, SupportTicket, ShopReview</text>
+<text x="1535" y="720" fill="#1e293b" font-size="13.5" font-weight="500">• Compliance &amp; Comms: ModerationLog, AuditLog, Notification, NotificationLog, NotificationMute</text>
+<text x="1535" y="745" fill="#1e293b" font-size="13.5" font-weight="500">• AI State: AISummaryLog, AIChatSession, AIChatMessage, AiServiceSuggestion</text>
+</g>
+<line x1="310" y1="878" x2="310" y2="945" stroke="#163625" stroke-width="2.5" marker-end="url(#arch-arrow)"/>
+<rect x="262" y="902" width="96" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/><text x="310" y="916" text-anchor="middle" fill="#163625" font-size="11" font-weight="700">ACID SQL</text>
+<line x1="820" y1="878" x2="820" y2="945" stroke="#163625" stroke-width="2.5" marker-end="url(#arch-arrow)"/>
+<rect x="772" y="902" width="96" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/><text x="820" y="916" text-anchor="middle" fill="#163625" font-size="11" font-weight="700">HTTP/REST</text>
+<line x1="1310" y1="878" x2="1310" y2="945" stroke="#163625" stroke-width="2.5" marker-end="url(#arch-arrow)"/>
+<rect x="1262" y="902" width="96" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/><text x="1310" y="916" text-anchor="middle" fill="#163625" font-size="11" font-weight="700">REST Trigger</text>
+<line x1="1750" y1="878" x2="1750" y2="945" stroke="#163625" stroke-width="2.5" marker-end="url(#arch-arrow)"/>
+<rect x="1702" y="902" width="96" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/><text x="1750" y="916" text-anchor="middle" fill="#163625" font-size="11" font-weight="700">SMS/Mail</text>
+<line x1="2150" y1="878" x2="2150" y2="945" stroke="#163625" stroke-width="2.5" marker-end="url(#arch-arrow)"/>
+<rect x="2102" y="902" width="96" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1"/><text x="2150" y="916" text-anchor="middle" fill="#163625" font-size="11" font-weight="700">Checkout/IPN</text>
+<rect x="30" y="948" width="2340" height="365" rx="14" fill="#eef6ff" fill-opacity="0.6" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text x="54" y="978" fill="#1e3a5f" font-size="15" font-weight="800" letter-spacing="1">TIER 3 & 4 — PERSISTENCE, ISOLATED AI MICROSERVICE & EXTERNAL CLOUD GATEWAYS</text>
+<g filter="url(#sh)">
+<rect x="55" y="995" width="515" height="295" rx="12" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<path d="M 55 1007 Q 55 995 67 995 L 558 995 Q 570 995 570 1007 L 570 1051 L 55 1051 Z" fill="#1e3a5f"/>
+<text x="75" y="1022" fill="#ffffff" font-size="17" font-weight="800">Neon PostgreSQL 18 (Cloud DB)</text>
+<text x="75" y="1041" fill="#bbf7d0" font-size="12" font-weight="600">Primary Relational Engine + Local Pg Test DB</text>
+<text x="75" y="1077" fill="#1e293b" font-size="13.5" font-weight="500">• Full ACID transactions for Escrow, Invoices &amp; Stock</text>
+<text x="75" y="1102" fill="#1e293b" font-size="13.5" font-weight="500">• Immutable FinancialLedger &amp; AuditLog compliance</text>
+<text x="75" y="1127" fill="#1e293b" font-size="13.5" font-weight="500">• 267 Automated Feature Tests (4,968 assertions)</text>
+<text x="75" y="1152" fill="#1e293b" font-size="13.5" font-weight="500">• Indexed geospatial lat/lng &amp; normalized search tables</text>
+</g>
+<g filter="url(#sh)">
+<rect x="595" y="995" width="515" height="295" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<path d="M 595 1007 Q 595 995 607 995 L 1098 995 Q 1110 995 1110 1007 L 1110 1051 L 595 1051 Z" fill="#4c1d95"/>
+<text x="615" y="1022" fill="#ffffff" font-size="17" font-weight="800">Python FastAPI + Gemini AI Engine</text>
+<text x="615" y="1041" fill="#bbf7d0" font-size="12" font-weight="600">Isolated AI Microservice (Zero MERN/Express)</text>
+<text x="615" y="1077" fill="#1e293b" font-size="13.5" font-weight="500">• Gemini 4 Hydrogen &amp; 3.5 Flash-Lite + Quota Guard</text>
+<text x="615" y="1102" fill="#1e293b" font-size="13.5" font-weight="500">• R13 Vendor Technical Triage Summary (AISummaryLog)</text>
+<text x="615" y="1127" fill="#1e293b" font-size="13.5" font-weight="500">• R10 Mistri AI Multi-Turn Assistant + Smart Cart/Quote</text>
+<text x="615" y="1152" fill="#1e293b" font-size="13.5" font-weight="500">• Live Market Specs &amp; Issue Lookup (Reddit / GadgetSpecs)</text>
+</g>
+<g filter="url(#sh)">
+<rect x="1135" y="995" width="395" height="295" rx="12" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+<path d="M 1135 1007 Q 1135 995 1147 995 L 1518 995 Q 1530 995 1530 1007 L 1530 1051 L 1135 1051 Z" fill="#065f46"/>
+<text x="1155" y="1022" fill="#ffffff" font-size="17" font-weight="800">Pusher Channels (ap2)</text>
+<text x="1155" y="1041" fill="#bbf7d0" font-size="12" font-weight="600">Real-Time WebSocket Hub</text>
+<text x="1155" y="1077" fill="#1e293b" font-size="13.5" font-weight="500">• private-user.{id} notifications</text>
+<text x="1155" y="1102" fill="#1e293b" font-size="13.5" font-weight="500">• private-role.vendors lead pushes</text>
+<text x="1155" y="1127" fill="#1e293b" font-size="13.5" font-weight="500">• Private HMAC auth (/realtime/auth)</text>
+<text x="1155" y="1152" fill="#1e293b" font-size="13.5" font-weight="500">• Silent zero-refresh live region sync</text>
+</g>
+<g filter="url(#sh)">
+<rect x="1555" y="995" width="390" height="295" rx="12" fill="#ffffff" stroke="#ca8a04" stroke-width="2"/>
+<path d="M 1555 1007 Q 1555 995 1567 995 L 1933 995 Q 1945 995 1945 1007 L 1945 1051 L 1555 1051 Z" fill="#713f12"/>
+<text x="1575" y="1022" fill="#ffffff" font-size="17" font-weight="800">BulkSMS BD &amp; Gmail API</text>
+<text x="1575" y="1041" fill="#bbf7d0" font-size="12" font-weight="600">Multi-Channel Alert Delivery</text>
+<text x="1575" y="1077" fill="#1e293b" font-size="13.5" font-weight="500">• BulkSMS BD HTTP Gateway (R14)</text>
+<text x="1575" y="1102" fill="#1e293b" font-size="13.5" font-weight="500">• OTP Phone Verification &amp; Pro Leads</text>
+<text x="1575" y="1127" fill="#1e293b" font-size="13.5" font-weight="500">• Relevant Shop Matching Engine</text>
+<text x="1575" y="1152" fill="#1e293b" font-size="13.5" font-weight="500">• Gmail OAuth2 REST API (Port 443)</text>
+</g>
+<g filter="url(#sh)">
+<rect x="1970" y="995" width="375" height="295" rx="12" fill="#ffffff" stroke="#e11d48" stroke-width="2"/>
+<path d="M 1970 1007 Q 1970 995 1982 995 L 2333 995 Q 2345 995 2345 1007 L 2345 1051 L 1970 1051 Z" fill="#7f1d1d"/>
+<text x="1990" y="1022" fill="#ffffff" font-size="17" font-weight="800">SSLCommerz &amp; OSM Geo</text>
+<text x="1990" y="1041" fill="#bbf7d0" font-size="12" font-weight="600">Payments &amp; Mapping</text>
+<text x="1990" y="1077" fill="#1e293b" font-size="13.5" font-weight="500">• SSLCommerz Sandbox &amp; IPN Webhook</text>
+<text x="1990" y="1102" fill="#1e293b" font-size="13.5" font-weight="500">• DomPDF / Printable Tax Invoices</text>
+<text x="1990" y="1127" fill="#1e293b" font-size="13.5" font-weight="500">• OpenStreetMap + Nominatim Geocoder</text>
+<text x="1990" y="1152" fill="#1e293b" font-size="13.5" font-weight="500">• bKash Merchant Pro Verification</text>
+</g>
+</svg>

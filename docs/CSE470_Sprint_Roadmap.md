@@ -19,7 +19,7 @@
 | **R6** | Advanced Repair Shop Search & Multi-Parameter Filtering | Shanid Sajjatuz Islam | 23201465 | [`perashanid`](https://github.com/perashanid) | Sprint 1 | **M**: `RepairShop`, `Category`<br>**V**: `Shops/Explore`<br>**C**: `ShopDiscoveryController` |
 | **R7** | Customer Repair Request Posting & Lifecycle Tracking | Shanid Sajjatuz Islam | 23201465 | [`perashanid`](https://github.com/perashanid) | Sprint 1 | **M**: `RepairRequest`, `DeviceBrand`<br>**V**: `Requests/Create`<br>**C**: `RepairRequestController` |
 | **R8** | Direct Service Package Catalog & Shopping Cart Flow | Shanid Sajjatuz Islam | 23201465 | [`perashanid`](https://github.com/perashanid) | Sprint 2 | **M**: `ServicePackage`, `Cart`<br>**V**: `Packages/Catalog`<br>**C**: `ServicePackageController` |
-| **R9** | Vendor Rating & Verified Repair Review System | Shanid Sajjatuz Islam | 23201465 | [`perashanid`](https://github.com/perashanid) | Sprint 4 | **M**: `ShopReview`, `Order`<br>**V**: `Reviews/WriteReview`<br>**C**: `ReviewController` |
+| **R9** | Vendor Rating & Verified Repair Review System | Shanid Sajjatuz Islam | 23201465 | [`perashanid`](https://github.com/perashanid) | Sprint 3 | **M**: `ShopReview`, `Order`<br>**V**: `Reviews/WriteReview`<br>**C**: `ReviewController` |
 | **R10** | AI-Powered Repair Diagnostic Conversational Consultant | Shanid Sajjatuz Islam | 23201465 | [`perashanid`](https://github.com/perashanid) | Sprint 4 | **M**: `AIChatSession`, `Message`<br>**V**: `AIConsultant/Chat`<br>**C**: `AIChatController` |
 | **R11** | Vendor Onboarding & Business Profile Verification Engine | Farhan Tanvir *(Lead)* | 22299179 | [`farhantanvir3-sudo`](https://github.com/farhantanvir3-sudo) | Sprint 1 | **M**: `VendorProfile`, `Document`<br>**V**: `Vendor/Onboarding`<br>**C**: `VendorOnboardingController` |
 | **R12** | Live Bidding Engine & Diagnostic Quote Generator | Farhan Tanvir *(Lead)* | 22299179 | [`farhantanvir3-sudo`](https://github.com/farhantanvir3-sudo) | Sprint 2 | **M**: `Bid`, `RepairQuote`, `Item`<br>**V**: `Vendor/BiddingBoard`<br>**C**: `BiddingEngineController` |
@@ -29,7 +29,7 @@
 | **R16** | Platform Financial Summary & Double-Entry Ledger | Md. Nawshad Zaman Khan | 23301622 | [`Joy-Khan007`](https://github.com/Joy-Khan007) | Sprint 1 | **M**: `FinancialLedger`, `Transaction`<br>**V**: `Admin/FinancialOverview`<br>**C**: `AdminLedgerController` |
 | **R17** | SSLCommerz/Stripe Online Payment Gateway & PDF Invoice | Md. Nawshad Zaman Khan | 23301622 | [`Joy-Khan007`](https://github.com/Joy-Khan007) | Sprint 2 | **M**: `PaymentTransaction`, `Invoice`<br>**V**: `Checkout/Payment`<br>**C**: `PaymentGatewayController` |
 | **R18** | Automated Vendor Payout & Net Commission Settlement | Md. Nawshad Zaman Khan | 23301622 | [`Joy-Khan007`](https://github.com/Joy-Khan007) | Sprint 3 | **M**: `VendorPayout`, `Settlement`<br>**V**: `Admin/Payouts/Manage`<br>**C**: `VendorPayoutController` |
-| **R19** | Sitewide User Moderation & Content Governance Panel | Md. Nawshad Zaman Khan | 23301622 | [`Joy-Khan007`](https://github.com/Joy-Khan007) | Sprint 3 | **M**: `ModerationLog`, `Flagged`<br>**V**: `Admin/Moderation`<br>**C**: `AdminModerationController` |
+| **R19** | Sitewide User Moderation & Content Governance Panel | Md. Nawshad Zaman Khan | 23301622 | [`Joy-Khan007`](https://github.com/Joy-Khan007) | Sprint 4 | **M**: `ModerationLog`, `Flagged`<br>**V**: `Admin/Moderation`<br>**C**: `AdminModerationController` |
 | **R20** | System Audit Logging & Security Compliance Monitor | Md. Nawshad Zaman Khan | 23301622 | [`Joy-Khan007`](https://github.com/Joy-Khan007) | Sprint 4 | **M**: `AuditLog`<br>**V**: `Admin/AuditLogs`<br>**C**: `AuditLogController` |
 
 ---
@@ -56,13 +56,14 @@
 - **Window**: Dec 2 – Dec 14, 2026 (13 Days) | **Official Deadline**: Dec 14, 2026
 - **Goal**: Delivery logistics tracking, external SMS/Email broadcasting, commission accounting, and admin governance.
 - **Deliverables**:
-  - Features R3, R4, R14, R18, R19 functional end-to-end
+  - Features R3, R4, R9, R14, R18 functional end-to-end
   - Leaflet GPS coordinate broadcast for active delivery jobs
   - Automated 10% platform commission calculation & vendor net balance settlement
+  - Multi-channel BulkSMS BD, Gmail REST API & Pusher Channels (`ap2`) real-time alerts
 
-### Sprint 4: AI Troubleshooting, Analytics, Audit & Defense
+### Sprint 4: AI Troubleshooting, Moderation, Audit & Defense
 - **Window**: Dec 15 – Dec 20, 2026 (6 Days) | **Official Deadline**: Dec 20, 2026
-- **Goal**: Real-time communication channels, business analytics, immutable security audits, and final course defense presentation.
+- **Goal**: Real-time communication channels, conversational Mistri AI, sitewide moderation, immutable security audits, and final course defense presentation.
 - **Deliverables**:
-  - Features R5, R9, R10, R15, R20 functional end-to-end
+  - Features R5, R10, R15, R19, R20 functional end-to-end
   - Complete integration testing and faculty demo rehearsal
