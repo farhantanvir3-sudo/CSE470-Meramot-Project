@@ -337,13 +337,14 @@ Route::get('/checkout/payment/{requestId}', [PaymentGatewayController::class, 's
 Route::get('/payment/checkout/{requestId}', [PaymentGatewayController::class, 'showCheckout'])->name('checkout.payment'); // R17 Alias
 Route::post('/checkout/payment/{requestId}/voucher', [PaymentGatewayController::class, 'applyRequestVoucher'])->name('payment.voucher.apply');
 Route::match(['post', 'delete'], '/checkout/payment/{requestId}/voucher/remove', [PaymentGatewayController::class, 'removeRequestVoucher'])->name('payment.voucher.remove');
-Route::post('/payment/initiate', [PaymentGatewayController::class, 'initiatePayment'])->name('payment.initiate');         // R17
+Route::post('/payment/initiate', [PaymentGatewayController::class, 'initiatePayment'])->name('payment.initiate');         // R17 Hosted Checkout
+Route::post('/payment/pay-via-ajax', [PaymentGatewayController::class, 'payViaAjax'])->name('payment.pay-via-ajax'); // R17 EasyCheckout Popup
 Route::get('/payment/sandbox/{transactionRef}', [PaymentGatewayController::class, 'showSandbox'])->name('payment.sandbox'); // R17
 Route::match(['get', 'post'], '/payment/success', [PaymentGatewayController::class, 'handleSuccess'])->name('payment.success'); // R17
 Route::match(['get', 'post'], '/payment/fail', [PaymentGatewayController::class, 'handleFail'])->name('payment.fail');    // R17
 Route::match(['get', 'post'], '/payment/cancel', [PaymentGatewayController::class, 'handleCancel'])->name('payment.cancel'); // R17
 Route::post('/payment/ipn', [PaymentGatewayController::class, 'handleIpn'])
-    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
+    ->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class])
     ->name('payment.ipn'); // R17
 Route::get('/invoices/{invoice}', [PaymentGatewayController::class, 'showInvoice'])->name('invoices.show');               // R17
 Route::get('/invoices/{invoice}/pdf', [PaymentGatewayController::class, 'downloadPdf'])->name('invoices.pdf');            // R17

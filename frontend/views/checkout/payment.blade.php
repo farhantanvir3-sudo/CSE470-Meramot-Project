@@ -228,10 +228,57 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                     <span>Authorize ৳{{ number_format($totalPayable, 0) }} via SSLCommerz</span>
                 </button>
 
+                <button
+                    type="button"
+                    id="sslczPayBtn"
+                    token="{{ csrf_token() }}"
+                    postdata=""
+                    order="{{ $repairRequest->id }}"
+                    endpoint="{{ route('payment.pay-via-ajax') }}"
+                    class="w-full rounded-md border border-[var(--accent-dark)]/40 bg-white hover:bg-[var(--mint-100)] text-[var(--accent-dark)] font-bold py-3 px-4 text-xs transition flex items-center justify-center gap-2"
+                >
+                    <i class="fa-solid fa-window-restore"></i>
+                    <span>Quick Pay Popup (SSLCommerz EasyCheckout)</span>
+                </button>
+
                 <a href="{{ route('requests.track', $repairRequest->id) }}" class="block w-full text-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] py-3 px-4 text-xs font-bold text-[var(--foreground)] transition">
                     &larr; Return to Order Tracker &middot; Pay on Delivery
                 </a>
             </form>
+
+            <script>
+                (function (window, document) {
+                    const btn = document.getElementById('sslczPayBtn');
+                    if (btn) {
+                        const syncPostData = () => {
+                            const methodInput = document.querySelector('input[name="payment_method"]');
+                            btn.postdata = {
+                                repair_request_id: {{ (int) $repairRequest->id }},
+                                order: {{ (int) $repairRequest->id }},
+                                amount: {{ json_encode((float) $totalPayable) }},
+                                payment_method: methodInput ? methodInput.value : 'SSLCOMMERZ',
+                                cus_name: @js($repairRequest->customer?->name ?? 'Meramot Customer'),
+                                cus_email: @js($repairRequest->customer?->email ?? 'customer@meramot.demo'),
+                                cus_phone: @js($repairRequest->contact_phone ?: ($repairRequest->customer?->phone ?? '01700000000')),
+                                cus_addr1: @js($repairRequest->pickup_address ?: 'Dhaka, Bangladesh')
+                            };
+                        };
+                        syncPostData();
+                        btn.addEventListener('click', syncPostData, true);
+                    }
+                    const loader = function () {
+                        const script = document.createElement('script');
+                        const tag = document.getElementsByTagName('script')[0];
+                        script.src = @js(config('sslcommerz.testmode', true)
+                            ? 'https://sandbox.sslcommerz.com/embed.min.js?'
+                            : 'https://seamless-epay.sslcommerz.com/embed.min.js?') + Math.random().toString(36).substring(7);
+                        script.async = true;
+                        tag.parentNode.insertBefore(script, tag);
+                    };
+                    if (document.readyState === 'complete') loader();
+                    else window.addEventListener('load', loader, false);
+                })(window, document);
+            </script>
         @endif
     </div>
 </div>

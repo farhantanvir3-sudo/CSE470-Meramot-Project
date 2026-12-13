@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Library\SslCommerz\SslCommerzNotification;
 use App\Models\AuditLog;
 use App\Models\FinancialLedger;
 use App\Models\Invoice;
@@ -254,7 +255,7 @@ class PaymentGatewayController extends Controller
     }
 
     /**
-     * Initiate payment transaction via SSLCommerz / MFS Escrow Gateway.
+     * Initiate payment transaction via official SSLCommerz-Laravel Hosted Checkout.
      * Route: POST /payment/initiate
      */
     public function initiatePayment(Request $request)
@@ -291,19 +292,9 @@ class PaymentGatewayController extends Controller
         }
 
         $rawChannel = strtoupper((string) ($validated['payment_method'] ?? 'SSLCOMMERZ'));
-        $dbPaymentMethod = $rawChannel === 'ROCKET' ? 'SSLCOMMERZ' : $rawChannel;
 
-        if (!empty($repairRequest->voucher_code) && \Illuminate\Support\Facades\Schema::hasTable('vouchers')) {
-            $linkedVoucher = $repairRequest->voucher_id
-                ? \App\Models\Voucher::find($repairRequest->voucher_id)
-                : \App\Models\Voucher::where('code', strtoupper($repairRequest->voucher_code))->first();
-            if ($linkedVoucher && !empty($linkedVoucher->required_payment_method)) {
-                $reqPay = strtoupper(trim($linkedVoucher->required_payment_method));
-                if ($rawChannel !== $reqPay) {
-                    $payLbl = $linkedVoucher->paymentMethodLabel() ?: $reqPay;
-                    return back()->with('error', "Applied voucher {$linkedVoucher->code} requires paying with {$payLbl}. Select {$payLbl} or remove the voucher first.");
-                }
-            }
+        if ($err = $this->validateVoucherPaymentChannel($repairRequest, $rawChannel)) {
+            return back()->with('error', $err);
         }
 
         $breakdown = self::computeCheckoutBreakdown($repairRequest);
@@ -312,13 +303,142 @@ class PaymentGatewayController extends Controller
                 ->route('requests.track', $repairRequest->id)
                 ->with('warning', 'Confirm or skip the workshop installation quote before completing online payment.');
         }
+
+        [$invoice, $payment] = $this->createPendingInvoiceAndTransaction($repairRequest, $user, $breakdown, $rawChannel);
+
+        if ($this->shouldCallLiveSslCommerzGateway()) {
+            $postData = $this->buildSslCommerzPayload($repairRequest, $invoice, $payment, $rawChannel);
+            $sslc = new SslCommerzNotification();
+            $gatewayResp = $sslc->makePayment($postData, 'hosted');
+
+            if (is_array($gatewayResp) && !empty($gatewayResp['GatewayPageURL'])) {
+                $payment->update([
+                    'gateway_response' => json_encode([
+                        'mode' => 'sslcommerz_official_hosted',
+                        'requested_channel' => $rawChannel,
+                        'sessionkey' => $gatewayResp['sessionkey'] ?? null,
+                        'gateway_page_url' => $gatewayResp['GatewayPageURL'],
+                        'initiated_at' => now()->toIso8601String(),
+                    ]),
+                ]);
+                return redirect()->away($gatewayResp['GatewayPageURL']);
+            }
+        }
+
+        return redirect()->route('payment.sandbox', [
+            'transactionRef' => $payment->transaction_reference,
+            'channel' => strtolower($rawChannel),
+        ]);
+    }
+
+    /**
+     * Initiate SSLCommerz EasyCheckout AJAX Popup session.
+     * Route: POST /payment/pay-via-ajax (CSRF-exempt for embed.min.js)
+     */
+    public function payViaAjax(Request $request)
+    {
+        $cartJson = json_decode((string) $request->input('cart_json', '{}'), true);
+        if (!is_array($cartJson)) {
+            $cartJson = [];
+        }
+
+        $requestId = $request->input('repair_request_id')
+            ?? ($cartJson['repair_request_id'] ?? $cartJson['order'] ?? null);
+        $rawChannel = strtoupper((string) (
+            $request->input('payment_method')
+            ?? $cartJson['payment_method']
+            ?? 'SSLCOMMERZ'
+        ));
+        if (!in_array($rawChannel, ['SSLCOMMERZ', 'BKASH', 'NAGAD', 'CARD', 'ROCKET'], true)) {
+            $rawChannel = 'SSLCOMMERZ';
+        }
+
+        if (!$requestId) {
+            return response()->json(['status' => 'fail', 'data' => null, 'message' => 'Missing repair_request_id.'], 422);
+        }
+
+        $repairRequest = RepairRequest::with([
+            'customer',
+            'bids.shop',
+            'requestedShop',
+            'repairJob.acceptedBid',
+            'repairJob.shop',
+            'invoices',
+            'payments',
+        ])->find($requestId);
+
+        if (!$repairRequest) {
+            return response()->json(['status' => 'fail', 'data' => null, 'message' => 'Repair order not found.'], 404);
+        }
+
+        $user = $request->user() ?? $repairRequest->customer;
+        if (!$user || ($request->user() && (int) $repairRequest->customer_id !== (int) $user->id && $user->role !== 'admin')) {
+            return response()->json(['status' => 'fail', 'data' => null, 'message' => 'Unauthorized payment session.'], 403);
+        }
+
+        if ($repairRequest->payments->where('status', 'PAID')->isNotEmpty()) {
+            return response()->json(['status' => 'fail', 'data' => null, 'message' => 'This order is already paid.'], 422);
+        }
+
+        if ($err = $this->validateVoucherPaymentChannel($repairRequest, $rawChannel)) {
+            return response()->json(['status' => 'fail', 'data' => null, 'message' => $err], 422);
+        }
+
+        $breakdown = self::computeCheckoutBreakdown($repairRequest);
+        if (!empty($breakdown['has_pending_installation_quote'])) {
+            return response()->json(['status' => 'fail', 'data' => null, 'message' => 'Confirm pending installation quote first.'], 422);
+        }
+
+        [$invoice, $payment] = $this->createPendingInvoiceAndTransaction($repairRequest, $user, $breakdown, $rawChannel);
+        $postData = $this->buildSslCommerzPayload($repairRequest, $invoice, $payment, $rawChannel);
+
+        $sslc = new SslCommerzNotification();
+        $jsonBody = $sslc->makePayment($postData, 'checkout', 'json');
+
+        return response($jsonBody, 200, ['Content-Type' => 'application/json']);
+    }
+
+    protected function validateVoucherPaymentChannel(RepairRequest $repairRequest, string $rawChannel): ?string
+    {
+        if (!empty($repairRequest->voucher_code) && \Illuminate\Support\Facades\Schema::hasTable('vouchers')) {
+            $linkedVoucher = $repairRequest->voucher_id
+                ? \App\Models\Voucher::find($repairRequest->voucher_id)
+                : \App\Models\Voucher::where('code', strtoupper($repairRequest->voucher_code))->first();
+            if ($linkedVoucher && !empty($linkedVoucher->required_payment_method)) {
+                $reqPay = strtoupper(trim($linkedVoucher->required_payment_method));
+                if ($rawChannel !== $reqPay) {
+                    $payLbl = $linkedVoucher->paymentMethodLabel() ?: $reqPay;
+                    return "Applied voucher {$linkedVoucher->code} requires paying with {$payLbl}. Select {$payLbl} or remove the voucher first.";
+                }
+            }
+        }
+        return null;
+    }
+
+    protected function shouldCallLiveSslCommerzGateway(): bool
+    {
+        $storeId = (string) config('sslcommerz.apiCredentials.store_id', '');
+        $storePass = (string) config('sslcommerz.apiCredentials.store_password', '');
+        $hasRealCreds = $storeId !== '' && $storePass !== '' && !in_array($storeId, ['meramot_sandbox', 'testbox'], true);
+        if (!$hasRealCreds) {
+            return false;
+        }
+        return !app()->runningUnitTests() || (bool) config('sslcommerz.force_live_in_tests', false);
+    }
+
+    protected function createPendingInvoiceAndTransaction(
+        RepairRequest $repairRequest,
+        $user,
+        array $breakdown,
+        string $rawChannel
+    ): array {
+        $dbPaymentMethod = $rawChannel === 'ROCKET' ? 'SSLCOMMERZ' : $rawChannel;
         $shopId = $repairRequest->repairJob?->shop_id
             ?? $repairRequest->requested_shop_id
             ?? $repairRequest->bids?->firstWhere('id', $repairRequest->selected_bid_id)?->shop_id;
-
         $primarySvcId = $shopId ? ShopService::where('shop_id', $shopId)->value('id') : null;
 
-        [$invoice, $payment] = DB::transaction(function () use ($repairRequest, $user, $breakdown, $shopId, $primarySvcId, $dbPaymentMethod, $rawChannel) {
+        return DB::transaction(function () use ($repairRequest, $user, $breakdown, $shopId, $primarySvcId, $dbPaymentMethod, $rawChannel) {
             $now = now();
             $invoiceSubtotal = $breakdown['invoice_subtotal'];
             $commissionAmount = round((float) ($breakdown['escrow_fee'] ?? 0), 2);
@@ -390,50 +510,53 @@ class PaymentGatewayController extends Controller
 
             return [$invoice, $payment];
         });
+    }
 
-        // Optional live SSLCommerz Sandbox/Production redirect when merchant keys are explicitly enabled
-        $sslConfig = config('services.sslcommerz', []);
-        $liveRedirect = filter_var($sslConfig['live_redirect'] ?? env('SSLCOMMERZ_LIVE_REDIRECT', false), FILTER_VALIDATE_BOOLEAN);
-        $storeId = (string) ($sslConfig['store_id'] ?? '');
-        $storePassword = (string) ($sslConfig['store_password'] ?? '');
+    protected function buildSslCommerzPayload(
+        RepairRequest $repairRequest,
+        Invoice $invoice,
+        PaymentTransaction $payment,
+        string $rawChannel
+    ): array {
+        $multiCard = match ($rawChannel) {
+            'BKASH' => 'bkash',
+            'NAGAD' => 'nagad',
+            'CARD' => 'visacard,mastercard,amexcard',
+            default => null,
+        };
 
-        if ($liveRedirect && $storeId !== '' && $storePassword !== '' && !in_array($storeId, ['meramot_sandbox', 'testbox'], true)) {
-            try {
-                $apiDomain = rtrim((string) ($sslConfig['api_domain'] ?? 'https://sandbox.sslcommerz.com'), '/');
-                $response = Http::asForm()->timeout(8)->post("{$apiDomain}/gwprocess/v4/api.php", [
-                    'store_id' => $storeId,
-                    'store_passwd' => $storePassword,
-                    'total_amount' => number_format((float) $payment->amount, 2, '.', ''),
-                    'currency' => 'BDT',
-                    'tran_id' => $payment->transaction_reference,
-                    'success_url' => url('/payment/success'),
-                    'fail_url' => url('/payment/fail'),
-                    'cancel_url' => url('/payment/cancel'),
-                    'ipn_url' => url('/payment/ipn'),
-                    'cus_name' => $repairRequest->customer?->name ?? 'Meramot Customer',
-                    'cus_email' => $repairRequest->customer?->email ?? 'customer@meramot.bd',
-                    'cus_add1' => $repairRequest->pickup_address ?: 'Dhaka, Bangladesh',
-                    'cus_city' => 'Dhaka',
-                    'cus_country' => 'Bangladesh',
-                    'cus_phone' => $repairRequest->contact_phone ?: ($repairRequest->customer?->phone ?? '01700000000'),
-                    'shipping_method' => 'NO',
-                    'product_name' => $repairRequest->title ?: 'Electronics Repair Payment',
-                    'product_category' => 'Electronics Repair',
-                    'product_profile' => 'general',
-                ]);
-
-                if ($response->successful() && !empty($response->json('GatewayPageURL'))) {
-                    return redirect()->away($response->json('GatewayPageURL'));
-                }
-            } catch (\Throwable $e) {
-                // Fall back cleanly to Meramot Hosted Sandbox Gateway Simulator
-            }
-        }
-
-        return redirect()->route('payment.sandbox', [
-            'transactionRef' => $payment->transaction_reference,
-            'channel' => strtolower($rawChannel),
-        ]);
+        return [
+            'total_amount' => number_format(max(10.0, (float) $payment->amount), 2, '.', ''),
+            'currency' => $payment->currency ?: 'BDT',
+            'tran_id' => $payment->transaction_reference,
+            'multi_card_name' => $multiCard,
+            'cus_name' => $repairRequest->customer?->name ?? 'Meramot Customer',
+            'cus_email' => $repairRequest->customer?->email ?? 'customer@meramot.demo',
+            'cus_add1' => $repairRequest->pickup_address ?: 'Dhaka, Bangladesh',
+            'cus_add2' => '',
+            'cus_city' => 'Dhaka',
+            'cus_state' => 'Dhaka',
+            'cus_postcode' => '1205',
+            'cus_country' => 'Bangladesh',
+            'cus_phone' => $repairRequest->contact_phone ?: ($repairRequest->customer?->phone ?? '01700000000'),
+            'cus_fax' => '',
+            'shipping_method' => $repairRequest->requiresCourierLogistics() ? 'YES' : 'NO',
+            'num_of_item' => max(1, $invoice->lineItems()->count()),
+            'ship_name' => 'Meramot Logistics',
+            'ship_add1' => $repairRequest->pickup_address ?: 'Dhaka',
+            'ship_add2' => '',
+            'ship_city' => 'Dhaka',
+            'ship_state' => 'Dhaka',
+            'ship_postcode' => '1205',
+            'ship_country' => 'Bangladesh',
+            'product_name' => Str::limit((string) ($repairRequest->title ?: 'Electronics Repair Order'), 200, ''),
+            'product_category' => 'Electronics Repair',
+            'product_profile' => 'non-physical-goods',
+            'value_a' => (string) $repairRequest->id,
+            'value_b' => (string) $invoice->invoice_number,
+            'value_c' => (string) $rawChannel,
+            'value_d' => (string) $payment->id,
+        ];
     }
 
     /**
@@ -467,7 +590,7 @@ class PaymentGatewayController extends Controller
 
     /**
      * SSLCommerz / Sandbox success callback handler.
-     * Route: POST /payment/success
+     * Route: POST|GET /payment/success (CSRF-exempt)
      */
     public function handleSuccess(Request $request, MultiChannelNotificationService $notifier)
     {
@@ -482,7 +605,47 @@ class PaymentGatewayController extends Controller
             'invoice',
         ])->where('transaction_reference', $tranRef)->firstOrFail();
 
-        $invoice = $this->finalizeSuccessfulPayment($payment, $request->all(), $notifier);
+        $payload = $request->all();
+        if ($payment->status === 'PAID' && $payment->invoice_id) {
+            return redirect()
+                ->route('invoices.show', ['invoice' => $payment->invoice_id, 'paid' => 1])
+                ->with('success', "Transaction already verified! Official receipt {$payment->invoice?->invoice_number} is ready.");
+        }
+
+        $shouldValidate = $request->filled('val_id')
+            && $request->input('mode') !== 'sandbox_simulator'
+            && (!app()->runningUnitTests() || (bool) config('sslcommerz.force_live_in_tests', false));
+
+        if ($shouldValidate) {
+            $sslc = new SslCommerzNotification();
+            $valid = $sslc->orderValidate($request->all(), $tranRef, (float) $payment->amount, $payment->currency ?: 'BDT');
+            if (!$valid) {
+                $payment->update([
+                    'status' => 'FAILED',
+                    'gateway_response' => json_encode([
+                        'mode' => 'sslcommerz_validation_failed',
+                        'error' => $sslc->getError() ?: 'Validation failed',
+                        'val_id' => $request->input('val_id'),
+                        'failed_at' => now()->toIso8601String(),
+                    ]),
+                ]);
+                return redirect()
+                    ->route('payment.checkout', $payment->repair_request_id)
+                    ->with('error', 'SSLCommerz transaction validation failed: ' . ($sslc->getError() ?: 'Invalid transaction.'));
+            }
+            $sslcData = $sslc->getSslcData();
+            if ($sslcData) {
+                $payload['gateway_mode'] = 'sslcommerz_official_validated';
+                $payload['val_id'] = $sslcData->val_id ?? $request->input('val_id');
+                $payload['bank_tran_id'] = $sslcData->bank_tran_id ?? $request->input('bank_tran_id');
+                $payload['card_type'] = $sslcData->card_type ?? $request->input('card_type');
+                $payload['card_issuer'] = $sslcData->card_issuer ?? $request->input('card_issuer');
+                $payload['store_amount'] = $sslcData->store_amount ?? null;
+                $payload['tran_date'] = $sslcData->tran_date ?? null;
+            }
+        }
+
+        $invoice = $this->finalizeSuccessfulPayment($payment, $payload, $notifier);
 
         return redirect()
             ->route('invoices.show', ['invoice' => $invoice->id, 'paid' => 1])
@@ -491,7 +654,7 @@ class PaymentGatewayController extends Controller
 
     /**
      * SSLCommerz / Sandbox failed payment callback handler.
-     * Route: POST /payment/fail
+     * Route: POST|GET /payment/fail (CSRF-exempt)
      */
     public function handleFail(Request $request)
     {
@@ -502,9 +665,9 @@ class PaymentGatewayController extends Controller
             $payment->update([
                 'status' => 'FAILED',
                 'gateway_response' => json_encode([
-                    'mode' => 'sandbox_simulator',
+                    'mode' => 'sslcommerz_fail_callback',
                     'outcome' => 'FAILED',
-                    'reason' => $request->input('error_reason', 'Authorization declined by issuer / sandbox test failure.'),
+                    'reason' => $request->input('error_reason', $request->input('error', 'Authorization declined by issuer / sandbox test failure.')),
                     'failed_at' => now()->toIso8601String(),
                 ]),
             ]);
@@ -517,7 +680,7 @@ class PaymentGatewayController extends Controller
 
     /**
      * SSLCommerz / Sandbox customer cancellation handler.
-     * Route: POST /payment/cancel
+     * Route: POST|GET /payment/cancel (CSRF-exempt)
      */
     public function handleCancel(Request $request)
     {
@@ -528,7 +691,7 @@ class PaymentGatewayController extends Controller
             $payment->update([
                 'status' => 'FAILED',
                 'gateway_response' => json_encode([
-                    'mode' => 'sandbox_simulator',
+                    'mode' => 'sslcommerz_cancel_callback',
                     'outcome' => 'CANCELLED',
                     'cancelled_at' => now()->toIso8601String(),
                 ]),
@@ -561,9 +724,53 @@ class PaymentGatewayController extends Controller
             return response()->json(['ok' => false, 'message' => 'Transaction not found'], 404);
         }
 
+        if ($payment->status === 'PAID') {
+            return response()->json([
+                'ok' => true,
+                'status' => 'PAID',
+                'transaction_reference' => $payment->transaction_reference,
+                'invoice_number' => $payment->invoice?->invoice_number,
+            ]);
+        }
+
         $gatewayStatus = strtoupper((string) $request->input('status', 'VALID'));
+        $payload = $request->all();
+
+        $shouldValidate = $request->filled('val_id')
+            && $request->input('mode') !== 'sandbox_simulator'
+            && (!app()->runningUnitTests() || (bool) config('sslcommerz.force_live_in_tests', false));
+
+        if ($shouldValidate && in_array($gatewayStatus, ['VALID', 'VALIDATED', 'PAID', 'SUCCESS'], true)) {
+            $sslc = new SslCommerzNotification();
+            if (!$sslc->orderValidate($request->all(), $tranRef, (float) $payment->amount, $payment->currency ?: 'BDT')) {
+                $payment->update([
+                    'status' => 'FAILED',
+                    'gateway_response' => json_encode([
+                        'mode' => 'ipn_validation_failed',
+                        'error' => $sslc->getError() ?: 'IPN validation failed',
+                        'val_id' => $request->input('val_id'),
+                    ]),
+                ]);
+                return response()->json([
+                    'ok' => false,
+                    'status' => 'FAILED',
+                    'message' => $sslc->getError() ?: 'Invalid Transaction',
+                ], 422);
+            }
+            $sslcData = $sslc->getSslcData();
+            if ($sslcData) {
+                $payload['gateway_mode'] = 'sslcommerz_ipn_validated';
+                $payload['val_id'] = $sslcData->val_id ?? $request->input('val_id');
+                $payload['bank_tran_id'] = $sslcData->bank_tran_id ?? $request->input('bank_tran_id');
+                $payload['card_type'] = $sslcData->card_type ?? $request->input('card_type');
+                $payload['card_issuer'] = $sslcData->card_issuer ?? $request->input('card_issuer');
+                $payload['store_amount'] = $sslcData->store_amount ?? null;
+                $payload['tran_date'] = $sslcData->tran_date ?? null;
+            }
+        }
+
         if (in_array($gatewayStatus, ['VALID', 'VALIDATED', 'PAID', 'SUCCESS'], true)) {
-            $invoice = $this->finalizeSuccessfulPayment($payment, $request->all(), $notifier);
+            $invoice = $this->finalizeSuccessfulPayment($payment, $payload, $notifier);
             return response()->json([
                 'ok' => true,
                 'status' => 'PAID',
@@ -572,16 +779,14 @@ class PaymentGatewayController extends Controller
             ]);
         }
 
-        if ($payment->status !== 'PAID') {
-            $payment->update([
-                'status' => 'FAILED',
-                'gateway_response' => json_encode([
-                    'mode' => 'ipn_webhook',
-                    'gateway_status' => $gatewayStatus,
-                    'payload' => $request->except(['store_passwd']),
-                ]),
-            ]);
-        }
+        $payment->update([
+            'status' => 'FAILED',
+            'gateway_response' => json_encode([
+                'mode' => 'ipn_webhook',
+                'gateway_status' => $gatewayStatus,
+                'payload' => $request->except(['store_passwd']),
+            ]),
+        ]);
 
         return response()->json([
             'ok' => true,

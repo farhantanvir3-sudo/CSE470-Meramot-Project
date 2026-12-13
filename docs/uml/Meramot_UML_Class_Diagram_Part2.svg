@@ -9,16 +9,15 @@
 <text x="30" y="47" fill="#475569" font-size="12" font-style="italic">Figure 3.1b: Service Packages, Checkout, Double-Entry Escrow Ledger, GPS Logistics &amp; Audits</text>
 <text x="1010" y="30" text-anchor="end" fill="#1F4E79" font-size="13" font-weight="700">Figure 3.1b</text>
 <line x1="30" y1="56" x2="1010" y2="56" stroke="#CBD5E1" stroke-width="1.2"/>
-<path d="M 340,195 L 365,195" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
-<path d="M 675,195 L 700,195" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
-<path d="M 185,319 L 185,425" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
-<path d="M 340,540 L 365,540" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
-<path d="M 675,540 L 700,540" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
-<path d="M 855,682 L 855,732 L 520,732 L 520,780" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
-<path d="M 855,304 L 855,370 L 185,370 L 185,425" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
-<path d="M 185,682 L 185,780" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrowOpen)"/>
-<path d="M 340,895 L 365,895" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
-<path d="M 675,895 L 700,895" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrowOpen)"/>
+<path d="M 340,185 L 365,185" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 675,185 L 700,174" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 855,267 L 855,346 L 185,346 L 185,425" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 340,528 L 365,528" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 675,528 L 700,528" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 855,631 L 855,705 L 520,705 L 520,780" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 185,631 L 185,780" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrowOpen)"/>
+<path d="M 340,883 L 365,883" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 675,883 L 700,883" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrowOpen)"/>
 <rect x="30" y="82" width="310" height="206" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
 <rect x="30.7" y="82.7" width="308.6" height="44" fill="#EEF3F8"/>
 <line x1="30" y1="126" x2="340" y2="126" stroke="#1F4E79" stroke-width="1.2"/>
@@ -117,23 +116,23 @@
 <line x1="700" y1="918" x2="1010" y2="918" stroke="#CBD5E1" stroke-width="1"/>
 <text x="711" y="937" fill="#1E293B" font-size="13">+ postReview() / broadcastAlert()</text>
 <text x="711" y="958" fill="#1E293B" font-size="13">+ resolveDispute() / recordAudit()</text>
-<rect x="335" y="169" width="26" height="16" fill="#ffffff"/><text x="348" y="181" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
-<rect x="345" y="205" width="26" height="16" fill="#ffffff"/><text x="358" y="217" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..*</text>
-<rect x="669" y="169" width="26" height="16" fill="#ffffff"/><text x="682" y="181" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
-<rect x="680" y="205" width="26" height="16" fill="#ffffff"/><text x="693" y="217" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
-<rect x="151" y="331" width="26" height="16" fill="#ffffff"/><text x="164" y="343" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..1</text>
-<rect x="151" y="396" width="26" height="16" fill="#ffffff"/><text x="164" y="408" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
-<rect x="335" y="513" width="26" height="16" fill="#ffffff"/><text x="348" y="525" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
-<rect x="344" y="551" width="26" height="16" fill="#ffffff"/><text x="357" y="563" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..*</text>
-<rect x="669" y="513" width="26" height="16" fill="#ffffff"/><text x="682" y="525" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
-<rect x="679" y="551" width="26" height="16" fill="#ffffff"/><text x="692" y="563" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">2..*</text>
-<rect x="821" y="693" width="26" height="16" fill="#ffffff"/><text x="834" y="705" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1..*</text>
-<rect x="487" y="751" width="26" height="16" fill="#ffffff"/><text x="500" y="763" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..*</text>
-<rect x="624.5" y="723" width="127.0" height="17" fill="#ffffff"/><text x="688" y="735" text-anchor="middle" fill="#475569" font-size="11.5" font-style="italic">settles net payout</text>
-<rect x="456.5" y="361" width="127.0" height="17" fill="#ffffff"/><text x="520" y="373" text-anchor="middle" fill="#475569" font-size="11.5" font-style="italic">billed via invoice</text>
-<rect x="184.8" y="723" width="120.5" height="17" fill="#ffffff"/><text x="245" y="735" text-anchor="middle" fill="#475569" font-size="11.5" font-style="italic">triggers dispatch</text>
-<rect x="335" y="869" width="26" height="16" fill="#ffffff"/><text x="348" y="881" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
-<rect x="344" y="905" width="26" height="16" fill="#ffffff"/><text x="357" y="917" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="335" y="160" width="26" height="16" fill="#ffffff"/><text x="348" y="172" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="344" y="194" width="26" height="16" fill="#ffffff"/><text x="357" y="206" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..*</text>
+<rect x="670" y="160" width="26" height="16" fill="#ffffff"/><text x="683" y="172" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="679" y="183" width="26" height="16" fill="#ffffff"/><text x="692" y="195" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="826" y="274" width="26" height="16" fill="#ffffff"/><text x="839" y="286" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="156" y="402" width="26" height="16" fill="#ffffff"/><text x="169" y="414" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="456.5" y="337" width="127.0" height="17" fill="#ffffff"/><text x="520" y="349" text-anchor="middle" fill="#475569" font-size="11.5" font-style="italic">billed via invoice</text>
+<rect x="335" y="503" width="26" height="16" fill="#ffffff"/><text x="348" y="515" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="344" y="537" width="26" height="16" fill="#ffffff"/><text x="357" y="549" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..*</text>
+<rect x="670" y="503" width="26" height="16" fill="#ffffff"/><text x="683" y="515" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="679" y="537" width="26" height="16" fill="#ffffff"/><text x="692" y="549" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">2..*</text>
+<rect x="822" y="638" width="26" height="16" fill="#ffffff"/><text x="835" y="650" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1..*</text>
+<rect x="487" y="757" width="26" height="16" fill="#ffffff"/><text x="500" y="769" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..*</text>
+<rect x="623.5" y="696" width="127.0" height="17" fill="#ffffff"/><text x="687" y="708" text-anchor="middle" fill="#475569" font-size="11.5" font-style="italic">settles net payout</text>
+<rect x="182.8" y="696" width="120.5" height="17" fill="#ffffff"/><text x="243" y="708" text-anchor="middle" fill="#475569" font-size="11.5" font-style="italic">triggers dispatch</text>
+<rect x="335" y="858" width="26" height="16" fill="#ffffff"/><text x="348" y="870" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="344" y="892" width="26" height="16" fill="#ffffff"/><text x="357" y="904" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
 <line x1="30" y1="1214" x2="1010" y2="1214" stroke="#E2E8F0" stroke-width="1"/>
 <line x1="36" y1="1236" x2="70" y2="1236" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
 <text x="78" y="1240" fill="#475569" font-size="12">Association &amp; Multiplicity (1, 0..*)</text>
