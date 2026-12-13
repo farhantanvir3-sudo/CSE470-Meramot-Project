@@ -19,7 +19,11 @@ return [
     'bulksms' => [
         'api_key' => env('BULKSMS_API_KEY', ''),
         'sender_id' => env('BULKSMS_SENDER_ID', '8809648908088'),
-        'simulate' => env('BULKSMS_SIMULATE', false),
+        'simulate' => filter_var(env('BULKSMS_SIMULATE', false), FILTER_VALIDATE_BOOLEAN),
+        'sms_url' => env('BULKSMS_API_URL', 'http://bulksmsbd.net/api/smsapi'),
+        'sms_many_url' => env('BULKSMS_MANY_API_URL', 'http://bulksmsbd.net/api/smsapimany'),
+        'balance_url' => env('BULKSMS_BALANCE_URL', 'http://bulksmsbd.net/api/getBalanceApi'),
+        'allow_in_testing' => false,
     ],
 
     'sslcommerz' => [

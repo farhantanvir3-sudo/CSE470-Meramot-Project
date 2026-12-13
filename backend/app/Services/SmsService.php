@@ -13,15 +13,16 @@ use Illuminate\Support\Facades\Schema;
  * ============================================================================
  * Assigned Developer: Farhan Tanvir [Student ID: 22299179] (Team Lead)
  * Dispatches 6-digit phone verification OTPs and marketplace SMS alerts via
- * BulkSMS BD HTTP API (`http://bulksmsbd.net/api/smsapi` & `getBalanceApi`),
+ * BulkSMS BD HTTP POST API (`/api/smsapi`, `/api/smsapimany`, `/api/getBalanceApi`),
  * with automatic sandbox simulation when testing, on demo numbers, or when
  * IP whitelisting / credit balance prevents live carrier delivery.
  * ============================================================================
  */
 class SmsService
 {
-    private const BULKSMS_BASE_URL = 'http://bulksmsbd.net/api/smsapi';
-    private const BULKSMS_BALANCE_URL = 'http://bulksmsbd.net/api/getBalanceApi';
+    public const DEFAULT_SMS_URL = 'http://bulksmsbd.net/api/smsapi';
+    public const DEFAULT_SMS_MANY_URL = 'http://bulksmsbd.net/api/smsapimany';
+    public const DEFAULT_BALANCE_URL = 'http://bulksmsbd.net/api/getBalanceApi';
 
     public const ERROR_CODE_MAP = [
         202  => 'SMS Submitted Successfully',
@@ -93,6 +94,31 @@ class SmsService
             || $trimmed === 'changeme';
     }
 
+    public function sanitizeMessage(string $message): string
+    {
+        // BulkSMS BD WAF note: avoid straight ASCII single quotes (') in outbound payloads.
+        return str_replace("'", '', trim($message));
+    }
+
+    protected function isTestingSimulationForced(): bool
+    {
+        return app()->environment('testing') && !config('services.bulksms.allow_in_testing', false);
+    }
+
+    protected function extractResponseCode($response, mixed $json): ?int
+    {
+        if (is_array($json) && isset($json['response_code']) && is_numeric($json['response_code'])) {
+            return (int) $json['response_code'];
+        }
+
+        $body = trim((string) $response->body());
+        if ($body !== '' && ctype_digit($body)) {
+            return (int) $body;
+        }
+
+        return null;
+    }
+
     public function sendSms(
         string $toPhone,
         string $message,
@@ -106,12 +132,14 @@ class SmsService
             return ['sent' => false, 'simulated' => false, 'reason' => 'missing_phone'];
         }
 
+        $wireMessage = $this->sanitizeMessage($message);
         $apiKey = (string) config('services.bulksms.api_key', '');
         $senderId = (string) config('services.bulksms.sender_id', '8809648908088');
         $simulateConfig = (bool) config('services.bulksms.simulate', false);
+        $smsUrl = (string) config('services.bulksms.sms_url', self::DEFAULT_SMS_URL);
 
         $shouldSimulate = $forceSimulate
-            || app()->environment('testing')
+            || $this->isTestingSimulationForced()
             || $simulateConfig
             || $this->isPlaceholderKey($apiKey)
             || $this->isDemoOrPlaceholderPhone($digits);
@@ -121,7 +149,7 @@ class SmsService
             $this->recordLog(
                 $digits,
                 $eventKey,
-                $message,
+                $wireMessage,
                 'SENT',
                 $simRef,
                 'BulkSMSBD (Simulated)',
@@ -139,25 +167,23 @@ class SmsService
         }
 
         try {
-            $response = Http::timeout(8)->get(self::BULKSMS_BASE_URL, [
+            $response = Http::asForm()->timeout(8)->post($smsUrl, [
                 'api_key' => $apiKey,
                 'type' => 'text',
-                'number' => $digits,
                 'senderid' => $senderId,
-                'message' => $message,
+                'number' => $digits,
+                'message' => $wireMessage,
             ]);
 
             $json = $response->json();
-            $code = is_array($json) && isset($json['response_code'])
-                ? (int) $json['response_code']
-                : ($response->successful() ? 202 : 1005);
+            $code = $this->extractResponseCode($response, $json) ?? 1005;
 
             if ($code === 202) {
                 $messageId = (string) ($json['message_id'] ?? ('bulksms_' . uniqid()));
                 $this->recordLog(
                     $digits,
                     $eventKey,
-                    $message,
+                    $wireMessage,
                     'SENT',
                     $messageId,
                     'BulkSMSBD',
@@ -183,7 +209,7 @@ class SmsService
                 $this->recordLog(
                     $digits,
                     $eventKey,
-                    $message,
+                    $wireMessage,
                     'SENT',
                     $simRef,
                     'BulkSMSBD (Simulated)',
@@ -200,11 +226,12 @@ class SmsService
                 ];
             }
 
-            $errorDetail = self::ERROR_CODE_MAP[$code] ?? ($json['error_message'] ?? 'SMS gateway rejected request');
+            $apiError = is_array($json) && !empty($json['error_message']) ? (string) $json['error_message'] : null;
+            $errorDetail = $apiError ?? (self::ERROR_CODE_MAP[$code] ?? 'SMS gateway rejected request');
             $this->recordLog(
                 $digits,
                 $eventKey,
-                $message,
+                $wireMessage,
                 'FAILED',
                 'ERR-' . $code,
                 'BulkSMSBD',
@@ -225,7 +252,7 @@ class SmsService
             $this->recordLog(
                 $digits,
                 $eventKey,
-                $message,
+                $wireMessage,
                 'SENT',
                 $simRef,
                 'BulkSMSBD (Simulated)',
@@ -243,9 +270,484 @@ class SmsService
         }
     }
 
+    /**
+     * One-to-Many batch SMS dispatch via BulkSMS BD `/api/smsapi`.
+     */
+    public function sendBulkSms(
+        array $phones,
+        string $message,
+        string $eventKey = 'SMS_BROADCAST',
+        ?int $repairRequestId = null,
+        ?int $deliveryJobId = null,
+        bool $forceSimulate = false
+    ): array {
+        $normalized = [];
+        foreach ($phones as $rawPhone) {
+            $digits = $this->normalizeBangladeshiPhone((string) $rawPhone);
+            if ($digits !== '') {
+                $normalized[$digits] = $digits;
+            }
+        }
+        $uniquePhones = array_values($normalized);
+
+        if ($uniquePhones === []) {
+            return [
+                'sent' => false,
+                'simulated' => false,
+                'reason' => 'missing_phone',
+                'live_count' => 0,
+                'simulated_count' => 0,
+                'recipients' => [],
+            ];
+        }
+
+        $wireMessage = $this->sanitizeMessage($message);
+        $apiKey = (string) config('services.bulksms.api_key', '');
+        $senderId = (string) config('services.bulksms.sender_id', '8809648908088');
+        $simulateConfig = (bool) config('services.bulksms.simulate', false);
+        $smsUrl = (string) config('services.bulksms.sms_url', self::DEFAULT_SMS_URL);
+
+        $globalSimulate = $forceSimulate
+            || $this->isTestingSimulationForced()
+            || $simulateConfig
+            || $this->isPlaceholderKey($apiKey);
+
+        $simNumbers = [];
+        $liveNumbers = [];
+        foreach ($uniquePhones as $digits) {
+            if ($globalSimulate || $this->isDemoOrPlaceholderPhone($digits)) {
+                $simNumbers[] = $digits;
+            } else {
+                $liveNumbers[] = $digits;
+            }
+        }
+
+        $recipients = [];
+        foreach ($simNumbers as $idx => $digits) {
+            $simRef = 'SIM-SMS-' . strtoupper(substr(md5($digits . microtime(true) . $eventKey . $idx), 0, 10));
+            $this->recordLog(
+                $digits,
+                $eventKey,
+                $wireMessage,
+                'SENT',
+                $simRef,
+                'BulkSMSBD (Simulated)',
+                $repairRequestId,
+                $deliveryJobId
+            );
+            $recipients[] = [
+                'to' => $digits,
+                'sent' => true,
+                'simulated' => true,
+                'provider_ref' => $simRef,
+            ];
+        }
+
+        if ($liveNumbers === []) {
+            return [
+                'sent' => true,
+                'simulated' => true,
+                'code' => 202,
+                'provider_ref' => $recipients[0]['provider_ref'] ?? null,
+                'reason' => $this->isPlaceholderKey($apiKey) ? 'simulated_no_api_key' : 'simulated_sandbox_mode',
+                'live_count' => 0,
+                'simulated_count' => count($simNumbers),
+                'recipients' => $recipients,
+            ];
+        }
+
+        try {
+            $response = Http::asForm()->timeout(10)->post($smsUrl, [
+                'api_key' => $apiKey,
+                'type' => 'text',
+                'senderid' => $senderId,
+                'number' => implode(',', $liveNumbers),
+                'message' => $wireMessage,
+            ]);
+
+            $json = $response->json();
+            $code = $this->extractResponseCode($response, $json) ?? 1005;
+
+            if ($code === 202) {
+                $messageId = (string) ($json['message_id'] ?? ('bulksms_' . uniqid()));
+                foreach ($liveNumbers as $digits) {
+                    $this->recordLog(
+                        $digits,
+                        $eventKey,
+                        $wireMessage,
+                        'SENT',
+                        $messageId,
+                        'BulkSMSBD',
+                        $repairRequestId,
+                        $deliveryJobId
+                    );
+                    $recipients[] = [
+                        'to' => $digits,
+                        'sent' => true,
+                        'simulated' => false,
+                        'provider_ref' => $messageId,
+                    ];
+                }
+
+                return [
+                    'sent' => true,
+                    'simulated' => false,
+                    'code' => 202,
+                    'provider_ref' => $messageId,
+                    'live_count' => count($liveNumbers),
+                    'simulated_count' => count($simNumbers),
+                    'recipients' => $recipients,
+                    'response' => $json ?? $response->body(),
+                ];
+            }
+
+            if (in_array($code, [1006, 1007, 1031, 1032], true)) {
+                $fallbackReason = self::ERROR_CODE_MAP[$code] ?? ('Code ' . $code);
+                $simBatchRef = 'SIM-SMS-' . $code . '-' . strtoupper(substr(md5(implode(',', $liveNumbers) . microtime(true)), 0, 8));
+                Log::info("[SmsService] BulkSMS BD One-to-Many returned {$code} ({$fallbackReason}); recorded simulated fallback {$simBatchRef}.");
+
+                foreach ($liveNumbers as $digits) {
+                    $this->recordLog(
+                        $digits,
+                        $eventKey,
+                        $wireMessage,
+                        'SENT',
+                        $simBatchRef,
+                        'BulkSMSBD (Simulated)',
+                        $repairRequestId,
+                        $deliveryJobId
+                    );
+                    $recipients[] = [
+                        'to' => $digits,
+                        'sent' => true,
+                        'simulated' => true,
+                        'provider_ref' => $simBatchRef,
+                    ];
+                }
+
+                return [
+                    'sent' => true,
+                    'simulated' => true,
+                    'code' => $code,
+                    'provider_ref' => $simBatchRef,
+                    'reason' => $fallbackReason,
+                    'live_count' => 0,
+                    'simulated_count' => count($uniquePhones),
+                    'recipients' => $recipients,
+                ];
+            }
+
+            $apiError = is_array($json) && !empty($json['error_message']) ? (string) $json['error_message'] : null;
+            $errorDetail = $apiError ?? (self::ERROR_CODE_MAP[$code] ?? 'SMS gateway rejected request');
+
+            foreach ($liveNumbers as $digits) {
+                $this->recordLog(
+                    $digits,
+                    $eventKey,
+                    $wireMessage,
+                    'FAILED',
+                    'ERR-' . $code,
+                    'BulkSMSBD',
+                    $repairRequestId,
+                    $deliveryJobId
+                );
+                $recipients[] = [
+                    'to' => $digits,
+                    'sent' => false,
+                    'simulated' => false,
+                    'provider_ref' => 'ERR-' . $code,
+                ];
+            }
+
+            return [
+                'sent' => false,
+                'simulated' => false,
+                'code' => $code,
+                'reason' => $errorDetail,
+                'live_count' => 0,
+                'simulated_count' => count($simNumbers),
+                'recipients' => $recipients,
+                'response' => $json ?? $response->body(),
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('[SmsService] Live One-to-Many SMS connection failed, falling back to simulated log: ' . $e->getMessage());
+            $simBatchRef = 'SIM-SMS-OFFLINE-' . strtoupper(substr(md5(implode(',', $liveNumbers) . microtime(true)), 0, 8));
+
+            foreach ($liveNumbers as $digits) {
+                $this->recordLog(
+                    $digits,
+                    $eventKey,
+                    $wireMessage,
+                    'SENT',
+                    $simBatchRef,
+                    'BulkSMSBD (Simulated)',
+                    $repairRequestId,
+                    $deliveryJobId
+                );
+                $recipients[] = [
+                    'to' => $digits,
+                    'sent' => true,
+                    'simulated' => true,
+                    'provider_ref' => $simBatchRef,
+                ];
+            }
+
+            return [
+                'sent' => true,
+                'simulated' => true,
+                'code' => 202,
+                'provider_ref' => $simBatchRef,
+                'reason' => 'network_fallback_simulated',
+                'live_count' => 0,
+                'simulated_count' => count($uniquePhones),
+                'recipients' => $recipients,
+            ];
+        }
+    }
+
+    /**
+     * Many-to-Many personalized batch SMS dispatch via BulkSMS BD `/api/smsapimany`.
+     *
+     * @param  array<int, array{to?: string, message?: string}>  $items
+     */
+    public function sendManySms(
+        array $items,
+        string $eventKey = 'SMS_BATCH',
+        ?int $repairRequestId = null,
+        ?int $deliveryJobId = null,
+        bool $forceSimulate = false
+    ): array {
+        $cleaned = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $digits = $this->normalizeBangladeshiPhone((string) ($item['to'] ?? ''));
+            $wireMessage = $this->sanitizeMessage((string) ($item['message'] ?? ''));
+            if ($digits === '' || $wireMessage === '') {
+                continue;
+            }
+            $cleaned[] = [
+                'to' => $digits,
+                'message' => $wireMessage,
+            ];
+        }
+
+        if ($cleaned === []) {
+            return [
+                'sent' => false,
+                'simulated' => false,
+                'reason' => 'missing_recipients',
+                'live_count' => 0,
+                'simulated_count' => 0,
+                'recipients' => [],
+            ];
+        }
+
+        $apiKey = (string) config('services.bulksms.api_key', '');
+        $senderId = (string) config('services.bulksms.sender_id', '8809648908088');
+        $simulateConfig = (bool) config('services.bulksms.simulate', false);
+        $manyUrl = (string) config('services.bulksms.sms_many_url', self::DEFAULT_SMS_MANY_URL);
+
+        $globalSimulate = $forceSimulate
+            || $this->isTestingSimulationForced()
+            || $simulateConfig
+            || $this->isPlaceholderKey($apiKey);
+
+        $simItems = [];
+        $liveItems = [];
+        foreach ($cleaned as $entry) {
+            if ($globalSimulate || $this->isDemoOrPlaceholderPhone($entry['to'])) {
+                $simItems[] = $entry;
+            } else {
+                $liveItems[] = $entry;
+            }
+        }
+
+        $recipients = [];
+        foreach ($simItems as $idx => $entry) {
+            $simRef = 'SIM-SMS-' . strtoupper(substr(md5($entry['to'] . microtime(true) . $eventKey . $idx), 0, 10));
+            $this->recordLog(
+                $entry['to'],
+                $eventKey,
+                $entry['message'],
+                'SENT',
+                $simRef,
+                'BulkSMSBD (Simulated)',
+                $repairRequestId,
+                $deliveryJobId
+            );
+            $recipients[] = [
+                'to' => $entry['to'],
+                'sent' => true,
+                'simulated' => true,
+                'provider_ref' => $simRef,
+            ];
+        }
+
+        if ($liveItems === []) {
+            return [
+                'sent' => true,
+                'simulated' => true,
+                'code' => 202,
+                'provider_ref' => $recipients[0]['provider_ref'] ?? null,
+                'reason' => $this->isPlaceholderKey($apiKey) ? 'simulated_no_api_key' : 'simulated_sandbox_mode',
+                'live_count' => 0,
+                'simulated_count' => count($simItems),
+                'recipients' => $recipients,
+            ];
+        }
+
+        try {
+            $response = Http::asForm()->timeout(10)->post($manyUrl, [
+                'api_key' => $apiKey,
+                'senderid' => $senderId,
+                'messages' => json_encode($liveItems, JSON_UNESCAPED_UNICODE),
+            ]);
+
+            $json = $response->json();
+            $code = $this->extractResponseCode($response, $json) ?? 1005;
+
+            if ($code === 202) {
+                $messageId = (string) ($json['message_id'] ?? ('bulksms_' . uniqid()));
+                foreach ($liveItems as $entry) {
+                    $this->recordLog(
+                        $entry['to'],
+                        $eventKey,
+                        $entry['message'],
+                        'SENT',
+                        $messageId,
+                        'BulkSMSBD',
+                        $repairRequestId,
+                        $deliveryJobId
+                    );
+                    $recipients[] = [
+                        'to' => $entry['to'],
+                        'sent' => true,
+                        'simulated' => false,
+                        'provider_ref' => $messageId,
+                    ];
+                }
+
+                return [
+                    'sent' => true,
+                    'simulated' => false,
+                    'code' => 202,
+                    'provider_ref' => $messageId,
+                    'live_count' => count($liveItems),
+                    'simulated_count' => count($simItems),
+                    'recipients' => $recipients,
+                    'response' => $json ?? $response->body(),
+                ];
+            }
+
+            if (in_array($code, [1006, 1007, 1031, 1032], true)) {
+                $fallbackReason = self::ERROR_CODE_MAP[$code] ?? ('Code ' . $code);
+                $simBatchRef = 'SIM-SMS-' . $code . '-' . strtoupper(substr(md5(json_encode($liveItems) . microtime(true)), 0, 8));
+                Log::info("[SmsService] BulkSMS BD Many-to-Many returned {$code} ({$fallbackReason}); recorded simulated fallback {$simBatchRef}.");
+
+                foreach ($liveItems as $entry) {
+                    $this->recordLog(
+                        $entry['to'],
+                        $eventKey,
+                        $entry['message'],
+                        'SENT',
+                        $simBatchRef,
+                        'BulkSMSBD (Simulated)',
+                        $repairRequestId,
+                        $deliveryJobId
+                    );
+                    $recipients[] = [
+                        'to' => $entry['to'],
+                        'sent' => true,
+                        'simulated' => true,
+                        'provider_ref' => $simBatchRef,
+                    ];
+                }
+
+                return [
+                    'sent' => true,
+                    'simulated' => true,
+                    'code' => $code,
+                    'provider_ref' => $simBatchRef,
+                    'reason' => $fallbackReason,
+                    'live_count' => 0,
+                    'simulated_count' => count($cleaned),
+                    'recipients' => $recipients,
+                ];
+            }
+
+            $apiError = is_array($json) && !empty($json['error_message']) ? (string) $json['error_message'] : null;
+            $errorDetail = $apiError ?? (self::ERROR_CODE_MAP[$code] ?? 'SMS gateway rejected request');
+
+            foreach ($liveItems as $entry) {
+                $this->recordLog(
+                    $entry['to'],
+                    $eventKey,
+                    $entry['message'],
+                    'FAILED',
+                    'ERR-' . $code,
+                    'BulkSMSBD',
+                    $repairRequestId,
+                    $deliveryJobId
+                );
+                $recipients[] = [
+                    'to' => $entry['to'],
+                    'sent' => false,
+                    'simulated' => false,
+                    'provider_ref' => 'ERR-' . $code,
+                ];
+            }
+
+            return [
+                'sent' => false,
+                'simulated' => false,
+                'code' => $code,
+                'reason' => $errorDetail,
+                'live_count' => 0,
+                'simulated_count' => count($simItems),
+                'recipients' => $recipients,
+                'response' => $json ?? $response->body(),
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('[SmsService] Live Many-to-Many SMS connection failed, falling back to simulated log: ' . $e->getMessage());
+            $simBatchRef = 'SIM-SMS-OFFLINE-' . strtoupper(substr(md5(json_encode($liveItems) . microtime(true)), 0, 8));
+
+            foreach ($liveItems as $entry) {
+                $this->recordLog(
+                    $entry['to'],
+                    $eventKey,
+                    $entry['message'],
+                    'SENT',
+                    $simBatchRef,
+                    'BulkSMSBD (Simulated)',
+                    $repairRequestId,
+                    $deliveryJobId
+                );
+                $recipients[] = [
+                    'to' => $entry['to'],
+                    'sent' => true,
+                    'simulated' => true,
+                    'provider_ref' => $simBatchRef,
+                ];
+            }
+
+            return [
+                'sent' => true,
+                'simulated' => true,
+                'code' => 202,
+                'provider_ref' => $simBatchRef,
+                'reason' => 'network_fallback_simulated',
+                'live_count' => 0,
+                'simulated_count' => count($cleaned),
+                'recipients' => $recipients,
+            ];
+        }
+    }
+
     public function sendVerificationOtpSms(string $toPhone, string $otp): array
     {
-        $msg = "Your Meramot phone verification OTP is {$otp}. Valid for 10 minutes. Do not share this code.";
+        $msg = "Your Meramot OTP is {$otp}. Valid for 10 minutes. Do not share this code.";
         return $this->sendSms($toPhone, $msg, 'AUTH_PHONE_OTP');
     }
 
@@ -257,11 +759,13 @@ class SmsService
         $apiKey = (string) config('services.bulksms.api_key', '');
         $senderId = (string) config('services.bulksms.sender_id', '8809648908088');
         $simulateConfig = (bool) config('services.bulksms.simulate', false);
+        $balanceUrl = (string) config('services.bulksms.balance_url', self::DEFAULT_BALANCE_URL);
 
-        if (app()->environment('testing') || $simulateConfig || $this->isPlaceholderKey($apiKey)) {
+        if ($this->isTestingSimulationForced() || $simulateConfig || $this->isPlaceholderKey($apiKey)) {
             return [
                 'ok' => true,
                 'simulated' => true,
+                'code' => 202,
                 'balance' => 'Sandbox Simulated Mode',
                 'sender_id' => $senderId ?: '8809648908088',
                 'note' => $this->isPlaceholderKey($apiKey)
@@ -271,27 +775,37 @@ class SmsService
         }
 
         try {
-            $response = Http::timeout(5)->get(self::BULKSMS_BALANCE_URL, [
+            $response = Http::asForm()->timeout(5)->post($balanceUrl, [
                 'api_key' => $apiKey,
             ]);
 
             $json = $response->json();
-            $code = is_array($json) && isset($json['response_code']) ? (int) $json['response_code'] : null;
+            $code = $this->extractResponseCode($response, $json);
 
-            if ($response->successful() && ($code === 202 || isset($json['balance']))) {
+            if (
+                $response->successful()
+                && is_array($json)
+                && array_key_exists('balance', $json)
+                && $json['balance'] !== null
+                && $json['balance'] !== ''
+                && ($code === 202 || $code === null)
+            ) {
                 return [
                     'ok' => true,
                     'simulated' => false,
-                    'balance' => 'BDT ' . ($json['balance'] ?? '0.00'),
+                    'code' => $code ?? 202,
+                    'balance' => 'BDT ' . $json['balance'],
                     'sender_id' => $senderId,
                     'note' => 'Connected to BulkSMS BD live gateway (demo numbers remain protected in sandbox mode).',
                 ];
             }
 
-            $err = $code ? (self::ERROR_CODE_MAP[$code] ?? ('Code ' . $code)) : 'Gateway unreachable';
+            $apiError = is_array($json) && !empty($json['error_message']) ? (string) $json['error_message'] : null;
+            $err = $apiError ?? ($code ? (self::ERROR_CODE_MAP[$code] ?? ('Code ' . $code)) : 'Gateway unreachable');
             return [
                 'ok' => false,
                 'simulated' => true,
+                'code' => $code,
                 'balance' => 'Simulated Fallback Active',
                 'sender_id' => $senderId,
                 'note' => "BulkSMS BD returned: {$err}. Auto-simulation active so alerts never fail.",
@@ -300,6 +814,7 @@ class SmsService
             return [
                 'ok' => false,
                 'simulated' => true,
+                'code' => null,
                 'balance' => 'Simulated Fallback Active',
                 'sender_id' => $senderId,
                 'note' => 'Live gateway timeout — local SMS simulation fallback active.',
