@@ -16,6 +16,11 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
 @php
     $vp = $vendorProfile ?? null;
     $gw = $gatewayStatus ?? ['simulated' => true, 'balance' => 'Sandbox Mode', 'sender_id' => '8809648908088', 'note' => ''];
+    $smsProActive = (bool) ($isSmsProActive ?? ($vp?->hasActiveSmsLeadSubscription() ?? false));
+    $pendingSub = $pendingSubscription ?? null;
+    $latestSub = $latestSubscription ?? null;
+    $bkashNo = $merchantBkash ?? '01903514278';
+    $planFee = (float) ($monthlyPrice ?? 499);
 @endphp
 
 <div class="mx-auto max-w-4xl px-4 py-6 md:px-6 space-y-6">
@@ -71,9 +76,112 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
         <form method="POST" action="{{ route('vendor.alert-settings.test') }}">
             @csrf
             <button type="submit" class="rounded-md border border-[var(--accent-dark)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-xs font-bold text-[var(--accent-dark)] transition">
-                <i class="fa-solid fa-paper-plane mr-1"></i> Send Live Diagnostic Alert
+                <i class="fa-solid fa-paper-plane mr-1"></i> Send Diagnostic Alert
             </button>
         </form>
+    </div>
+
+    <!-- SMS Lead Pro Subscription Banner / bKash Payment Card -->
+    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm text-xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-0.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-sm font-bold text-[var(--foreground)]">SMS Repair Lead Alerts Subscription</h2>
+                    @if($smsProActive)
+                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                            Pro Active until {{ $vp->sms_lead_subscription_expires_at->format('M d, Y') }}
+                        </span>
+                    @elseif($pendingSub)
+                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                            Pending Admin Verification
+                        </span>
+                    @else
+                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                            Free Plan (Email &amp; In-App Only)
+                        </span>
+                    @endif
+                </div>
+                <p class="text-[var(--muted-foreground)]">
+                    Email &amp; In-App lead notifications are free. Real-time SMS alerts for matching repair requests require the Monthly SMS Pro plan (৳{{ number_format($planFee, 0) }}/30 days).
+                </p>
+            </div>
+        </div>
+
+        @if(!$smsProActive)
+            @if($pendingSub)
+                <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 flex flex-wrap items-center justify-between gap-3">
+                    <div class="space-y-0.5">
+                        <p class="font-bold">Payment submitted for review</p>
+                        <p class="text-[11px]">
+                            bKash Sender: <span class="font-mono font-bold">{{ $pendingSub->sender_phone }}</span> •
+                            TrxID: <span class="font-mono font-bold">{{ $pendingSub->transaction_id }}</span> •
+                            Amount: ৳{{ number_format((float) $pendingSub->amount_bdt, 0) }}
+                        </p>
+                    </div>
+                    <span class="text-[11px] font-semibold">Submitted {{ optional($pendingSub->created_at)->diffForHumans() }}</span>
+                </div>
+            @else
+                @if($latestSub && $latestSub->status === 'REJECTED')
+                    <div class="rounded-lg border border-rose-300 bg-rose-50 p-3.5 text-rose-900 text-[11px]">
+                        <strong>Previous submission declined ({{ $latestSub->transaction_id }}):</strong>
+                        {{ $latestSub->admin_note ?: 'Could not verify transaction ID.' }}
+                    </div>
+                @endif
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4">
+                    <div class="md:col-span-5 space-y-2">
+                        <p class="font-bold text-[var(--foreground)]">Step 1: Send Money via bKash</p>
+                        <div class="flex items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                            <div>
+                                <span class="block text-[10px] uppercase font-bold text-[var(--muted-foreground)]">Merchant bKash Number</span>
+                                <span class="font-mono text-sm font-bold text-[var(--foreground)]">{{ $bkashNo }}</span>
+                            </div>
+                            <button
+                                type="button"
+                                onclick="navigator.clipboard?.writeText('{{ $bkashNo }}'); this.textContent='Copied'; setTimeout(() => this.textContent='Copy', 1500);"
+                                class="rounded border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)]"
+                            >
+                                Copy
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-[var(--muted-foreground)] leading-relaxed">
+                            Use bKash <strong>Send Money</strong> to <strong>{{ $bkashNo }}</strong> for <strong>৳{{ number_format($planFee, 0) }}</strong> (plus applicable send-money / bank charge), then enter your sender number and TrxID.
+                        </p>
+                    </div>
+
+                    <form method="POST" action="{{ route('vendor.sms-subscription.submit') }}" class="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        @csrf
+                        <div>
+                            <label class="block font-bold text-[var(--foreground)] mb-1">Your bKash Number *</label>
+                            <input
+                                type="text"
+                                name="sender_phone"
+                                value="{{ old('sender_phone', $vp?->alert_phone ?? $vp?->phone ?? auth()->user()?->phone ?? '') }}"
+                                placeholder="01XXXXXXXXX"
+                                required
+                                class="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 font-mono font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
+                            >
+                        </div>
+                        <div>
+                            <label class="block font-bold text-[var(--foreground)] mb-1">bKash Transaction ID (TrxID) *</label>
+                            <input
+                                type="text"
+                                name="transaction_id"
+                                value="{{ old('transaction_id') }}"
+                                placeholder="e.g. BK9X72LM4Q"
+                                required
+                                class="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 font-mono uppercase font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
+                            >
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="submit" class="w-full sm:w-auto rounded-full bg-[var(--accent-dark)] hover:opacity-90 px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] transition">
+                                Submit TrxID for Verification (৳{{ number_format($planFee, 0) }}/mo)
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            @endif
+        @endif
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -96,11 +204,27 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 <div class="space-y-2.5 pt-1">
                     <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Delivery Channels</p>
 
-                    <label class="flex items-start gap-3 p-3.5 bg-[var(--mint-100)] rounded-lg border border-[var(--border)] cursor-pointer">
-                        <input type="checkbox" name="notify_sms_enabled" value="1" @checked($vp?->notify_sms_enabled ?? true) class="mt-0.5 rounded text-[var(--accent-dark)]">
-                        <div>
-                            <span class="font-bold text-[var(--foreground)] block">Instant BulkSMS Mobile Alerts</span>
-                            <span class="text-[var(--muted-foreground)] text-[11px]">SMS push when new repair leads match your city or when a customer accepts your bid.</span>
+                    <label class="flex items-start gap-3 p-3.5 rounded-lg border border-[var(--border)] {{ $smsProActive ? 'bg-[var(--mint-100)] cursor-pointer' : 'bg-slate-50 opacity-75 cursor-not-allowed' }}">
+                        <input
+                            type="checkbox"
+                            name="notify_sms_enabled"
+                            value="1"
+                            @checked($smsProActive && ($vp?->notify_sms_enabled ?? false))
+                            @disabled(!$smsProActive)
+                            class="mt-0.5 rounded text-[var(--accent-dark)]"
+                        >
+                        <div class="flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-[var(--foreground)]">Instant BulkSMS Mobile Alerts</span>
+                                @if(!$smsProActive)
+                                    <span class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-300">Pro Required</span>
+                                @endif
+                            </div>
+                            <span class="text-[var(--muted-foreground)] text-[11px] block">
+                                {{ $smsProActive
+                                    ? 'SMS push when matching repair leads appear or when a customer accepts your bid.'
+                                    : 'Locked on Free Plan. Subscribe to SMS Pro above to unlock instant mobile SMS lead alerts.' }}
+                            </span>
                         </div>
                     </label>
 

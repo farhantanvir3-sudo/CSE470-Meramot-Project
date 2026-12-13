@@ -363,7 +363,50 @@ class AuthController extends Controller
         }
 
         if ($channel === 'phone') {
-            if ($user->is_phone_verified) {
+            $submittedPhone = trim((string) $request->input('phone', ''));
+            $phoneChanged = false;
+
+            if ($submittedPhone !== '') {
+                $rawDigits = preg_replace('/\D+/', '', $submittedPhone) ?? '';
+                if (preg_match('/^8801[3-9]\d{8}$/', $rawDigits)) {
+                    $normalizedLocal = substr($rawDigits, 2);
+                } elseif (preg_match('/^01[3-9]\d{8}$/', $rawDigits)) {
+                    $normalizedLocal = $rawDigits;
+                } else {
+                    return $request->expectsJson()
+                        ? response()->json(['message' => 'Please enter a valid 11-digit Bangladeshi mobile number (01XXXXXXXXX).'], 422)
+                        : back()->withErrors(['otp' => 'Please enter a valid 11-digit Bangladeshi mobile number (01XXXXXXXXX).']);
+                }
+
+                $currentDigits = preg_replace('/\D+/', '', (string) ($user->phone ?? '')) ?? '';
+                if (str_starts_with($currentDigits, '8801') && strlen($currentDigits) === 13) {
+                    $currentDigits = substr($currentDigits, 2);
+                }
+
+                if ($currentDigits !== $normalizedLocal) {
+                    $phoneChanged = true;
+                    $user->update([
+                        'phone' => $normalizedLocal,
+                        'is_phone_verified' => false,
+                    ]);
+                    $user->refresh();
+                }
+
+                if ($user->vendorProfile) {
+                    $vpUpdates = [];
+                    if (empty($user->vendorProfile->phone) || $phoneChanged) {
+                        $vpUpdates['phone'] = $normalizedLocal;
+                    }
+                    if (empty($user->vendorProfile->alert_phone) || $phoneChanged) {
+                        $vpUpdates['alert_phone'] = $normalizedLocal;
+                    }
+                    if ($vpUpdates !== []) {
+                        $user->vendorProfile->update($vpUpdates);
+                    }
+                }
+            }
+
+            if ($user->is_phone_verified && !$phoneChanged) {
                 return $request->expectsJson()
                     ? response()->json(['message' => 'Phone number is already verified.'], 400)
                     : back()->with('success', 'Your phone number is already verified.');
@@ -386,7 +429,7 @@ class AuthController extends Controller
             $smsService->sendVerificationOtpSms($targetPhone, $otp);
 
             return $request->expectsJson()
-                ? response()->json(['message' => 'Verification code sent to phone.'])
+                ? response()->json(['message' => 'Verification code sent to ' . $targetPhone . '.', 'phone' => $targetPhone])
                 : back()->with('success', '6-digit verification code sent to ' . $targetPhone . '.');
         }
 
@@ -499,6 +542,9 @@ class AuthController extends Controller
                 'phone_otp_code' => null,
                 'phone_otp_expires_at' => null,
             ]);
+            if ($user->vendorProfile && empty($user->vendorProfile->alert_phone) && !empty($user->phone)) {
+                $user->vendorProfile->update(['alert_phone' => $user->phone]);
+            }
 
             return $request->expectsJson()
                 ? response()->json(['message' => 'Phone verified.'])

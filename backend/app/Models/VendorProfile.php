@@ -69,6 +69,8 @@ class VendorProfile extends Model
         'notify_new_requests',
         'notify_bid_updates',
         'notify_payout_updates',
+        'sms_lead_subscription_expires_at',
+        'sms_lead_plan_code',
         'payout_method',
         'payout_account_name',
         'payout_account_number',
@@ -101,6 +103,7 @@ class VendorProfile extends Model
         'rejected_at' => 'datetime',
         'rejection_visible_until' => 'datetime',
         'reviewed_at' => 'datetime',
+        'sms_lead_subscription_expires_at' => 'datetime',
     ];
 
     public function user()
@@ -116,6 +119,17 @@ class VendorProfile extends Model
     public function bids()
     {
         return $this->hasMany(Bid::class, 'vendor_id');
+    }
+
+    public function subscriptionRequests()
+    {
+        return $this->hasMany(VendorSubscriptionRequest::class, 'vendor_profile_id');
+    }
+
+    public function hasActiveSmsLeadSubscription(): bool
+    {
+        return $this->sms_lead_subscription_expires_at !== null
+            && $this->sms_lead_subscription_expires_at->isFuture();
     }
 
     public function sparePartListings()

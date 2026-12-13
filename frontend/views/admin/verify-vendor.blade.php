@@ -394,6 +394,67 @@ Models Touched: VendorProfile, RepairShop, User
         </div>
     @endif
 
+    @if(isset($pendingSmsSubscriptions) && $pendingSmsSubscriptions->count() > 0)
+        <!-- Pending SMS Lead Pro Subscriptions (bKash 01903514278) -->
+        <div class="rounded-lg border border-emerald-300 bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                <h2 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+                    <i class="fa-solid fa-tower-broadcast text-emerald-700"></i>
+                    <span>Pending SMS Lead Pro Subscriptions ({{ $pendingSmsSubscriptions->count() }})</span>
+                </h2>
+                <span class="rounded-md bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-900">
+                    Verify bKash TrxID (01903514278)
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                @foreach($pendingSmsSubscriptions as $subReq)
+                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-4 space-y-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <p class="font-bold text-sm text-[var(--foreground)]">{{ $subReq->vendorProfile?->canonical_brand_name ?? 'Vendor Workshop' }}</p>
+                                <p class="text-[11px] text-[var(--muted-foreground)]">
+                                    Owner: {{ $subReq->vendorProfile?->owner_name ?: ($subReq->vendorProfile?->user?->name ?? 'Partner') }} •
+                                    Sender: <span class="font-mono font-bold text-[var(--foreground)]">{{ $subReq->sender_phone }}</span>
+                                </p>
+                            </div>
+                            <span class="rounded bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                ৳{{ number_format((float) $subReq->amount_bdt, 0) }} / {{ $subReq->duration_days }}d
+                            </span>
+                        </div>
+
+                        <div class="rounded border border-[var(--border)] bg-white px-3 py-2 flex items-center justify-between gap-2">
+                            <span>bKash TrxID: <strong class="font-mono text-sm text-[var(--accent-dark)]">{{ $subReq->transaction_id }}</strong></span>
+                            <span class="text-[11px] text-[var(--muted-foreground)]">{{ optional($subReq->created_at)->diffForHumans() }}</span>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <form method="POST" action="{{ route('admin.vendor-subscriptions.approve', $subReq->id) }}" class="inline">
+                                @csrf
+                                <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                    Approve (30 Days)
+                                </button>
+                            </form>
+
+                            <form method="POST" action="{{ route('admin.vendor-subscriptions.reject', $subReq->id) }}" class="flex items-center gap-1.5 flex-1">
+                                @csrf
+                                <input
+                                    type="text"
+                                    name="admin_note"
+                                    placeholder="Rejection reason (optional)"
+                                    class="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-[11px]"
+                                >
+                                <button type="submit" class="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-800 hover:bg-rose-100 transition">
+                                    Reject
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     <!-- Verified Partner Directory + Featured Curation -->
     <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -423,6 +484,7 @@ Models Touched: VendorProfile, RepairShop, User
                         <th class="px-4 py-3 text-left">City &amp; Area</th>
                         <th class="px-4 py-3 text-center">Branches</th>
                         <th class="px-4 py-3 text-left">Trade License</th>
+                        <th class="px-4 py-3 text-center">SMS Pro</th>
                         <th class="px-4 py-3 text-center">Featured</th>
                         <th class="px-4 py-3 text-right">Governance &amp; Storefront</th>
                     </tr>
@@ -481,6 +543,25 @@ Models Touched: VendorProfile, RepairShop, User
                             <td class="px-4 py-3 text-[var(--muted-foreground)]">{{ $vp->area }}, {{ $vp->city }}</td>
                             <td class="px-4 py-3 text-center font-bold">{{ $vp->shops->count() }}</td>
                             <td class="px-4 py-3 font-mono text-[11px]">{{ $vp->business_license_no }}</td>
+                            <td class="px-4 py-3 text-center">
+                                @php $vpSmsPro = $vp->hasActiveSmsLeadSubscription(); @endphp
+                                <form method="POST" action="{{ route('admin.vendors.sms-pro-toggle', $vp->id) }}" class="inline-flex items-center gap-1.5">
+                                    @csrf
+                                    <input type="hidden" name="action" value="{{ $vpSmsPro ? 'revoke' : 'grant' }}">
+                                    @if($vpSmsPro)
+                                        <span class="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                                            Pro · {{ $vp->sms_lead_subscription_expires_at->format('M d') }}
+                                        </span>
+                                        <button type="submit" class="rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-800 hover:bg-rose-100 transition">
+                                            Revoke
+                                        </button>
+                                    @else
+                                        <button type="submit" class="rounded border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                                            Grant Pro (30d)
+                                        </button>
+                                    @endif
+                                </form>
+                            </td>
                             <td class="px-4 py-3 text-center">
                                 @if($firstShop)
                                     <form method="POST" action="{{ route('admin.vendors.toggle-featured', $firstShop->id) }}" class="inline">

@@ -229,6 +229,7 @@ Route::prefix('vendor')->group(function () {
     Route::get('/alert-settings', [VendorNotificationController::class, 'settings'])->name('vendor.alert-settings'); // R14
     Route::post('/alert-settings', [VendorNotificationController::class, 'updateSettings'])->name('vendor.alert-settings.update'); // R14
     Route::post('/alert-settings/test', [VendorNotificationController::class, 'sendTestAlert'])->name('vendor.alert-settings.test'); // R14
+    Route::post('/alert-settings/subscribe', [VendorNotificationController::class, 'submitSmsSubscription'])->name('vendor.sms-subscription.submit');
 
     Route::get('/dashboard', [VendorBranchController::class, 'dashboard'])->name('vendor.dashboard');              // R15 + Multi-Branch + R18 Payouts Tab
     Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching'])->name('vendor.branches.toggle');
@@ -286,6 +287,9 @@ Route::prefix('admin')->middleware('admin.access')->group(function () {
     Route::delete('/vendors/{id}', [VendorOnboardingController::class, 'destroy'])->name('admin.vendors.destroy');
     Route::post('/vendors/shops/{shopId}/toggle-featured', [VendorOnboardingController::class, 'toggleFeatured'])->name('admin.vendors.toggle-featured');
     Route::get('/vendors/{id}/document/{type}', [VendorOnboardingController::class, 'viewDocument'])->name('admin.vendors.document');
+    Route::post('/vendor-subscriptions/{id}/approve', [VendorNotificationController::class, 'adminApproveSubscription'])->name('admin.vendor-subscriptions.approve');
+    Route::post('/vendor-subscriptions/{id}/reject', [VendorNotificationController::class, 'adminRejectSubscription'])->name('admin.vendor-subscriptions.reject');
+    Route::post('/vendors/{vendorProfileId}/sms-pro-toggle', [VendorNotificationController::class, 'adminToggleVendorSmsPro'])->name('admin.vendors.sms-pro-toggle');
 
     // Feature R16: Platform Financial Summary & Double-Entry Ledger (Md. Nawshad Zaman Khan [23301622])
     Route::get('/financial-overview', [AdminLedgerController::class, 'index'])->name('admin.financial-overview');         // R16

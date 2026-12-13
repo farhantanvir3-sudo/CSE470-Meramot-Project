@@ -8,6 +8,7 @@ use App\Models\ServicePackage;
 use App\Models\ShopService;
 use App\Models\User;
 use App\Models\VendorProfile;
+use App\Models\VendorSubscriptionRequest;
 use App\Services\BangladeshLocationResolver;
 use App\Services\GmailApiService;
 use App\Services\MediaUploadService;
@@ -353,6 +354,13 @@ class VendorOnboardingController extends Controller
                 'reviewed_at' => null,
                 'commission_rate' => 10.00,
                 'rating' => 0.00,
+                'notify_sms_enabled' => $existingProfile?->hasActiveSmsLeadSubscription()
+                    ? (bool) $existingProfile->notify_sms_enabled
+                    : false,
+                'notify_email_enabled' => true,
+                'notify_in_app_enabled' => true,
+                'sms_lead_subscription_expires_at' => $existingProfile?->sms_lead_subscription_expires_at,
+                'sms_lead_plan_code' => $existingProfile?->sms_lead_plan_code,
             ];
 
             if ($pkgOpt['provided']) {
@@ -1139,6 +1147,13 @@ class VendorOnboardingController extends Controller
                 'reviewed_at' => null,
                 'commission_rate' => 10.00,
                 'rating' => 0.00,
+                'notify_sms_enabled' => $existingVendorProfile?->hasActiveSmsLeadSubscription()
+                    ? (bool) $existingVendorProfile->notify_sms_enabled
+                    : false,
+                'notify_email_enabled' => true,
+                'notify_in_app_enabled' => true,
+                'sms_lead_subscription_expires_at' => $existingVendorProfile?->sms_lead_subscription_expires_at,
+                'sms_lead_plan_code' => $existingVendorProfile?->sms_lead_plan_code,
             ]
         );
 
@@ -1293,6 +1308,20 @@ class VendorOnboardingController extends Controller
             ->paginate(12)
             ->withQueryString();
 
+        $pendingSmsSubscriptions = Schema::hasTable('vendor_subscription_requests')
+            ? VendorSubscriptionRequest::with('vendorProfile.user')
+                ->where('status', VendorSubscriptionRequest::STATUS_PENDING)
+                ->orderByDesc('created_at')
+                ->get()
+            : collect();
+
+        $activeSmsProCount = Schema::hasColumn('vendor_profiles', 'sms_lead_subscription_expires_at')
+            ? VendorProfile::where('verification_status', 'approved')
+                ->whereNotNull('sms_lead_subscription_expires_at')
+                ->where('sms_lead_subscription_expires_at', '>', now())
+                ->count()
+            : 0;
+
         $stats = [
             'pendingCount' => VendorProfile::whereIn('verification_status', ['pending', 'under_review'])->count(),
             'underReviewCount' => VendorProfile::where('verification_status', 'under_review')->count(),
@@ -1300,6 +1329,8 @@ class VendorOnboardingController extends Controller
             'rejectedCount' => VendorProfile::where('verification_status', 'rejected')->count(),
             'branchedBrandsCount' => VendorProfile::where('is_branched', true)->count(),
             'publicStorefrontsCount' => RepairShop::where('is_active', true)->where('is_public', true)->count(),
+            'pendingSmsSubscriptionsCount' => $pendingSmsSubscriptions->count(),
+            'activeSmsProCount' => $activeSmsProCount,
         ];
 
         $availablePackages = $this->activePlatformPackages();
@@ -1310,7 +1341,8 @@ class VendorOnboardingController extends Controller
             'approvedVendors',
             'stats',
             'search',
-            'availablePackages'
+            'availablePackages',
+            'pendingSmsSubscriptions'
         ));
     }
 

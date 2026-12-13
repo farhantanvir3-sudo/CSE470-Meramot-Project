@@ -495,8 +495,8 @@ class VendorPayoutController extends Controller
                 message: "Your net withdrawal request of BDT " . number_format($requestAmount, 2) . " for {$targetShop->name} has been submitted to Meramot Treasury.",
                 actionUrl: '/vendor/dashboard?tab=payouts',
                 severity: 'info',
-                sendEmail: false,
-                sendSms: true
+                sendEmail: true,
+                sendSms: false
             );
         } catch (\Throwable $e) {
             // Non-blocking notification

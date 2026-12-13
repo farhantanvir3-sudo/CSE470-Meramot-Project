@@ -1,5 +1,8 @@
 @php
-    $adminPendingVendorsCount = \App\Models\VendorProfile::where('verification_status', 'pending')->count();
+    $adminPendingVendorsCount = \App\Models\VendorProfile::where('verification_status', 'pending')->count()
+        + (\Illuminate\Support\Facades\Schema::hasTable('vendor_subscription_requests')
+            ? \App\Models\VendorSubscriptionRequest::where('status', \App\Models\VendorSubscriptionRequest::STATUS_PENDING)->count()
+            : 0);
     $adminPendingRidersCount = \App\Models\DeliveryAgent::where('registration_status', 'PENDING')->count();
     $adminPendingPayoutsCount = \App\Models\VendorPayout::where('status', 'PENDING')->count();
     $adminPendingWarrantiesCount = \Illuminate\Support\Facades\Schema::hasTable('warranty_claims')

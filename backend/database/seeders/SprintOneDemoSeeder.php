@@ -1337,7 +1337,7 @@ class SprintOneDemoSeeder extends Seeder
         }
 
         if ($protechMain && $protechMain->vendorProfile) {
-            $protechMain->vendorProfile->update([
+            $protechUpdates = [
                 'alert_phone' => $protechMain->phone ?: '+8801711002233',
                 'notify_sms_enabled' => true,
                 'notify_email_enabled' => true,
@@ -1350,13 +1350,18 @@ class SprintOneDemoSeeder extends Seeder
                 'payout_account_number' => '+8801711002233',
                 'payout_bank_name' => 'BRAC Bank PLC',
                 'payout_branch_name' => 'Banani Branch',
-            ]);
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('vendor_profiles', 'sms_lead_subscription_expires_at')) {
+                $protechUpdates['sms_lead_subscription_expires_at'] = now()->addDays(30);
+                $protechUpdates['sms_lead_plan_code'] = \App\Models\VendorSubscriptionRequest::PLAN_SMS_LEAD_PRO_MONTHLY;
+            }
+            $protechMain->vendorProfile->update($protechUpdates);
         }
 
         if ($dhakaDoctors && $dhakaDoctors->vendorProfile) {
-            $dhakaDoctors->vendorProfile->update([
+            $dhakaDoctorsUpdates = [
                 'alert_phone' => $dhakaDoctors->phone ?: '+8801812004455',
-                'notify_sms_enabled' => true,
+                'notify_sms_enabled' => false,
                 'notify_email_enabled' => true,
                 'notify_in_app_enabled' => true,
                 'notify_new_requests' => true,
@@ -1365,7 +1370,12 @@ class SprintOneDemoSeeder extends Seeder
                 'payout_method' => 'NAGAD',
                 'payout_account_name' => 'Dhaka Device Doctors',
                 'payout_account_number' => '+8801812004455',
-            ]);
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('vendor_profiles', 'sms_lead_subscription_expires_at')) {
+                $dhakaDoctorsUpdates['sms_lead_subscription_expires_at'] = null;
+                $dhakaDoctorsUpdates['sms_lead_plan_code'] = null;
+            }
+            $dhakaDoctors->vendorProfile->update($dhakaDoctorsUpdates);
 
             $ddEscrow = \App\Http\Controllers\VendorPayoutController::computeShopEscrowSummary([$dhakaDoctors->id]);
             if ($ddEscrow['unsettled_balance'] >= 500) {

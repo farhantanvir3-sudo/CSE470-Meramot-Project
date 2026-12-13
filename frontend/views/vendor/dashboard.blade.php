@@ -20,6 +20,8 @@
         : 'overview';
     $brandTitle = $vendorProfile->canonical_brand_name ?? 'ProTech Solutions';
     $publicPreviewShop = $activeBranch ?? ($branches->first() ?? null);
+    $vendorPhone = trim((string) (auth()->user()?->phone ?: $vendorProfile->alert_phone ?: $vendorProfile->phone ?: ''));
+    $isPhoneVerified = (bool) (auth()->user()?->is_phone_verified ?? false);
 @endphp
 <div
     class="mx-auto max-w-7xl px-3 py-3 sm:px-4 sm:py-6 md:px-6"
@@ -27,6 +29,74 @@
         activeTab: @js($initialTab),
         mapTarget: 'new',
         editingBranchId: null,
+        phoneVerified: @js($isPhoneVerified),
+        vendorPhone: @js($vendorPhone),
+        phoneModalOpen: false,
+        phoneOtpStepSent: false,
+        phoneOtpCode: '',
+        phoneOtpSending: false,
+        phoneOtpVerifying: false,
+        phoneOtpFeedback: '',
+        phoneOtpError: '',
+        openPhoneVerifyModal() {
+            this.phoneOtpStepSent = false;
+            this.phoneOtpCode = '';
+            this.phoneOtpFeedback = '';
+            this.phoneOtpError = '';
+            this.phoneModalOpen = true;
+        },
+        async sendPhoneOtp() {
+            this.phoneOtpSending = true;
+            this.phoneOtpError = '';
+            this.phoneOtpFeedback = '';
+            try {
+                const resp = await fetch('/api/verification/send-otp', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                    },
+                    body: JSON.stringify({ channel: 'phone', phone: (this.vendorPhone || '').trim() })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.message || 'Could not send verification SMS.');
+                if (data.phone) this.vendorPhone = data.phone;
+                this.phoneOtpFeedback = data.message || 'Verification code sent.';
+                this.phoneOtpStepSent = true;
+            } catch (err) {
+                this.phoneOtpError = err.message || 'Failed to send verification code.';
+            } finally {
+                this.phoneOtpSending = false;
+            }
+        },
+        async verifyPhoneOtp() {
+            if (!this.phoneOtpCode || this.phoneOtpCode.trim().length < 6) {
+                this.phoneOtpError = 'Enter the 6-digit SMS verification code.';
+                return;
+            }
+            this.phoneOtpVerifying = true;
+            this.phoneOtpError = '';
+            try {
+                const resp = await fetch('/api/verification/verify-otp', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                    },
+                    body: JSON.stringify({ channel: 'phone', otp: this.phoneOtpCode.trim() })
+                });
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.message || 'Invalid verification code.');
+                this.phoneVerified = true;
+                this.phoneModalOpen = false;
+            } catch (err) {
+                this.phoneOtpError = err.message || 'Verification failed.';
+            } finally {
+                this.phoneOtpVerifying = false;
+            }
+        },
         newBranch: {
             branchName: '',
             primaryBranchName: @js(($branches->first()->area ?? 'Banani') . ' Main Branch'),
@@ -102,6 +172,14 @@
                         {{ $activeBranch ? ($activeBranch->display_branch_tag ?: $activeBranch->area) . ' (' . $activeBranch->city . ')' : 'All Branches (' . count($branches) . ' Workshops)' }}
                     </strong>
                 </span>
+                <template x-if="phoneVerified">
+                    <span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                        <i class="fa-solid fa-circle-check"></i> Phone Verified
+                    </span>
+                </template>
+                <a href="/vendor/alert-settings" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--mint-200)] transition">
+                    <i class="fa-solid fa-tower-broadcast"></i> SMS &amp; Alerts
+                </a>
             </p>
         </div>
 
@@ -146,6 +224,28 @@
             @endforeach
         </div>
     @endif
+
+    <!-- Phone Number Verification Bar (when unverified) -->
+    <div
+        x-show="!phoneVerified"
+        x-cloak
+        class="mb-3 sm:mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-3"
+    >
+        <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-mobile-screen-button text-amber-700 text-base"></i>
+            <div>
+                <span class="font-bold">Phone number not verified</span>
+                <span class="text-amber-900/90 ml-1" x-text="vendorPhone ? '(' + vendorPhone + ')' : '(No number saved)'"></span>
+            </div>
+        </div>
+        <button
+            type="button"
+            @click="openPhoneVerifyModal()"
+            class="rounded-full bg-[var(--accent-dark)] px-4 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+        >
+            Verify Phone Number
+        </button>
+    </div>
 
     <!-- ── Multi-Branch Switcher Bar ── -->
     <div class="mb-3 sm:mb-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 sm:p-3.5 shadow-sm text-xs">
@@ -1825,6 +1925,90 @@
 
     <!-- ── TAB 8: VENDOR BRANCH & ALL-BRANCHES VOUCHERS ── -->
     @include('vendor.partials.vouchers-tab')
+
+    <!-- ── Verify Phone Number SMS OTP Modal ── -->
+    <div
+        x-show="phoneModalOpen"
+        x-cloak
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        @keydown.escape.window="phoneModalOpen = false"
+    >
+        <div
+            @click.away="phoneModalOpen = false"
+            class="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl space-y-4"
+        >
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-[var(--foreground)]">Verify Phone Number</h3>
+                <button type="button" @click="phoneModalOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <div class="space-y-1.5 text-xs">
+                <label class="block font-bold text-[var(--foreground)]">Bangladeshi Mobile Number</label>
+                <input
+                    type="text"
+                    x-model="vendorPhone"
+                    placeholder="01XXXXXXXXX"
+                    class="w-full rounded-lg border border-[var(--border)] bg-white px-3.5 py-2.5 font-mono font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
+                >
+            </div>
+
+            <template x-if="phoneOtpFeedback">
+                <div class="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900" x-text="phoneOtpFeedback"></div>
+            </template>
+
+            <template x-if="phoneOtpError">
+                <div class="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" x-text="phoneOtpError"></div>
+            </template>
+
+            <div x-show="!phoneOtpStepSent" class="pt-1">
+                <button
+                    type="button"
+                    @click="sendPhoneOtp()"
+                    :disabled="phoneOtpSending"
+                    class="w-full rounded-full bg-[var(--accent-dark)] py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 disabled:opacity-50 transition"
+                >
+                    <span x-show="!phoneOtpSending">Send 6-Digit SMS Code</span>
+                    <span x-show="phoneOtpSending">Sending SMS...</span>
+                </button>
+            </div>
+
+            <div x-show="phoneOtpStepSent" class="space-y-3 pt-1">
+                <div>
+                    <label class="block text-xs font-bold text-[var(--foreground)] mb-1">Enter 6-Digit Code</label>
+                    <input
+                        type="text"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        maxlength="6"
+                        x-model="phoneOtpCode"
+                        placeholder="000000"
+                        class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-center font-mono text-base tracking-[0.35em] font-bold outline-none"
+                    >
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        @click="verifyPhoneOtp()"
+                        :disabled="phoneOtpVerifying"
+                        class="flex-1 rounded-full bg-[var(--accent-dark)] py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 disabled:opacity-50 transition"
+                    >
+                        <span x-show="!phoneOtpVerifying">Verify Phone</span>
+                        <span x-show="phoneOtpVerifying">Verifying...</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="sendPhoneOtp()"
+                        :disabled="phoneOtpSending"
+                        class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"
+                    >
+                        Resend
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
 </div>
 @endsection

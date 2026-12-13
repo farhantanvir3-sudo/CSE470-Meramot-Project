@@ -206,8 +206,8 @@ class RiderLedgerController extends Controller
                 message: "Your withdrawal request of BDT " . number_format((float) $payout->amount, 2) . " to {$payoutMethod} ({$payoutAccount}) has been queued for Admin disbursement.",
                 actionUrl: '/delivery/earnings',
                 severity: 'info',
-                sendEmail: false,
-                sendSms: true
+                sendEmail: true,
+                sendSms: false
             );
         } catch (\Throwable $e) {
             // Non-blocking notification
