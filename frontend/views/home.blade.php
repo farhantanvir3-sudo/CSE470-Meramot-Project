@@ -3,7 +3,7 @@
 @section('title', 'Meramot (মেরামত) — Digital Electronic Repair Marketplace')
 
 @section('content')
-<div class="mx-auto max-w-7xl px-4 py-4 md:px-6 md:py-5">
+<div class="mx-auto max-w-7xl px-3 py-3 sm:px-4 md:px-6 md:py-5">
     <div class="space-y-4 sm:space-y-6 md:space-y-7">
 
         <!-- ── 1. Promotional Banners ── -->

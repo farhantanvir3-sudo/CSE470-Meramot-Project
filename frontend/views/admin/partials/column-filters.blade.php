@@ -47,7 +47,7 @@
         padding: 0 4px;
         border-radius: 9999px;
         background: var(--accent-dark, #163625);
-        color: #ffffff;
+        color: var(--accent-foreground, #ffffff);
         font-size: 9px;
         font-weight: 800;
         line-height: 1;
@@ -56,7 +56,7 @@
         position: fixed;
         z-index: 9999;
         width: 272px;
-        max-width: calc(100vw - 16px);
+        max-width: calc(100vw - 20px);
         background: var(--card, #ffffff);
         color: var(--foreground, #173626);
         border: 1px solid var(--border, #d7e2d2);
@@ -116,11 +116,34 @@
         width: 11px;
         height: 11px;
         opacity: 0;
-        color: #ffffff;
+        color: var(--accent-foreground, #ffffff);
         transition: opacity 0.1s ease;
     }
     .admin-col-tick-input:checked + .admin-col-tick-box svg {
         opacity: 1;
+    }
+    .dark .admin-col-th-btn:hover {
+        background-color: rgba(181, 228, 168, 0.12);
+        border-color: rgba(181, 228, 168, 0.28);
+        color: var(--foreground, #f0fde8);
+    }
+    .dark .admin-col-th-btn.is-active {
+        background-color: rgba(181, 228, 168, 0.18);
+        border-color: rgba(181, 228, 168, 0.48);
+        color: var(--accent-dark, #b5e4a8);
+    }
+    .dark .admin-col-tick-box {
+        background: #141c16;
+        border-color: rgba(181, 228, 168, 0.35);
+    }
+    .dark .admin-col-popover {
+        box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.65), 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+    @media (max-width: 767px) {
+        .admin-col-check-row {
+            min-height: 36px;
+            padding: 7px 10px;
+        }
     }
     .admin-col-chips-bar {
         display: flex;

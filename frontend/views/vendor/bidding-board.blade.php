@@ -7,7 +7,7 @@
     $totalTickets = method_exists($openRequests, 'total') ? $openRequests->total() : ($openRequests ?? collect())->count();
 @endphp
 <div
-    class="mx-auto max-w-7xl px-4 py-6 md:px-6 space-y-6"
+    class="mx-auto max-w-7xl px-3 py-3 sm:px-4 sm:py-5 md:px-6 space-y-4 sm:space-y-6"
     x-data="{
         liveCount: {{ (int) $totalTickets }},
         lastSynced: '{{ now()->format('h:i:s A') }}',

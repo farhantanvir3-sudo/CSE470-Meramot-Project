@@ -10,7 +10,7 @@
     window.__MISTRI_AI_CHAT_STATUS__ = @json($chatInitialAiStatus);
 </script>
 <div
-    class="mx-auto max-w-6xl px-3.5 py-5 sm:px-4 md:px-6"
+    class="mx-auto max-w-6xl px-2 py-2 sm:px-4 sm:py-5 md:px-6"
     x-data="{
         isLoggedIn: @json(auth()->check()),
         storageKey: 'meramot-ai-chat-sessions',
@@ -1401,7 +1401,7 @@
             @dragover.prevent="isDragging = true"
             @dragleave.prevent="handleDragLeave()"
             @drop.prevent="handleDrop($event)"
-            class="relative rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col h-[640px] overflow-hidden"
+            class="relative rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col h-[calc(100dvh-10.25rem)] min-h-[430px] md:h-[640px] overflow-hidden"
         >
             <!-- Drag & Drop Overlay -->
             <div

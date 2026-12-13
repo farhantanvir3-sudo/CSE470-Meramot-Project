@@ -149,7 +149,7 @@
         <div class="lg:col-span-5 space-y-4">
             <div class="rounded-lg bg-white border border-emerald-900/15 p-3 sm:p-4 shadow-xs">
                 {{-- Main Image Frame with Compact Red "Sale!" Tag on Top-Left --}}
-                <div data-keep-light class="relative aspect-[4/3] sm:aspect-square rounded-md bg-white dark:bg-[#edf5ed] border border-emerald-900/10 overflow-hidden flex items-center justify-center p-3 sm:p-4">
+                <div data-keep-light class="relative aspect-[4/3] sm:aspect-square max-h-[280px] sm:max-h-none rounded-md bg-white dark:bg-[#edf5ed] border border-emerald-900/10 overflow-hidden flex items-center justify-center p-2.5 sm:p-4">
                     @if($offerActive)
                         <span id="spSaleCircleBadge"
                               class="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-20 rounded px-2 py-0.5 bg-red-600 text-white text-[11px] font-semibold tracking-tight leading-none shadow-sm select-none"

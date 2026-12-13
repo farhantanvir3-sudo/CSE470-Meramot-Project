@@ -288,7 +288,7 @@ window.meramotCartState = function(cfg) {
     };
 };
 </script>
-<div class="mx-auto max-w-6xl px-4 py-6 md:px-6" x-data="window.meramotCartState({
+<div class="mx-auto max-w-6xl px-3 py-3 sm:px-4 sm:py-5 md:px-6" x-data="window.meramotCartState({
     isRepairCart: @js($isRepairMode),
     isSparePartCart: @js(!empty($isSparePartCart)),
     canCourierPickup: @js($allowCourier),

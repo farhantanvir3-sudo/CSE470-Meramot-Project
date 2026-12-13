@@ -17,7 +17,7 @@ Controller: RepairRequestController@index
     $activeCustWarranties = $allCustWarranties->filter(fn ($w) => $w->isCurrentlyActive())->values();
     $expiredCustWarranties = $allCustWarranties->reject(fn ($w) => $w->isCurrentlyActive())->values();
 @endphp
-<div class="mx-auto max-w-6xl px-4 py-6 md:px-6 space-y-6" x-data="{ lightboxPhoto: null }">
+<div class="mx-auto max-w-6xl px-3 py-3 sm:px-4 sm:py-5 md:px-6 space-y-4 sm:space-y-6" x-data="{ lightboxPhoto: null }">
 
     <!-- Breadcrumb -->
     <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">

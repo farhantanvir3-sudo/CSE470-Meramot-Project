@@ -2,8 +2,11 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" id="meramot-theme-color" content="#e4f3df">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>@yield('title', 'Delivery Workspace | Meramot')</title>
 
     <!-- Zero-Flicker Dark Mode Initializer -->
@@ -11,6 +14,7 @@
         try {
             if (localStorage.getItem('meramot_theme') === 'dark') {
                 document.documentElement.classList.add('dark');
+                document.getElementById('meramot-theme-color')?.setAttribute('content', '#0f1512');
             }
         } catch (e) {}
     </script>
@@ -20,6 +24,11 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
     @php
         $cssAssetVer = @filemtime(base_path('../frontend/src/styles/compiled.css')) ?: 1;
+        $liveNavJsVer = @filemtime(base_path('../frontend/js/live-nav.js')) ?: 1;
+        $realtimeJsVer = @filemtime(base_path('../frontend/js/realtime.js')) ?: 1;
+        $meramotPusherCfg = auth()->check()
+            ? app(\App\Services\RealtimeBroadcastService::class)->publicClientConfig(auth()->user())
+            : ['enabled' => false];
     @endphp
     <link rel="stylesheet" href="/styles/compiled.css?v={{ $cssAssetVer }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -27,20 +36,28 @@
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
         <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     @endif
+    <script defer src="/js/live-nav.js?v={{ $liveNavJsVer }}"></script>
+    @if(!empty($meramotPusherCfg['enabled']))
+        <script>
+            window.__MERAMOT_PUSHER__ = @json($meramotPusherCfg);
+        </script>
+        <script defer src="https://js.pusher.com/8.4.0/pusher.min.js"></script>
+        <script defer src="/js/realtime.js?v={{ $realtimeJsVer }}"></script>
+    @endif
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <style>
         :root {
             --background: #E4FCD5;
-            --foreground: #163625;
-            --card: #ffffff;
-            --card-foreground: #163625;
-            --border: #d9e5d5;
-            --mint-50: #f3faf0;
-            --mint-100: #eef4ea;
-            --mint-200: #d5e8cf;
-            --muted-foreground: #4c6657;
-            --accent-dark: #163625;
+            --foreground: #203126;
+            --card: #c8e7c5;
+            --card-foreground: #203126;
+            --border: #556c527a;
+            --mint-50: #b5d4ad;
+            --mint-100: #e4f3df;
+            --mint-200: #c4ddbd;
+            --muted-foreground: #5e6d64;
+            --accent-dark: #244229;
             --accent-foreground: #ffffff;
         }
         .dark {
@@ -61,7 +78,7 @@
             color: var(--foreground);
             font-family: Inter, "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             letter-spacing: -0.01em;
-            min-height: 100vh;
+            min-height: 100dvh;
         }
         [x-cloak] { display: none !important; }
         .leaflet-container img,
@@ -73,7 +90,22 @@
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col md:flex-row bg-[var(--background)] text-[var(--foreground)] antialiased" x-data="{ sidebarOpen: false }">
+<body class="min-h-[100dvh] flex flex-col md:flex-row bg-[var(--background)] text-[var(--foreground)] antialiased" x-data="{
+    sidebarOpen: false,
+    darkMode: localStorage.getItem('meramot_theme') === 'dark',
+    toggleDark() {
+        this.darkMode = !this.darkMode;
+        if (this.darkMode) {
+            document.documentElement.classList.add('dark');
+            localStorage.setItem('meramot_theme', 'dark');
+            document.getElementById('meramot-theme-color')?.setAttribute('content', '#0f1512');
+        } else {
+            document.documentElement.classList.remove('dark');
+            localStorage.setItem('meramot_theme', 'light');
+            document.getElementById('meramot-theme-color')?.setAttribute('content', '#e4f3df');
+        }
+    }
+}">
 
     <!-- Delivery Workspace Sidebar -->
     @php
@@ -97,27 +129,38 @@
     @endphp
 
     <!-- Sticky Mobile Header Bar -->
-    <header class="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--card)]/95 px-4 py-3 shadow-sm backdrop-blur md:hidden">
-        <div class="flex items-center gap-3">
+    <header class="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--card)]/95 px-3 py-2.5 shadow-sm backdrop-blur md:hidden pt-safe">
+        <div class="flex items-center gap-2.5 min-w-0">
             <button
                 type="button"
                 @click="sidebarOpen = !sidebarOpen"
                 aria-label="Toggle Delivery Workspace Menu"
-                class="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--mint-50)] text-[var(--foreground)] shadow-sm transition hover:bg-[var(--mint-100)]"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--mint-50)] text-[var(--foreground)] shadow-xs transition hover:bg-[var(--mint-100)]"
             >
                 <i class="fa-solid" :class="sidebarOpen ? 'fa-xmark' : 'fa-bars'"></i>
             </button>
-            <a href="/delivery" class="flex items-center gap-2">
-                <img src="/images/meramot.svg" alt="Meramot" class="h-8 w-auto object-contain">
-                <span class="text-xs font-semibold text-[var(--foreground)]">Delivery Workspace</span>
+            <a href="/delivery" class="flex items-center gap-2 min-w-0">
+                <img src="/images/meramot.svg" alt="Meramot" class="h-7 w-auto object-contain shrink-0">
+                <span class="text-xs font-semibold text-[var(--foreground)] truncate">Delivery Workspace</span>
             </a>
         </div>
-        @auth
-            <span class="inline-flex items-center gap-1 rounded bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800 border border-emerald-200">
-                <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
-                {{ $authRider?->status ?? 'AVAILABLE' }}
-            </span>
-        @endauth
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button
+                type="button"
+                @click="toggleDark()"
+                class="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] transition hover:bg-[var(--mint-200)]"
+                title="Toggle Light / Dark mode"
+                aria-label="Toggle Light / Dark mode"
+            >
+                <i :class="darkMode ? 'fa-solid fa-sun text-amber-400 text-xs' : 'fa-solid fa-moon text-xs'"></i>
+            </button>
+            @auth
+                <span class="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800 border border-emerald-200">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+                    {{ $authRider?->status ?? 'AVAILABLE' }}
+                </span>
+            @endauth
+        </div>
     </header>
 
     <aside
@@ -162,7 +205,18 @@
             @endforeach
         </nav>
 
-        <div class="border-t border-[var(--border)] p-4 space-y-2">
+        <div class="border-t border-[var(--border)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-2">
+            <button
+                type="button"
+                @click="toggleDark()"
+                class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[var(--foreground)] bg-[var(--mint-50)]/70 border border-[var(--border)] transition hover:bg-[var(--mint-100)]"
+            >
+                <span class="flex items-center gap-2.5">
+                    <i :class="darkMode ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-[var(--accent-dark)]'" class="w-4 text-center"></i>
+                    <span x-text="darkMode ? 'Light Mode' : 'Dark Mode'">Dark Mode</span>
+                </span>
+                <span class="text-[10px] text-[var(--muted-foreground)] uppercase tracking-wider" x-text="darkMode ? 'ON' : 'OFF'">OFF</span>
+            </button>
             <a
                 href="/"
                 class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[var(--muted-foreground)] transition hover:bg-[var(--mint-50)] hover:text-[var(--foreground)]"
@@ -193,8 +247,8 @@
     ></div>
 
     <!-- Main Workspace Content -->
-    <main class="min-h-screen flex-1 min-w-0">
-        <div class="mx-auto w-full max-w-6xl px-4 py-5 pb-10 sm:px-5 md:px-5 lg:px-8 lg:py-8 space-y-5">
+    <main class="min-h-[100dvh] flex-1 min-w-0">
+        <div class="mx-auto w-full max-w-6xl px-3 py-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-5 md:px-5 md:pb-10 lg:px-8 lg:py-8 space-y-4 sm:space-y-5">
             @if(session('success'))
                 <div class="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 flex items-center gap-2 shadow-sm">
                     <i class="fa-solid fa-circle-check text-emerald-700"></i>
@@ -230,6 +284,31 @@
             @yield('content')
         </div>
     </main>
+
+    <!-- Sticky Mobile Bottom Tab Bar (Delivery Workspace) -->
+    <nav id="meramot-mobile-bottom-nav"
+         aria-label="Delivery mobile navigation"
+         class="fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-md shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
+        <div class="grid grid-cols-5 items-stretch">
+            @foreach($navItems as $item)
+                <a href="{{ $item['path'] }}"
+                   class="relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] leading-tight transition {{ $item['active'] ? 'font-bold text-[var(--accent-dark)]' : 'font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]' }}">
+                    @if($item['active'])
+                        <span class="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-[var(--accent-dark)]"></span>
+                    @endif
+                    <span class="relative inline-flex items-center justify-center">
+                        <i class="fa-solid {{ $item['icon'] }} text-[15px]"></i>
+                        @if(!empty($item['badge']))
+                            <span class="absolute -top-1.5 -right-2.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[var(--accent-dark)] px-1 text-[8px] font-bold text-[var(--accent-foreground)]">
+                                {{ $item['badge'] }}
+                            </span>
+                        @endif
+                    </span>
+                    <span class="truncate max-w-full">{{ $item['name'] === 'Job Queue' ? 'Queue' : ($item['name'] === 'Live Map' ? 'Map' : $item['name']) }}</span>
+                </a>
+            @endforeach
+        </div>
+    </nav>
 
 </body>
 </html>

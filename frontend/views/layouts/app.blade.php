@@ -2,8 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" id="meramot-theme-color" content="#e4f3df">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>@yield('title', 'Meramot (মেরামত) — Digital Electronic Repair Marketplace')</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
     <link rel="shortcut icon" type="image/svg+xml" href="/favicon.svg?v=2">
@@ -14,6 +18,7 @@
         try {
             if (localStorage.getItem('meramot_theme') === 'dark') {
                 document.documentElement.classList.add('dark');
+                document.getElementById('meramot-theme-color')?.setAttribute('content', '#0f1512');
             }
             if (localStorage.getItem('meramot_lang') === 'bn') {
                 document.documentElement.lang = 'bn';
@@ -316,9 +321,10 @@
             width: 86vw;
             max-width: 340px;
             overflow-y: auto;
+            overscroll-behavior-y: contain;
             border-right: 1px solid var(--border);
             background: var(--background);
-            padding: 1.25rem 1rem;
+            padding: max(1rem, env(safe-area-inset-top)) 1rem max(1.25rem, env(safe-area-inset-bottom));
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
             z-index: 111;
             animation: drawerSlideIn 0.2s ease-out;
@@ -493,7 +499,7 @@
         @endif
     </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased" x-data="{ 
+<body class="min-h-[100dvh] flex flex-col antialiased" x-data="{ 
     mobileMenuOpen: false, 
     miniCartOpen: false,
     locationModalOpen: false, 
@@ -563,9 +569,11 @@
         if (this.darkMode) {
             document.documentElement.classList.add('dark');
             localStorage.setItem('meramot_theme', 'dark');
+            document.getElementById('meramot-theme-color')?.setAttribute('content', '#0f1512');
         } else {
             document.documentElement.classList.remove('dark');
             localStorage.setItem('meramot_theme', 'light');
+            document.getElementById('meramot-theme-color')?.setAttribute('content', '#e4f3df');
         }
     },
     syncStoredLocation() {
@@ -797,7 +805,7 @@
         x-transition:leave="transition ease-in duration-150"
         x-transition:leave-start="opacity-100 translate-y-0"
         x-transition:leave-end="opacity-0 translate-y-2"
-        class="fixed bottom-5 right-5 z-[150] max-w-sm rounded-lg border border-[var(--border)] bg-[var(--accent-dark)] px-4 py-3 text-xs font-medium text-[var(--accent-foreground)] shadow-xl flex items-center gap-3"
+        class="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 right-3 sm:left-auto sm:right-5 md:bottom-5 z-[150] max-w-sm rounded-lg border border-[var(--border)] bg-[var(--accent-dark)] px-4 py-3 text-xs font-medium text-[var(--accent-foreground)] shadow-xl flex items-center gap-3"
     >
         <i class="fa-solid text-sm" :class="toastType === 'error' ? 'fa-circle-exclamation text-rose-300' : (toastType === 'warning' ? 'fa-triangle-exclamation text-amber-300' : 'fa-circle-check text-emerald-300')"></i>
         <span x-text="toastMessage" class="flex-1 leading-snug"></span>
@@ -1062,30 +1070,42 @@
     </div>
     @endif
 
-    <!-- ── Authentic Meramot Header (Exact match to Navbar.tsx from commit 8e44218) ── -->
-    <header class="w-full border-b border-[var(--border)] bg-[var(--mint-100)]">
-        <div class="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6 md:gap-4 md:px-6 md:py-5">
+    <!-- ── Authentic Meramot Header (Compact Native Mobile Shell + Full Desktop Toolbar) ── -->
+    @php
+        $hideMobileBottomNav = request()->is(
+            'ai-consultant*',
+            'cart',
+            'checkout*',
+            'payment*',
+            'login',
+            'register',
+            'forgot-password',
+            'verify-otp'
+        );
+    @endphp
+    <header class="w-full border-b border-[var(--border)] bg-[var(--mint-100)] pt-safe">
+        <div class="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2.5 md:gap-3.5 md:px-6 md:py-4">
             
             <!-- ── Row 1: Logo + hamburger (mobile) / Logo + location + actions (desktop) ── -->
-            <div class="meramot-header-top-row flex items-center justify-between gap-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3 lg:gap-4">
+            <div class="meramot-header-top-row flex items-center justify-between gap-2 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3 lg:gap-4">
                 
                 <!-- Hamburger — mobile only -->
                 <button
                     type="button"
                     @click="mobileMenuOpen = !mobileMenuOpen"
-                    class="flex h-[43px] w-[43px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--card)] text-lg text-[var(--foreground)] shadow-sm md:hidden"
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-base text-[var(--foreground)] shadow-xs md:hidden"
                     aria-label="Toggle navigation menu"
                 >
                     <span x-text="mobileMenuOpen ? '✕' : '☰'">☰</span>
                 </button>
 
                 <!-- Brand Logo -->
-                <div class="flex flex-1 justify-center md:justify-start">
-                    <a href="/" class="inline-flex items-center">
+                <div class="flex flex-1 justify-start md:justify-start min-w-0">
+                    <a href="/" class="inline-flex items-center shrink-0">
                         <img
                             src="/images/meramot.svg"
                             alt="Meramot Logo"
-                            class="h-[4.62rem] w-auto object-contain md:h-[5.1975rem] lg:h-[6.3525rem]"
+                            class="h-9 sm:h-11 w-auto object-contain md:h-[4.8rem] lg:h-[5.6rem]"
                         />
                     </a>
                 </div>
@@ -1146,15 +1166,45 @@
                     </a>
                     @endif
 
+                    <!-- Mobile Quick Theme Toggle + Notification Bell + Cart (Mobile Only) -->
+                    <button
+                        type="button"
+                        @click="toggleDark()"
+                        class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition hover:bg-[var(--mint-300)] md:hidden"
+                        title="Toggle Light / Dark mode"
+                        aria-label="Toggle Light / Dark mode"
+                    >
+                        <i :class="darkMode ? 'fa-solid fa-sun text-amber-400 text-xs' : 'fa-solid fa-moon text-xs'"></i>
+                    </button>
+
+                    <button
+                        type="button"
+                        x-data="{ unread: {{ $unreadNotifCount }} }"
+                        @meramot-notifs-synced.window="unread = Number($event.detail?.unread_count || 0)"
+                        @click="notifModalOpen = true"
+                        class="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition hover:bg-[var(--mint-300)] md:hidden"
+                        title="Notifications"
+                        aria-label="Notifications"
+                    >
+                        <i class="fa-regular fa-bell text-xs"></i>
+                        <span
+                            x-show="unread > 0"
+                            x-cloak
+                            x-text="unread"
+                            class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-semibold text-white shadow"
+                        >{{ $unreadNotifCount }}</span>
+                    </button>
+
                     <!-- Mobile Quick Cart Icon (Visible on Mobile Header for Active Customers, Vendors & Guests) -->
                     @if(!$isAdminAuth && !$isRiderAuth && !$isBannedCustomer)
                     <a
                         href="/cart"
-                        class="meramot-cart-btn relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition duration-200 hover:bg-[var(--mint-300)] md:hidden"
+                        @click="if ({{ $navCartCount }} > 0 && !window.location.pathname.startsWith('/cart')) { $event.preventDefault(); miniCartOpen = true; }"
+                        class="meramot-cart-btn relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition duration-200 hover:bg-[var(--mint-300)] md:hidden"
                         title="Service Cart"
                         aria-label="Service Cart"
                     >
-                        <i class="fa-solid fa-cart-shopping text-sm"></i>
+                        <i class="fa-solid fa-cart-shopping text-xs"></i>
                         <span
                             data-cart-badge
                             class="{{ $navCartCount > 0 ? '' : 'hidden' }} absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent-dark)] px-1 text-[9px] font-bold text-[var(--accent-foreground)] shadow"
@@ -1403,15 +1453,15 @@
             </div>
 
             <!-- ── Row 2: Mobile Location Button & Compact Search (Mobile Only) ── -->
-            <div class="mt-4 md:mt-0 md:hidden">
-                <div class="flex items-center gap-2">
+            <div class="mt-0 md:hidden">
+                <div class="flex items-center gap-1.5">
                     <button
                         type="button"
                         @click="openLocationModal()"
-                        class="shrink-0 p-1.5 text-[var(--accent-dark)]"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-2xs"
                         aria-label="Change location"
                     >
-                        <i class="fa-solid fa-location-dot text-2xl"></i>
+                        <i class="fa-solid fa-location-dot text-base"></i>
                     </button>
                     @php
                         $headerSearchAction = '/search';
@@ -1460,7 +1510,7 @@
             </div>
 
             <!-- ── Row 3: Category Tabs + Search (Desktop) ── -->
-            <div class="mt-2 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center md:justify-between md:gap-4">
+            <div class="mt-0.5 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center md:justify-between md:gap-4">
                 @php
                     $activeCategory = request('category', '');
                     $isSparePartsNav = request()->is('spare-parts*') || $activeCategory === 'SPARE_PARTS';
@@ -1725,7 +1775,7 @@
         x-show="locationModalOpen"
         x-cloak
         @keydown.escape.window="if (locationModalOpen) locationModalOpen = false"
-        class="fixed inset-0 z-[120] flex items-center justify-center px-3 py-4 sm:px-4 sm:py-6"
+        class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center px-0 pt-4 pb-0 sm:px-4 sm:py-6"
         role="dialog"
         aria-modal="true"
         aria-labelledby="meramot-location-modal-title"
@@ -1750,7 +1800,7 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-[0.98] translate-y-1.5"
-            class="relative z-[121] flex max-h-[90vh] w-full max-w-[56rem] flex-col overflow-hidden rounded-lg border border-[#244229]/15 dark:border-white/15 bg-[#f6fbf4] dark:bg-[#111914] shadow-[0_28px_70px_-16px_rgba(15,32,20,0.32)]"
+            class="meramot-sheet relative z-[121] flex max-h-[92dvh] w-full max-w-[56rem] flex-col overflow-hidden rounded-t-2xl sm:rounded-lg border border-[#244229]/15 dark:border-white/15 bg-[#f6fbf4] dark:bg-[#111914] shadow-[0_28px_70px_-16px_rgba(15,32,20,0.32)] pb-safe"
         >
             <!-- Compact Minimalist Header -->
             <div class="flex items-center justify-between gap-4 border-b border-[#244229]/10 dark:border-white/10 px-5 py-3.5">
@@ -2242,7 +2292,7 @@
     </main>
 
     <!-- Meramot Marketplace Footer -->
-    <footer class="mt-14 border-t border-[var(--border)] bg-[var(--mint-100)] py-8 sm:py-10 text-xs text-[var(--muted-foreground)]">
+    <footer class="mt-10 sm:mt-14 border-t border-[var(--border)] bg-[var(--mint-100)] pt-8 sm:py-10 {{ $hideMobileBottomNav ? 'pb-8' : 'pb-[calc(4.75rem+env(safe-area-inset-bottom))]' }} md:pb-10 text-xs text-[var(--muted-foreground)]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-12 gap-x-6 gap-y-7 mb-8">
                 <div class="col-span-2 sm:col-span-3 lg:col-span-4 pb-5 border-b border-[var(--border)]/60 lg:border-b-0 lg:pb-0 lg:pr-6">
@@ -2326,7 +2376,7 @@
         @endphp
         <div x-show="miniCartOpen" x-cloak class="fixed inset-0 z-[120]" @keydown.escape.window="miniCartOpen = false">
             <div class="fixed inset-0 bg-black/45 backdrop-blur-xs" @click="miniCartOpen = false"></div>
-            <aside class="fixed right-0 top-0 z-[121] flex h-full w-full max-w-md flex-col border-l border-[var(--border)] bg-[var(--background)] shadow-2xl">
+            <aside class="meramot-sheet fixed right-0 top-0 z-[121] flex h-full w-full max-w-md flex-col border-l border-[var(--border)] bg-[var(--background)] shadow-2xl">
                 <div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--card)] px-5 py-4">
                     <div class="flex items-center gap-2.5">
                         <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)]">
@@ -2365,7 +2415,7 @@
                     @endforelse
                 </div>
 
-                <div class="border-t border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
+                <div class="border-t border-[var(--border)] bg-[var(--card)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-2.5">
                     <div class="flex items-center justify-between text-xs">
                         <span class="font-medium text-[var(--muted-foreground)]" data-i18n="order_subtotal">Order Subtotal</span>
                         <span class="text-base font-bold text-[var(--accent-dark)] tabular-nums">৳{{ number_format($miniCartSubtotal) }}</span>
@@ -2382,6 +2432,70 @@
                 </div>
             </aside>
         </div>
+    @endif
+
+    @if(!$hideMobileBottomNav)
+        @php
+            $curPath = '/' . ltrim(request()->path(), '/');
+            if ($isAdminAuth) {
+                $mobileBottomTabs = [
+                    ['label' => 'Hub', 'icon' => 'fa-gauge-high', 'href' => '/admin', 'active' => $curPath === '/admin'],
+                    ['label' => 'Vendors', 'icon' => 'fa-store', 'href' => '/admin/vendors/pending', 'active' => str_starts_with($curPath, '/admin/vendors')],
+                    ['label' => 'Ledger', 'icon' => 'fa-scale-balanced', 'href' => '/admin/financial-overview', 'active' => str_starts_with($curPath, '/admin/financial-overview')],
+                    ['label' => 'Payouts', 'icon' => 'fa-money-bill-transfer', 'href' => '/admin/payouts/manage', 'active' => str_starts_with($curPath, '/admin/payouts')],
+                    ['label' => 'Menu', 'icon' => 'fa-bars', 'href' => null, 'active' => false, 'action' => 'mobileMenuOpen = true'],
+                ];
+            } elseif ($isVendorAuth) {
+                $mobileBottomTabs = [
+                    ['label' => 'Dashboard', 'icon' => 'fa-store', 'href' => $vendorWorkspaceUrl, 'active' => request()->is('vendor/dashboard*') || request()->is('vendor/setup-shop*') || request()->is('vendor/status*')],
+                    ['label' => 'Bids', 'icon' => 'fa-gavel', 'href' => '/vendor/bidding-board', 'active' => request()->is('vendor/bidding-board*')],
+                    ['label' => 'Parts', 'icon' => 'fa-microchip', 'href' => '/vendor/dashboard?tab=spare_parts', 'active' => request()->query('tab') === 'spare_parts'],
+                    ['label' => 'Alerts', 'icon' => 'fa-bell', 'href' => '/vendor/alert-settings', 'active' => request()->is('vendor/alert-settings*')],
+                    ['label' => 'Menu', 'icon' => 'fa-bars', 'href' => null, 'active' => false, 'action' => 'mobileMenuOpen = true'],
+                ];
+            } elseif ($isRiderAuth) {
+                $mobileBottomTabs = [
+                    ['label' => 'Home', 'icon' => 'fa-house', 'href' => '/delivery', 'active' => $curPath === '/delivery'],
+                    ['label' => 'Queue', 'icon' => 'fa-boxes-packing', 'href' => '/delivery/jobs-queue', 'active' => str_starts_with($curPath, '/delivery/jobs-queue')],
+                    ['label' => 'Map', 'icon' => 'fa-map-location-dot', 'href' => '/delivery/map', 'active' => str_starts_with($curPath, '/delivery/map')],
+                    ['label' => 'Earnings', 'icon' => 'fa-wallet', 'href' => '/delivery/earnings', 'active' => str_starts_with($curPath, '/delivery/earnings')],
+                    ['label' => 'Profile', 'icon' => 'fa-user', 'href' => '/delivery/profile', 'active' => str_starts_with($curPath, '/delivery/profile')],
+                ];
+            } else {
+                $mobileBottomTabs = [
+                    ['label' => 'Home', 'icon' => 'fa-house', 'href' => '/', 'active' => request()->is('/')],
+                    ['label' => 'Shops', 'icon' => 'fa-store', 'href' => '/shops', 'active' => request()->is('shops*')],
+                    ['label' => 'Parts', 'icon' => 'fa-microchip', 'href' => '/spare-parts', 'active' => request()->is('spare-parts*')],
+                    ['label' => auth()->check() ? 'Requests' : 'Mistri AI', 'icon' => auth()->check() ? 'fa-list-check' : 'fa-robot', 'href' => auth()->check() ? '/requests' : '/ai-consultant/chat', 'active' => auth()->check() ? (request()->is('requests*') || request()->is('orders*')) : false],
+                    ['label' => auth()->check() ? 'Account' : 'Sign In', 'icon' => 'fa-user', 'href' => auth()->check() ? '/profile' : '/login', 'active' => auth()->check() ? request()->is('profile*') : false],
+                ];
+            }
+        @endphp
+        <nav id="meramot-mobile-bottom-nav"
+             aria-label="Mobile quick navigation"
+             class="fixed bottom-0 inset-x-0 z-[95] md:hidden border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-md shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
+            <div class="grid grid-cols-5 items-stretch">
+                @foreach($mobileBottomTabs as $mTab)
+                    @if(!empty($mTab['href']))
+                        <a href="{{ $mTab['href'] }}"
+                           class="relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] leading-tight transition {{ $mTab['active'] ? 'font-bold text-[var(--accent-dark)]' : 'font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]' }}">
+                            @if($mTab['active'])
+                                <span class="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-[var(--accent-dark)]"></span>
+                            @endif
+                            <i class="fa-solid {{ $mTab['icon'] }} text-[15px]"></i>
+                            <span class="truncate max-w-full">{{ $mTab['label'] }}</span>
+                        </a>
+                    @else
+                        <button type="button"
+                                @click="{{ $mTab['action'] }}"
+                                class="relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] font-medium leading-tight text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+                            <i class="fa-solid {{ $mTab['icon'] }} text-[15px]"></i>
+                            <span class="truncate max-w-full">{{ $mTab['label'] }}</span>
+                        </button>
+                    @endif
+                @endforeach
+            </div>
+        </nav>
     @endif
 
     <script>
@@ -4164,31 +4278,37 @@
                             this.statusTimer = null;
                         }
                     },
+                    bottomMargin() {
+                        const hasBottomNav = document.getElementById('meramot-mobile-bottom-nav') && window.innerWidth < 768;
+                        return hasBottomNav ? 72 : this.margin;
+                    },
                     init() {
                         if (!this.aiOnline && this.aiResetAt) {
                             this.startStatusTicker();
                         }
                         const size = this.btnSize();
+                        const bMargin = this.bottomMargin();
                         try {
                             const saved = localStorage.getItem('meramot-ai-chat-position');
                             if (saved) {
                                 const p = JSON.parse(saved);
                                 if (typeof p.x === 'number' && typeof p.y === 'number') {
                                     this.x = this.clamp(p.x, this.margin, window.innerWidth - size.w - this.margin);
-                                    this.y = this.clamp(p.y, this.margin, window.innerHeight - size.h - this.margin);
+                                    this.y = this.clamp(p.y, this.margin, window.innerHeight - size.h - bMargin);
                                     this.mounted = true;
                                 }
                             }
                         } catch (e) {}
                         if (!this.mounted) {
                             this.x = Math.max(this.margin, window.innerWidth - size.w - this.margin);
-                            this.y = Math.max(this.margin, window.innerHeight - size.h - this.margin);
+                            this.y = Math.max(this.margin, window.innerHeight - size.h - bMargin);
                             this.mounted = true;
                         }
                         window.addEventListener('resize', () => {
                             const s = this.btnSize();
+                            const bm = this.bottomMargin();
                             this.x = this.clamp(this.x, this.margin, window.innerWidth - s.w - this.margin);
-                            this.y = this.clamp(this.y, this.margin, window.innerHeight - s.h - this.margin);
+                            this.y = this.clamp(this.y, this.margin, window.innerHeight - s.h - bm);
                         });
                         window.addEventListener('mousemove', (e) => {
                             if (!this.dragging) return;

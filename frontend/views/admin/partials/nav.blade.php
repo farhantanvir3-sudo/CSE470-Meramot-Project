@@ -174,9 +174,9 @@
             <a
                 href="{{ $item['href'] }}"
                 @if($item['active']) data-active="true" @endif
-                class="shrink-0 whitespace-nowrap select-none inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition {{ $item['active'] ? 'bg-[var(--accent-dark)] text-white shadow-xs' : 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]/80 hover:border-[var(--accent-dark)]/50' }}"
+                class="shrink-0 whitespace-nowrap select-none inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition {{ $item['active'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-xs' : 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]/80 hover:border-[var(--accent-dark)]/50' }}"
             >
-                <i class="fa-solid {{ $item['icon'] }} text-[11px] {{ $item['active'] ? 'text-emerald-300' : 'text-[var(--accent-dark)]' }}"></i>
+                <i class="fa-solid {{ $item['icon'] }} text-[11px] {{ $item['active'] ? 'text-[var(--accent-foreground)]' : 'text-[var(--accent-dark)]' }}"></i>
                 <span>{{ $item['title'] }}</span>
                 @if($item['badge'])
                     <span class="rounded px-1.5 py-0.2 text-[9.5px] font-extrabold leading-none {{ $item['badge_color'] }}">
@@ -244,10 +244,10 @@
                 @foreach($navItems as $item)
                     <a
                         href="{{ $item['href'] }}"
-                        class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-semibold transition {{ $item['active'] ? 'bg-[var(--accent-dark)] text-white font-bold' : 'text-[var(--foreground)] hover:bg-[var(--mint-100)]' }}"
+                        class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-semibold transition {{ $item['active'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold' : 'text-[var(--foreground)] hover:bg-[var(--mint-100)]' }}"
                     >
                         <span class="flex items-center gap-2.5 truncate">
-                            <i class="fa-solid {{ $item['icon'] }} text-[11px] w-4 text-center {{ $item['active'] ? 'text-emerald-300' : 'text-[var(--accent-dark)]' }}"></i>
+                            <i class="fa-solid {{ $item['icon'] }} text-[11px] w-4 text-center {{ $item['active'] ? 'text-[var(--accent-foreground)]' : 'text-[var(--accent-dark)]' }}"></i>
                             <span class="truncate">{{ $item['title'] }}</span>
                         </span>
                         @if($item['badge'])
