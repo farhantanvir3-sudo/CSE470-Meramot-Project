@@ -60,7 +60,7 @@
         </div>
     @endif
 
-    <div data-live-region="packages-catalog">
+    <div data-live-region="packages-catalog" class="min-w-0 max-w-full overflow-x-clip">
     <!-- Search & Multi-Parameter Filter Bar -->
     <div class="mb-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 md:p-4 shadow-sm">
         <form method="GET" action="{{ route('packages.catalog') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] gap-2.5 items-center text-xs">
@@ -123,7 +123,7 @@
     </div>
 
     <!-- Package Cards Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 min-w-0">
         @forelse($packages ?? [] as $pkg)
             @php
                 $pkgId = (int) $pkg->id;

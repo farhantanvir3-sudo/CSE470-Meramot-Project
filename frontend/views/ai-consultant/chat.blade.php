@@ -1351,7 +1351,7 @@
         </div>
     </div>
 
-    <div class="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)_280px] items-start">
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)_280px] items-start min-w-0">
 
         <!-- Column 1: Persistent Multi-Session History Sidebar -->
         <aside
@@ -1401,7 +1401,7 @@
             @dragover.prevent="isDragging = true"
             @dragleave.prevent="handleDragLeave()"
             @drop.prevent="handleDrop($event)"
-            class="relative rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col h-[calc(100dvh-10.25rem)] min-h-[430px] md:h-[640px] overflow-hidden"
+            class="relative min-w-0 max-w-full rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col h-[calc(100dvh-10.25rem)] min-h-[430px] md:h-[640px] overflow-hidden"
         >
             <!-- Drag & Drop Overlay -->
             <div
@@ -1417,10 +1417,10 @@
             </div>
 
             <!-- Chat Control Bar -->
-            <div class="p-3.5 border-b border-[var(--border)] bg-[var(--mint-100)] flex flex-wrap items-center justify-between gap-2.5 text-xs">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-bold text-[var(--foreground)]" data-i18n="device_category_label">Device Category:</span>
-                    <select x-model="category" @change="onCategoryManualChange()" class="rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs py-1.5 px-3 font-semibold text-[var(--foreground)] outline-none">
+            <div class="p-3 sm:p-3.5 border-b border-[var(--border)] bg-[var(--mint-100)] flex flex-wrap items-center justify-between gap-2 text-xs min-w-0 max-w-full">
+                <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+                    <span class="font-bold text-[var(--foreground)] shrink-0" data-i18n="device_category_label">Device Category:</span>
+                    <select x-model="category" @change="onCategoryManualChange()" class="min-w-0 max-w-full rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs py-1.5 px-3 font-semibold text-[var(--foreground)] outline-none">
                         <option value="Auto">Auto-detect</option>
                         <option value="Laptop">Laptop / MacBook</option>
                         <option value="Phone">Mobile Phone / iPhone</option>
@@ -1438,7 +1438,7 @@
                         <span x-text="locationStatus === 'ready' ? 'Location active' : (locationStatus === 'locating' ? 'Locating...' : 'Use my location')"></span>
                     </button>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                     <button
                         type="button"
                         x-show="latestDraft()"
@@ -1565,7 +1565,7 @@
                                 <template x-if="m.assistant_action.type === 'auth_required'">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="font-semibold text-[var(--foreground)]">Sign in required to proceed.</span>
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                                             <a :href="m.assistant_action.register_url || '/register'" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)]">Create Account</a>
                                             <a :href="m.assistant_action.login_url || '/login'" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-white">Sign In</a>
                                         </div>
@@ -1809,7 +1809,7 @@
                                 <template x-if="m.action_result">
                                     <div class="rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900 flex flex-wrap items-center justify-between gap-2">
                                         <span class="font-bold" x-text="m.action_result.message"></span>
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                                             <a x-show="m.action_result.track_url" :href="m.action_result.track_url" class="font-bold text-[var(--accent-dark)] hover:underline">Track Order &rarr;</a>
                                             <a x-show="m.action_result.support_url" :href="m.action_result.support_url" class="font-bold text-[var(--accent-dark)] hover:underline">View Messages &rarr;</a>
                                         </div>
@@ -2052,7 +2052,7 @@
                 x-cloak
                 class="px-3.5 py-2 border-t border-rose-200 dark:border-rose-900 bg-rose-50/90 dark:bg-rose-950/50 text-[11px] text-rose-900 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2"
             >
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                     <i class="fa-solid fa-mug-hot text-rose-600 dark:text-rose-400 shrink-0"></i>
                     <span>
                         Mistri AI is taking a quick break — back online in <strong x-text="aiEtaText || 'a little while'"></strong><span x-show="aiLocalResetTime" x-text="' (~' + aiLocalResetTime + ')'"></span>

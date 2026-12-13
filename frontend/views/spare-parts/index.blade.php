@@ -111,7 +111,7 @@
         @endauth
     </div>
 
-    <div data-live-region="spare-parts-catalog">
+    <div data-live-region="spare-parts-catalog" class="min-w-0 max-w-full overflow-x-clip">
     {{-- Unified Sleek Filter & Location Control Card --}}
     <div x-data class="rounded-lg bg-[var(--card)] border border-[var(--border)] p-2.5 sm:p-3.5 mb-3 sm:mb-4 shadow-xs space-y-2 sm:space-y-2.5 select-none">
 
@@ -684,7 +684,7 @@
 
         {{-- Pagination --}}
         @if($listings->hasPages())
-            <div class="mt-6 sm:mt-7">
+            <div class="mt-6 sm:mt-7 max-w-full overflow-x-auto">
                 {{ $listings->links() }}
             </div>
         @endif

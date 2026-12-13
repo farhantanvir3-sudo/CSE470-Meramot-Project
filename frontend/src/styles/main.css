@@ -530,12 +530,26 @@ html.dark {
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Prevent iOS Safari auto-zoom when tapping form controls (< 16px) */
+  /* Prevent iOS Safari auto-zoom and select/input overflow on compact mobile screens */
   @media (max-width: 767px) {
     input:where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"])),
     select,
     textarea {
       font-size: 16px !important;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+
+    main,
+    [data-live-region] {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+
+    nav[role="navigation"] {
+      max-width: 100%;
+      overflow-x: auto;
     }
   }
 }

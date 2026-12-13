@@ -1084,28 +1084,28 @@
         );
     @endphp
     <header class="w-full border-b border-[var(--border)] bg-[var(--mint-100)] pt-safe">
-        <div class="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2.5 md:gap-3.5 md:px-6 md:py-4">
+        <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 md:gap-4 md:px-6 md:py-5">
             
             <!-- ── Row 1: Logo + hamburger (mobile) / Logo + location + actions (desktop) ── -->
-            <div class="meramot-header-top-row flex items-center justify-between gap-2 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3 lg:gap-4">
+            <div class="meramot-header-top-row flex items-center justify-between gap-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3 lg:gap-4">
                 
                 <!-- Hamburger — mobile only -->
                 <button
                     type="button"
                     @click="mobileMenuOpen = !mobileMenuOpen"
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-base text-[var(--foreground)] shadow-xs md:hidden"
+                    class="flex h-[43px] w-[43px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--card)] text-lg text-[var(--foreground)] shadow-sm md:hidden"
                     aria-label="Toggle navigation menu"
                 >
                     <span x-text="mobileMenuOpen ? '✕' : '☰'">☰</span>
                 </button>
 
-                <!-- Brand Logo -->
-                <div class="flex flex-1 justify-start md:justify-start min-w-0">
-                    <a href="/" class="inline-flex items-center shrink-0">
+                <!-- Brand Logo (Centered on mobile, left-aligned on desktop) -->
+                <div class="flex flex-1 justify-center md:justify-start">
+                    <a href="/" class="inline-flex items-center">
                         <img
                             src="/images/meramot.svg"
                             alt="Meramot Logo"
-                            class="h-9 sm:h-11 w-auto object-contain md:h-[4.8rem] lg:h-[5.6rem]"
+                            class="h-[4.62rem] w-auto object-contain md:h-[5.1975rem] lg:h-[6.3525rem]"
                         />
                     </a>
                 </div>
@@ -1166,45 +1166,15 @@
                     </a>
                     @endif
 
-                    <!-- Mobile Quick Theme Toggle + Notification Bell + Cart (Mobile Only) -->
-                    <button
-                        type="button"
-                        @click="toggleDark()"
-                        class="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition hover:bg-[var(--mint-300)] md:hidden"
-                        title="Toggle Light / Dark mode"
-                        aria-label="Toggle Light / Dark mode"
-                    >
-                        <i :class="darkMode ? 'fa-solid fa-sun text-amber-400 text-xs' : 'fa-solid fa-moon text-xs'"></i>
-                    </button>
-
-                    <button
-                        type="button"
-                        x-data="{ unread: {{ $unreadNotifCount }} }"
-                        @meramot-notifs-synced.window="unread = Number($event.detail?.unread_count || 0)"
-                        @click="notifModalOpen = true"
-                        class="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition hover:bg-[var(--mint-300)] md:hidden"
-                        title="Notifications"
-                        aria-label="Notifications"
-                    >
-                        <i class="fa-regular fa-bell text-xs"></i>
-                        <span
-                            x-show="unread > 0"
-                            x-cloak
-                            x-text="unread"
-                            class="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-semibold text-white shadow"
-                        >{{ $unreadNotifCount }}</span>
-                    </button>
-
                     <!-- Mobile Quick Cart Icon (Visible on Mobile Header for Active Customers, Vendors & Guests) -->
                     @if(!$isAdminAuth && !$isRiderAuth && !$isBannedCustomer)
                     <a
                         href="/cart"
-                        @click="if ({{ $navCartCount }} > 0 && !window.location.pathname.startsWith('/cart')) { $event.preventDefault(); miniCartOpen = true; }"
-                        class="meramot-cart-btn relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition duration-200 hover:bg-[var(--mint-300)] md:hidden"
+                        class="meramot-cart-btn relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition duration-200 hover:bg-[var(--mint-300)] md:hidden"
                         title="Service Cart"
                         aria-label="Service Cart"
                     >
-                        <i class="fa-solid fa-cart-shopping text-xs"></i>
+                        <i class="fa-solid fa-cart-shopping text-sm"></i>
                         <span
                             data-cart-badge
                             class="{{ $navCartCount > 0 ? '' : 'hidden' }} absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent-dark)] px-1 text-[9px] font-bold text-[var(--accent-foreground)] shadow"
@@ -1453,15 +1423,15 @@
             </div>
 
             <!-- ── Row 2: Mobile Location Button & Compact Search (Mobile Only) ── -->
-            <div class="mt-0 md:hidden">
-                <div class="flex items-center gap-1.5">
+            <div class="mt-1 md:mt-0 md:hidden">
+                <div class="flex items-center gap-2">
                     <button
                         type="button"
                         @click="openLocationModal()"
-                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-2xs"
+                        class="shrink-0 p-1.5 text-[var(--accent-dark)]"
                         aria-label="Change location"
                     >
-                        <i class="fa-solid fa-location-dot text-base"></i>
+                        <i class="fa-solid fa-location-dot text-2xl"></i>
                     </button>
                     @php
                         $headerSearchAction = '/search';
@@ -1510,7 +1480,7 @@
             </div>
 
             <!-- ── Row 3: Category Tabs + Search (Desktop) ── -->
-            <div class="mt-0.5 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center md:justify-between md:gap-4">
+            <div class="mt-1 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center md:justify-between md:gap-4">
                 @php
                     $activeCategory = request('category', '');
                     $isSparePartsNav = request()->is('spare-parts*') || $activeCategory === 'SPARE_PARTS';
@@ -2478,10 +2448,9 @@
                 @foreach($mobileBottomTabs as $mTab)
                     @if(!empty($mTab['href']))
                         <a href="{{ $mTab['href'] }}"
+                           data-bottom-tab="true"
                            class="relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] leading-tight transition {{ $mTab['active'] ? 'font-bold text-[var(--accent-dark)]' : 'font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]' }}">
-                            @if($mTab['active'])
-                                <span class="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-[var(--accent-dark)]"></span>
-                            @endif
+                            <span data-bottom-tab-bar class="{{ $mTab['active'] ? '' : 'hidden ' }}absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-[var(--accent-dark)]"></span>
                             <i class="fa-solid {{ $mTab['icon'] }} text-[15px]"></i>
                             <span class="truncate max-w-full">{{ $mTab['label'] }}</span>
                         </a>
@@ -2496,6 +2465,49 @@
                 @endforeach
             </div>
         </nav>
+        <script>
+            (function () {
+                function syncBottomNavActive() {
+                    const nav = document.getElementById('meramot-mobile-bottom-nav');
+                    if (!nav) return;
+                    const curPath = window.location.pathname || '/';
+                    const curSearch = window.location.search || '';
+                    const tabs = Array.from(nav.querySelectorAll('a[data-bottom-tab="true"]'));
+                    let matchedTab = null;
+
+                    tabs.forEach((a) => {
+                        const u = new URL(a.getAttribute('href') || '/', window.location.origin);
+                        const p = u.pathname;
+                        let isMatch = false;
+                        if (u.search && curPath === p && curSearch.includes(u.search.replace(/^\?/, ''))) {
+                            isMatch = true;
+                        } else if (!u.search) {
+                            if (p === '/') {
+                                isMatch = curPath === '/';
+                            } else if (curPath === p || curPath.startsWith(p + '/')) {
+                                isMatch = true;
+                            }
+                        }
+                        if (isMatch && (!matchedTab || p.length > new URL(matchedTab.getAttribute('href'), window.location.origin).pathname.length)) {
+                            matchedTab = a;
+                        }
+                    });
+
+                    tabs.forEach((a) => {
+                        const active = a === matchedTab;
+                        a.classList.toggle('font-bold', active);
+                        a.classList.toggle('text-[var(--accent-dark)]', active);
+                        a.classList.toggle('font-medium', !active);
+                        a.classList.toggle('text-[var(--muted-foreground)]', !active);
+                        const bar = a.querySelector('[data-bottom-tab-bar]');
+                        if (bar) bar.classList.toggle('hidden', !active);
+                    });
+                }
+
+                window.addEventListener('meramot-softnav-complete', syncBottomNavActive);
+                window.addEventListener('popstate', syncBottomNavActive);
+            })();
+        </script>
     @endif
 
     <script>

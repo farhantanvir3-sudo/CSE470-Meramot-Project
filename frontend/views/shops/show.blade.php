@@ -111,11 +111,11 @@
             </div>
         @endif
 
-        <div class="p-3.5 sm:p-5 md:p-8">
-        <div class="grid gap-3.5 sm:gap-6 sm:grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[130px_minmax(0,1fr)_260px] lg:items-start">
+        <div class="p-4 sm:p-5 md:p-8">
+        <div class="grid gap-5 sm:gap-6 sm:grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[130px_minmax(0,1fr)_260px] lg:items-start">
 
             <!-- Left: Shop Logo / Avatar -->
-            <div class="h-16 w-16 sm:h-24 sm:w-24 lg:h-[130px] lg:w-[130px] rounded-lg border-2 border-[var(--border)] bg-[var(--mint-100)] flex items-center justify-center font-bold text-2xl sm:text-4xl text-[var(--accent-dark)] shrink-0 overflow-hidden shadow-sm">
+            <div class="h-24 w-24 sm:h-28 sm:w-28 lg:h-[130px] lg:w-[130px] rounded-lg border-2 border-[var(--border)] bg-[var(--mint-100)] flex items-center justify-center font-bold text-4xl text-[var(--accent-dark)] shrink-0 overflow-hidden shadow-sm">
                 @if($shop->logo_url)
                     <img src="{{ $shop->logo_url }}" alt="{{ $shop->name }}" class="h-full w-full object-cover">
                 @else
