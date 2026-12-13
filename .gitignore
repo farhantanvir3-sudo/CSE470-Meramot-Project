@@ -122,3 +122,8 @@ skills-lock.json
 docs/*REMOTE_DEBUGGING*.md
 REMOTE_DEBUGGING.md
 docs/CHROME_REMOTE_DEBUGGING.md
+.claude/
+.gemini/
+docs/MERAMOT_PROJECT_CONTEXT.md
+*_PLAN*.md
+docs/*NOTES*.md
