@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1260" viewBox="0 0 1040 1260" font-family="Calibri, Segoe UI, Arial, sans-serif">
+<defs>
+<marker id="arrowOpen" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 1 2 L 10 6 L 1 10" fill="none" stroke="#334155" stroke-width="1.6"/></marker>
+<marker id="triInherit" viewBox="0 0 16 16" refX="14" refY="8" markerWidth="14" markerHeight="14" orient="auto"><path d="M 2 2 L 14 8 L 2 14 Z" fill="#ffffff" stroke="#334155" stroke-width="1.6"/></marker>
+<marker id="diamondComp" viewBox="0 0 14 14" refX="2" refY="7" markerWidth="10" markerHeight="10" orient="auto"><path d="M 1 7 L 7 2 L 13 7 L 7 12 Z" fill="#1F4E79" stroke="#1F4E79" stroke-width="1"/></marker>
+</defs>
+<rect width="1040" height="1260" fill="#ffffff"/>
+<text x="30" y="30" fill="#1F4E79" font-size="18" font-weight="700">Meramot — Domain Class Diagram (Part 2: Commerce, Ledger, Logistics &amp; Governance)</text>
+<text x="30" y="47" fill="#475569" font-size="12" font-style="italic">Figure 3.1b: Service Packages, Checkout, Double-Entry Escrow Ledger, GPS Logistics &amp; Audits</text>
+<text x="1010" y="30" text-anchor="end" fill="#1F4E79" font-size="13" font-weight="700">Figure 3.1b</text>
+<line x1="30" y1="56" x2="1010" y2="56" stroke="#CBD5E1" stroke-width="1.2"/>
+<path d="M 340,195 L 365,195" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 675,195 L 700,195" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 185,319 L 185,425" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 340,540 L 365,540" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 675,540 L 700,540" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 855,682 L 855,732 L 520,732 L 520,780" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 855,304 L 855,370 L 185,370 L 185,425" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 185,682 L 185,780" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrowOpen)"/>
+<path d="M 340,895 L 365,895" fill="none" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<path d="M 675,895 L 700,895" fill="none" stroke="#475569" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrowOpen)"/>
+<rect x="30" y="82" width="310" height="206" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="30.7" y="82.7" width="308.6" height="44" fill="#EEF3F8"/>
+<line x1="30" y1="126" x2="340" y2="126" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="185.0" y="110" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="700">ServicePackage &amp; Voucher</text>
+<text x="41" y="145" fill="#1E293B" font-size="13">- id: bigint &lt;&lt;PK&gt;&gt;</text>
+<text x="41" y="166" fill="#1E293B" font-size="13">+ title, deviceCategory: string</text>
+<text x="41" y="187" fill="#1E293B" font-size="13">+ fixedPrice, discountPct: decimal</text>
+<text x="41" y="208" fill="#1E293B" font-size="13">+ warrantyMonths, turnaroundHrs: int</text>
+<line x1="30" y1="220" x2="340" y2="220" stroke="#CBD5E1" stroke-width="1"/>
+<text x="41" y="239" fill="#1E293B" font-size="13">+ effectivePrice(): float</text>
+<text x="41" y="260" fill="#1E293B" font-size="13">+ applyVoucher(code): decimal</text>
+<rect x="365" y="82" width="310" height="206" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="365.7" y="82.7" width="308.6" height="44" fill="#EEF3F8"/>
+<line x1="365" y1="126" x2="675" y2="126" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="520.0" y="110" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="700">Cart &amp; CartItem</text>
+<text x="376" y="145" fill="#1E293B" font-size="13">- user_id, shop_id, cart_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="376" y="166" fill="#1E293B" font-size="13">+ status: enum(ACTIVE, CHECKED_OUT)</text>
+<text x="376" y="187" fill="#1E293B" font-size="13">+ serviceName, price, installFee: decimal</text>
+<text x="376" y="208" fill="#1E293B" font-size="13">+ quantity: int</text>
+<line x1="365" y1="220" x2="675" y2="220" stroke="#CBD5E1" stroke-width="1"/>
+<text x="376" y="239" fill="#1E293B" font-size="13">+ items(): HasMany&lt;CartItem&gt;</text>
+<text x="376" y="260" fill="#1E293B" font-size="13">+ placeDirectOrder(): Order</text>
+<rect x="700" y="82" width="310" height="185" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="700.7" y="82.7" width="308.6" height="44" fill="#EEF3F8"/>
+<line x1="700" y1="126" x2="1010" y2="126" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="855.0" y="110" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="700">Order &amp; Tracking</text>
+<text x="711" y="145" fill="#1E293B" font-size="13">- repair_request_id, buyer_user_id &lt;&lt;FK&gt;&gt;</text>
+<text x="711" y="166" fill="#1E293B" font-size="13">+ orderNumber, trackingCode: string</text>
+<text x="711" y="187" fill="#1E293B" font-size="13">+ stage, statusLabel: string</text>
+<line x1="700" y1="199" x2="1010" y2="199" stroke="#CBD5E1" stroke-width="1"/>
+<text x="711" y="218" fill="#1E293B" font-size="13">+ trackings(): HasMany&lt;Tracking&gt;</text>
+<text x="711" y="239" fill="#1E293B" font-size="13">+ latestTracking(): HasOne</text>
+<rect x="30" y="425" width="310" height="206" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="30.7" y="425.7" width="308.6" height="44" fill="#EEF3F8"/>
+<line x1="30" y1="469" x2="340" y2="469" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="185.0" y="453" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="700">Invoice &amp; InvoiceLineItem</text>
+<text x="41" y="488" fill="#1E293B" font-size="13">- repair_request_id, shop_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="41" y="509" fill="#1E293B" font-size="13">+ invoiceNumber: string &lt;&lt;unique&gt;&gt;</text>
+<text x="41" y="530" fill="#1E293B" font-size="13">+ type: enum(CHECKUP, REPAIR, DIRECT)</text>
+<text x="41" y="551" fill="#1E293B" font-size="13">+ subtotal, fee, totalAmount: decimal</text>
+<line x1="30" y1="563" x2="340" y2="563" stroke="#CBD5E1" stroke-width="1"/>
+<text x="41" y="582" fill="#1E293B" font-size="13">+ lineItems(): HasMany</text>
+<text x="41" y="603" fill="#1E293B" font-size="13">+ generatePdf(): PdfResponse</text>
+<rect x="365" y="425" width="310" height="206" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="365.7" y="425.7" width="308.6" height="44" fill="#EEF3F8"/>
+<line x1="365" y1="469" x2="675" y2="469" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="520.0" y="453" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="700">PaymentTransaction</text>
+<text x="376" y="488" fill="#1E293B" font-size="13">- user_id, invoice_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="376" y="509" fill="#1E293B" font-size="13">+ gatewayTrxId: string &lt;&lt;SSLCommerz&gt;&gt;</text>
+<text x="376" y="530" fill="#1E293B" font-size="13">+ paymentMethod, currency: string</text>
+<text x="376" y="551" fill="#1E293B" font-size="13">+ amount: decimal / status: enum</text>
+<line x1="365" y1="563" x2="675" y2="563" stroke="#CBD5E1" stroke-width="1"/>
+<text x="376" y="582" fill="#1E293B" font-size="13">+ initiatePayment(): Redirect</text>
+<text x="376" y="603" fill="#1E293B" font-size="13">+ verifyIpn(): bool</text>
+<rect x="700" y="425" width="310" height="206" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="700.7" y="425.7" width="308.6" height="44" fill="#EEF3F8"/>
+<line x1="700" y1="469" x2="1010" y2="469" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="855.0" y="453" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="700">FinancialLedger &amp; EscrowLedger</text>
+<text x="711" y="488" fill="#1E293B" font-size="13">- payment_id, shop_id, payout_id &lt;&lt;FK&gt;&gt;</text>
+<text x="711" y="509" fill="#1E293B" font-size="13">+ entryType, direction: enum(CR, DR)</text>
+<text x="711" y="530" fill="#1E293B" font-size="13">+ grossAmount, commissionPct: decimal</text>
+<text x="711" y="551" fill="#1E293B" font-size="13">+ netAmount, reference: string</text>
+<line x1="700" y1="563" x2="1010" y2="563" stroke="#CBD5E1" stroke-width="1"/>
+<text x="711" y="582" fill="#1E293B" font-size="13">+ recordDoubleEntry(): void</text>
+<text x="711" y="603" fill="#1E293B" font-size="13">+ settleEscrow(): bool</text>
+<rect x="30" y="780" width="310" height="206" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="30.7" y="780.7" width="308.6" height="44" fill="#EEF3F8"/>
+<line x1="30" y1="824" x2="340" y2="824" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="185.0" y="808" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="700">DeliveryJob &amp; LocationLog</text>
+<text x="41" y="843" fill="#1E293B" font-size="13">- repair_job_id, delivery_agent_id &lt;&lt;FK&gt;&gt;</text>
+<text x="41" y="864" fill="#1E293B" font-size="13">+ direction: TO_SHOP | TO_CUSTOMER</text>
+<text x="41" y="885" fill="#1E293B" font-size="13">+ status, milestoneLabel: string</text>
+<text x="41" y="906" fill="#1E293B" font-size="13">+ latitude, longitude, recordedAt</text>
+<line x1="30" y1="918" x2="340" y2="918" stroke="#CBD5E1" stroke-width="1"/>
+<text x="41" y="937" fill="#1E293B" font-size="13">+ advanceMilestone(): bool</text>
+<text x="41" y="958" fill="#1E293B" font-size="13">+ logLocation(): LocationLog</text>
+<rect x="365" y="780" width="310" height="206" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="365.7" y="780.7" width="308.6" height="44" fill="#EEF3F8"/>
+<line x1="365" y1="824" x2="675" y2="824" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="520.0" y="808" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="700">VendorPayout, Earnings &amp; Refund</text>
+<text x="376" y="843" fill="#1E293B" font-size="13">- shop_id, delivery_agent_id: bigint &lt;&lt;FK&gt;&gt;</text>
+<text x="376" y="864" fill="#1E293B" font-size="13">+ grossAmount, commissionDeducted</text>
+<text x="376" y="885" fill="#1E293B" font-size="13">+ netAmount, payoutMethod: string</text>
+<text x="376" y="906" fill="#1E293B" font-size="13">+ status: PENDING | PAID | REFUNDED</text>
+<line x1="365" y1="918" x2="675" y2="918" stroke="#CBD5E1" stroke-width="1"/>
+<text x="376" y="937" fill="#1E293B" font-size="13">+ requestPayout(): bool</text>
+<text x="376" y="958" fill="#1E293B" font-size="13">+ disburse(): void</text>
+<rect x="700" y="780" width="310" height="206" rx="2" fill="#ffffff" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="700.7" y="780.7" width="308.6" height="44" fill="#EEF3F8"/>
+<line x1="700" y1="824" x2="1010" y2="824" stroke="#1F4E79" stroke-width="1.2"/>
+<text x="855.0" y="808" text-anchor="middle" fill="#0F172A" font-size="16" font-weight="700">ShopReview, Alerts &amp; Governance</text>
+<text x="711" y="843" fill="#1E293B" font-size="13">+ ShopReview (rating 1..5, verified)</text>
+<text x="711" y="864" fill="#1E293B" font-size="13">+ Notification &amp; Log (Pusher / SMS / Mail)</text>
+<text x="711" y="885" fill="#1E293B" font-size="13">+ DisputeCase &amp; SupportTicket</text>
+<text x="711" y="906" fill="#1E293B" font-size="13">+ ModerationLog &amp; AuditLog</text>
+<line x1="700" y1="918" x2="1010" y2="918" stroke="#CBD5E1" stroke-width="1"/>
+<text x="711" y="937" fill="#1E293B" font-size="13">+ postReview() / broadcastAlert()</text>
+<text x="711" y="958" fill="#1E293B" font-size="13">+ resolveDispute() / recordAudit()</text>
+<rect x="335" y="169" width="26" height="16" fill="#ffffff"/><text x="348" y="181" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="345" y="205" width="26" height="16" fill="#ffffff"/><text x="358" y="217" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..*</text>
+<rect x="669" y="169" width="26" height="16" fill="#ffffff"/><text x="682" y="181" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="680" y="205" width="26" height="16" fill="#ffffff"/><text x="693" y="217" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="151" y="331" width="26" height="16" fill="#ffffff"/><text x="164" y="343" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..1</text>
+<rect x="151" y="396" width="26" height="16" fill="#ffffff"/><text x="164" y="408" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="335" y="513" width="26" height="16" fill="#ffffff"/><text x="348" y="525" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="344" y="551" width="26" height="16" fill="#ffffff"/><text x="357" y="563" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..*</text>
+<rect x="669" y="513" width="26" height="16" fill="#ffffff"/><text x="682" y="525" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="679" y="551" width="26" height="16" fill="#ffffff"/><text x="692" y="563" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">2..*</text>
+<rect x="821" y="693" width="26" height="16" fill="#ffffff"/><text x="834" y="705" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1..*</text>
+<rect x="487" y="751" width="26" height="16" fill="#ffffff"/><text x="500" y="763" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">0..*</text>
+<rect x="624.5" y="723" width="127.0" height="17" fill="#ffffff"/><text x="688" y="735" text-anchor="middle" fill="#475569" font-size="11.5" font-style="italic">settles net payout</text>
+<rect x="456.5" y="361" width="127.0" height="17" fill="#ffffff"/><text x="520" y="373" text-anchor="middle" fill="#475569" font-size="11.5" font-style="italic">billed via invoice</text>
+<rect x="184.8" y="723" width="120.5" height="17" fill="#ffffff"/><text x="245" y="735" text-anchor="middle" fill="#475569" font-size="11.5" font-style="italic">triggers dispatch</text>
+<rect x="335" y="869" width="26" height="16" fill="#ffffff"/><text x="348" y="881" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<rect x="344" y="905" width="26" height="16" fill="#ffffff"/><text x="357" y="917" text-anchor="middle" fill="#0F172A" font-size="11.5" font-weight="700">1</text>
+<line x1="30" y1="1214" x2="1010" y2="1214" stroke="#E2E8F0" stroke-width="1"/>
+<line x1="36" y1="1236" x2="70" y2="1236" stroke="#334155" stroke-width="1.5" marker-end="url(#arrowOpen)"/>
+<text x="78" y="1240" fill="#475569" font-size="12">Association &amp; Multiplicity (1, 0..*)</text>
+<line x1="325.20000000000005" y1="1236" x2="359.20000000000005" y2="1236" stroke="#475569" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrowOpen)"/>
+<text x="367.20000000000005" y="1240" fill="#475569" font-size="12">Event / Dispatch / Notification Dependency</text>
+</svg>
