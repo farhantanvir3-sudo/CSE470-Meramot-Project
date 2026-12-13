@@ -373,7 +373,7 @@
                 <tbody class="divide-y divide-[var(--border)]/60">
                     @forelse($registryPreview as $reg)
                         <tr>
-                            <td class="py-2 pr-3 font-semibold text-[var(--foreground)]">
+                            <td class="py-2 pr-3 font-semibold text-[var(--foreground)]" data-filter-value="{{ $reg->listing?->title ?? ('Listing #' . $reg->spare_part_listing_id) }}">
                                 @if($reg->listing)
                                     <a href="{{ route('spare-parts.show', $reg->listing->slug) }}" class="hover:underline text-[var(--accent-dark)]">
                                         {{ \Illuminate\Support\Str::limit($reg->listing->title, 65) }}
@@ -382,9 +382,9 @@
                                     Listing #{{ $reg->spare_part_listing_id }}
                                 @endif
                             </td>
-                            <td class="py-2 pr-3 text-[var(--muted-foreground)]">{{ $reg->shop?->name }}</td>
-                            <td class="py-2 pr-3 font-bold tabular-nums">{{ $reg->duration_days }} days</td>
-                            <td class="py-2 pr-3">{{ $reg->coverageLabel() }}</td>
+                            <td class="py-2 pr-3 text-[var(--muted-foreground)]" data-filter-value="{{ $reg->shop?->name ?? 'Workshop' }}">{{ $reg->shop?->name }}</td>
+                            <td class="py-2 pr-3 font-bold tabular-nums" data-filter-value="{{ $reg->duration_days }} days">{{ $reg->duration_days }} days</td>
+                            <td class="py-2 pr-3" data-filter-value="{{ $reg->coverageLabel() }}">{{ $reg->coverageLabel() }}</td>
                             <td class="py-2 font-mono">{{ $reg->listing?->stock_quantity ?? 0 }}</td>
                         </tr>
                     @empty

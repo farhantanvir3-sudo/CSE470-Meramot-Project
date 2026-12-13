@@ -112,38 +112,94 @@ class AdminLedgerController extends Controller
             ->when(Schema::hasColumn('financial_ledgers', 'hidden_at'), fn ($q) => $q->whereNull('hidden_at'))
             ->orderBy('id', 'asc');
 
-        if ($request->filled('entry_type')) {
-            if ($request->entry_type === 'ADJUSTMENT') {
-                $query->where(function ($q) {
-                    $q->where('entry_type', 'ADJUSTMENT')
-                      ->orWhere('description', 'ILIKE', '%[Manual Settlement]%')
-                      ->orWhere(function ($mq) {
-                          $mq->whereNull('payment_id')
-                             ->whereNull('invoice_id')
-                             ->where('description', 'ILIKE', '%Customer settlement payment received for repair order%');
-                      });
-                });
-            } else {
-                $query->where('entry_type', $request->entry_type);
-            }
+        $colEntryId = ltrim(trim((string) $request->query('col_entry_id', '')), '#');
+        $colDate = trim((string) $request->query('col_date', ''));
+        $colShop = trim((string) $request->query('col_shop', ''));
+        $colDescription = trim((string) $request->query('col_description', ''));
+        $entryTypes = array_values(array_filter(array_map('strval', (array) $request->query('entry_types', []))));
+        $shopIds = array_values(array_filter(array_map('strval', (array) $request->query('shop_ids', []))));
+        $directions = array_values(array_filter(array_map(fn ($v) => strtoupper(trim((string) $v)), (array) $request->query('directions', []))));
+
+        if ($request->filled('entry_type') && !in_array((string) $request->entry_type, $entryTypes, true)) {
+            $entryTypes[] = (string) $request->entry_type;
+        }
+        if ($request->filled('direction') && !in_array(strtoupper((string) $request->direction), $directions, true)) {
+            $directions[] = strtoupper((string) $request->direction);
+        }
+        if ($request->filled('shop_id') && !in_array((string) $request->shop_id, $shopIds, true)) {
+            $shopIds[] = (string) $request->shop_id;
         }
 
-        if ($request->filled('direction')) {
-            $query->where('direction', strtoupper($request->direction));
+        if ($entryTypes !== []) {
+            $query->where(function ($outer) use ($entryTypes) {
+                foreach ($entryTypes as $et) {
+                    if ($et === 'ADJUSTMENT') {
+                        $outer->orWhere(function ($q) {
+                            $q->where('entry_type', 'ADJUSTMENT')
+                              ->orWhereRaw("LOWER(COALESCE(description, '')) LIKE ?", ['%[manual settlement]%'])
+                              ->orWhere(function ($mq) {
+                                  $mq->whereNull('payment_id')
+                                     ->whereNull('invoice_id')
+                                     ->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", ['%customer settlement payment received for repair order%']);
+                              });
+                        });
+                    } else {
+                        $outer->orWhere('entry_type', $et);
+                    }
+                }
+            });
         }
 
-        if ($request->filled('shop_id')) {
-            $query->where('shop_id', $request->shop_id);
+        if ($directions !== []) {
+            $query->whereIn('direction', $directions);
+        }
+
+        if ($shopIds !== []) {
+            $hasPlatformCore = in_array('__null__', $shopIds, true);
+            $numericShopIds = array_values(array_filter($shopIds, fn ($id) => ctype_digit((string) $id)));
+            $query->where(function ($q) use ($hasPlatformCore, $numericShopIds) {
+                if ($hasPlatformCore) {
+                    $q->orWhereNull('shop_id');
+                }
+                if ($numericShopIds !== []) {
+                    $q->orWhereIn('shop_id', $numericShopIds);
+                }
+            });
+        }
+
+        if ($colEntryId !== '') {
+            $query->whereRaw('CAST(id AS TEXT) LIKE ?', ['%' . ltrim($colEntryId, '0') . '%']);
+        }
+
+        if ($colDate !== '') {
+            $dateNeedle = '%' . strtolower($colDate) . '%';
+            $query->whereRaw("LOWER(COALESCE(CAST(created_at AS TEXT), '')) LIKE ?", [$dateNeedle]);
+        }
+
+        if ($colShop !== '') {
+            $shopNeedle = '%' . strtolower($colShop) . '%';
+            $query->where(function ($q) use ($shopNeedle) {
+                $q->whereHas('shop', fn ($sq) => $sq->whereRaw("LOWER(COALESCE(name, '')) LIKE ?", [$shopNeedle]));
+                if (str_contains('platform core', trim(strtolower($colShop), '%')) || str_contains($shopNeedle, 'platform')) {
+                    $q->orWhereNull('shop_id');
+                }
+            });
+        }
+
+        if ($colDescription !== '') {
+            $descNeedle = '%' . strtolower($colDescription) . '%';
+            $query->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$descNeedle]);
         }
 
         if ($request->filled('search')) {
             $search = trim($request->search);
-            $query->where(function ($q) use ($search) {
-                $q->where('description', 'ILIKE', "%{$search}%")
-                  ->orWhere('entry_type', 'ILIKE', "%{$search}%")
-                  ->orWhereRaw('CAST(id AS TEXT) ILIKE ?', ["%{$search}%"])
-                  ->orWhereHas('shop', function ($sq) use ($search) {
-                      $sq->where('name', 'ILIKE', "%{$search}%");
+            $needle = '%' . strtolower($search) . '%';
+            $query->where(function ($q) use ($needle) {
+                $q->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$needle])
+                  ->orWhereRaw("LOWER(COALESCE(entry_type, '')) LIKE ?", [$needle])
+                  ->orWhereRaw('CAST(id AS TEXT) LIKE ?', [$needle])
+                  ->orWhereHas('shop', function ($sq) use ($needle) {
+                      $sq->whereRaw("LOWER(COALESCE(name, '')) LIKE ?", [$needle]);
                   });
             });
         }
@@ -170,19 +226,61 @@ class AdminLedgerController extends Controller
             $entry->running_balance = round($runningBalance, 2);
         }
 
-        // Paginate manually from the sequential collection (display latest first for admin convenience)
-        $reversed = $allEntries->reverse();
+        // Paginate manually from the sequential collection (display latest first unless sorted)
+        $sortCol = (string) $request->query('sort_col', '');
+        $sortDir = strtolower((string) $request->query('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+        $ordered = $allEntries->reverse();
+        if ($sortCol !== '') {
+            $ordered = $ordered->sortBy(function ($entry) use ($sortCol) {
+                return match ($sortCol) {
+                    'entry_id' => (int) $entry->id,
+                    'date' => optional($entry->effective_at ?? $entry->created_at)?->timestamp ?? 0,
+                    'entry_type' => strtolower((string) (\App\Models\FinancialLedger::ENTRY_TYPES[$entry->entry_type] ?? $entry->entry_type)),
+                    'shop' => strtolower((string) ($entry->shop->name ?? 'platform core')),
+                    'direction' => !empty($entry->is_allocation) ? 'alloc' : strtolower((string) $entry->direction),
+                    'amount' => (float) $entry->amount,
+                    'running_balance' => (float) $entry->running_balance,
+                    default => (int) $entry->id,
+                };
+            }, SORT_REGULAR, $sortDir === 'desc');
+        }
+
         $page = (int) $request->get('page', 1);
         $perPage = 15;
         $paginatedEntries = new \Illuminate\Pagination\LengthAwarePaginator(
-            $reversed->forPage($page, $perPage)->values(),
-            $reversed->count(),
+            $ordered->forPage($page, $perPage)->values(),
+            $ordered->count(),
             $perPage,
             $page,
             ['path' => $request->url(), 'query' => $request->query()]
         );
 
         $shops = RepairShop::select('id', 'name')->orderBy('name')->get();
+
+        $ledgerFilterOptions = [
+            'entry_types' => collect(FinancialLedger::ENTRY_TYPES)
+                ->map(fn ($lbl, $key) => ['value' => $key, 'label' => $lbl])
+                ->values()
+                ->all(),
+            'directions' => [
+                ['value' => 'CREDIT', 'label' => 'CREDIT'],
+                ['value' => 'DEBIT', 'label' => 'DEBIT'],
+            ],
+            'shops' => collect([['value' => '__null__', 'label' => 'Platform Core']])
+                ->merge($shops->map(fn ($s) => ['value' => (string) $s->id, 'label' => $s->name]))
+                ->values()
+                ->all(),
+        ];
+
+        $activeLedgerFilters = [
+            'col_entry_id' => $colEntryId,
+            'col_date' => $colDate,
+            'col_shop' => $colShop,
+            'col_description' => $colDescription,
+            'entry_types' => $entryTypes,
+            'shop_ids' => $shopIds,
+            'directions' => $directions,
+        ];
 
         // Pending post-settlement disputes / orders eligible for Admin Refund
         $pendingRefundDisputes = DB::table('dispute_cases as dc')
@@ -253,6 +351,8 @@ class AdminLedgerController extends Controller
             'selectedDirection'       => $request->direction,
             'selectedShop'            => $request->shop_id,
             'searchTerm'              => $request->search,
+            'ledgerFilterOptions'     => $ledgerFilterOptions,
+            'activeLedgerFilters'     => $activeLedgerFilters,
         ]);
     }
 

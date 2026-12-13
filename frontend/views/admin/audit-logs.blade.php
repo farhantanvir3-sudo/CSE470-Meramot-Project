@@ -41,15 +41,58 @@ Controller: AuditLogController@index
     </div>
 
     <div class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+        @php
+            $aOpts = $auditFilterOptions ?? [];
+            $aAct = $activeAuditFilters ?? [];
+        @endphp
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-[var(--border)] text-xs">
+            <table
+                data-server-filter-table="true"
+                data-filter-action="{{ route('admin.audit-logs') }}"
+                class="min-w-full divide-y divide-[var(--border)] text-xs"
+            >
                 <thead class="bg-[var(--mint-100)] text-[var(--muted-foreground)] uppercase font-bold">
                     <tr>
-                        <th class="px-6 py-3.5 text-left whitespace-nowrap">Timestamp</th>
-                        <th class="px-6 py-3.5 text-left whitespace-nowrap">Action</th>
-                        <th class="px-6 py-3.5 text-left whitespace-nowrap">Resource</th>
-                        <th class="px-6 py-3.5 text-left whitespace-nowrap">Actor</th>
-                        <th class="px-6 py-3.5 text-left whitespace-nowrap">IP Address</th>
+                        <th
+                            class="px-6 py-3.5 text-left whitespace-nowrap"
+                            data-col-key="timestamp"
+                            data-col-search-param="col_timestamp"
+                            data-col-search-value="{{ $aAct['col_timestamp'] ?? '' }}"
+                            data-col-sort-key="timestamp"
+                        >Timestamp</th>
+                        <th
+                            class="px-6 py-3.5 text-left whitespace-nowrap"
+                            data-col-key="action"
+                            data-col-search-param="col_action"
+                            data-col-search-value="{{ $aAct['col_action'] ?? '' }}"
+                            data-col-check-param="actions"
+                            data-col-options='@json($aOpts["actions"] ?? [])'
+                            data-col-selected='@json($aAct["actions"] ?? [])'
+                            data-col-sort-key="action"
+                        >Action</th>
+                        <th
+                            class="px-6 py-3.5 text-left whitespace-nowrap"
+                            data-col-key="resource"
+                            data-col-search-param="col_resource"
+                            data-col-search-value="{{ $aAct['col_resource'] ?? '' }}"
+                            data-col-sort-key="resource"
+                        >Resource</th>
+                        <th
+                            class="px-6 py-3.5 text-left whitespace-nowrap"
+                            data-col-key="actor"
+                            data-col-search-param="col_actor"
+                            data-col-search-value="{{ $aAct['col_actor'] ?? '' }}"
+                        >Actor</th>
+                        <th
+                            class="px-6 py-3.5 text-left whitespace-nowrap"
+                            data-col-key="ip"
+                            data-col-search-param="col_ip"
+                            data-col-search-value="{{ $aAct['col_ip'] ?? '' }}"
+                            data-col-check-param="ips"
+                            data-col-options='@json($aOpts["ips"] ?? [])'
+                            data-col-selected='@json($aAct["ips"] ?? [])'
+                            data-col-sort-key="ip"
+                        >IP Address</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[var(--border)] font-mono">
@@ -74,6 +117,11 @@ Controller: AuditLogController@index
                 </tbody>
             </table>
         </div>
+        @if(isset($logs) && method_exists($logs, 'links'))
+            <div class="px-6 py-3 border-t border-[var(--border)]">
+                {{ $logs->links() }}
+            </div>
+        @endif
     </div>
 </div>
 @endsection

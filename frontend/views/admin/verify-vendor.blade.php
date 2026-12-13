@@ -394,19 +394,20 @@ Models Touched: VendorProfile, RepairShop, User
         </div>
     @endif
 
-    @if(isset($pendingSmsSubscriptions) && $pendingSmsSubscriptions->count() > 0)
-        <!-- Pending SMS Lead Pro Subscriptions (bKash 01903514278) -->
-        <div class="rounded-lg border border-emerald-300 bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                <h2 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
-                    <i class="fa-solid fa-tower-broadcast text-emerald-700"></i>
-                    <span>Pending SMS Lead Pro Subscriptions ({{ $pendingSmsSubscriptions->count() }})</span>
-                </h2>
-                <span class="rounded-md bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-900">
-                    Verify bKash TrxID (01903514278)
-                </span>
-            </div>
+    <!-- SMS Lead Pro Subscriptions Desk (Always Visible — bKash 01903514278) -->
+    <div id="sms-pro-subscriptions" class="rounded-lg border border-emerald-300 bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+            <h2 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+                <i class="fa-solid fa-tower-broadcast text-emerald-700"></i>
+                <span>SMS Lead Pro Subscriptions ({{ ($pendingSmsSubscriptions ?? collect())->count() }} Pending)</span>
+            </h2>
+            <span class="inline-flex items-center gap-2 rounded-md bg-white border border-pink-200 px-3 py-1 text-[11px] font-bold text-[var(--foreground)]">
+                <img src="/images/bkash-logo.svg" alt="bKash" class="h-4 w-auto object-contain">
+                <span>Verify TrxID (01903514278)</span>
+            </span>
+        </div>
 
+        @if(isset($pendingSmsSubscriptions) && $pendingSmsSubscriptions->count() > 0)
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 @foreach($pendingSmsSubscriptions as $subReq)
                     <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-4 space-y-3">
@@ -452,8 +453,57 @@ Models Touched: VendorProfile, RepairShop, User
                     </div>
                 @endforeach
             </div>
-        </div>
-    @endif
+        @else
+            <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/30 px-4 py-3 text-xs text-[var(--muted-foreground)]">
+                No pending bKash TrxID applications right now.
+            </div>
+        @endif
+
+        @if(isset($recentSmsSubscriptions) && $recentSmsSubscriptions->count() > 0)
+            <div class="pt-2 space-y-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Recent Subscription Applications &amp; Admin Grants</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-[var(--border)] text-xs">
+                        <thead class="bg-[var(--mint-100)] text-[var(--muted-foreground)] uppercase font-bold text-[10px]">
+                            <tr>
+                                <th class="px-3.5 py-2.5 text-left">Workshop</th>
+                                <th class="px-3.5 py-2.5 text-left">Channel</th>
+                                <th class="px-3.5 py-2.5 text-left">Sender / TrxID</th>
+                                <th class="px-3.5 py-2.5 text-right">Amount</th>
+                                <th class="px-3.5 py-2.5 text-center">Status</th>
+                                <th class="px-3.5 py-2.5 text-left">Expires</th>
+                                <th class="px-3.5 py-2.5 text-left">Reviewed By</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[var(--border)]">
+                            @foreach($recentSmsSubscriptions as $histSub)
+                                <tr>
+                                    <td class="px-3.5 py-2.5 font-bold text-[var(--foreground)]">{{ $histSub->vendorProfile?->canonical_brand_name ?? ('Vendor #' . $histSub->vendor_profile_id) }}</td>
+                                    <td class="px-3.5 py-2.5 text-[var(--muted-foreground)]" data-filter-value="{{ $histSub->payment_channel === 'ADMIN_GRANT' ? 'Admin Grant' : 'bKash Send Money' }}">
+                                        {{ $histSub->payment_channel === 'ADMIN_GRANT' ? 'Admin Grant' : 'bKash Send Money' }}
+                                    </td>
+                                    <td class="px-3.5 py-2.5 font-mono text-[11px]" data-filter-value="{{ $histSub->transaction_id }}" data-filter-tokens="{{ $histSub->transaction_id }}|{{ $histSub->sender_phone ?? '' }}">
+                                        {{ $histSub->transaction_id }}
+                                        @if($histSub->sender_phone)
+                                            <span class="block text-[10px] text-[var(--muted-foreground)]">{{ $histSub->sender_phone }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-right font-mono font-bold">৳{{ number_format((float) $histSub->amount_bdt, 0) }}</td>
+                                    <td class="px-3.5 py-2.5 text-center" data-filter-value="{{ $histSub->status }}">
+                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase {{ $histSub->status === 'APPROVED' ? 'bg-emerald-100 text-emerald-900' : ($histSub->status === 'PENDING' ? 'bg-amber-100 text-amber-900' : 'bg-rose-100 text-rose-900') }}">
+                                            {{ $histSub->status }}
+                                        </span>
+                                    </td>
+                                    <td class="px-3.5 py-2.5 text-[var(--muted-foreground)] whitespace-nowrap">{{ optional($histSub->expires_at)->format('M d, Y') ?? '—' }}</td>
+                                    <td class="px-3.5 py-2.5 text-[var(--muted-foreground)]">{{ $histSub->reviewedBy?->name ?? ($histSub->status === 'PENDING' ? 'Pending' : 'Admin') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+    </div>
 
     <!-- Verified Partner Directory + Featured Curation -->
     <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
@@ -477,20 +527,71 @@ Models Touched: VendorProfile, RepairShop, User
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-[var(--border)] text-xs">
+            @php
+                $vOpts = $vendorFilterOptions ?? [];
+                $vAct = $activeVendorFilters ?? [];
+            @endphp
+            <table
+                data-server-filter-table="true"
+                data-filter-action="{{ route('admin.vendors.pending') }}"
+                class="min-w-full divide-y divide-[var(--border)] text-xs"
+            >
                 <thead class="bg-[var(--mint-100)] text-[var(--muted-foreground)] uppercase font-bold text-[10px]">
                     <tr>
-                        <th class="px-4 py-3 text-left">Brand / Shop</th>
-                        <th class="px-4 py-3 text-left">City &amp; Area</th>
-                        <th class="px-4 py-3 text-center">Branches</th>
-                        <th class="px-4 py-3 text-left">Trade License</th>
-                        <th class="px-4 py-3 text-center">SMS Pro</th>
-                        <th class="px-4 py-3 text-center">Featured</th>
-                        <th class="px-4 py-3 text-right">Governance &amp; Storefront</th>
+                        <th
+                            class="px-4 py-3 text-left"
+                            data-col-key="brand"
+                            data-col-search-param="col_brand"
+                            data-col-search-value="{{ $vAct['col_brand'] ?? '' }}"
+                            data-col-check-param="shop_status"
+                            data-col-options='@json($vOpts["shop_status"] ?? [])'
+                            data-col-selected='@json($vAct["shop_status"] ?? [])'
+                            data-col-sort-key="brand"
+                        >Brand / Shop</th>
+                        <th
+                            class="px-4 py-3 text-left"
+                            data-col-key="city"
+                            data-col-search-param="col_city"
+                            data-col-search-value="{{ $vAct['col_city'] ?? '' }}"
+                            data-col-check-param="cities"
+                            data-col-options='@json($vOpts["cities"] ?? [])'
+                            data-col-selected='@json($vAct["cities"] ?? [])'
+                            data-col-sort-key="city"
+                        >City &amp; Area</th>
+                        <th
+                            class="px-4 py-3 text-center"
+                            data-col-key="branches"
+                            data-col-check-param="branch_tier"
+                            data-col-options='@json($vOpts["branch_tier"] ?? [])'
+                            data-col-selected='@json($vAct["branch_tier"] ?? [])'
+                            data-col-sort-key="branches"
+                        >Branches</th>
+                        <th
+                            class="px-4 py-3 text-left"
+                            data-col-key="license"
+                            data-col-search-param="col_license"
+                            data-col-search-value="{{ $vAct['col_license'] ?? '' }}"
+                            data-col-sort-key="license"
+                        >Trade License</th>
+                        <th
+                            class="px-4 py-3 text-center"
+                            data-col-key="sms_pro"
+                            data-col-check-param="sms_pro"
+                            data-col-options='@json($vOpts["sms_pro"] ?? [])'
+                            data-col-selected='@json($vAct["sms_pro"] ?? [])'
+                        >SMS Pro</th>
+                        <th
+                            class="px-4 py-3 text-center"
+                            data-col-key="featured"
+                            data-col-check-param="featured"
+                            data-col-options='@json($vOpts["featured"] ?? [])'
+                            data-col-selected='@json($vAct["featured"] ?? [])'
+                        >Featured</th>
+                        <th class="px-4 py-3 text-right" data-col-filter="off">Governance &amp; Storefront</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[var(--border)]">
-                    @foreach($approvedVendors as $vp)
+                    @forelse($approvedVendors as $vp)
                         @php
                             $firstShop = $vp->shops->first();
                             $vpLogoRaw = (string) ($vp->logo_url ?: ($firstShop->logo_url ?? ''));
@@ -589,7 +690,11 @@ Models Touched: VendorProfile, RepairShop, User
                                 </div>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="7" class="px-4 py-6 text-center text-[var(--muted-foreground)]">No approved vendors match the active filters.</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>

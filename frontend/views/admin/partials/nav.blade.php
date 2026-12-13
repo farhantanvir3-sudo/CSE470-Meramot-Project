@@ -1,8 +1,8 @@
 @php
-    $adminPendingVendorsCount = \App\Models\VendorProfile::where('verification_status', 'pending')->count()
-        + (\Illuminate\Support\Facades\Schema::hasTable('vendor_subscription_requests')
-            ? \App\Models\VendorSubscriptionRequest::where('status', \App\Models\VendorSubscriptionRequest::STATUS_PENDING)->count()
-            : 0);
+    $adminPendingVendorsCount = \App\Models\VendorProfile::whereIn('verification_status', ['pending', 'under_review'])->count();
+    $adminPendingSmsSubsCount = \Illuminate\Support\Facades\Schema::hasTable('vendor_subscription_requests')
+        ? \App\Models\VendorSubscriptionRequest::where('status', \App\Models\VendorSubscriptionRequest::STATUS_PENDING)->count()
+        : 0;
     $adminPendingRidersCount = \App\Models\DeliveryAgent::where('registration_status', 'PENDING')->count();
     $adminPendingPayoutsCount = \App\Models\VendorPayout::where('status', 'PENDING')->count();
     $adminPendingWarrantiesCount = \Illuminate\Support\Facades\Schema::hasTable('warranty_claims')
@@ -31,6 +31,15 @@
             'icon' => 'fa-store',
             'badge' => $adminPendingVendorsCount > 0 ? (string) $adminPendingVendorsCount : null,
             'badge_color' => 'bg-amber-500 text-white',
+        ],
+        [
+            'title' => 'SMS Pro',
+            'short_title' => 'SMS Pro',
+            'href' => '/admin/vendors/pending#sms-pro-subscriptions',
+            'active' => false,
+            'icon' => 'fa-tower-broadcast',
+            'badge' => $adminPendingSmsSubsCount > 0 ? (string) $adminPendingSmsSubsCount : null,
+            'badge_color' => 'bg-emerald-600 text-white',
         ],
         [
             'title' => 'Verify Riders',
@@ -229,7 +238,7 @@
         >
             <div class="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] flex items-center justify-between">
                 <span>Admin Modules</span>
-                <span class="text-[9px] font-semibold text-[var(--accent-dark)] bg-[var(--mint-100)] px-1.5 py-0.5 rounded">9 Total</span>
+                <span class="text-[9px] font-semibold text-[var(--accent-dark)] bg-[var(--mint-100)] px-1.5 py-0.5 rounded">{{ count($navItems) }} Total</span>
             </div>
             <div class="py-1 space-y-0.5 max-h-80 overflow-y-auto no-scrollbar">
                 @foreach($navItems as $item)
@@ -252,3 +261,4 @@
         </div>
     </div>
 </nav>
+@include('admin.partials.column-filters')

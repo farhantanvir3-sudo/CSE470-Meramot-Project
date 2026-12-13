@@ -102,6 +102,10 @@
                 <i class="fa-solid fa-shield-halved text-[11px] text-[var(--accent-dark)]"></i>
                 <span>Warranties ({{ (int) ($kpis['pending_warranty_claims'] ?? 0) }})</span>
             </a>
+            <a href="/admin/vendors/pending#sms-pro-subscriptions" class="whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
+                <i class="fa-solid fa-tower-broadcast text-[11px] text-emerald-700"></i>
+                <span>SMS Pro ({{ (int) ($kpis['pending_sms_subscriptions'] ?? 0) }})</span>
+            </a>
             <a href="/admin/financial-overview" class="whitespace-nowrap inline-flex items-center justify-center rounded-md bg-[var(--accent-dark)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--accent-foreground)] shadow-sm transition-all duration-200 hover:opacity-90 hover:shadow-md text-center">
                 <span class="sm:hidden">Ledger &rarr;</span>
                 <span class="hidden sm:inline">Open Financial Ledger &rarr;</span>
@@ -390,13 +394,13 @@
                             <th class="py-2 pr-3">Workshop</th>
                             <th class="py-2 pr-3">Rating &amp; Jobs</th>
                             <th class="py-2 pr-3">Vendor Earnings</th>
-                            <th class="py-2 text-right">Base Rate</th>
+                            <th class="py-2 text-right" data-col-filter="off">Base Rate</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[var(--border)]/60">
                         @forelse(($bestPerformingShops ?? collect())->take(5) as $rankIdx => $perfShop)
                             <tr class="hover:bg-[var(--mint-100)]/40 transition">
-                                <td class="py-2.5 pr-3">
+                                <td class="py-2.5 pr-3" data-filter-value="{{ $perfShop['name'] }}" data-filter-tokens="{{ $perfShop['name'] }}|{{ $perfShop['tier_badge'] }}|{{ $perfShop['city'] }}">
                                     <div class="font-bold text-[var(--foreground)]">#{{ $rankIdx + 1 }} {{ $perfShop['name'] }}</div>
                                     <div class="text-[10px] text-[var(--muted-foreground)]">{{ $perfShop['tier_badge'] }} &bull; {{ $perfShop['city'] }}</div>
                                 </td>
@@ -492,15 +496,15 @@
                 <tbody class="divide-y divide-[var(--border)]/60">
                     @forelse($recentRequests as $ticket)
                         <tr class="hover:bg-[var(--mint-100)]/40 transition">
-                            <td class="py-3 pr-4 min-w-[200px]">
+                            <td class="py-3 pr-4 min-w-[200px]" data-filter-value="#{{ $ticket->id }} {{ $ticket->title ?? $ticket->device_model ?? 'Repair Ticket' }}" data-filter-tokens="{{ $ticket->device_type ?? 'Device' }}|#{{ $ticket->id }} {{ $ticket->title ?? '' }}">
                                 <div class="font-bold text-[var(--foreground)]">#{{ $ticket->id }} — {{ \Illuminate\Support\Str::limit($ticket->title ?? $ticket->device_model ?? 'Repair Ticket', 52) }}</div>
                                 <div class="text-[11px] text-[var(--muted-foreground)]">{{ $ticket->device_type ?? 'Device' }}</div>
                             </td>
-                            <td class="py-3 pr-4 font-semibold text-[var(--foreground)] whitespace-nowrap">
+                            <td class="py-3 pr-4 font-semibold text-[var(--foreground)] whitespace-nowrap" data-filter-value="{{ $ticket->customer->name ?? 'Customer' }}" data-filter-tokens="{{ $ticket->customer->name ?? 'Customer' }}|{{ $ticket->customer->email ?? '' }}">
                                 {{ $ticket->customer->name ?? 'Customer' }}
                                 <div class="text-[10px] font-normal text-[var(--muted-foreground)]">{{ $ticket->customer->email ?? '' }}</div>
                             </td>
-                            <td class="py-3 pr-4 whitespace-nowrap">
+                            <td class="py-3 pr-4 whitespace-nowrap" data-filter-value="{{ $ticket->requestedShop?->name ?? 'Marketplace Bidding' }}">
                                 @if($ticket->requestedShop)
                                     <a href="{{ route('shops.show', $ticket->requestedShop->slug) }}" class="font-bold text-[var(--accent-dark)] hover:underline">
                                         {{ $ticket->requestedShop->name }}
@@ -509,7 +513,7 @@
                                     <span class="text-[var(--muted-foreground)]">Marketplace Bidding</span>
                                 @endif
                             </td>
-                            <td class="py-3 pr-4 whitespace-nowrap">
+                            <td class="py-3 pr-4 whitespace-nowrap" data-filter-value="{{ str_replace('_', ' ', $ticket->status) }}">
                                 <span class="rounded bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--accent-dark)]">
                                     {{ str_replace('_', ' ', $ticket->status) }}
                                 </span>

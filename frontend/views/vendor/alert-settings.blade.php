@@ -129,12 +129,20 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 @endif
 
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4">
-                    <div class="md:col-span-5 space-y-2">
-                        <p class="font-bold text-[var(--foreground)]">Step 1: Send Money via bKash</p>
-                        <div class="flex items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-white px-3 py-2">
-                            <div>
-                                <span class="block text-[10px] uppercase font-bold text-[var(--muted-foreground)]">Merchant bKash Number</span>
-                                <span class="font-mono text-sm font-bold text-[var(--foreground)]">{{ $bkashNo }}</span>
+                    <div class="md:col-span-5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="font-bold text-[var(--foreground)]">Step 1: Send Money via bKash</p>
+                            <span class="inline-flex items-center rounded-md border border-pink-200 bg-white px-2.5 py-1 shadow-2xs">
+                                <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto object-contain">
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 rounded-md border border-pink-200 bg-white px-3 py-2.5">
+                            <div class="flex items-center gap-2.5">
+                                <img src="/images/bkash-logo.svg" alt="bKash" class="h-5 w-auto object-contain shrink-0">
+                                <div>
+                                    <span class="block text-[10px] uppercase font-bold text-[var(--muted-foreground)]">Merchant bKash Number</span>
+                                    <span class="font-mono text-sm font-bold text-[var(--foreground)]">{{ $bkashNo }}</span>
+                                </div>
                             </div>
                             <button
                                 type="button"
@@ -145,7 +153,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                             </button>
                         </div>
                         <p class="text-[11px] text-[var(--muted-foreground)] leading-relaxed">
-                            Use bKash <strong>Send Money</strong> to <strong>{{ $bkashNo }}</strong> for <strong>৳{{ number_format($planFee, 0) }}</strong> (plus applicable send-money / bank charge), then enter your sender number and TrxID.
+                            Use bKash <strong>Send Money</strong> to <strong>{{ $bkashNo }}</strong> for <strong>৳{{ number_format($planFee, 0) }}</strong> (including send-money / bank charge), then paste your TrxID.
                         </p>
                     </div>
 

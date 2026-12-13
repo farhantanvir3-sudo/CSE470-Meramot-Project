@@ -321,13 +321,13 @@
                             <th class="py-2 pr-3">Rank &amp; Workshop</th>
                             <th class="py-2 pr-3">Performance</th>
                             <th class="py-2 pr-3">100% Vendor / Fee</th>
-                            <th class="py-2 text-right">Fee Rate (5–10%)</th>
+                            <th class="py-2 text-right" data-col-filter="off">Fee Rate (5–10%)</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[var(--border)]/60">
                         @forelse($bestPerformingShops ?? [] as $idx => $perfShop)
                             <tr class="hover:bg-[var(--mint-100)]/40 transition">
-                                <td class="py-2.5 pr-3">
+                                <td class="py-2.5 pr-3" data-filter-value="{{ $perfShop['name'] }}" data-filter-tokens="{{ $perfShop['name'] }}|{{ $perfShop['tier_badge'] }}|{{ $perfShop['city'] }}">
                                     <div class="flex items-center gap-2">
                                         <span class="h-6 w-6 shrink-0 rounded-full bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center text-[10px] font-bold text-[var(--accent-dark)]">#{{ $idx + 1 }}</span>
                                         <div class="min-w-0">
@@ -713,10 +713,18 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-[var(--border)] text-xs text-left">
+            @php
+                $lOpts = $ledgerFilterOptions ?? [];
+                $lAct = $activeLedgerFilters ?? [];
+            @endphp
+            <table
+                data-server-filter-table="true"
+                data-filter-action="{{ route('admin.financial-overview') }}"
+                class="min-w-full divide-y divide-[var(--border)] text-xs text-left"
+            >
                 <thead class="bg-[var(--mint-50)] text-[var(--muted-foreground)] uppercase font-bold tracking-wider">
                     <tr>
-                        <th class="px-4 py-3.5 w-10 text-center">
+                        <th class="px-4 py-3.5 w-10 text-center" data-col-filter="off">
                             <input
                                 type="checkbox"
                                 :checked="allPageSelected"
@@ -727,15 +735,55 @@
                                 class="h-4 w-4 rounded accent-[#214c34] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                         </th>
-                        <th class="px-5 py-3.5">Entry #</th>
-                        <th class="px-5 py-3.5">Effective Date</th>
-                        <th class="px-5 py-3.5">Category / Flow</th>
-                        <th class="px-5 py-3.5">Related Shop</th>
-                        <th class="px-5 py-3.5 text-center">Direction</th>
-                        <th class="px-5 py-3.5 text-right">Amount</th>
-                        <th class="px-5 py-3.5 text-right">Running Balance</th>
-                        <th class="px-5 py-3.5">Description</th>
-                        <th class="px-4 py-3.5 text-right">Actions</th>
+                        <th
+                            class="px-5 py-3.5"
+                            data-col-key="entry_id"
+                            data-col-search-param="col_entry_id"
+                            data-col-search-value="{{ $lAct['col_entry_id'] ?? '' }}"
+                            data-col-sort-key="entry_id"
+                        >Entry #</th>
+                        <th
+                            class="px-5 py-3.5"
+                            data-col-key="date"
+                            data-col-search-param="col_date"
+                            data-col-search-value="{{ $lAct['col_date'] ?? '' }}"
+                            data-col-sort-key="date"
+                        >Effective Date</th>
+                        <th
+                            class="px-5 py-3.5"
+                            data-col-key="entry_type"
+                            data-col-check-param="entry_types"
+                            data-col-options='@json($lOpts["entry_types"] ?? [])'
+                            data-col-selected='@json($lAct["entry_types"] ?? [])'
+                            data-col-sort-key="entry_type"
+                        >Category / Flow</th>
+                        <th
+                            class="px-5 py-3.5"
+                            data-col-key="shop"
+                            data-col-search-param="col_shop"
+                            data-col-search-value="{{ $lAct['col_shop'] ?? '' }}"
+                            data-col-check-param="shop_ids"
+                            data-col-options='@json($lOpts["shops"] ?? [])'
+                            data-col-selected='@json($lAct["shop_ids"] ?? [])'
+                            data-col-sort-key="shop"
+                        >Related Shop</th>
+                        <th
+                            class="px-5 py-3.5 text-center"
+                            data-col-key="direction"
+                            data-col-check-param="directions"
+                            data-col-options='@json($lOpts["directions"] ?? [])'
+                            data-col-selected='@json($lAct["directions"] ?? [])'
+                            data-col-sort-key="direction"
+                        >Direction</th>
+                        <th class="px-5 py-3.5 text-right" data-col-key="amount" data-col-sort-key="amount">Amount</th>
+                        <th class="px-5 py-3.5 text-right" data-col-key="running_balance" data-col-sort-key="running_balance">Running Balance</th>
+                        <th
+                            class="px-5 py-3.5"
+                            data-col-key="description"
+                            data-col-search-param="col_description"
+                            data-col-search-value="{{ $lAct['col_description'] ?? '' }}"
+                        >Description</th>
+                        <th class="px-4 py-3.5 text-right" data-col-filter="off">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[var(--border)]">

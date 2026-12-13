@@ -43,6 +43,9 @@ class AdminDashboardController extends Controller
             'pending_warranty_claims' => \Illuminate\Support\Facades\Schema::hasTable('warranty_claims')
                 ? \App\Models\WarrantyClaim::where('status', \App\Models\WarrantyClaim::STATUS_PENDING)->count()
                 : 0,
+            'pending_sms_subscriptions' => \Illuminate\Support\Facades\Schema::hasTable('vendor_subscription_requests')
+                ? \App\Models\VendorSubscriptionRequest::where('status', \App\Models\VendorSubscriptionRequest::STATUS_PENDING)->count()
+                : 0,
             'open_requests' => RepairRequest::whereIn('status', ['PENDING', 'BIDDING', 'ASSIGNED', 'WAITING_APPROVAL', 'REPAIRING'])->count(),
             'platform_volume' => (float) FinancialLedger::where('entry_type', 'CUSTOMER_PAYMENT')->sum('amount'),
             'platform_commission' => max(0.0, round($netCommission, 2)),

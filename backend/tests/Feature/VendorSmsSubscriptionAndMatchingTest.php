@@ -230,11 +230,28 @@ class VendorSmsSubscriptionAndMatchingTest extends TestCase
             'sms_expires_at' => null,
         ]);
 
+        // Verify local bKash logo asset exists and renders on /vendor/alert-settings
+        $this->assertFileExists(public_path('images/bkash-logo.svg'));
+
+        // Admin hub & Verify Vendors expose SMS Pro Subscriptions desk even when 0 pending
+        $this->actingAs($admin)
+            ->get('/admin')
+            ->assertStatus(200)
+            ->assertSee('/admin/vendors/pending#sms-pro-subscriptions', false)
+            ->assertSee('SMS Pro (0)');
+
+        $this->actingAs($admin)
+            ->get('/admin/vendors/pending')
+            ->assertStatus(200)
+            ->assertSee('id="sms-pro-subscriptions"', false)
+            ->assertSee('/images/bkash-logo.svg', false);
+
         // Free vendor cannot force-enable SMS via settings POST
         $this->actingAs($vendorUser)
             ->get('/vendor/alert-settings')
             ->assertStatus(200)
-            ->assertSee('01903514278');
+            ->assertSee('01903514278')
+            ->assertSee('/images/bkash-logo.svg', false);
 
         $this->actingAs($vendorUser)
             ->post('/vendor/alert-settings', [
@@ -320,6 +337,14 @@ class VendorSmsSubscriptionAndMatchingTest extends TestCase
 
         $this->assertTrue($vendorProfile->fresh()->hasActiveSmsLeadSubscription());
         $this->assertTrue((bool) $vendorProfile->fresh()->notify_sms_enabled);
+
+        // History table continues displaying reviewed TrxIDs on /admin/vendors/pending
+        $this->actingAs($admin)
+            ->get('/admin/vendors/pending')
+            ->assertStatus(200)
+            ->assertSee('Recent Subscription Applications')
+            ->assertSee('BK9X72LM4Q')
+            ->assertSee('NEWTRX9988');
     }
 
     /** @test */

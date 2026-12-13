@@ -143,15 +143,57 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-[var(--border)] text-xs">
+            @php
+                $pOpts = $payoutFilterOptions ?? [];
+                $pAct = $activePayoutFilters ?? [];
+            @endphp
+            <table
+                data-server-filter-table="true"
+                data-filter-action="{{ route('admin.payouts.manage') }}"
+                class="min-w-full divide-y divide-[var(--border)] text-xs"
+            >
                 <thead class="bg-[var(--mint-100)] text-[var(--muted-foreground)] uppercase font-bold text-[10px]">
                     <tr>
-                        <th class="px-5 py-3.5 text-left">Recipient</th>
-                        <th class="px-5 py-3.5 text-left">Channel &amp; Account</th>
-                        <th class="px-5 py-3.5 text-right">Net Payout (৳)</th>
-                        <th class="px-5 py-3.5 text-left">Reference</th>
-                        <th class="px-5 py-3.5 text-center">Status</th>
-                        <th class="px-5 py-3.5 text-right">Governance Action</th>
+                        <th
+                            class="px-5 py-3.5 text-left"
+                            data-col-key="recipient"
+                            data-col-search-param="col_recipient"
+                            data-col-search-value="{{ $pAct['col_recipient'] ?? '' }}"
+                            data-col-check-param="recipient_types"
+                            data-col-options='@json($pOpts["recipient_types"] ?? [])'
+                            data-col-selected='@json($pAct["recipient_types"] ?? [])'
+                        >Recipient</th>
+                        <th
+                            class="px-5 py-3.5 text-left"
+                            data-col-key="channel"
+                            data-col-search-param="col_channel"
+                            data-col-search-value="{{ $pAct['col_channel'] ?? '' }}"
+                            data-col-check-param="channels"
+                            data-col-options='@json($pOpts["channels"] ?? [])'
+                            data-col-selected='@json($pAct["channels"] ?? [])'
+                            data-col-sort-key="channel"
+                        >Channel &amp; Account</th>
+                        <th
+                            class="px-5 py-3.5 text-right"
+                            data-col-key="amount"
+                            data-col-sort-key="amount"
+                        >Net Payout (৳)</th>
+                        <th
+                            class="px-5 py-3.5 text-left"
+                            data-col-key="reference"
+                            data-col-search-param="col_reference"
+                            data-col-search-value="{{ $pAct['col_reference'] ?? '' }}"
+                            data-col-sort-key="reference"
+                        >Reference</th>
+                        <th
+                            class="px-5 py-3.5 text-center"
+                            data-col-key="status"
+                            data-col-check-param="statuses"
+                            data-col-options='@json($pOpts["statuses"] ?? [])'
+                            data-col-selected='@json($pAct["statuses"] ?? [])'
+                            data-col-sort-key="status"
+                        >Status</th>
+                        <th class="px-5 py-3.5 text-right" data-col-filter="off">Governance Action</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[var(--border)]">

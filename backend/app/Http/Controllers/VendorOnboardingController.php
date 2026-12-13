@@ -1289,29 +1289,190 @@ class VendorOnboardingController extends Controller
             ->get();
 
         $search = trim((string) $request->query('q', ''));
+        $colBrand = trim((string) $request->query('col_brand', ''));
+        $colCity = trim((string) $request->query('col_city', ''));
+        $colLicense = trim((string) $request->query('col_license', ''));
+
+        $shopStatuses = array_values(array_filter(array_map('strval', (array) $request->query('shop_status', []))));
+        $selectedCities = array_values(array_filter(array_map(fn ($v) => strtolower(trim((string) $v)), (array) $request->query('cities', []))));
+        $branchTiers = array_values(array_filter(array_map('strval', (array) $request->query('branch_tier', []))));
+        $smsProFilter = array_values(array_filter(array_map('strval', (array) $request->query('sms_pro', []))));
+        $featuredFilter = array_values(array_filter(array_map('strval', (array) $request->query('featured', []))));
+
+        $sortCol = (string) $request->query('sort_col', '');
+        $sortDir = strtolower((string) $request->query('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
         $approvedQuery = VendorProfile::with(['user', 'shops', 'shops.servicePackages:id'])
+            ->withCount('shops')
             ->where('verification_status', 'approved');
 
         if ($search !== '') {
             $needle = '%' . strtolower($search) . '%';
             $approvedQuery->where(function ($q) use ($needle) {
-                $q->whereRaw('LOWER(shop_name) LIKE ?', [$needle])
+                $q->whereRaw('LOWER(COALESCE(shop_name, \'\')) LIKE ?', [$needle])
+                    ->orWhereRaw('LOWER(COALESCE(brand_name, \'\')) LIKE ?', [$needle])
                     ->orWhereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$needle])
                     ->orWhereRaw('LOWER(COALESCE(area, \'\')) LIKE ?', [$needle])
                     ->orWhereRaw('LOWER(COALESCE(business_license_no, \'\')) LIKE ?', [$needle]);
             });
         }
 
+        if ($colBrand !== '') {
+            $brandNeedle = '%' . strtolower($colBrand) . '%';
+            $approvedQuery->where(function ($q) use ($brandNeedle) {
+                $q->whereRaw('LOWER(COALESCE(shop_name, \'\')) LIKE ?', [$brandNeedle])
+                    ->orWhereRaw('LOWER(COALESCE(brand_name, \'\')) LIKE ?', [$brandNeedle]);
+            });
+        }
+
+        if ($shopStatuses !== []) {
+            $approvedQuery->where(function ($group) use ($shopStatuses) {
+                foreach ($shopStatuses as $st) {
+                    if ($st === 'live') {
+                        $group->orWhereHas('shops', fn ($sq) => $sq->where('is_public', true)->where('is_active', true));
+                    } elseif ($st === 'setup_pending') {
+                        $group->orWhereDoesntHave('shops', fn ($sq) => $sq->where('is_public', true)->where('is_active', true));
+                    } elseif ($st === 'multi_branch') {
+                        $group->orWhere('is_branched', true);
+                    } elseif ($st === 'single_shop') {
+                        $group->orWhere('is_branched', false);
+                    }
+                }
+            });
+        }
+
+        if ($colCity !== '') {
+            $cityNeedle = '%' . strtolower($colCity) . '%';
+            $approvedQuery->where(function ($q) use ($cityNeedle) {
+                $q->whereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$cityNeedle])
+                    ->orWhereRaw('LOWER(COALESCE(area, \'\')) LIKE ?', [$cityNeedle])
+                    ->orWhereHas('shops', function ($sq) use ($cityNeedle) {
+                        $sq->whereRaw('LOWER(COALESCE(city, \'\')) LIKE ?', [$cityNeedle])
+                            ->orWhereRaw('LOWER(COALESCE(area, \'\')) LIKE ?', [$cityNeedle]);
+                    });
+            });
+        }
+
+        if ($selectedCities !== []) {
+            $approvedQuery->where(function ($q) use ($selectedCities) {
+                $q->whereIn(DB::raw('LOWER(COALESCE(city, \'\'))'), $selectedCities)
+                    ->orWhereHas('shops', fn ($sq) => $sq->whereIn(DB::raw('LOWER(COALESCE(city, \'\'))'), $selectedCities));
+            });
+        }
+
+        if ($branchTiers !== [] && count($branchTiers) < 2) {
+            if (in_array('multi', $branchTiers, true)) {
+                $approvedQuery->has('shops', '>=', 2);
+            } elseif (in_array('single', $branchTiers, true)) {
+                $approvedQuery->has('shops', '<=', 1);
+            }
+        }
+
+        if ($colLicense !== '') {
+            $licNeedle = '%' . strtolower($colLicense) . '%';
+            $approvedQuery->whereRaw('LOWER(COALESCE(business_license_no, \'\')) LIKE ?', [$licNeedle]);
+        }
+
+        if ($smsProFilter !== [] && count($smsProFilter) < 2 && Schema::hasColumn('vendor_profiles', 'sms_lead_subscription_expires_at')) {
+            if (in_array('pro', $smsProFilter, true)) {
+                $approvedQuery->whereNotNull('sms_lead_subscription_expires_at')
+                    ->where('sms_lead_subscription_expires_at', '>', now());
+            } elseif (in_array('free', $smsProFilter, true)) {
+                $approvedQuery->where(function ($q) {
+                    $q->whereNull('sms_lead_subscription_expires_at')
+                        ->orWhere('sms_lead_subscription_expires_at', '<=', now());
+                });
+            }
+        }
+
+        if ($featuredFilter !== [] && count($featuredFilter) < 2) {
+            if (in_array('featured', $featuredFilter, true)) {
+                $approvedQuery->whereHas('shops', fn ($sq) => $sq->where('is_featured', true));
+            } elseif (in_array('standard', $featuredFilter, true)) {
+                $approvedQuery->whereDoesntHave('shops', fn ($sq) => $sq->where('is_featured', true));
+            }
+        }
+
+        if ($sortCol === 'brand') {
+            $approvedQuery->orderByRaw('LOWER(COALESCE(brand_name, shop_name, \'\')) ' . $sortDir);
+        } elseif ($sortCol === 'city') {
+            $approvedQuery->orderByRaw('LOWER(COALESCE(city, \'\')) ' . $sortDir)
+                ->orderByRaw('LOWER(COALESCE(area, \'\')) ' . $sortDir);
+        } elseif ($sortCol === 'branches') {
+            $approvedQuery->orderBy('shops_count', $sortDir);
+        } elseif ($sortCol === 'license') {
+            $approvedQuery->orderByRaw('LOWER(COALESCE(business_license_no, \'\')) ' . $sortDir);
+        } else {
+            $approvedQuery->orderByDesc('is_branched');
+        }
+
         $approvedVendors = $approvedQuery
-            ->orderByDesc('is_branched')
             ->orderBy('id')
             ->paginate(12)
             ->withQueryString();
+
+        $distinctCities = VendorProfile::where('verification_status', 'approved')
+            ->whereNotNull('city')
+            ->where('city', '!=', '')
+            ->pluck('city')
+            ->merge(
+                RepairShop::whereHas('vendorProfile', fn ($q) => $q->where('verification_status', 'approved'))
+                    ->whereNotNull('city')
+                    ->where('city', '!=', '')
+                    ->pluck('city')
+            )
+            ->map(fn ($c) => trim((string) $c))
+            ->filter()
+            ->unique(fn ($c) => strtolower($c))
+            ->sort()
+            ->values()
+            ->map(fn ($c) => ['value' => strtolower($c), 'label' => $c])
+            ->all();
+
+        $vendorFilterOptions = [
+            'shop_status' => [
+                ['value' => 'live', 'label' => 'Live'],
+                ['value' => 'setup_pending', 'label' => 'Setup Pending'],
+                ['value' => 'multi_branch', 'label' => 'Multi-Branch'],
+                ['value' => 'single_shop', 'label' => 'Single Shop'],
+            ],
+            'cities' => $distinctCities,
+            'branch_tier' => [
+                ['value' => 'multi', 'label' => 'Multi-Branch (2+)'],
+                ['value' => 'single', 'label' => 'Single Shop (1)'],
+            ],
+            'sms_pro' => [
+                ['value' => 'pro', 'label' => 'Pro Active'],
+                ['value' => 'free', 'label' => 'Free'],
+            ],
+            'featured' => [
+                ['value' => 'featured', 'label' => 'Featured'],
+                ['value' => 'standard', 'label' => 'Standard'],
+            ],
+        ];
+
+        $activeVendorFilters = [
+            'col_brand' => $colBrand,
+            'shop_status' => $shopStatuses,
+            'col_city' => $colCity,
+            'cities' => $selectedCities,
+            'branch_tier' => $branchTiers,
+            'col_license' => $colLicense,
+            'sms_pro' => $smsProFilter,
+            'featured' => $featuredFilter,
+        ];
 
         $pendingSmsSubscriptions = Schema::hasTable('vendor_subscription_requests')
             ? VendorSubscriptionRequest::with('vendorProfile.user')
                 ->where('status', VendorSubscriptionRequest::STATUS_PENDING)
                 ->orderByDesc('created_at')
+                ->get()
+            : collect();
+
+        $recentSmsSubscriptions = Schema::hasTable('vendor_subscription_requests')
+            ? VendorSubscriptionRequest::with(['vendorProfile.user', 'reviewedBy'])
+                ->orderByDesc('id')
+                ->limit(30)
                 ->get()
             : collect();
 
@@ -1342,7 +1503,10 @@ class VendorOnboardingController extends Controller
             'stats',
             'search',
             'availablePackages',
-            'pendingSmsSubscriptions'
+            'pendingSmsSubscriptions',
+            'recentSmsSubscriptions',
+            'vendorFilterOptions',
+            'activeVendorFilters'
         ));
     }
 

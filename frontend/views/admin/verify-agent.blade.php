@@ -154,21 +154,21 @@
                             ];
                         @endphp
                         <tr class="hover:bg-[var(--mint-100)]/50 transition align-top">
-                            <td class="px-5 py-4">
+                            <td class="px-5 py-4" data-filter-value="{{ $dispName }}" data-filter-tokens="{{ $dispName }}|{{ $dispPersonalEmail }}|{{ $dispPhone }}">
                                 <div class="font-bold text-[var(--foreground)]">{{ $dispName }}</div>
                                 <div class="font-mono text-[11px] text-[var(--accent-dark)]">{{ $dispPersonalEmail }}</div>
                                 <div class="text-[11px] text-[var(--muted-foreground)]">{{ $dispPhone }}</div>
                             </td>
-                            <td class="px-5 py-4 capitalize font-semibold text-[var(--foreground)]">
+                            <td class="px-5 py-4 capitalize font-semibold text-[var(--foreground)]" data-filter-value="{{ ucfirst(strtolower((string) ($agent->vehicle_type ?? 'Motorcycle'))) }}">
                                 <span class="px-2.5 py-1 rounded-md bg-[var(--mint-100)] border border-[var(--border)]">
                                     {{ $agent->vehicle_type ?? 'Motorcycle' }}
                                 </span>
                             </td>
-                            <td class="px-5 py-4 font-mono text-xs text-[var(--foreground)]">
+                            <td class="px-5 py-4 font-mono text-xs text-[var(--foreground)]" data-filter-value="{{ $agent->nid_number ?? '' }}" data-filter-tokens="{{ $agent->nid_number ?? '' }}|{{ $agent->license_number ?? '' }}">
                                 <div>NID: {{ $agent->nid_number ?? '-' }}</div>
                                 <div>License: {{ $agent->license_number ?? '-' }}</div>
                             </td>
-                            <td class="px-5 py-4 space-y-2.5">
+                            <td class="px-5 py-4 space-y-2.5" data-filter-tokens="{{ trim(($rawProfile ? 'Photo|' : '') . ($rawNid ? 'NID Scan|' : '') . ($rawLic ? 'License|' : '') . ($rawEdu ? 'Education|' : '') . ($rawCv ? 'CV|' : ''), '|') ?: 'None' }}">
                                 <button
                                     type="button"
                                     @click='inspectAgent = @json($inspectorPayload)'
@@ -335,14 +335,14 @@
                                 $pPersonal = $partner->personal_email ?: ($partner->user && !str_ends_with((string) $partner->user->email, '.meramot.internal') ? $partner->user->email : '—');
                             @endphp
                             <tr class="hover:bg-[var(--mint-100)]/40 transition">
-                                <td class="px-5 py-3.5">
+                                <td class="px-5 py-3.5" data-filter-value="{{ $pName }}" data-filter-tokens="{{ $pName }}|{{ $partner->company_email ?? '' }}|{{ $pPersonal }}">
                                     <div class="font-bold text-[var(--foreground)]">{{ $pName }}</div>
                                     @if($partner->company_email)
                                         <div class="font-mono text-[11px] font-bold text-emerald-800">Company: {{ $partner->company_email }}</div>
                                     @endif
                                     <div class="text-[11px] text-[var(--muted-foreground)]">Personal: {{ $pPersonal }}</div>
                                 </td>
-                                <td class="px-5 py-3.5">
+                                <td class="px-5 py-3.5" data-filter-value="{{ $partner->registration_status }}">
                                     @if($partner->registration_status === 'APPROVED')
                                         <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">APPROVED</span>
                                     @elseif($partner->registration_status === 'PENDING')

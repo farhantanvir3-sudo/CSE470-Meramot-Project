@@ -95,23 +95,118 @@ class VendorPayoutController extends Controller
         $statusFilter = strtoupper((string) $request->query('status', 'ALL'));
         $typeFilter = strtoupper((string) $request->query('recipient', 'ALL'));
 
+        $colRecipient = trim((string) $request->query('col_recipient', ''));
+        $colChannel = trim((string) $request->query('col_channel', ''));
+        $colReference = trim((string) $request->query('col_reference', ''));
+        $recipientTypes = array_values(array_filter(array_map(fn ($v) => strtoupper(trim((string) $v)), (array) $request->query('recipient_types', []))));
+        $channels = array_values(array_filter(array_map(fn ($v) => strtoupper(trim((string) $v)), (array) $request->query('channels', []))));
+        $statuses = array_values(array_filter(array_map(fn ($v) => strtoupper(trim((string) $v)), (array) $request->query('statuses', []))));
+
+        if (in_array($statusFilter, ['PENDING', 'PAID', 'CANCELLED', 'FAILED'], true) && !in_array($statusFilter, $statuses, true)) {
+            $statuses[] = $statusFilter;
+        }
+        if (in_array($typeFilter, ['VENDOR', 'RIDER'], true) && !in_array($typeFilter, $recipientTypes, true)) {
+            $recipientTypes[] = $typeFilter;
+        }
+
+        $sortCol = (string) $request->query('sort_col', '');
+        $sortDir = strtolower((string) $request->query('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
         $payoutsQuery = VendorPayout::with([
             'shop.vendorProfile.user',
             'deliveryAgent.user',
             'processedByAdmin',
-        ])->orderByRaw("CASE WHEN status = 'PENDING' THEN 0 ELSE 1 END")->orderByDesc('id');
+        ]);
 
-        if (in_array($statusFilter, ['PENDING', 'PAID', 'CANCELLED', 'FAILED'], true)) {
-            $payoutsQuery->where('status', $statusFilter);
+        if ($statuses !== []) {
+            $payoutsQuery->whereIn('status', $statuses);
         }
 
-        if ($typeFilter === 'VENDOR') {
-            $payoutsQuery->whereNotNull('shop_id');
-        } elseif ($typeFilter === 'RIDER') {
-            $payoutsQuery->whereNotNull('delivery_agent_id');
+        if ($recipientTypes !== [] && count($recipientTypes) < 2) {
+            if (in_array('VENDOR', $recipientTypes, true)) {
+                $payoutsQuery->whereNotNull('shop_id');
+            } elseif (in_array('RIDER', $recipientTypes, true)) {
+                $payoutsQuery->whereNotNull('delivery_agent_id');
+            }
         }
 
-        $payouts = $payoutsQuery->paginate(20)->withQueryString();
+        if ($colRecipient !== '') {
+            $recNeedle = '%' . strtolower($colRecipient) . '%';
+            $payoutsQuery->where(function ($q) use ($recNeedle) {
+                $q->whereHas('shop', fn ($sq) => $sq->whereRaw("LOWER(COALESCE(name, '')) LIKE ?", [$recNeedle]))
+                  ->orWhereHas('deliveryAgent.user', fn ($uq) => $uq->whereRaw("LOWER(COALESCE(name, '')) LIKE ?", [$recNeedle]))
+                  ->orWhereHas('deliveryAgent', fn ($dq) => $dq->whereRaw("LOWER(COALESCE(applicant_name, '')) LIKE ?", [$recNeedle]));
+            });
+        }
+
+        if ($channels !== []) {
+            $payoutsQuery->whereIn(DB::raw("UPPER(COALESCE(payout_method, 'BKASH'))"), $channels);
+        }
+
+        if ($colChannel !== '') {
+            $chNeedle = '%' . strtolower($colChannel) . '%';
+            $payoutsQuery->where(function ($q) use ($chNeedle) {
+                $q->whereRaw("LOWER(COALESCE(payout_method, '')) LIKE ?", [$chNeedle])
+                  ->orWhereRaw("LOWER(COALESCE(payout_account, '')) LIKE ?", [$chNeedle]);
+            });
+        }
+
+        if ($colReference !== '') {
+            $refNeedle = '%' . strtolower($colReference) . '%';
+            $payoutsQuery->where(function ($q) use ($refNeedle) {
+                $q->whereRaw("LOWER(COALESCE(reference_code, '')) LIKE ?", [$refNeedle])
+                  ->orWhereRaw("LOWER(COALESCE(transaction_ref, '')) LIKE ?", [$refNeedle]);
+            });
+        }
+
+        if ($sortCol === 'amount') {
+            $payoutsQuery->orderBy('amount', $sortDir);
+        } elseif ($sortCol === 'status') {
+            $payoutsQuery->orderBy('status', $sortDir);
+        } elseif ($sortCol === 'channel') {
+            $payoutsQuery->orderBy('payout_method', $sortDir);
+        } elseif ($sortCol === 'reference') {
+            $payoutsQuery->orderBy('reference_code', $sortDir);
+        } else {
+            $payoutsQuery->orderByRaw("CASE WHEN status = 'PENDING' THEN 0 ELSE 1 END");
+        }
+
+        $payouts = $payoutsQuery->orderByDesc('id')->paginate(20)->withQueryString();
+
+        $distinctChannels = VendorPayout::whereNotNull('payout_method')
+            ->where('payout_method', '!=', '')
+            ->pluck('payout_method')
+            ->map(fn ($m) => strtoupper(trim((string) $m)))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+        if ($distinctChannels->isEmpty()) {
+            $distinctChannels = collect(['BKASH', 'NAGAD', 'BANK']);
+        }
+
+        $payoutFilterOptions = [
+            'recipient_types' => [
+                ['value' => 'VENDOR', 'label' => 'Workshop'],
+                ['value' => 'RIDER', 'label' => 'Courier'],
+            ],
+            'channels' => $distinctChannels->map(fn ($m) => ['value' => $m, 'label' => $m])->all(),
+            'statuses' => [
+                ['value' => 'PENDING', 'label' => 'Pending'],
+                ['value' => 'PAID', 'label' => 'Paid'],
+                ['value' => 'CANCELLED', 'label' => 'Cancelled'],
+                ['value' => 'FAILED', 'label' => 'Failed'],
+            ],
+        ];
+
+        $activePayoutFilters = [
+            'col_recipient' => $colRecipient,
+            'col_channel' => $colChannel,
+            'col_reference' => $colReference,
+            'recipient_types' => $recipientTypes,
+            'channels' => $channels,
+            'statuses' => $statuses,
+        ];
 
         // Eligible unsettled workshops for 1-click Admin direct settlement
         $shopsWithEscrow = RepairShop::with('vendorProfile.user')
@@ -138,7 +233,9 @@ class VendorPayoutController extends Controller
             'shopsWithEscrow',
             'kpis',
             'statusFilter',
-            'typeFilter'
+            'typeFilter',
+            'payoutFilterOptions',
+            'activePayoutFilters'
         ));
     }
 

@@ -390,11 +390,11 @@
                 <tbody class="divide-y divide-[var(--border)]/60">
                     @forelse($bannedUsers as $u)
                         <tr>
-                            <td class="py-3 pr-4">
+                            <td class="py-3 pr-4" data-filter-value="{{ $u->name }}" data-filter-tokens="{{ $u->name }}|{{ $u->email }}">
                                 <div class="font-bold text-[var(--foreground)]">{{ $u->name }}</div>
                                 <div class="text-[11px] text-[var(--muted-foreground)] break-all">{{ $u->email }}</div>
                             </td>
-                            <td class="py-3 pr-4 whitespace-nowrap">
+                            <td class="py-3 pr-4 whitespace-nowrap" data-filter-value="{{ strtoupper((string) $u->role) }}">
                                 <span class="rounded bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-dark)]">
                                     {{ $u->role }}
                                 </span>
@@ -455,7 +455,7 @@
                                 {{ ucfirst($log->target_type) }} #{{ $log->target_id }}
                             </td>
                             <td class="py-3 pr-4 text-[var(--muted-foreground)] whitespace-nowrap">{{ $log->violation_type }}</td>
-                            <td class="py-3 pr-4 whitespace-nowrap">
+                            <td class="py-3 pr-4 whitespace-nowrap" data-filter-value="{{ ucwords(str_replace('_', ' ', (string) $log->action_taken)) }}">
                                 <span class="rounded px-2.5 py-0.5 text-[10px] font-semibold uppercase {{ $log->action_taken === 'unban' ? 'bg-emerald-100 text-emerald-800' : (str_contains($log->action_taken, 'ban') ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800') }}">
                                     {{ str_replace('_', ' ', $log->action_taken) }}
                                 </span>
