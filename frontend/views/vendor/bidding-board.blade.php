@@ -14,6 +14,11 @@
         hasNewLead: false,
         initialLatestId: {{ (int) (optional(($openRequests ?? collect())->first())->id ?? 0) }},
         init() {
+            window.addEventListener('meramot-realtime-lead', () => {
+                this.liveCount = Number(this.liveCount || 0) + 1;
+                this.lastSynced = new Date().toLocaleTimeString();
+            });
+            const pollMs = (window.__MERAMOT_PUSHER__ && window.__MERAMOT_PUSHER__.enabled) ? 60000 : 15000;
             setInterval(async () => {
                 try {
                     const url = new URL(window.location.href);
@@ -29,7 +34,7 @@
                         }
                     }
                 } catch (e) {}
-            }, 15000);
+            }, pollMs);
         }
     }"
 >

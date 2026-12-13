@@ -33,6 +33,10 @@
         $geoJsVer = @filemtime(base_path('../frontend/js/geolocation-helper.js')) ?: 1;
         $mpJsVer = @filemtime(base_path('../frontend/js/marketplace-client.js')) ?: 1;
         $liveNavJsVer = @filemtime(base_path('../frontend/js/live-nav.js')) ?: 1;
+        $realtimeJsVer = @filemtime(base_path('../frontend/js/realtime.js')) ?: 1;
+        $meramotPusherCfg = auth()->check()
+            ? app(\App\Services\RealtimeBroadcastService::class)->publicClientConfig(auth()->user())
+            : ['enabled' => false];
     @endphp
     <link rel="stylesheet" href="/styles/compiled.css?v={{ $cssAssetVer }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -83,6 +87,13 @@
     <script defer src="/js/geolocation-helper.js?v={{ $geoJsVer }}"></script>
     <script defer src="/js/marketplace-client.js?v={{ $mpJsVer }}"></script>
     <script defer src="/js/live-nav.js?v={{ $liveNavJsVer }}"></script>
+    @if(!empty($meramotPusherCfg['enabled']))
+        <script>
+            window.__MERAMOT_PUSHER__ = @json($meramotPusherCfg);
+        </script>
+        <script defer src="https://js.pusher.com/8.4.0/pusher.min.js"></script>
+        <script defer src="/js/realtime.js?v={{ $realtimeJsVer }}"></script>
+    @endif
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     
     <style>
@@ -867,6 +878,9 @@
                         if (ev && ev.detail) {
                             this.applyFeed(ev.detail);
                         }
+                    });
+                    window.addEventListener('meramot-realtime-notification', () => {
+                        this.refreshFeed();
                     });
                 },
 

@@ -42,6 +42,7 @@ use App\Http\Controllers\ComingSoonController;
 use App\Http\Controllers\FrontendAssetController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RealtimeAuthController;
 
 /*
 |--------------------------------------------------------------------------
@@ -369,6 +370,7 @@ Route::post('/notifications/{id}/dismiss', [NotificationController::class, 'dism
 Route::post('/notifications/{id}/toggle-read', [NotificationController::class, 'toggleRead'])->whereNumber('id')->name('notifications.toggle-read');
 Route::post('/notifications/mute', [NotificationController::class, 'muteSource'])->name('notifications.mute');
 Route::post('/notifications/unmute', [NotificationController::class, 'unmuteSource'])->name('notifications.unmute');
+Route::post('/realtime/auth', [RealtimeAuthController::class, 'authenticate'])->middleware('auth')->name('realtime.auth');
 
 Route::get('/support', [AdminModerationController::class, 'supportDesk'])->name('support.index');                         // R19
 Route::get('/help', [AdminModerationController::class, 'supportDesk'])->name('support.help');                             // R19

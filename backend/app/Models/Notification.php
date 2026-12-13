@@ -61,6 +61,34 @@ class Notification extends Model
                 }
             }
         });
+
+        static::created(function (Notification $notif) {
+            if (!$notif->user_id) {
+                return;
+            }
+            try {
+                app(\App\Services\RealtimeBroadcastService::class)->trigger(
+                    "private-user.{$notif->user_id}",
+                    'notification.created',
+                    [
+                        'id' => (int) $notif->id,
+                        'type' => (string) ($notif->type ?? 'GENERAL'),
+                        'source_key' => (string) ($notif->source_key ?? ''),
+                        'source_label' => (string) ($notif->source_label ?? ''),
+                        'severity' => (string) ($notif->severity ?? 'info'),
+                        'title' => (string) ($notif->title ?? ''),
+                        'message' => (string) ($notif->message ?? ''),
+                        'action_url' => $notif->action_url,
+                        'order_id' => $notif->order_id ? (int) $notif->order_id : null,
+                        'tracking_id' => $notif->tracking_id ? (int) $notif->tracking_id : null,
+                        'is_muted' => $notif->popup_shown_at !== null,
+                        'created_at' => optional($notif->created_at)->toIso8601String(),
+                    ]
+                );
+            } catch (\Throwable $e) {
+                // Never break notification persistence if real-time transport fails.
+            }
+        });
     }
 
     public function user()

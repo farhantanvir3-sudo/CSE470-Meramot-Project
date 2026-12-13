@@ -162,7 +162,7 @@
 
         regionIds.forEach((id) => {
             const el = document.querySelector('[data-live-region="' + CSS.escape(id) + '"]');
-            if (el) el.classList.add('meramot-live-loading');
+            if (el && !opts.silent) el.classList.add('meramot-live-loading');
         });
 
         try {
@@ -178,19 +178,19 @@
             });
 
             if (!res.ok) {
-                window.location.assign(targetUrl.toString());
+                if (!opts.silent) window.location.assign(targetUrl.toString());
                 return false;
             }
 
             const finalUrl = new URL(res.url || targetUrl.toString(), window.location.origin);
             if (finalUrl.pathname !== window.location.pathname) {
-                window.location.assign(finalUrl.toString());
+                if (!opts.silent) window.location.assign(finalUrl.toString());
                 return false;
             }
 
             const ctype = (res.headers.get('content-type') || '').toLowerCase();
             if (!ctype.includes('text/html')) {
-                window.location.assign(finalUrl.toString());
+                if (!opts.silent) window.location.assign(finalUrl.toString());
                 return false;
             }
 
@@ -203,14 +203,14 @@
 
             const swapped = swapFromDocument(doc, regionIds, regionEl);
             if (!swapped) {
-                window.location.assign(finalUrl.toString());
+                if (!opts.silent) window.location.assign(finalUrl.toString());
                 return false;
             }
 
             return true;
         } catch (err) {
             if (err && err.name === 'AbortError') return false;
-            window.location.assign(targetUrl.toString());
+            if (!opts.silent) window.location.assign(targetUrl.toString());
             return false;
         } finally {
             regionIds.forEach((id) => {

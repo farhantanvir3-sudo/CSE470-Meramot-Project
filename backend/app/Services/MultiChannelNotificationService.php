@@ -485,6 +485,21 @@ class MultiChannelNotificationService
                 );
             }
 
+            try {
+                app(RealtimeBroadcastService::class)->trigger(
+                    'private-role.vendors',
+                    'lead.created',
+                    [
+                        'repair_request_id' => (int) $repairRequest->id,
+                        'device_summary' => $deviceSummary,
+                        'area' => $areaText,
+                        'created_at' => now()->toIso8601String(),
+                    ]
+                );
+            } catch (\Throwable $e) {
+                // Never break request dispatch if real-time broadcast fails.
+            }
+
             return $dispatched;
         } catch (\Throwable $e) {
             Log::warning('[MultiChannelNotificationService] notifyVendorsOfNewRequest failed: ' . $e->getMessage());
