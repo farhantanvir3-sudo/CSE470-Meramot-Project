@@ -292,4 +292,64 @@ class AdminColumnFiltersTest extends TestCase
                 ->assertSee('__meramotAdminColFiltersInit', false);
         }
     }
+
+    /** @test */
+    public function zero_refresh_live_nav_asset_and_regions_render_across_pages(): void
+    {
+        $jsResp = $this->get('/js/live-nav.js')->assertStatus(200);
+        $this->assertStringContainsString('MeramotLiveNav', $jsResp->getContent());
+
+        $admin = $this->createAdmin();
+
+        $adminRegions = [
+            '/admin/vendors/pending' => 'admin-vendors-directory',
+            '/admin/financial-overview' => 'admin-ledger-journal',
+            '/admin/payouts/manage' => 'admin-payouts-table',
+            '/admin/audit-logs' => 'admin-audit-logs',
+            '/admin/warranties' => 'admin-warranties-claims',
+            '/admin/moderation' => 'admin-moderation-audit',
+        ];
+
+        foreach ($adminRegions as $route => $regionId) {
+            $this->actingAs($admin)
+                ->get($route)
+                ->assertStatus(200)
+                ->assertSee('/js/live-nav.js', false)
+                ->assertSee('data-live-region="' . $regionId . '"', false);
+        }
+
+        $publicRegions = [
+            '/spare-parts' => 'spare-parts-catalog',
+            '/packages/catalog' => 'packages-catalog',
+            '/shops' => 'shops-explore',
+        ];
+
+        foreach ($publicRegions as $route => $regionId) {
+            $this->get($route)
+                ->assertStatus(200)
+                ->assertSee('/js/live-nav.js', false)
+                ->assertSee('data-live-region="' . $regionId . '"', false);
+        }
+
+        $customer = User::create([
+            'name' => 'Customer LiveNav Tester',
+            'email' => 'customer.livenav@example.org',
+            'password' => Hash::make('Password123!'),
+            'role' => 'customer',
+            'is_email_verified' => true,
+            'is_active' => true,
+            'status' => 'active',
+        ]);
+
+        foreach ([
+            '/notifications' => 'notifications-center',
+            '/requests' => 'customer-requests-list',
+        ] as $route => $regionId) {
+            $this->actingAs($customer)
+                ->get($route)
+                ->assertStatus(200)
+                ->assertSee('/js/live-nav.js', false)
+                ->assertSee('data-live-region="' . $regionId . '"', false);
+        }
+    }
 }

@@ -67,7 +67,8 @@
         </div>
     @endif
 
-    {{-- Filter & Search Controls --}}
+    {{-- Filter & Search Controls + Claims Queue --}}
+    <div data-live-region="admin-warranties-claims" class="space-y-4">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-xs text-xs">
         <div class="flex flex-wrap items-center gap-1.5">
             @foreach([
@@ -346,6 +347,7 @@
     @if($claims->hasPages())
         <div>{{ $claims->links() }}</div>
     @endif
+    </div>
 
     {{-- Separate Warranty Registry Snapshot (`spare_part_warranties`) --}}
     <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-sm space-y-3 text-xs">

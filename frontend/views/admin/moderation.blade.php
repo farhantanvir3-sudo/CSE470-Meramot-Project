@@ -428,7 +428,7 @@
     </section>
 
     {{-- Section 3: Moderation Audit Trail --}}
-    <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+    <section data-live-region="admin-moderation-audit" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h2 class="text-lg font-bold text-[var(--foreground)]">Moderation Audit Log</h2>

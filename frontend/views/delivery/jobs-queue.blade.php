@@ -77,6 +77,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
         </div>
     </section>
 
+    <div data-live-region="delivery-jobs-queue" class="space-y-6">
     <!-- Queue Filter Tabs & Search Bar -->
     <div class="space-y-3">
         <div class="flex flex-wrap items-center gap-2">
@@ -426,5 +427,6 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
             @endif
         </section>
     @endif
+    </div>
 </div>
 @endsection

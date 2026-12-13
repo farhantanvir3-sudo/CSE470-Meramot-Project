@@ -32,6 +32,7 @@
         $cssAssetVer = @filemtime(base_path('../frontend/src/styles/compiled.css')) ?: 1;
         $geoJsVer = @filemtime(base_path('../frontend/js/geolocation-helper.js')) ?: 1;
         $mpJsVer = @filemtime(base_path('../frontend/js/marketplace-client.js')) ?: 1;
+        $liveNavJsVer = @filemtime(base_path('../frontend/js/live-nav.js')) ?: 1;
     @endphp
     <link rel="stylesheet" href="/styles/compiled.css?v={{ $cssAssetVer }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -81,6 +82,7 @@
     <!-- Standalone Client Modules (Served with immutable cache headers & per-file versions) -->
     <script defer src="/js/geolocation-helper.js?v={{ $geoJsVer }}"></script>
     <script defer src="/js/marketplace-client.js?v={{ $mpJsVer }}"></script>
+    <script defer src="/js/live-nav.js?v={{ $liveNavJsVer }}"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     
     <style>

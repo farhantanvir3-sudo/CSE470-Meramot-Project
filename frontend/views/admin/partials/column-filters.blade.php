@@ -252,9 +252,22 @@
         const actionUrl = table.getAttribute('data-filter-action') || window.location.pathname;
 
         const mountContainer = table.closest('.overflow-x-auto') || table;
+        if (mountContainer.previousElementSibling && mountContainer.previousElementSibling.classList.contains('admin-col-chips-bar')) {
+            mountContainer.previousElementSibling.remove();
+        }
         const chipsBar = document.createElement('div');
         chipsBar.className = 'admin-col-chips-bar hidden';
         mountContainer.parentNode.insertBefore(chipsBar, mountContainer);
+
+        function navigateServer(targetUrl) {
+            closePopover();
+            const liveRegion = table.closest('[data-live-region]');
+            if (liveRegion && window.MeramotLiveNav && typeof window.MeramotLiveNav.visit === 'function') {
+                window.MeramotLiveNav.visit(targetUrl, { regionEl: liveRegion });
+                return;
+            }
+            window.location.assign(targetUrl);
+        }
 
         // Track client-side filter state per column
         const clientState = {
@@ -306,7 +319,7 @@
                     chips.push({
                         text: label + ': "' + activeSearch + '"',
                         onRemove: () => {
-                            window.location.assign(
+                            navigateServer(
                                 buildServerUrl((sp) => {
                                     sp.delete(searchParam);
                                 })
@@ -321,7 +334,7 @@
                         chips.push({
                             text: label + ': ' + (optionLabelMap[valStr] || valStr),
                             onRemove: () => {
-                                window.location.assign(
+                                navigateServer(
                                     buildServerUrl((sp) => {
                                         const remaining = sp.getAll(checkParam + '[]').filter((x) => x !== valStr);
                                         const remainingPlain = sp.getAll(checkParam).filter((x) => x !== valStr);
@@ -340,7 +353,7 @@
                     chips.push({
                         text: 'Sort ' + label + ': ' + (sortDir === 'desc' ? 'Z→A' : 'A→Z'),
                         onRemove: () => {
-                            window.location.assign(
+                            navigateServer(
                                 buildServerUrl((sp) => {
                                     sp.delete('sort_col');
                                     sp.delete('sort_dir');
@@ -359,7 +372,7 @@
             });
 
             renderChipsBar(chips, null, () => {
-                window.location.assign(
+                navigateServer(
                     buildServerUrl((sp) => {
                         headerCells.forEach((th) => {
                             const searchP = th.getAttribute('data-col-search-param');
@@ -798,8 +811,7 @@
                         }
                     }
                 });
-                closePopover();
-                window.location.assign(targetUrl);
+                navigateServer(targetUrl);
             }
 
             pop.querySelectorAll('[data-pop-sort]').forEach((sBtn) => {
@@ -932,15 +944,18 @@
         }
     }
 
-    function initAllAdminTables() {
-        const tables = Array.from(document.querySelectorAll('table'));
-        tables.forEach((table, idx) => attachTableFilters(table, idx));
+    function initAllAdminTables(root) {
+        const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
+        const tables = Array.from(scope.querySelectorAll('table'));
+        tables.forEach((table, idx) => attachTableFilters(table, Date.now() + '-' + idx));
     }
 
+    window.MeramotAdminColFilters = { init: initAllAdminTables };
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initAllAdminTables);
+        document.addEventListener('DOMContentLoaded', () => initAllAdminTables(document));
     } else {
-        initAllAdminTables();
+        initAllAdminTables(document);
     }
 })();
 </script>

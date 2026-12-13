@@ -395,7 +395,7 @@ Models Touched: VendorProfile, RepairShop, User
     @endif
 
     <!-- SMS Lead Pro Subscriptions Desk (Always Visible — bKash 01903514278) -->
-    <div id="sms-pro-subscriptions" class="rounded-lg border border-emerald-300 bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
+    <div id="sms-pro-subscriptions" data-live-region="admin-sms-pro" class="rounded-lg border border-emerald-300 bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
             <h2 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
                 <i class="fa-solid fa-tower-broadcast text-emerald-700"></i>
@@ -430,14 +430,14 @@ Models Touched: VendorProfile, RepairShop, User
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            <form method="POST" action="{{ route('admin.vendor-subscriptions.approve', $subReq->id) }}" class="inline">
+                            <form method="POST" action="{{ route('admin.vendor-subscriptions.approve', $subReq->id) }}" data-live-post="true" data-live-sync="admin-sms-pro,admin-vendors-directory" class="inline">
                                 @csrf
                                 <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
                                     Approve (30 Days)
                                 </button>
                             </form>
 
-                            <form method="POST" action="{{ route('admin.vendor-subscriptions.reject', $subReq->id) }}" class="flex items-center gap-1.5 flex-1">
+                            <form method="POST" action="{{ route('admin.vendor-subscriptions.reject', $subReq->id) }}" data-live-post="true" data-live-sync="admin-sms-pro,admin-vendors-directory" class="flex items-center gap-1.5 flex-1">
                                 @csrf
                                 <input
                                     type="text"
@@ -506,7 +506,7 @@ Models Touched: VendorProfile, RepairShop, User
     </div>
 
     <!-- Verified Partner Directory + Featured Curation -->
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+    <div data-live-region="admin-vendors-directory" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h2 class="text-base font-bold text-[var(--foreground)]">Verified Partner Brands Directory</h2>
@@ -646,7 +646,7 @@ Models Touched: VendorProfile, RepairShop, User
                             <td class="px-4 py-3 font-mono text-[11px]">{{ $vp->business_license_no }}</td>
                             <td class="px-4 py-3 text-center">
                                 @php $vpSmsPro = $vp->hasActiveSmsLeadSubscription(); @endphp
-                                <form method="POST" action="{{ route('admin.vendors.sms-pro-toggle', $vp->id) }}" class="inline-flex items-center gap-1.5">
+                                <form method="POST" action="{{ route('admin.vendors.sms-pro-toggle', $vp->id) }}" data-live-post="true" data-live-sync="admin-vendors-directory,admin-sms-pro" class="inline-flex items-center gap-1.5">
                                     @csrf
                                     <input type="hidden" name="action" value="{{ $vpSmsPro ? 'revoke' : 'grant' }}">
                                     @if($vpSmsPro)
@@ -665,7 +665,7 @@ Models Touched: VendorProfile, RepairShop, User
                             </td>
                             <td class="px-4 py-3 text-center">
                                 @if($firstShop)
-                                    <form method="POST" action="{{ route('admin.vendors.toggle-featured', $firstShop->id) }}" class="inline">
+                                    <form method="POST" action="{{ route('admin.vendors.toggle-featured', $firstShop->id) }}" data-live-post="true" data-live-sync="admin-vendors-directory" class="inline">
                                         @csrf
                                         <button type="submit" class="rounded px-3 py-1 text-[10px] font-bold transition {{ $firstShop->is_featured ? 'bg-emerald-700 text-white' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)]' }}">
                                             {{ $firstShop->is_featured ? '★ Featured' : '☆ Feature' }}

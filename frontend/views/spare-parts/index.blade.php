@@ -111,6 +111,7 @@
         @endauth
     </div>
 
+    <div data-live-region="spare-parts-catalog">
     {{-- Unified Sleek Filter & Location Control Card --}}
     <div x-data class="rounded-lg bg-[var(--card)] border border-[var(--border)] p-2.5 sm:p-3.5 mb-3 sm:mb-4 shadow-xs space-y-2 sm:space-y-2.5 select-none">
 
@@ -689,6 +690,7 @@
         @endif
     @endif
         </div>
+    </div>
     </div>
 </div>
 

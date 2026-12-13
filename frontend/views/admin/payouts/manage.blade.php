@@ -121,7 +121,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
     @endif
 
     <!-- Filter Pills & Payout Requests Table -->
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+    <div data-live-region="admin-payouts-table" class="rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
         <div class="p-4 sm:p-5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
                 @foreach(['ALL' => 'All Statuses', 'PENDING' => 'Pending Queue', 'PAID' => 'Disbursed (Paid)', 'CANCELLED' => 'Cancelled'] as $stCode => $stLabel)

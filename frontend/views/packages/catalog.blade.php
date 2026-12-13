@@ -60,6 +60,7 @@
         </div>
     @endif
 
+    <div data-live-region="packages-catalog">
     <!-- Search & Multi-Parameter Filter Bar -->
     <div class="mb-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 md:p-4 shadow-sm">
         <form method="GET" action="{{ route('packages.catalog') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] gap-2.5 items-center text-xs">
@@ -314,6 +315,7 @@
             {{ $packages->links() }}
         </div>
     @endif
+    </div>
 
 </div>
 

@@ -40,7 +40,7 @@ Controller: AuditLogController@index
         </span>
     </div>
 
-    <div class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+    <div data-live-region="admin-audit-logs" class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
         @php
             $aOpts = $auditFilterOptions ?? [];
             $aAct = $activeAuditFilters ?? [];

@@ -3,7 +3,7 @@
 @section('title', 'Notifications | Meramot')
 
 @section('content')
-<div class="mx-auto max-w-4xl px-4 py-6 md:px-6 space-y-5" x-data="{ sourcesOpen: false }">
+<div data-live-region="notifications-center" class="mx-auto max-w-4xl px-4 py-6 md:px-6 space-y-5" x-data="{ sourcesOpen: false }">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold text-[var(--foreground)]">Notifications</h1>

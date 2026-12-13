@@ -251,7 +251,7 @@
     </div>
 
     {{-- Search & Filter Bar --}}
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-4 shadow-sm space-y-4">
+    <div data-live-region="vendor-services-deals" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-4 shadow-sm space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <form action="{{ route('vendor.dashboard') }}" method="GET" class="flex-1 flex items-center gap-2">
                 <input type="hidden" name="tab" value="services_deals">

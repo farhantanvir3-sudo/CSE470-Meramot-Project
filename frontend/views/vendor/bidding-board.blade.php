@@ -80,6 +80,7 @@
         <button type="button" onclick="window.location.reload()" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-white">Refresh Board</button>
     </div>
 
+    <div data-live-region="vendor-bidding-board" class="space-y-6">
     <!-- Search, Scope & Filter Toolbar -->
     <form method="GET" action="/vendor/bidding-board" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm space-y-3 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -245,6 +246,7 @@
             {{ $openRequests->links() }}
         </div>
     @endif
+    </div>
 
 </div>
 @endsection

@@ -571,6 +571,7 @@
          RELOCATED BLOCK 3: Filter Bar & Search (with Shop Filter added)
          Original Author: Md. Nawshad Zaman Khan [23301622] (Commit 4742c9c)
          ====================================================================== --}}
+    <div data-live-region="admin-ledger-journal" class="space-y-4">
     <div class="meramot-card p-4 sm:p-5 shadow-sm">
         <form method="GET" action="{{ url('/admin/financial-overview') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
 
@@ -1034,6 +1035,7 @@
                 </form>
             </div>
         </div>
+    </div>
     </div>
 
 </div>

@@ -51,6 +51,7 @@ Controller: RepairRequestController@index
         </div>
     </div>
 
+    <div data-live-region="customer-requests-list" class="space-y-4">
     <!-- Filter Pills -->
     <div class="flex flex-wrap items-center gap-2 text-xs">
         @foreach([
@@ -296,6 +297,7 @@ Controller: RepairRequestController@index
             {{ $requests->links() }}
         </div>
     @endif
+    </div>
 
     {{-- Evidence Photo Zoom Lightbox --}}
     <div x-show="lightboxPhoto" x-cloak @keydown.escape.window="lightboxPhoto = null" class="fixed inset-0 z-[150] flex items-center justify-center p-4">

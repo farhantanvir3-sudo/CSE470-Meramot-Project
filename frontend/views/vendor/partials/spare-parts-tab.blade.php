@@ -618,7 +618,7 @@
     </div>
 
     {{-- Search & Filter Bar for Vendor's Own Spare Part Inventory --}}
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-4 shadow-sm space-y-3">
+    <div data-live-region="vendor-spare-parts" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-4 shadow-sm space-y-3">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <form action="{{ route('vendor.dashboard') }}" method="GET" class="flex-1 flex items-center gap-2">
                 <input type="hidden" name="tab" value="spare_parts">
