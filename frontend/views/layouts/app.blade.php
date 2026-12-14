@@ -796,22 +796,24 @@
     <div id="meramot-softnav-bar" class="pointer-events-none fixed top-0 left-0 z-[200] h-[2px] w-0 bg-[var(--accent-dark)] opacity-0 transition-all duration-200"></div>
 
     <!-- Non-Blocking Meramot Mint Toast Notification -->
-    <div
-        x-show="toastVisible"
-        x-cloak
-        x-transition:enter="transition ease-out duration-200"
-        x-transition:enter-start="opacity-0 translate-y-2"
-        x-transition:enter-end="opacity-100 translate-y-0"
-        x-transition:leave="transition ease-in duration-150"
-        x-transition:leave-start="opacity-100 translate-y-0"
-        x-transition:leave-end="opacity-0 translate-y-2"
-        class="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-3 right-3 sm:left-auto sm:right-5 md:bottom-5 z-[150] max-w-sm rounded-lg border border-[var(--border)] bg-[var(--accent-dark)] px-4 py-3 text-xs font-medium text-[var(--accent-foreground)] shadow-xl flex items-center gap-3"
-    >
-        <i class="fa-solid text-sm" :class="toastType === 'error' ? 'fa-circle-exclamation text-rose-300' : (toastType === 'warning' ? 'fa-triangle-exclamation text-amber-300' : 'fa-circle-check text-emerald-300')"></i>
-        <span x-text="toastMessage" class="flex-1 leading-snug"></span>
-        <a href="/cart" x-show="toastType === 'success' && toastMessage.toLowerCase().includes('cart')" class="rounded-md bg-[var(--mint-100)] px-2.5 py-1 text-[11px] font-semibold text-[#203126] hover:opacity-90 transition">
-            View Cart
-        </a>
+    <div class="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 z-[150] flex justify-center px-3">
+        <div
+            x-show="toastVisible"
+            x-cloak
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 translate-y-2"
+            x-transition:enter-end="opacity-100 translate-y-0"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 translate-y-0"
+            x-transition:leave-end="opacity-0 translate-y-2"
+            class="pointer-events-auto w-full sm:w-auto sm:min-w-[260px] max-w-md rounded-lg border border-[var(--border)] bg-[var(--accent-dark)] px-4 py-3 text-xs font-medium text-[var(--accent-foreground)] shadow-xl flex items-center gap-3"
+        >
+            <i class="fa-solid shrink-0 text-sm" :class="toastType === 'error' ? 'fa-circle-exclamation text-rose-300' : (toastType === 'warning' ? 'fa-triangle-exclamation text-amber-300' : 'fa-circle-check text-emerald-300')"></i>
+            <span x-text="toastMessage" class="flex-1 leading-snug"></span>
+            <a href="/cart" x-show="toastType === 'success' && toastMessage.toLowerCase().includes('cart')" class="shrink-0 rounded-md bg-[var(--mint-100)] px-2.5 py-1 text-[11px] font-semibold text-[#203126] hover:opacity-90 transition">
+                View Cart
+            </a>
+        </div>
     </div>
 
     @php
