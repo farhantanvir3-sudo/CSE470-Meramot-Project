@@ -225,7 +225,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
 
                 <button type="submit" class="w-full bg-[var(--accent-dark)] hover:opacity-90 text-[var(--accent-foreground)] font-bold py-3.5 px-5 rounded-md text-xs transition flex items-center justify-center gap-2 shadow">
                     <i class="fa-solid fa-lock"></i>
-                    <span>Authorize ৳{{ number_format($totalPayable, 0) }} via SSLCommerz</span>
+                    <span>Pay ৳{{ number_format($totalPayable, 0) }} via SSLCommerz</span>
                 </button>
 
                 <button

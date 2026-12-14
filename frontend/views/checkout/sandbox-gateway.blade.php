@@ -134,7 +134,7 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
 
                 <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] hover:opacity-95 text-[var(--accent-foreground)] py-3.5 px-6 text-xs font-bold tracking-wide transition shadow-md flex items-center justify-center gap-2">
                     <i class="fa-solid fa-circle-check"></i>
-                    <span>Authorize Payment — ৳{{ number_format((float) $payment->amount, 2) }}</span>
+                    <span>Pay ৳{{ number_format((float) $payment->amount, 2) }}</span>
                 </button>
             </form>
 
