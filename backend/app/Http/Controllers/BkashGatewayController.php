@@ -29,6 +29,7 @@ class BkashGatewayController extends Controller
     private const OTP_EXPIRY_SECONDS = 120;
     private const RESEND_COOLDOWN_SECONDS = 30;
     private const MAX_OTP_ATTEMPTS = 3;
+    private const MAX_PIN_ATTEMPTS = 3;
     private const MERCHANT_LABEL = 'MERAMOT-BD';
 
     /**
@@ -412,7 +413,7 @@ class BkashGatewayController extends Controller
 
         $validated = $request->validate([
             'pin' => ['required', 'regex:/^\d{4,5}$/'],
-            'demo_scenario' => 'nullable|string|in:success,insufficient_balance,wrong_otp',
+            'demo_scenario' => 'nullable|string|in:success,insufficient_balance,wrong_pin',
         ]);
 
         if ($payment->status === 'PAID') {
@@ -468,28 +469,44 @@ class BkashGatewayController extends Controller
             ]);
         }
 
-        if ($scenario === 'wrong_otp') {
+        if ($scenario === 'wrong_pin') {
+            $state['pin_attempts'] = (int) ($state['pin_attempts'] ?? 0) + 1;
+
+            if ($state['pin_attempts'] < self::MAX_PIN_ATTEMPTS) {
+                Cache::put($cacheKey, $state, now()->addMinutes(5));
+
+                return response()->json([
+                    'ok' => false,
+                    'outcome' => 'retry',
+                    'statusCode' => '2015',
+                    'statusMessage' => 'Wrong PIN. Please enter your correct bKash PIN.',
+                    'attempts_remaining' => self::MAX_PIN_ATTEMPTS - $state['pin_attempts'],
+                    'locked' => false,
+                ], 422);
+            }
+
             $payment->update([
                 'status' => 'FAILED',
                 'gateway_response' => json_encode(array_merge($meta, [
                     'mode' => 'bkash_tokenized_checkout',
                     'channel' => 'BKASH',
-                    'statusCode' => '2005',
-                    'statusMessage' => 'Invalid OTP — Verification failed',
+                    'statusCode' => '2015',
+                    'statusMessage' => 'Wrong PIN count exceeded',
                     'wallet_masked' => $masked,
                     'failed_at' => now()->toIso8601String(),
                 ])),
             ]);
 
             Cache::forget($cacheKey);
-            $request->session()->flash('error', 'bKash payment failed: Invalid OTP (Code 2005).');
+            $request->session()->flash('error', 'bKash payment failed: Wrong PIN count exceeded (Code 2015).');
 
             return response()->json([
                 'ok' => false,
                 'outcome' => 'failed',
-                'statusCode' => '2005',
+                'locked' => true,
+                'statusCode' => '2015',
                 'title' => 'Payment Failed',
-                'message' => 'Invalid OTP — Verification failed',
+                'message' => 'Wrong PIN count exceeded',
                 'redirect_url' => $this->resolveReturnUrl($payment),
             ]);
         }

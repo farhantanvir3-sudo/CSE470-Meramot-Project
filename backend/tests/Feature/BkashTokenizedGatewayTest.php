@@ -364,23 +364,66 @@ class BkashTokenizedGatewayTest extends TestCase
     }
 
     /** @test */
-    public function execute_pin_with_wrong_otp_scenario_fails_without_ledger_or_escrow_rows(): void
+    public function execute_pin_with_wrong_pin_scenario_tracks_three_attempts_then_fails_without_ledger_or_escrow_rows(): void
     {
         [$customer, , , , , , $payment] = $this->createRepairOrderFixture();
         $this->seedVerifiedOtpState($payment->transaction_reference);
 
+        // Obsolete wrong_otp scenario must now be rejected by validation
         $this->actingAs($customer)
             ->postJson(route('payment.bkash.execute', $payment->transaction_reference), [
                 'pin' => '12121',
                 'demo_scenario' => 'wrong_otp',
             ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['demo_scenario']);
+
+        // Attempt 1 -> retry with 2 left
+        $this->actingAs($customer)
+            ->postJson(route('payment.bkash.execute', $payment->transaction_reference), [
+                'pin' => '12121',
+                'demo_scenario' => 'wrong_pin',
+            ])
+            ->assertStatus(422)
+            ->assertJson([
+                'ok' => false,
+                'outcome' => 'retry',
+                'statusCode' => '2015',
+                'attempts_remaining' => 2,
+                'locked' => false,
+            ]);
+        $this->assertSame('PENDING', $payment->fresh()->status);
+
+        // Attempt 2 -> retry with 1 left
+        $this->actingAs($customer)
+            ->postJson(route('payment.bkash.execute', $payment->transaction_reference), [
+                'pin' => '12121',
+                'demo_scenario' => 'wrong_pin',
+            ])
+            ->assertStatus(422)
+            ->assertJson([
+                'ok' => false,
+                'outcome' => 'retry',
+                'statusCode' => '2015',
+                'attempts_remaining' => 1,
+                'locked' => false,
+            ]);
+        $this->assertSame('PENDING', $payment->fresh()->status);
+
+        // Attempt 3 -> locks & fails transaction with Code 2015
+        $this->actingAs($customer)
+            ->postJson(route('payment.bkash.execute', $payment->transaction_reference), [
+                'pin' => '12121',
+                'demo_scenario' => 'wrong_pin',
+            ])
             ->assertOk()
             ->assertJson([
                 'ok' => false,
                 'outcome' => 'failed',
-                'statusCode' => '2005',
+                'locked' => true,
+                'statusCode' => '2015',
                 'title' => 'Payment Failed',
-                'message' => 'Invalid OTP — Verification failed',
+                'message' => 'Wrong PIN count exceeded',
             ]);
 
         $payment->refresh();
@@ -388,9 +431,11 @@ class BkashTokenizedGatewayTest extends TestCase
 
         $this->assertSame('FAILED', $payment->status);
         $this->assertNull($payment->fresh()->payer_phone);
-        $this->assertSame('2005', $meta['statusCode'] ?? null);
+        $this->assertSame('2015', $meta['statusCode'] ?? null);
+        $this->assertSame('Wrong PIN count exceeded', $meta['statusMessage'] ?? null);
         $this->assertSame(0, FinancialLedger::count());
         $this->assertSame(0, DB::table('escrow_ledgers')->count());
+        $this->assertNull(Cache::get("bkash_otp:{$payment->transaction_reference}"));
     }
 
     /** @test */

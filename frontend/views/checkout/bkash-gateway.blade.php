@@ -545,7 +545,12 @@
                            x-model="pin"
                            @input="pin = pin.replace(/\D/g, '').slice(0, 5); errorMessage = ''"
                            @keydown.enter.prevent="submitCurrentStep()">
-                    <div class="bk-error-pill" x-show="errorMessage" x-text="errorMessage" role="alert"></div>
+                    <div class="bk-error-pill" x-show="errorMessage" role="alert">
+                        <span x-text="errorMessage"></span>
+                        <template x-if="attemptsRemaining !== null">
+                            <span x-text="' (' + attemptsRemaining + ' attempt' + (attemptsRemaining === 1 ? '' : 's') + ' left)'"></span>
+                        </template>
+                    </div>
                 </div>
             </template>
 
@@ -605,16 +610,16 @@
                     </span>
                 </label>
 
-                <label class="bk-scenario-option" :class="demoScenario === 'wrong_otp' ? 'is-active' : ''">
-                    <input type="radio" name="demo_scenario" value="wrong_otp" x-model="demoScenario">
+                <label class="bk-scenario-option" :class="demoScenario === 'wrong_pin' ? 'is-active' : ''">
+                    <input type="radio" name="demo_scenario" value="wrong_pin" x-model="demoScenario">
                     <span class="bk-tick-circle" aria-hidden="true">
-                        <svg x-show="demoScenario === 'wrong_otp'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg x-show="demoScenario === 'wrong_pin'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="20 6 9 17 4 12"></polyline>
                         </svg>
                     </span>
                     <span>
-                        <span class="bk-scenario-label">Wrong OTP</span>
-                        <span class="bk-scenario-sub">Simulates invalid OTP failure — Code 2005</span>
+                        <span class="bk-scenario-label">Wrong bKash PIN</span>
+                        <span class="bk-scenario-sub">Simulates incorrect PIN (locks after 3 tries — Code 2015)</span>
                     </span>
                 </label>
             </div>
@@ -812,6 +817,7 @@
                 async executePin() {
                     this.loading = true;
                     this.errorMessage = '';
+                    this.attemptsRemaining = null;
                     try {
                         const { data } = await this.postJson(config.executeUrl, {
                             pin: this.pin,
@@ -826,7 +832,15 @@
                             );
                             return;
                         }
-                        if (data.outcome === 'failed' || data.redirect_url) {
+                        if (data.outcome === 'retry') {
+                            this.pin = '';
+                            this.attemptsRemaining = (typeof data.attempts_remaining === 'number')
+                                ? data.attempts_remaining
+                                : null;
+                            this.errorMessage = data.statusMessage || 'Wrong PIN. Please try again.';
+                            return;
+                        }
+                        if (data.outcome === 'failed' || data.locked || data.redirect_url) {
                             this.showResult(
                                 false,
                                 data.title || 'Payment Failed',
