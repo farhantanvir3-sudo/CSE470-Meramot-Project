@@ -336,8 +336,24 @@ class SprintOneEndToEndAuditTest extends TestCase
             'status' => 'REPAIRING',
             'final_quoted_amount' => 3000.00,
         ]);
+        \App\Models\PaymentTransaction::create([
+            'repair_request_id' => $req1->id,
+            'user_id' => $customer->id,
+            'amount' => 3240.00,
+            'currency' => 'BDT',
+            'payment_method' => 'BKASH',
+            'status' => 'PAID',
+            'paid_at' => now(),
+            'transaction_reference' => 'BK-TEST-AUDIT-' . $req1->id,
+        ]);
 
+        // Customers must not be able to self-complete their own repair orders
         $this->actingAs($customer)
+            ->postJson("/requests/{$req1->id}/update-status", ['status' => 'COMPLETED'])
+            ->assertStatus(403);
+
+        // Authorized vendor completes the order
+        $this->actingAs($vendor)
             ->postJson("/requests/{$req1->id}/update-status", ['status' => 'COMPLETED'])
             ->assertStatus(200)
             ->assertJsonPath('new_status', 'COMPLETED');

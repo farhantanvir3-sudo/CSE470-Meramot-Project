@@ -212,6 +212,18 @@ class SprintOneDemoReadinessTest extends TestCase
 
         $this->assertEquals('REPAIRING', $repairRequest->fresh()->status);
 
+        // 5b. Customer pays approved Quote 2 online via bKash (escrow captured before completion: 4500 + 360 fee + 80 delivery = 4940)
+        \App\Models\PaymentTransaction::create([
+            'repair_request_id' => $repairRequest->id,
+            'user_id' => $customer->id,
+            'amount' => 4940.00,
+            'currency' => 'BDT',
+            'payment_method' => 'BKASH',
+            'status' => 'PAID',
+            'paid_at' => now(),
+            'transaction_reference' => 'BK-TEST-DEMO-' . $repairRequest->id,
+        ]);
+
         // 6. Vendor marks RepairJob COMPLETED -> triggers automatic exclusive 8% default / 100% vendor R16 Ledger Settlement!
         $this->actingAs($vendorUser)->post(route('vendor.jobs.status', $job->id), [
             'status' => 'COMPLETED',
@@ -444,20 +456,41 @@ class SprintOneDemoReadinessTest extends TestCase
         ");
         $this->assertCount(0, $orphanOrMismatchedReviews, 'Every ShopReview must link 1:1 to a COMPLETED RepairRequest by the same customer at the same shop.');
 
-        //    (b) Every COMPLETED RepairRequest has a COMPLETED RepairJob, Warranty, PAID Invoice + Line Items, PAID PaymentTransaction, Escrow RELEASE & Ledger entries
+        //    (b) Every COMPLETED RepairRequest has a COMPLETED RepairJob, Warranty (legacy `warranties` or `issued_warranties`), PAID Invoice + Line Items, PAID PaymentTransaction, and PLATFORM_COMMISSION ledger entry.
+        //        Online-escrow orders additionally require Escrow RELEASE + CUSTOMER_PAYMENT ledger entries; CASH orders must NOT have fake EscrowLedger rows.
         $incompleteCompletedOrders = \Illuminate\Support\Facades\DB::select("
             SELECT rr.id
             FROM repair_requests rr
             LEFT JOIN repair_jobs rj ON rj.repair_request_id = rr.id AND rj.status = 'COMPLETED'
             LEFT JOIN warranties w ON w.repair_job_id = rj.id
+            LEFT JOIN issued_warranties iw ON iw.repair_request_id = rr.id
             LEFT JOIN invoices inv ON inv.repair_request_id = rr.id AND inv.status = 'PAID'
             LEFT JOIN payment_transactions pt ON pt.repair_request_id = rr.id AND pt.invoice_id = inv.id AND pt.status = 'PAID'
+            LEFT JOIN financial_ledgers fl_comm ON fl_comm.payment_id = pt.id AND fl_comm.entry_type = 'PLATFORM_COMMISSION'
             LEFT JOIN escrow_ledgers el ON el.payment_id = pt.id AND el.action = 'RELEASE'
-            LEFT JOIN financial_ledgers fl ON fl.payment_id = pt.id AND fl.entry_type = 'CUSTOMER_PAYMENT'
+            LEFT JOIN financial_ledgers fl_pay ON fl_pay.payment_id = pt.id AND fl_pay.entry_type = 'CUSTOMER_PAYMENT'
             WHERE rr.status = 'COMPLETED'
-              AND (rj.id IS NULL OR w.id IS NULL OR inv.id IS NULL OR pt.id IS NULL OR el.id IS NULL OR fl.id IS NULL)
+              AND (
+                  rj.id IS NULL
+                  OR (w.id IS NULL AND iw.id IS NULL)
+                  OR inv.id IS NULL
+                  OR pt.id IS NULL
+                  OR fl_comm.id IS NULL
+                  OR (
+                      UPPER(COALESCE(pt.payment_method, '')) != 'CASH'
+                      AND (el.id IS NULL OR fl_pay.id IS NULL)
+                  )
+              )
         ");
-        $this->assertCount(0, $incompleteCompletedOrders, 'Every COMPLETED RepairRequest must have its full RepairJob -> Warranty -> Invoice -> Payment -> Escrow -> Ledger chain.');
+        $this->assertCount(0, $incompleteCompletedOrders, 'Every COMPLETED RepairRequest must have its full RepairJob -> Warranty -> Invoice -> Payment -> Ledger chain (with Escrow RELEASE for online orders).');
+
+        $fakeCashEscrows = \Illuminate\Support\Facades\DB::select("
+            SELECT el.id
+            FROM escrow_ledgers el
+            INNER JOIN payment_transactions pt ON pt.id = el.payment_id
+            WHERE UPPER(COALESCE(pt.payment_method, '')) = 'CASH'
+        ");
+        $this->assertCount(0, $fakeCashEscrows, 'CASH orders must not create fake EscrowLedger rows.');
 
         $invoicesWithoutMatchingLines = \Illuminate\Support\Facades\DB::select("
             SELECT inv.id
@@ -504,6 +537,9 @@ class SprintOneDemoReadinessTest extends TestCase
         $this->assertGreaterThan(0, \App\Models\LocationLog::where('delivery_job_id', $inTransitJob->id)->count());
         $this->assertGreaterThan(0, \App\Models\RiderChatMessage::where('delivery_job_id', $inTransitJob->id)->count());
         $this->get('/tracking/' . $inTransitJob->id)
+            ->assertRedirect(route('login'));
+        $this->actingAs($inTransitJob->repairRequest->customer)
+            ->get('/tracking/' . $inTransitJob->id)
             ->assertStatus(200)
             ->assertSee($inTransitJob->tracking_code);
 

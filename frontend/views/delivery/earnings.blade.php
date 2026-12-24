@@ -18,6 +18,8 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
     $canWithdraw = ($agent ?? null) && ($unsettledBalance ?? 0) >= $threshold;
     $savedMethod = $agent?->payout_method ?? 'BKASH';
     $savedAccount = $agent?->payout_account_number ?? auth()->user()?->phone ?? '';
+    $pendingCodList = $pendingCodJobs ?? collect();
+    $codHeldTotal = (float) ($codCashHeldTotal ?? $pendingCodList->sum('cod_amount'));
 @endphp
 
 <div class="space-y-6">
@@ -77,6 +79,50 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
             <span class="text-2xl font-semibold text-[#163625] mt-1.5 block">BDT {{ number_format($settledBalance ?? 0, 2) }}</span>
             <span class="text-[11px] text-[#163625]/60 mt-1 block">Disbursed to mobile wallet</span>
         </div>
+    </div>
+
+    <!-- COD Cash Held (Pending Admin Remittance) -->
+    <div class="rounded-lg border border-amber-300 bg-amber-50/60 p-5 sm:p-6 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h2 class="text-base font-semibold text-amber-950">COD Cash Held (Pending Remittance)</h2>
+                <p class="text-xs text-amber-900/80 mt-0.5">Cash collected from customers awaiting Admin remittance confirmation.</p>
+            </div>
+            <div class="shrink-0 rounded-md border border-amber-300 bg-white px-4 py-2 text-right">
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-900/70">Total Cash Held</span>
+                <span class="font-mono text-lg font-bold text-amber-950">৳{{ number_format($codHeldTotal, 2) }}</span>
+            </div>
+        </div>
+
+        @if($pendingCodList->isNotEmpty())
+            <div class="divide-y divide-amber-200/80 rounded-lg border border-amber-200 bg-white">
+                @foreach($pendingCodList as $codJob)
+                    @php $codReq = $codJob->repairRequest; @endphp
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 text-xs">
+                        <div class="min-w-0">
+                            <p class="font-bold text-[#163625] break-words">
+                                Order #{{ $codReq?->id ?? $codJob->repair_request_id }}
+                                @if($codJob->tracking_code)
+                                    <span class="ml-1.5 font-mono text-[11px] text-[#163625]/65">({{ $codJob->tracking_code }})</span>
+                                @endif
+                            </p>
+                            <p class="text-[11px] text-[#163625]/70">
+                                Collected {{ optional($codJob->cod_collected_at)->format('d M Y, h:i A') ?? '—' }}
+                                @if($codReq?->requestedShop?->name)
+                                    &bull; {{ $codReq->requestedShop->name }}
+                                @endif
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="rounded border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-950">Pending Remittance</span>
+                            <span class="font-mono text-sm font-bold text-amber-950">৳{{ number_format((float) ($codJob->cod_amount ?? 0), 2) }}</span>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <p class="text-xs text-amber-900/80">No unremitted COD cash held right now.</p>
+        @endif
     </div>
 
     <!-- Payout Destination & Instant Withdrawal Request -->

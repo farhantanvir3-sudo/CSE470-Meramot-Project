@@ -229,7 +229,7 @@ class RepairRequestController extends Controller
             'issue_category' => 'nullable|string|max:120',
             'issue_title' => 'required|string|max:255',
             'issue_description' => 'required|string',
-            'preferred_service_type' => 'required_without_all:pickup_method,return_method|nullable|in:pickup_dropoff,walk_in,technician_home_visit',
+            'preferred_service_type' => 'required_without_all:pickup_method,return_method|nullable|in:pickup_dropoff,walk_in,technician_home_visit,on_site',
             'pickup_method' => 'nullable|in:IN_SHOP,COURIER',
             'return_method' => 'nullable|in:IN_SHOP,COURIER',
             'contact_phone' => 'nullable|string|max:30',
@@ -265,23 +265,35 @@ class RepairRequestController extends Controller
         $rawPickupMethod = strtoupper(trim((string) ($validated['pickup_method'] ?? '')));
         $rawReturnMethod = strtoupper(trim((string) ($validated['return_method'] ?? '')));
         $serviceType = (string) ($validated['preferred_service_type'] ?? '');
+        $isOnSiteHomeVisit = $request->boolean('on_site_visit')
+            || $request->input('preferred_service_type') === 'on_site'
+            || $serviceType === 'technician_home_visit';
 
-        if ($rawPickupMethod !== '' || $rawReturnMethod !== '') {
+        if ($isOnSiteHomeVisit) {
+            $pickupMethod = 'IN_SHOP';
+            $returnMethod = 'IN_SHOP';
+            $pickupFee = 0.00;
+            $returnFee = 0.00;
+            $serviceType = 'technician_home_visit';
+        } elseif ($rawPickupMethod !== '' || $rawReturnMethod !== '') {
             $pickupMethod = $rawPickupMethod !== '' ? $rawPickupMethod : 'IN_SHOP';
             $returnMethod = $rawReturnMethod !== '' ? $rawReturnMethod : 'IN_SHOP';
             if ($serviceType === '') {
                 $serviceType = ($pickupMethod === 'COURIER' || $returnMethod === 'COURIER') ? 'pickup_dropoff' : 'walk_in';
             }
+            $pickupFee = $pickupMethod === 'COURIER' ? \App\Services\OrderPricingEngine::REPAIR_REGULAR_LEG_FEE : 0.00;
+            $returnFee = $returnMethod === 'COURIER' ? \App\Services\OrderPricingEngine::REPAIR_REGULAR_LEG_FEE : 0.00;
         } elseif ($serviceType === 'pickup_dropoff') {
             $pickupMethod = 'COURIER';
             $returnMethod = 'COURIER';
+            $pickupFee = \App\Services\OrderPricingEngine::REPAIR_REGULAR_LEG_FEE;
+            $returnFee = \App\Services\OrderPricingEngine::REPAIR_REGULAR_LEG_FEE;
         } else {
             $pickupMethod = 'IN_SHOP';
             $returnMethod = 'IN_SHOP';
+            $pickupFee = 0.00;
+            $returnFee = 0.00;
         }
-
-        $pickupFee = $pickupMethod === 'COURIER' ? \App\Services\OrderPricingEngine::REPAIR_REGULAR_LEG_FEE : 0.00;
-        $returnFee = $returnMethod === 'COURIER' ? \App\Services\OrderPricingEngine::REPAIR_REGULAR_LEG_FEE : 0.00;
 
         if ($targetShop) {
             if ($targetShop->isPureSparePartsWholesaler()) {
@@ -408,8 +420,9 @@ class RepairRequestController extends Controller
             'issue_category' => $resolvedCategory !== '' ? $resolvedCategory : 'General Hardware Diagnostics',
             'image_urls' => $photoPaths,
             'mode' => 'CHECKUP_AND_REPAIR',
+            'order_archetype' => 'CUSTOM_REPAIR_BID',
             'status' => RepairRequest::STATUS_BIDDING,
-            'preferred_pickup' => $pickupMethod === 'COURIER',
+            'preferred_pickup' => !$isOnSiteHomeVisit && $pickupMethod === 'COURIER',
             'preferred_service_type' => $serviceType,
             'pickup_method' => $pickupMethod,
             'return_method' => $returnMethod,

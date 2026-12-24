@@ -5,16 +5,19 @@
 @section('content')
 @php
     $req = $delivery->repairRequest ?? $delivery->repairJob?->repairRequest;
-    $shop = $delivery->repairJob?->shop;
+    $shop = $delivery->repairJob?->shop ?? $req?->requestedShop;
     $cust = $req?->customer;
+    $isPartsDelivery = strtoupper((string) ($delivery->shipment_purpose ?? '')) === 'PARTS_DELIVERY';
     $title = $req?->title ?? ('Delivery Order #' . $delivery->id);
-    $deviceType = trim(($req?->brand ? $req->brand . ' ' : '') . ($req?->model_name ?: ($req?->device_type ?? 'Electronic Device')));
-    $shopName = $shop?->name ?? 'Meramot Partner Service Center';
+    $deviceType = trim(($req?->brand ? $req->brand . ' ' : '') . ($req?->model_name ?: ($req?->device_type ?? ($isPartsDelivery ? 'Spare Parts Package' : 'Electronic Device'))));
+    $shopName = $shop?->name ?? ($isPartsDelivery ? 'Meramot Partner Store' : 'Meramot Partner Service Center');
+    $shopPhone = $shop?->phone ?: 'Not provided';
     $customerName = $cust?->name ?: 'Customer';
     $customerPhone = $req?->contact_phone ?: ($cust?->phone ?: 'Not provided');
+    $requiresCodConfirm = $delivery->is_cod && !$delivery->cod_collected_at && strtoupper((string) ($nextStatus ?? '')) === 'DELIVERED';
 @endphp
 
-<div class="flex flex-col bg-white rounded-lg overflow-hidden shadow-sm border border-[#d9e5d5] relative" x-data="{ chatOpen: false }">
+<div class="flex flex-col bg-white rounded-lg overflow-hidden shadow-sm border border-[#d9e5d5] relative">
 
     <!-- Top Action Bar -->
     <div class="p-4 sm:p-6 border-b border-[#e7efe2]">
@@ -33,14 +36,13 @@
         </div>
 
         <div class="mt-4 flex flex-wrap items-center gap-2.5">
-            <button
-                type="button"
-                @click="chatOpen = true"
+            <a
+                href="/support{{ $req?->id ? '?order_id=' . $req->id : '' }}"
                 class="inline-flex items-center gap-2 rounded-xl border border-[#d9e5d5] bg-white px-3.5 py-2 text-xs font-bold text-[#163625] hover:bg-[#f8fbf6] transition"
             >
                 <i class="fa-regular fa-comment-dots"></i>
-                <span>Open chat ({{ $chatMessages->count() }})</span>
-            </button>
+                <span>Contact Support</span>
+            </a>
 
             <a
                 href="/tracking/{{ $delivery->id }}"
@@ -67,9 +69,21 @@
     <div class="p-4 sm:p-6">
         <div class="mb-6 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                    @if($isPartsDelivery)
+                        <span class="rounded border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold text-sky-900">Parts Delivery</span>
+                    @endif
+                    @if($delivery->is_cod && !$delivery->cod_collected_at)
+                        <span class="rounded border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-950">COLLECT COD: ৳{{ number_format((float) ($delivery->cod_amount ?? 0), 2) }}</span>
+                    @elseif(!$delivery->is_cod)
+                        <span class="rounded border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-900">PREPAID ONLINE</span>
+                    @else
+                        <span class="rounded border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-900">COD COLLECTED: ৳{{ number_format((float) ($delivery->cod_amount ?? 0), 2) }}</span>
+                    @endif
+                </div>
                 <h1 class="text-xl md:text-2xl font-semibold text-[#163625] mb-1 break-words">{{ $title }}</h1>
                 <p class="text-sm text-[#163625]/70">
-                    {{ strtoupper((string) $delivery->direction) === 'TO_SHOP' ? 'Customer to service center' : 'Service center to customer' }}
+                    {{ strtoupper((string) $delivery->direction) === 'TO_SHOP' ? 'Customer to ' . ($isPartsDelivery ? 'store' : 'service center') : ($isPartsDelivery ? 'Store to customer' : 'Service center to customer') }}
                 </p>
             </div>
             <div class="sm:text-right shrink-0">
@@ -88,7 +102,8 @@
                 </div>
                 <div class="min-w-0 space-y-0.5 break-words">
                     <h4 class="font-bold text-[#163625]">{{ $deviceType }}</h4>
-                    <p class="text-xs text-[#163625]/75"><strong>Shop:</strong> {{ $shopName }}</p>
+                    <p class="text-xs text-[#163625]/75"><strong>{{ $isPartsDelivery ? 'Store' : 'Shop' }}:</strong> {{ $shopName }}</p>
+                    <p class="text-xs text-[#163625]/75"><strong>{{ $isPartsDelivery ? 'Store' : 'Shop' }} phone:</strong> {{ $shopPhone }}</p>
                     <p class="text-xs text-[#163625]/75"><strong>Customer:</strong> {{ $customerName }}</p>
                     <p class="text-xs text-[#163625]/75"><strong>Customer phone:</strong> {{ $customerPhone }}</p>
                 </div>
@@ -184,8 +199,15 @@
                     $nextActionLabel = $queueNextAction['label'] ?? ('Advance to ' . $nextStatus);
                     $otpPromptLabel = $queueNextAction['otp_prompt'] ?? 'Enter 4-digit handover OTP';
                 @endphp
-                <form method="POST" action="/delivery/order/{{ $delivery->id }}/status" class="sm:flex-[2]">
+                <form method="POST" action="/delivery/order/{{ $delivery->id }}/status" class="sm:flex-[2] space-y-2.5">
                     @csrf
+                    @if($requiresCodConfirm)
+                        <input type="hidden" name="enforce_cod_gate" value="1">
+                        <label class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950 cursor-pointer">
+                            <input type="checkbox" name="cod_collected" value="1" required class="mt-0.5 h-4 w-4 rounded accent-amber-700 shrink-0">
+                            <span>I collected ৳{{ number_format((float) ($delivery->cod_amount ?? 0), 2) }} cash from customer</span>
+                        </label>
+                    @endif
                     @if(!empty($requiresOtp))
                         <input type="hidden" name="require_otp" value="1">
                         <div class="space-y-1.5">
@@ -227,58 +249,6 @@
                 </button>
             @endif
         </div>
-    </div>
-
-    <!-- Slide-Over Admin Support Chat Drawer -->
-    <div x-show="chatOpen" x-cloak class="fixed inset-0 z-50">
-        <div class="fixed inset-0 bg-black/40" @click="chatOpen = false"></div>
-        <aside class="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col border-l border-[#d9e5d5] bg-white shadow-2xl">
-            <div class="flex items-center justify-between border-b border-[#e7efe2] px-5 py-4">
-                <div>
-                    <p class="text-sm font-bold text-[#163625]">Chat with Delivery Admin</p>
-                    <p class="text-xs font-mono text-[#163625]/65">Delivery #{{ $delivery->tracking_code ?: $delivery->id }}</p>
-                </div>
-                <button
-                    type="button"
-                    @click="chatOpen = false"
-                    class="rounded-lg border border-[#d9e5d5] px-3 py-1.5 text-xs font-semibold text-[#163625] hover:bg-[#f8fbf6]"
-                >
-                    Close
-                </button>
-            </div>
-
-            <div class="flex-1 space-y-2.5 overflow-y-auto bg-[#f8fbf6] px-4 py-4">
-                @forelse($chatMessages as $msg)
-                    @php $isMine = strtoupper((string) $msg->sender_role) === 'DELIVERY'; @endphp
-                    <div class="flex {{ $isMine ? 'justify-end' : 'justify-start' }}">
-                        <div class="max-w-[85%] rounded-lg px-3.5 py-2.5 text-xs {{ $isMine ? 'bg-[#163625] text-[#E4FCD5]' : 'border border-[#d9e5d5] bg-white text-[#163625]' }}">
-                            <p>{{ $msg->message }}</p>
-                            <p class="mt-1 text-[10px] opacity-70">{{ optional($msg->created_at)->format('h:i A') }}</p>
-                        </div>
-                    </div>
-                @empty
-                    <p class="text-xs text-[#163625]/65 text-center py-6">No dispatch messages yet for this trip.</p>
-                @endforelse
-            </div>
-
-            <form method="POST" action="/support/rider-chat/send" class="border-t border-[#e7efe2] p-3 flex gap-2">
-                @csrf
-                <input type="hidden" name="delivery_job_id" value="{{ $delivery->id }}">
-                <input
-                    type="text"
-                    name="message"
-                    required
-                    placeholder="Message Meramot Logistics Desk..."
-                    class="flex-1 rounded-xl border border-[#d9e5d5] bg-white px-3 py-2 text-xs text-[#163625] outline-none focus:border-[#163625]"
-                />
-                <button
-                    type="submit"
-                    class="rounded-xl bg-[#163625] px-4 py-2 text-xs font-bold text-[#E4FCD5] hover:opacity-95"
-                >
-                    Send
-                </button>
-            </form>
-        </aside>
     </div>
 </div>
 @endsection

@@ -118,8 +118,9 @@
                     @foreach($visibleDeliveries as $d)
                         @php
                             $req = $d->repairRequest ?? $d->repairJob?->repairRequest;
-                            $shop = $d->repairJob?->shop;
+                            $shop = $d->repairJob?->shop ?? $req?->requestedShop;
                             $title = $req?->title ?? ('Delivery Order #' . $d->id);
+                            $isPartsDelivery = strtoupper((string) ($d->shipment_purpose ?? '')) === 'PARTS_DELIVERY';
                             $statusUpper = strtoupper((string) $d->status);
                             $badgeClass = match ($statusUpper) {
                                 'DELIVERED' => 'bg-emerald-100 text-emerald-900 border-emerald-300',
@@ -139,9 +140,19 @@
                                         @if($d->tracking_code)
                                             <span class="font-mono text-[11px] text-[#163625]/60">({{ $d->tracking_code }})</span>
                                         @endif
+                                        @if($isPartsDelivery)
+                                            <span class="rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-900">Parts Delivery</span>
+                                        @endif
+                                        @if($d->is_cod && !$d->cod_collected_at)
+                                            <span class="rounded border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-950">COLLECT COD: ৳{{ number_format((float) ($d->cod_amount ?? 0), 2) }}</span>
+                                        @elseif(!$d->is_cod)
+                                            <span class="rounded border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">PREPAID ONLINE</span>
+                                        @else
+                                            <span class="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-900">COD COLLECTED: ৳{{ number_format((float) ($d->cod_amount ?? 0), 2) }}</span>
+                                        @endif
                                     </div>
                                     <p class="mt-1 text-xs font-medium text-[#163625]/75 break-words">
-                                        {{ strtoupper((string) $d->direction) === 'TO_SHOP' ? 'Customer to shop' : 'Shop to customer' }}
+                                        {{ strtoupper((string) $d->direction) === 'TO_SHOP' ? 'Customer to ' . ($isPartsDelivery ? 'store' : 'shop') : ($isPartsDelivery ? 'Store' : 'Shop') . ' to customer' }}
                                         @if($shop?->name)
                                             &bull; <span class="font-semibold">{{ $shop->name }}</span>
                                         @endif

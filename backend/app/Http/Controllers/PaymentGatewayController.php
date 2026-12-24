@@ -6,12 +6,15 @@ use App\Library\SslCommerz\SslCommerzNotification;
 use App\Models\AuditLog;
 use App\Models\FinancialLedger;
 use App\Models\Invoice;
+use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Models\RepairRequest;
 use App\Models\RepairShop;
 use App\Models\ShopService;
 use App\Models\VendorProfile;
 use App\Services\MultiChannelNotificationService;
+use App\Services\OrderPricingEngine;
+use App\Services\OrderWorkflowResolver;
 use App\Services\PdfInvoiceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +64,12 @@ class PaymentGatewayController extends Controller
             return app(ComingSoonController::class)->show($request, 'sslcommerz-payment');
         }
 
+        if ($blockReason = $this->resolveCheckoutBlockReason($repairRequest)) {
+            return redirect()
+                ->route('requests.track', $repairRequest->id)
+                ->with('warning', $blockReason);
+        }
+
         $breakdown = self::computeCheckoutBreakdown($repairRequest);
         if (!empty($breakdown['has_pending_installation_quote'])) {
             return redirect()
@@ -80,7 +89,11 @@ class PaymentGatewayController extends Controller
 
         $requiredPayMethod = $repairRequest->voucher?->required_payment_method;
         $preselected = session('preselected_payment_method');
-        $rawPreferred = strtoupper((string) $request->query('method', $requiredPayMethod ?: ($preselected ?: 'BKASH')));
+        $resolvedMethod = $repairRequest->resolvedPaymentMethod();
+        $rawPreferred = strtoupper((string) $request->query(
+            'method',
+            $requiredPayMethod ?: ($preselected ?: ($resolvedMethod ?: 'BKASH'))
+        ));
         $preferredChannel = match ($rawPreferred) {
             'SSLCOMMERZ' => 'CARD',
             'CASH', 'CARD', 'BKASH' => $rawPreferred,
@@ -293,16 +306,16 @@ class PaymentGatewayController extends Controller
                 ->with('success', 'This repair order has already been paid and secured with Meramot Buyer Protection.');
         }
 
+        if ($blockReason = $this->resolveCheckoutBlockReason($repairRequest)) {
+            return redirect()
+                ->route('requests.track', $repairRequest->id)
+                ->with('warning', $blockReason);
+        }
+
         $rawChannel = strtoupper((string) ($validated['payment_method'] ?? 'SSLCOMMERZ'));
 
         if ($err = $this->validateVoucherPaymentChannel($repairRequest, $rawChannel)) {
             return back()->with('error', $err);
-        }
-
-        if ($rawChannel === 'CASH') {
-            return redirect()
-                ->route('requests.track', $repairRequest->id)
-                ->with('success', "Cash on Delivery confirmed for Order #{$repairRequest->id}. Pay when your device is returned or service is completed.");
         }
 
         $breakdown = self::computeCheckoutBreakdown($repairRequest);
@@ -310,6 +323,81 @@ class PaymentGatewayController extends Controller
             return redirect()
                 ->route('requests.track', $repairRequest->id)
                 ->with('warning', 'Confirm or skip the workshop installation quote before completing online payment.');
+        }
+
+        if ($rawChannel === 'CASH') {
+            $payableAmount = round((float) ($breakdown['total_payable'] ?? 0), 2);
+            $latestInvoiceId = $repairRequest->invoices->sortByDesc('id')->first()?->id;
+
+            DB::transaction(function () use ($repairRequest, $payableAmount, $latestInvoiceId) {
+                $repairRequest->update(['payment_method' => 'CASH']);
+                Order::syncFromRepairRequest($repairRequest, ['payment_method' => 'CASH']);
+
+                $staleOnline = PaymentTransaction::where('repair_request_id', $repairRequest->id)
+                    ->where('status', 'PENDING')
+                    ->whereIn('payment_method', ['BKASH', 'CARD', 'SSLCOMMERZ', 'NAGAD'])
+                    ->get();
+
+                foreach ($staleOnline as $staleTxn) {
+                    $meta = json_decode((string) $staleTxn->gateway_response, true);
+                    if (!is_array($meta)) {
+                        $meta = [];
+                    }
+                    $meta['reason'] = 'switched_to_cash';
+                    $meta['switched_to_cash_at'] = now()->toIso8601String();
+                    $staleTxn->update([
+                        'status' => 'FAILED',
+                        'gateway_response' => json_encode($meta),
+                    ]);
+                }
+
+                $pendingCashRows = PaymentTransaction::where('repair_request_id', $repairRequest->id)
+                    ->where('payment_method', 'CASH')
+                    ->where('status', 'PENDING')
+                    ->orderByDesc('id')
+                    ->get();
+
+                if ($pendingCashRows->isNotEmpty()) {
+                    $primaryCash = $pendingCashRows->first();
+                    $primaryCash->update([
+                        'amount' => $payableAmount,
+                        'currency' => 'BDT',
+                        'invoice_id' => $primaryCash->invoice_id ?? $latestInvoiceId,
+                    ]);
+
+                    foreach ($pendingCashRows->slice(1) as $dup) {
+                        $dup->update([
+                            'status' => 'FAILED',
+                            'gateway_response' => json_encode([
+                                'reason' => 'superseded_duplicate_cash',
+                                'superseded_at' => now()->toIso8601String(),
+                            ]),
+                        ]);
+                    }
+                } else {
+                    PaymentTransaction::create([
+                        'user_id' => $repairRequest->customer_id,
+                        'repair_request_id' => $repairRequest->id,
+                        'invoice_id' => $latestInvoiceId,
+                        'amount' => $payableAmount,
+                        'currency' => 'BDT',
+                        'payment_method' => 'CASH',
+                        'status' => 'PENDING',
+                        'transaction_reference' => 'MRM-COD-' . strtoupper(Str::random(10)),
+                        'gateway_response' => json_encode([
+                            'mode' => 'cash_selection',
+                            'selected_at' => now()->toIso8601String(),
+                        ]),
+                    ]);
+                }
+            });
+
+            $repairRequest->unsetRelation('payments');
+            $payCtx = OrderWorkflowResolver::resolvePaymentContext($repairRequest, $breakdown);
+
+            return redirect()
+                ->route('requests.track', $repairRequest->id)
+                ->with('success', $payCtx['cod_confirmed_flash']);
         }
 
         [$invoice, $payment] = $this->createPendingInvoiceAndTransaction($repairRequest, $user, $breakdown, $rawChannel);
@@ -410,6 +498,29 @@ class PaymentGatewayController extends Controller
         $jsonBody = $sslc->makePayment($postData, 'checkout', 'json');
 
         return response($jsonBody, 200, ['Content-Type' => 'application/json']);
+    }
+
+    protected function resolveCheckoutBlockReason(RepairRequest $repairRequest): ?string
+    {
+        $status = strtoupper(trim((string) ($repairRequest->status ?? '')));
+        if ($status === RepairRequest::STATUS_CANCELLED) {
+            return 'This order has been cancelled and cannot proceed to checkout.';
+        }
+        if ($status === RepairRequest::STATUS_REJECTED) {
+            return 'This order was declined and cannot proceed to checkout.';
+        }
+        if ($status === RepairRequest::STATUS_WAITING_APPROVAL) {
+            return 'Approve or decline the pending final quote before proceeding to checkout.';
+        }
+        if (
+            $status === RepairRequest::STATUS_BIDDING
+            && empty($repairRequest->selected_bid_id)
+            && (float) ($repairRequest->quoted_final_amount ?? 0) <= 0
+        ) {
+            return 'Accept a workshop quote before proceeding to checkout.';
+        }
+
+        return null;
     }
 
     protected function validateVoucherPaymentChannel(RepairRequest $repairRequest, string $rawChannel): ?string
@@ -539,6 +650,19 @@ class PaymentGatewayController extends Controller
             default => null,
         };
 
+        $isPureSparePart = $repairRequest->isPureSparePartOrder();
+        $resolvedCity = trim((string) ($repairRequest->customer?->city ?? ''));
+        if ($resolvedCity === '' && !empty($repairRequest->dropoff_address)) {
+            $addrParts = array_values(array_filter(array_map('trim', explode(',', (string) $repairRequest->dropoff_address))));
+            $lastPart = end($addrParts) ?: '';
+            $resolvedCity = (strcasecmp($lastPart, 'Bangladesh') === 0 && count($addrParts) >= 2)
+                ? $addrParts[count($addrParts) - 2]
+                : $lastPart;
+        }
+        if ($resolvedCity === '') {
+            $resolvedCity = 'Dhaka';
+        }
+
         return [
             'total_amount' => number_format(max(10.0, (float) $payment->amount), 2, '.', ''),
             'currency' => $payment->currency ?: 'BDT',
@@ -546,10 +670,10 @@ class PaymentGatewayController extends Controller
             'multi_card_name' => $multiCard,
             'cus_name' => $repairRequest->customer?->name ?? 'Meramot Customer',
             'cus_email' => $repairRequest->customer?->email ?? 'customer@meramot.demo',
-            'cus_add1' => $repairRequest->pickup_address ?: 'Dhaka, Bangladesh',
+            'cus_add1' => $repairRequest->pickup_address ?: ($repairRequest->dropoff_address ?: 'Dhaka, Bangladesh'),
             'cus_add2' => '',
-            'cus_city' => 'Dhaka',
-            'cus_state' => 'Dhaka',
+            'cus_city' => $resolvedCity,
+            'cus_state' => $resolvedCity,
             'cus_postcode' => '1205',
             'cus_country' => 'Bangladesh',
             'cus_phone' => $repairRequest->contact_phone ?: ($repairRequest->customer?->phone ?? '01700000000'),
@@ -557,15 +681,15 @@ class PaymentGatewayController extends Controller
             'shipping_method' => $repairRequest->requiresCourierLogistics() ? 'YES' : 'NO',
             'num_of_item' => max(1, $invoice->lineItems()->count()),
             'ship_name' => 'Meramot Logistics',
-            'ship_add1' => $repairRequest->pickup_address ?: 'Dhaka',
+            'ship_add1' => $repairRequest->dropoff_address ?: ($repairRequest->pickup_address ?: 'Dhaka'),
             'ship_add2' => '',
-            'ship_city' => 'Dhaka',
-            'ship_state' => 'Dhaka',
+            'ship_city' => $resolvedCity,
+            'ship_state' => $resolvedCity,
             'ship_postcode' => '1205',
             'ship_country' => 'Bangladesh',
-            'product_name' => Str::limit((string) ($repairRequest->title ?: 'Electronics Repair Order'), 200, ''),
-            'product_category' => 'Electronics Repair',
-            'product_profile' => 'non-physical-goods',
+            'product_name' => Str::limit((string) ($repairRequest->title ?: ($isPureSparePart ? 'Spare Parts Order' : 'Electronics Repair Order')), 200, ''),
+            'product_category' => $isPureSparePart ? 'Spare Parts' : 'Electronics Repair',
+            'product_profile' => $isPureSparePart ? 'physical-goods' : 'non-physical-goods',
             'value_a' => (string) $repairRequest->id,
             'value_b' => (string) $invoice->invoice_number,
             'value_c' => (string) $rawChannel,
@@ -830,7 +954,7 @@ class PaymentGatewayController extends Controller
         $paidTransaction = $invoice->paymentTransactions
             ->where('status', 'PAID')
             ->sortByDesc('id')
-            ->first() ?? $invoice->paymentTransactions->sortByDesc('id')->first();
+            ->first();
 
         return view('invoices.show', compact('invoice', 'paidTransaction'));
     }
@@ -844,7 +968,62 @@ class PaymentGatewayController extends Controller
         $invoice = Invoice::where('repair_request_id', $requestId)
             ->orderByRaw("CASE WHEN status = 'PAID' THEN 0 ELSE 1 END")
             ->orderByDesc('id')
-            ->firstOrFail();
+            ->first();
+
+        if (!$invoice) {
+            $req = RepairRequest::with([
+                'bids.shop',
+                'requestedShop',
+                'repairJob.acceptedBid',
+                'repairJob.shop',
+            ])->findOrFail($requestId);
+
+            if (in_array(strtoupper((string) $req->status), [
+                RepairRequest::STATUS_BIDDING,
+                RepairRequest::STATUS_CANCELLED,
+                RepairRequest::STATUS_REJECTED,
+            ], true)) {
+                abort(404, 'No invoice is available for this order.');
+            }
+
+            $breakdown = OrderPricingEngine::forRepairRequest($req);
+            $shopId = $req->repairJob?->shop_id
+                ?? $req->requested_shop_id
+                ?? $req->bids?->firstWhere('id', $req->selected_bid_id)?->shop_id;
+            $primarySvcId = $shopId ? ShopService::where('shop_id', $shopId)->value('id') : null;
+            $now = now();
+
+            $invoice = DB::transaction(function () use ($req, $breakdown, $shopId, $primarySvcId, $now) {
+                $inv = Invoice::create([
+                    'repair_request_id' => $req->id,
+                    'repair_job_id' => $req->repairJob?->id,
+                    'shop_id' => $shopId,
+                    'type' => 'FINAL',
+                    'status' => 'ISSUED',
+                    'invoice_number' => 'INV-' . $now->format('Y') . '-' . str_pad((string) $req->id, 4, '0', STR_PAD_LEFT) . '-' . strtoupper(Str::random(3)),
+                    'subtotal_amount' => $breakdown['invoice_subtotal'],
+                    'delivery_amount' => $breakdown['delivery_fee'],
+                    'discount_amount' => $breakdown['discount_amount'],
+                    'commission_amount' => round((float) ($breakdown['escrow_fee'] ?? 0), 2),
+                    'total_amount' => $breakdown['total_payable'],
+                    'issued_at' => $now,
+                    'due_at' => $now->copy()->addDays(2),
+                ]);
+
+                foreach ($breakdown['line_items'] ?? [] as $item) {
+                    $inv->lineItems()->create([
+                        'shop_service_id' => $item['shop_service_id'] ?? $primarySvcId,
+                        'title' => $item['title'],
+                        'description' => $item['description'],
+                        'quantity' => $item['quantity'],
+                        'unit_price' => $item['unit_price'],
+                        'total_price' => $item['total_price'],
+                    ]);
+                }
+
+                return $inv;
+            });
+        }
 
         return redirect()->route('invoices.show', $invoice->id);
     }
@@ -981,6 +1160,11 @@ class PaymentGatewayController extends Controller
                     'authorized_at' => $now->toIso8601String(),
                 ]),
             ]);
+
+            if ($req) {
+                $req->update(['payment_method' => $dbMethod]);
+                Order::syncFromRepairRequest($req, ['payment_method' => $dbMethod]);
+            }
 
             $vendorNet = round((float) $invoice->subtotal_amount, 2);
             $shopForRate = $job?->shop ?? ($shopId ? RepairShop::with('vendorProfile')->find($shopId) : null);
@@ -1122,11 +1306,19 @@ class PaymentGatewayController extends Controller
 
         if (!$wasAlreadyPaid && $payment->repairRequest?->customer) {
             try {
+                $reqForCopy = $payment->repairRequest;
+                $isPurePart = OrderWorkflowResolver::isPureSparePart($reqForCopy);
+                $protectionHoldMsg = $isPurePart
+                    ? ($reqForCopy->hasReturnCourierLeg()
+                        ? 'until your spare parts are delivered.'
+                        : 'until you collect your spare parts at the store.')
+                    : 'until your repair is complete.';
+
                 $notifier->notifyUser(
-                    user: $payment->repairRequest->customer,
+                    user: $reqForCopy->customer,
                     eventType: 'PAYMENT_CONFIRMED',
                     title: "Payment Confirmed ({$invoice->invoice_number})",
-                    message: "Your payment of BDT " . number_format((float) $payment->amount, 2) . " ({$payment->transaction_reference}) is held safely by Meramot until your repair is complete.",
+                    message: "Your payment of BDT " . number_format((float) $payment->amount, 2) . " ({$payment->transaction_reference}) is held safely by Meramot {$protectionHoldMsg}",
                     actionUrl: "/invoices/{$invoice->id}",
                     repairRequestId: $payment->repair_request_id,
                     severity: 'success',

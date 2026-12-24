@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\OrderPricingEngine;
+use App\Services\OrderWorkflowResolver;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
@@ -37,6 +38,8 @@ class Order extends Model
         'seller_vendor_user_id',
         'order_type',
         'order_source_type',
+        'order_archetype',
+        'payment_method',
         'status',
         'fulfillment_mode',
         'pickup_method',
@@ -148,7 +151,7 @@ class Order extends Model
         }
 
         $statusUpper = strtoupper((string) ($req->status ?? 'PENDING'));
-        $fulfillment = $req->requiresCourierLogistics() ? 'COURIER_PICKUP' : 'IN_SHOP';
+        $fulfillment = OrderWorkflowResolver::resolveFulfillmentMode($req);
         $totalAmount = round((float) ($overrides['total_amount'] ?? $pricing['total_payable'] ?? 0), 2);
         $year = ($req->created_at ?? now())->format('Y');
         $orderNumber = 'ORD-' . $year . '-' . str_pad((string) $req->id, 6, '0', STR_PAD_LEFT);
@@ -184,6 +187,16 @@ class Order extends Model
             $payload['subtotal_amount'] = $pricing['subtotal_amount'];
             $payload['voucher_code'] = $req->voucher_code;
             $payload['discount_amount'] = $pricing['discount_amount'];
+        }
+
+        if (Schema::hasColumn('orders', 'order_archetype')) {
+            $payload['order_archetype'] = $overrides['order_archetype'] ?? OrderWorkflowResolver::resolveArchetype($req);
+        }
+
+        if (Schema::hasColumn('orders', 'payment_method')) {
+            $payload['payment_method'] = $overrides['payment_method']
+                ?? $req->payment_method
+                ?? OrderWorkflowResolver::resolvePaymentContext($req, $pricing)['method'];
         }
 
         return self::updateOrCreate(

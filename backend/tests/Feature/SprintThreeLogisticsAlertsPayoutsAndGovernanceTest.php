@@ -147,10 +147,11 @@ class SprintThreeLogisticsAlertsPayoutsAndGovernanceTest extends TestCase
             ->assertSee($inTransitJob->tracking_code);
 
         $this->post('/logout');
-        $this->get('/tracking/99999')->assertStatus(200);
+        $this->get('/tracking/99999')->assertRedirect(route('login'));
 
-        // 2. Live telemetry polling JSON
-        $telemetryResp = $this->getJson("/tracking/{$inTransitJob->id}/live")
+        // 2. Live telemetry polling JSON (authenticated viewer)
+        $telemetryResp = $this->actingAs($customerOwner)
+            ->getJson("/tracking/{$inTransitJob->id}/live")
             ->assertStatus(200)
             ->assertJsonPath('ok', true)
             ->assertJsonPath('telemetry.status', 'IN_TRANSIT')

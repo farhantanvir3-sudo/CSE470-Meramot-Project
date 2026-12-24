@@ -99,14 +99,14 @@
         },
         newBranch: {
             branchName: '',
-            primaryBranchName: @js(($branches->first()->area ?? 'Banani') . ' Main Branch'),
+            primaryBranchName: @js($branches->first()?->area ? $branches->first()->area . ' Main Branch' : 'Main Branch'),
             gpsAddress: '',
             vendorAddress: '',
             sameAsGps: false,
             lat: '23.793700',
             lng: '90.406600',
             city: 'Dhaka',
-            area: 'Banani'
+            area: ''
         },
         openMapFor(target) {
             this.mapTarget = target;
@@ -359,10 +359,14 @@
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-screwdriver-wrench text-xs text-[var(--accent-dark)] shrink-0"></i>
-                <span class="sm:hidden truncate">Repair Jobs</span>
-                <span class="hidden sm:inline">My Repair Jobs</span>
+                <span class="sm:hidden truncate">Orders &amp; Jobs</span>
+                <span class="hidden sm:inline">Orders &amp; Repair Jobs</span>
             </span>
-            <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ ($activeJobs ?? collect())->count() }}<span class="hidden sm:inline"> Active</span></span>
+            @php
+                $totalAssignedBadge = (isset($activeJobs) && method_exists($activeJobs, 'total') ? $activeJobs->total() : ($activeJobs ?? collect())->count())
+                    + (isset($sparePartOrders) && method_exists($sparePartOrders, 'total') ? $sparePartOrders->total() : ($sparePartOrders ?? collect())->count());
+            @endphp
+            <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ $totalAssignedBadge }}<span class="hidden sm:inline"> Active</span></span>
         </button>
 
         <button
@@ -788,7 +792,7 @@
                         <input
                             type="text"
                             name="primary_branch_name"
-                            value="{{ ($branches->first()->area ?? 'Main') . ' Flagship' }}"
+                            value="{{ ($branches->first()?->area ?? 'Main') . ' Flagship' }}"
                             placeholder="Primary Branch Tag (e.g. Banani HQ)"
                             required
                             class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-xs font-semibold text-[var(--foreground)] outline-none"
@@ -820,7 +824,7 @@
                         lat: @js((string) ($branch->latitude ?? '23.790428')),
                         lng: @js((string) ($branch->longitude ?? '90.398003')),
                         city: @js($branch->city ?? 'Dhaka'),
-                        area: @js($branch->area ?? 'Banani'),
+                        area: @js($branch->area ?? ''),
                         phone: @js($branch->phone ?? ''),
                         init() {
                             window.addEventListener('vendor-branch-map-picked-{{ $branch->id }}', (e) => {
@@ -1062,7 +1066,7 @@
                 @if(!$vendorProfile->is_branched)
                     <div class="rounded-lg border border-amber-300 bg-amber-50/80 p-3.5">
                         <label class="block font-bold text-amber-950 mb-1">
-                            Branch Tag for Your Existing First Shop ({{ $branches->first()->area ?? 'HQ' }}) *
+                            Branch Tag for Your Existing First Shop ({{ $branches->first()?->area ?? 'HQ' }}) *
                         </label>
                         <input
                             type="text"
@@ -1384,10 +1388,40 @@
                         $orderPricing = \App\Services\OrderPricingEngine::forRepairRequest($order);
                         $hasPickupCourier = $order->hasPickupCourierLeg();
                         $hasReturnCourier = $order->hasReturnCourierLeg();
+                        $isPurePart = \App\Services\OrderWorkflowResolver::isPureSparePart($order);
+                        $orderPayCtx = \App\Services\OrderWorkflowResolver::resolvePaymentContext($order, $orderPricing);
                         $installQuoteStatus = $orderPricing['installation_quote_status'] ?? null;
                         $quotedInstallQty = collect($orderPricing['quote_items'] ?? [])
                             ->filter(fn ($it) => !empty($it['include_installation']))
                             ->sum(fn ($it) => max(1, (int) ($it['quantity'] ?? 1)));
+                        $orderQuoteItems = !empty($orderPricing['quote_items'])
+                            ? $orderPricing['quote_items']
+                            : (is_array($order->repairJob?->final_quote_items) ? $order->repairJob->final_quote_items : []);
+                        $rawDesc = (string) ($order->description ?? '');
+                        $customerProblemNote = trim((string) ($order->problem_note ?? ''));
+                        if ($customerProblemNote === '' && $rawDesc !== '') {
+                            $noteSplit = preg_split('/\n\s*(?:Ordered Spare Parts:|Booked Services:|Booked Direct Services:|Payment:)/i', $rawDesc, 2);
+                            $candidateNote = trim((string) ($noteSplit[0] ?? ''));
+                            if ($candidateNote !== '' && !preg_match('/^(?:Ordered Spare Parts:|Booked Services:|Booked Direct Services:)/i', $candidateNote)) {
+                                $customerProblemNote = $candidateNote;
+                            }
+                        }
+                        if ($orderPayCtx['is_paid']) {
+                            $orderPayBadgeClass = 'bg-emerald-100 border border-emerald-300 text-emerald-900';
+                            $orderPayBadgeText = strtoupper((string) ($orderPayCtx['paid_txn']?->payment_method ?? '')) === 'CASH' ? 'PAID (CASH)' : 'PAID ONLINE';
+                        } elseif ($orderPayCtx['requires_counter_cash_collection']) {
+                            $orderPayBadgeClass = 'bg-amber-100 border border-amber-300 text-amber-950';
+                            $orderPayBadgeText = 'COLLECT ৳' . number_format($orderPayCtx['total_payable'], 2) . ' CASH AT COUNTER';
+                        } elseif ($orderPayCtx['requires_rider_cod_collection']) {
+                            $orderPayBadgeClass = 'bg-amber-100 border border-amber-300 text-amber-950';
+                            $orderPayBadgeText = 'COD VIA RIDER (৳' . number_format($orderPayCtx['total_payable'], 2) . ')';
+                        } else {
+                            $orderPayBadgeClass = 'bg-slate-100 border border-slate-300 text-slate-800';
+                            $orderPayBadgeText = strtoupper($orderPayCtx['payment_badge_text']);
+                        }
+                        $existingQuoteFeePerUnit = collect($orderQuoteItems)
+                            ->first(fn ($it) => !empty($it['include_installation']))['installation_fee_per_unit']
+                            ?? ($quotedInstallQty > 0 ? round(((float) ($orderPricing['quoted_installation_subtotal'] ?? 0)) / $quotedInstallQty, 2) : null);
                     @endphp
                     <div class="p-3.5 sm:p-4 rounded-lg bg-[var(--mint-100)] border-2 border-emerald-600 flex flex-col gap-3 shadow-sm">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1396,6 +1430,9 @@
                                     <span class="rounded bg-emerald-800 text-white font-bold text-[10px] px-2 py-0.5 uppercase whitespace-nowrap">Direct Order #{{ $order->id }}</span>
                                     <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap {{ $orderNeedsCourier ? 'bg-sky-100 text-sky-900' : 'bg-emerald-200/80 text-emerald-950' }}">
                                         {{ $order->handoverSummaryLabel() }}
+                                    </span>
+                                    <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap {{ $orderPayBadgeClass }}">
+                                        {{ $orderPayBadgeText }}
                                     </span>
                                     @if($installQuoteStatus === 'REQUESTED')
                                         <span class="rounded bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap">
@@ -1424,7 +1461,39 @@
                                         • {{ $order->handoverSummaryLabel() }} (৳0 Courier)
                                     @endif
                                 </p>
-                                <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
+
+                                @if(!empty($orderQuoteItems))
+                                    <ul class="mt-2 space-y-1 rounded-lg border border-[var(--border)] bg-white/80 dark:bg-[var(--card)] px-3 py-2 text-[11px]">
+                                        @foreach($orderQuoteItems as $qItem)
+                                            @php
+                                                $qQty = max(1, (int) ($qItem['quantity'] ?? 1));
+                                                $qUnit = (float) ($qItem['price'] ?? $qItem['unit_price'] ?? 0);
+                                                $qTitle = $qItem['title'] ?? $qItem['name'] ?? 'Item';
+                                                $qSpec = trim((string) ($qItem['spec_name'] ?? ''));
+                                            @endphp
+                                            <li class="flex flex-wrap items-center justify-between gap-2 text-[var(--foreground)]">
+                                                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                                    <span class="font-semibold">{{ $qTitle }}</span>
+                                                    @if($qSpec !== '')
+                                                        <span class="rounded border border-[var(--border)] bg-[var(--mint-100)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">{{ $qSpec }}</span>
+                                                    @endif
+                                                    <span class="text-[var(--muted-foreground)]">&times; {{ $qQty }}</span>
+                                                </div>
+                                                <span class="font-mono font-semibold tabular-nums whitespace-nowrap">
+                                                    {{ $qQty }} &times; ৳{{ number_format($qUnit, 2) }}
+                                                </span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+
+                                @if($customerProblemNote !== '')
+                                    <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 dark:bg-[var(--card)] px-3 py-1.5 text-[11px] text-[var(--foreground)] break-words">
+                                        <strong class="text-amber-900 dark:text-amber-300">Customer Note:</strong> {{ $customerProblemNote }}
+                                    </p>
+                                @endif
+
+                                <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
                                     <span class="font-semibold text-[var(--accent-dark)] text-sm">Workshop Earning: ৳{{ number_format($orderPricing['items_subtotal'], 2) }}</span>
                                     <span class="text-[11px] text-[var(--muted-foreground)]">Customer Total: ৳{{ number_format($orderPricing['total_payable'], 2) }}</span>
                                 </div>
@@ -1435,12 +1504,16 @@
                                         @csrf
                                         <input type="hidden" name="decision" value="accept">
                                         <button type="submit" class="w-full sm:w-auto rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold px-3 sm:px-4 py-2 hover:opacity-90 shadow-sm transition whitespace-nowrap text-[11px] sm:text-xs">
-                                            @if($hasPickupCourier)
+                                            @if($isPurePart && $hasReturnCourier)
+                                                Confirm Spare Parts Order
+                                            @elseif($isPurePart)
+                                                Accept Store Pickup Order
+                                            @elseif($hasPickupCourier)
                                                 Accept &amp; Dispatch Rider
                                             @elseif($order->resolvedPickupMethod() === 'NONE' && $hasReturnCourier)
                                                 Accept &amp; Dispatch Delivery
                                             @else
-                                                Accept Walk-In Order
+                                                Accept Repair Booking
                                             @endif
                                         </button>
                                     </form>
@@ -1455,11 +1528,17 @@
                             </div>
                         </div>
 
-                        @if($installQuoteStatus === 'REQUESTED')
-                            <div class="rounded-lg border border-amber-300 bg-white/95 p-3 space-y-2">
-                                <p class="text-[11px] font-bold text-amber-950">
-                                    Customer requested workshop installation for {{ max(1, $quotedInstallQty) }} {{ Str::plural('unit', max(1, $quotedInstallQty)) }}. Set a quote price per quantity or decline installation:
-                                </p>
+                        @if(in_array($installQuoteStatus, ['REQUESTED', 'QUOTED'], true))
+                            <div class="rounded-lg border border-amber-300 bg-white/95 dark:bg-[var(--card)] p-3 space-y-2">
+                                @if($installQuoteStatus === 'QUOTED')
+                                    <p class="text-[11px] font-semibold text-amber-950 dark:text-amber-300">
+                                        Quoted +৳{{ number_format((float) ($orderPricing['quoted_installation_subtotal'] ?? 0), 2) }} installation — waiting for customer to proceed with quote or part-only. You can revise the quote below:
+                                    </p>
+                                @else
+                                    <p class="text-[11px] font-bold text-amber-950 dark:text-amber-300">
+                                        Customer requested workshop installation for {{ max(1, $quotedInstallQty) }} {{ Str::plural('unit', max(1, $quotedInstallQty)) }}. Set a quote price per quantity or decline installation:
+                                    </p>
+                                @endif
                                 <div class="flex flex-wrap items-center gap-2">
                                     <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $order->id) }}" class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
                                         @csrf
@@ -1470,6 +1549,7 @@
                                             min="1"
                                             step="1"
                                             required
+                                            value="{{ $existingQuoteFeePerUnit !== null && $existingQuoteFeePerUnit > 0 ? $existingQuoteFeePerUnit : '' }}"
                                             placeholder="৳ per qty"
                                             class="w-28 rounded border border-[var(--border)] bg-[var(--mint-50)] px-2.5 py-1.5 font-semibold text-[var(--foreground)] outline-none"
                                         >
@@ -1481,7 +1561,7 @@
                                             class="flex-1 min-w-[160px] rounded border border-[var(--border)] bg-[var(--mint-50)] px-2.5 py-1.5 text-[var(--foreground)] outline-none"
                                         >
                                         <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
-                                            Send Quote
+                                            {{ $installQuoteStatus === 'QUOTED' ? 'Revise Quote' : 'Send Quote' }}
                                         </button>
                                     </form>
                                     <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $order->id) }}">
@@ -1492,10 +1572,6 @@
                                         </button>
                                     </form>
                                 </div>
-                            </div>
-                        @elseif($installQuoteStatus === 'QUOTED')
-                            <div class="rounded-lg border border-amber-200 bg-white/80 px-3 py-2 text-[11px] font-semibold text-amber-950">
-                                Quoted +৳{{ number_format((float) ($orderPricing['quoted_installation_subtotal'] ?? 0), 2) }} installation — waiting for customer to proceed with quote or part-only.
                             </div>
                         @endif
                     </div>
@@ -1508,19 +1584,223 @@
         </div>
     </div>
 
-    <!-- ── TAB 4: MY REPAIR JOBS (Real Database Bench Workflow & Quote 2 Dispatch) ── -->
-    <div x-show="activeTab === 'assigned_jobs'" x-cloak class="space-y-4">
+    <!-- ── TAB 4: ORDERS & REPAIR JOBS (Separated Spare Parts E-Commerce + Bench Jobs) ── -->
+    <div x-show="activeTab === 'assigned_jobs'" x-cloak class="space-y-5">
+        @php
+            $spOrdersList = $sparePartOrders ?? collect();
+            $spOrdersIsPaginator = method_exists($spOrdersList, 'links') && method_exists($spOrdersList, 'hasPages');
+            $spOrdersTotal = $spOrdersIsPaginator && method_exists($spOrdersList, 'total') ? $spOrdersList->total() : $spOrdersList->count();
+            $activeJobsIsPaginator = isset($activeJobs) && method_exists($activeJobs, 'links') && method_exists($activeJobs, 'hasPages');
+        @endphp
+
+        <!-- Section A: Pure Spare Parts Orders (E-Commerce Workflow) -->
+        <div class="meramot-card p-3.5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="font-bold text-base text-[var(--foreground)] flex items-center gap-2">
+                        <i class="fa-solid fa-boxes-stacked text-[var(--accent-dark)]"></i>
+                        <span>Spare Parts Orders</span>
+                    </h3>
+                    <p class="text-xs text-[var(--muted-foreground)]">Pack orders, hand off to courier or notify for store pickup, and confirm counter cash before closing.</p>
+                </div>
+                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)]">
+                    {{ $spOrdersTotal }} Order{{ $spOrdersTotal === 1 ? '' : 's' }}
+                </span>
+            </div>
+
+            <div class="divide-y divide-[var(--border)] text-xs">
+                @forelse($spOrdersList as $spOrder)
+                    @php
+                        $spReq = $spOrder->repairRequest;
+                        $spHasReturnCourier = $spReq?->hasReturnCourierLeg() ?? false;
+                        $spPricing = $spReq ? \App\Services\OrderPricingEngine::forRepairRequest($spReq) : null;
+                        $spPayCtx = $spReq ? \App\Services\OrderWorkflowResolver::resolvePaymentContext($spReq, $spPricing) : null;
+                        $spStatusUpper = strtoupper((string) ($spReq?->status ?? $spOrder->status ?? 'ASSIGNED'));
+                        $spJobStatusUpper = strtoupper((string) ($spOrder->status ?? 'ASSIGNED'));
+                        $spDeliveries = $spReq?->deliveryJobs?->sortBy('id') ?? collect();
+                        $spActiveDelivery = $spDeliveries->first(fn ($d) => in_array(strtoupper((string) $d->status), ['PENDING', 'SCHEDULED', 'DISPATCHED', 'PICKED_UP', 'IN_TRANSIT'], true));
+                        $spOutboundTrip = $spDeliveries->first(fn ($d) => strtoupper((string) $d->direction) === 'TO_CUSTOMER');
+                        $spItems = !empty($spPricing['quote_items'])
+                            ? $spPricing['quote_items']
+                            : (is_array($spOrder->final_quote_items) ? $spOrder->final_quote_items : []);
+                        $spEarning = $spPricing ? round((float) $spPricing['items_subtotal'], 2) : round((float) ($spOrder->final_quoted_amount ?? 0), 2);
+                        $spRequiresCounterCash = !$spHasReturnCourier && (bool) ($spPayCtx['requires_counter_cash_collection'] ?? false);
+
+                        if ($spPayCtx && $spPayCtx['is_paid']) {
+                            $spPayBadgeClass = 'bg-emerald-100 border border-emerald-300 text-emerald-900';
+                            $spPayBadgeText = strtoupper((string) ($spPayCtx['paid_txn']?->payment_method ?? '')) === 'CASH' ? 'PAID (CASH)' : 'PAID ONLINE';
+                        } elseif ($spRequiresCounterCash) {
+                            $spPayBadgeClass = 'bg-amber-100 border border-amber-300 text-amber-950';
+                            $spPayBadgeText = 'COLLECT ৳' . number_format($spPayCtx['total_payable'], 2) . ' CASH AT COUNTER';
+                        } elseif ($spPayCtx && $spPayCtx['requires_rider_cod_collection']) {
+                            $spPayBadgeClass = 'bg-amber-100 border border-amber-300 text-amber-950';
+                            $spPayBadgeText = 'COD VIA RIDER (৳' . number_format($spPayCtx['total_payable'], 2) . ')';
+                        } else {
+                            $spPayBadgeClass = 'bg-slate-100 border border-slate-300 text-slate-800';
+                            $spPayBadgeText = strtoupper((string) ($spPayCtx['payment_badge_text'] ?? 'PENDING'));
+                        }
+
+                        $spCanPack = in_array($spStatusUpper, ['ASSIGNED', 'CONFIRMED', 'ACCEPTED', 'PACKING', 'PENDING'], true)
+                            && in_array($spJobStatusUpper, ['ASSIGNED', 'CONFIRMED', 'ACCEPTED', 'PACKING', 'AT_SHOP'], true);
+                        $spCanComplete = $spStatusUpper !== 'COMPLETED'
+                            && $spJobStatusUpper !== 'COMPLETED'
+                            && !$spActiveDelivery
+                            && !$spCanPack;
+                    @endphp
+                    <div class="py-4 space-y-3">
+                        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                            <div class="min-w-0 flex-1 space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="break-words font-bold text-sm text-[var(--foreground)]">
+                                        Order #{{ $spReq?->id ?? $spOrder->id }}: {{ $spReq?->title ?? 'Spare Parts Order' }}
+                                    </span>
+                                    <span class="rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] font-bold text-[10px] px-2.5 py-0.5 uppercase">
+                                        {{ $spStatusUpper }}
+                                    </span>
+                                    <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase {{ $spHasReturnCourier ? 'bg-sky-100 text-sky-900 border border-sky-200' : 'bg-emerald-200/80 text-emerald-950' }}">
+                                        {{ $spHasReturnCourier ? 'Courier Delivery' : 'Store Pickup' }}
+                                    </span>
+                                    <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase {{ $spPayBadgeClass }}">
+                                        {{ $spPayBadgeText }}
+                                    </span>
+                                    @if($spOrder->shop?->display_branch_tag)
+                                        <span class="rounded bg-emerald-800 text-white font-bold text-[10px] px-2 py-0.5">
+                                            {{ $spOrder->shop->display_branch_tag }}
+                                        </span>
+                                    @endif
+                                </div>
+
+                                <p class="text-xs text-[var(--muted-foreground)] break-words">
+                                    Customer: {{ $spReq?->customer?->name ?? 'Meramot Customer' }}
+                                    • Store Earning: <strong>৳{{ number_format($spEarning, 2) }}</strong>
+                                    @if($spPricing)
+                                        • Customer Total: <strong>৳{{ number_format($spPricing['total_payable'], 2) }}</strong>
+                                    @endif
+                                    @if($spReq)
+                                        • <a href="{{ route('requests.track', $spReq->id) }}" class="font-bold text-[var(--accent-dark)] hover:underline">Track Order #{{ $spReq->id }} &rarr;</a>
+                                    @endif
+                                </p>
+
+                                @if(!empty($spItems))
+                                    <ul class="mt-1.5 space-y-1 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/45 px-3 py-2 text-[11px]">
+                                        @foreach($spItems as $it)
+                                            @php
+                                                $itQty = max(1, (int) ($it['quantity'] ?? 1));
+                                                $itUnit = (float) ($it['price'] ?? $it['unit_price'] ?? 0);
+                                                $itTitle = $it['title'] ?? $it['name'] ?? 'Spare Part';
+                                                $itSpec = trim((string) ($it['spec_name'] ?? ''));
+                                            @endphp
+                                            <li class="flex flex-wrap items-center justify-between gap-2 text-[var(--foreground)]">
+                                                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                                    <span class="font-semibold">{{ $itTitle }}</span>
+                                                    @if($itSpec !== '')
+                                                        <span class="rounded border border-[var(--border)] bg-white dark:bg-[var(--card)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">{{ $itSpec }}</span>
+                                                    @endif
+                                                </div>
+                                                <span class="font-mono font-semibold tabular-nums whitespace-nowrap">
+                                                    {{ $itQty }} &times; ৳{{ number_format($itUnit, 2) }} = <strong>৳{{ number_format($itQty * $itUnit, 2) }}</strong>
+                                                </span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </div>
+
+                            <div class="flex flex-col items-stretch sm:items-end gap-2 shrink-0 w-full lg:w-auto lg:min-w-[260px]">
+                                @if($spStatusUpper === 'COMPLETED' || $spJobStatusUpper === 'COMPLETED')
+                                    <span class="inline-flex items-center justify-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-100 px-3.5 py-2 text-[11px] font-bold text-emerald-900">
+                                        <i class="fa-solid fa-circle-check"></i> Completed &amp; Handed Over
+                                    </span>
+                                @elseif($spCanPack)
+                                    <form method="POST" action="{{ route('vendor.jobs.status', $spOrder->id) }}" class="w-full">
+                                        @csrf
+                                        <input type="hidden" name="status" value="{{ $spHasReturnCourier ? 'READY_FOR_DISPATCH' : 'READY_FOR_PICKUP' }}">
+                                        <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                            {{ $spHasReturnCourier ? 'Packed & Ready for Courier' : 'Ready for Store Pickup' }}
+                                        </button>
+                                    </form>
+                                @elseif($spActiveDelivery)
+                                    <span class="inline-flex items-center justify-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-3.5 py-2 text-[11px] font-bold text-sky-900">
+                                        <i class="fa-solid fa-truck-fast"></i> With Courier ({{ $spActiveDelivery->milestone_label }})
+                                    </span>
+                                @elseif($spCanComplete)
+                                    <form method="POST" action="{{ route('vendor.jobs.status', $spOrder->id) }}" class="w-full space-y-2 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
+                                        @csrf
+                                        <input type="hidden" name="status" value="COMPLETED">
+                                        @if($spRequiresCounterCash)
+                                            <input type="hidden" name="enforce_cod_gate" value="1">
+                                            <label class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-950 cursor-pointer">
+                                                <input type="checkbox" name="cod_cash_collected" value="1" required class="mt-0.5 h-4 w-4 rounded accent-amber-700 shrink-0">
+                                                <span>Cash collected at counter (৳{{ number_format((float) ($spPayCtx['total_payable'] ?? 0), 2) }})</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="pickup_code"
+                                                maxlength="12"
+                                                placeholder="Pickup code (optional)"
+                                                class="w-full rounded-lg border border-[var(--border)] bg-white dark:bg-[var(--card)] px-2.5 py-1.5 text-[11px] font-mono text-[var(--foreground)] outline-none"
+                                            >
+                                        @endif
+                                        <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                            Complete &amp; Hand Over
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+
+                        @if($spOutboundTrip)
+                            @php
+                                $spTripStatus = strtoupper((string) $spOutboundTrip->status);
+                                $spReleaseCode = in_array($spTripStatus, ['PENDING', 'SCHEDULED', 'DISPATCHED'], true) ? $spOutboundTrip->pickup_otp : null;
+                            @endphp
+                            <div class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/55 p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                    <span class="rounded bg-white dark:bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 font-bold text-[var(--accent-dark)]">Parts Courier</span>
+                                    <span class="font-bold text-[var(--foreground)]">{{ $spOutboundTrip->milestone_label }}</span>
+                                    @if($spOutboundTrip->rider_name || $spOutboundTrip->deliveryAgent?->user?->name)
+                                        <span class="text-[var(--muted-foreground)]">&bull; {{ $spOutboundTrip->rider_name ?? $spOutboundTrip->deliveryAgent?->user?->name }}</span>
+                                    @endif
+                                </div>
+                                @if($spReleaseCode)
+                                    <span class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono font-bold text-amber-950">
+                                        Store Release Code: {{ $spReleaseCode }}
+                                    </span>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @empty
+                    <div class="py-6 text-center text-[var(--muted-foreground)]">
+                        No active spare parts orders in this branch right now.
+                    </div>
+                @endforelse
+            </div>
+
+            @if($spOrdersIsPaginator && $spOrdersList->hasPages())
+                <div class="pt-2 border-t border-[var(--border)]">
+                    {{ $spOrdersList->links() }}
+                </div>
+            @endif
+        </div>
+
+        <!-- Section B: Repair & Installation Jobs (Workshop Bench Workflow) -->
         <div class="meramot-card p-3.5 sm:p-6 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
-                    <h3 class="font-bold text-base text-[var(--foreground)]">Active Repair Queue &amp; Bench Milestones</h3>
-                    <p class="text-xs text-[var(--muted-foreground)]">Update live bench status, issue diagnostic quotes, or mark jobs completed to credit your full quoted subtotal to workshop escrow.</p>
+                    <h3 class="font-bold text-base text-[var(--foreground)]">Repair &amp; Installation Jobs</h3>
+                    <p class="text-xs text-[var(--muted-foreground)]">Update live bench status, issue diagnostic quotes on custom repairs, or mark jobs completed to settle workshop escrow.</p>
                 </div>
             </div>
             <div class="divide-y divide-[var(--border)] text-xs">
                 @include('vendor.partials.quote-builder-script')
                 @forelse($activeJobs ?? [] as $job)
                     @php
+                        $jobArchetype = $job->repairRequest
+                            ? \App\Services\OrderWorkflowResolver::resolveArchetype($job->repairRequest)
+                            : \App\Services\OrderWorkflowResolver::ARCHETYPE_CUSTOM_REPAIR;
+                        $isCustomRepair = $jobArchetype === \App\Services\OrderWorkflowResolver::ARCHETYPE_CUSTOM_REPAIR;
+                        $jobHasReturnCourier = $job->repairRequest?->hasReturnCourierLeg() ?? true;
                         $initialSelectStatus = $job->status === 'READY_TO_RETURN' ? 'RETURN_SCHEDULED' : $job->status;
                         $jobDeliveries = $job->repairRequest?->deliveryJobs?->sortBy('id') ?? collect();
                         $resolvedJobParts = $job->resolvedPartsItems();
@@ -1531,6 +1811,23 @@
                         $jobPricing = $job->repairRequest
                             ? \App\Services\OrderPricingEngine::forRepairRequest($job->repairRequest)
                             : null;
+                        $jobPayCtx = $job->repairRequest
+                            ? \App\Services\OrderWorkflowResolver::resolvePaymentContext($job->repairRequest, $jobPricing)
+                            : null;
+                        $jobRequiresCounterCash = !$jobHasReturnCourier && (bool) ($jobPayCtx['requires_counter_cash_collection'] ?? false);
+                        if ($jobPayCtx && $jobPayCtx['is_paid']) {
+                            $jobPayBadgeClass = 'bg-emerald-100 border border-emerald-300 text-emerald-900';
+                            $jobPayBadgeText = strtoupper((string) ($jobPayCtx['paid_txn']?->payment_method ?? '')) === 'CASH' ? 'PAID (CASH)' : 'PAID ONLINE';
+                        } elseif ($jobRequiresCounterCash) {
+                            $jobPayBadgeClass = 'bg-amber-100 border border-amber-300 text-amber-950';
+                            $jobPayBadgeText = 'COLLECT ৳' . number_format($jobPayCtx['total_payable'], 2) . ' CASH AT COUNTER';
+                        } elseif ($jobPayCtx && $jobPayCtx['requires_rider_cod_collection']) {
+                            $jobPayBadgeClass = 'bg-amber-100 border border-amber-300 text-amber-950';
+                            $jobPayBadgeText = 'COD VIA RIDER (৳' . number_format($jobPayCtx['total_payable'], 2) . ')';
+                        } else {
+                            $jobPayBadgeClass = 'bg-slate-100 border border-slate-300 text-slate-800';
+                            $jobPayBadgeText = strtoupper((string) ($jobPayCtx['payment_badge_text'] ?? 'AWAITING QUOTE'));
+                        }
                         $jobWorkshopEarning = $jobPricing
                             ? round((float) $jobPricing['items_subtotal'], 2)
                             : round((float) ($job->final_quoted_amount ?? ($resolvedJobPartsCost + $resolvedJobLaborCost)), 2);
@@ -1548,7 +1845,7 @@
                         class="py-4 space-y-3"
                         x-data="window.meramotJobQuoteForm({
                             initialStatus: @js($initialSelectStatus),
-                            openInitially: @js($initialSelectStatus === 'WAITING_APPROVAL'),
+                            openInitially: @js($isCustomRepair && $initialSelectStatus === 'WAITING_APPROVAL'),
                             savedQuote: @js($savedQuotePayload)
                         })"
                     >
@@ -1562,6 +1859,9 @@
                                         </span>
                                         <span class="rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] font-bold text-[10px] px-2.5 py-0.5">
                                             {{ $job->status }}
+                                        </span>
+                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase {{ $jobPayBadgeClass }}">
+                                            {{ $jobPayBadgeText }}
                                         </span>
                                         @if($job->shop?->display_branch_tag)
                                             <span class="rounded bg-emerald-800 text-white font-bold text-[10px] px-2 py-0.5">
@@ -1610,32 +1910,55 @@
                                     </div>
                                 </div>
 
-                                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto shrink-0">
-                                    @php $jobNeedsCourier = $job->repairRequest?->requiresCourierLogistics() ?? true; @endphp
-                                    <select name="status" x-model="chosenStatus" class="w-full sm:w-auto min-w-0 max-w-full rounded-xl border border-[var(--border)] bg-[var(--mint-300)] p-2 font-bold text-xs outline-none">
-                                        <option value="AT_SHOP">At Shop (Received)</option>
-                                        <option value="DIAGNOSING">Diagnosing Bench</option>
-                                        <option value="WAITING_APPROVAL">Send Final Quote (Await Approval)</option>
-                                        <option value="REPAIRING">Repairing / Servicing</option>
-                                        <option value="RETURN_SCHEDULED">{{ $jobNeedsCourier ? 'Ready for Return Delivery (Dispatch Courier)' : 'Ready for Customer Pickup (At Shop)' }}</option>
-                                        <option value="COMPLETED">Completed (Settle Ledger)</option>
-                                    </select>
+                                <div class="flex flex-col items-stretch gap-2 w-full lg:w-auto shrink-0">
+                                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto shrink-0">
+                                        <select name="status" x-model="chosenStatus" class="w-full sm:w-auto min-w-0 max-w-full rounded-xl border border-[var(--border)] bg-[var(--mint-300)] p-2 font-bold text-xs outline-none">
+                                            <option value="AT_SHOP">At Shop (Received)</option>
+                                            <option value="DIAGNOSING">Diagnosing Bench</option>
+                                            @if($isCustomRepair)
+                                                <option value="WAITING_APPROVAL">Send Final Quote (Await Approval)</option>
+                                            @endif
+                                            <option value="REPAIRING">Repairing / Servicing</option>
+                                            <option value="RETURN_SCHEDULED">{{ $jobHasReturnCourier ? 'Ready for Return Delivery (Dispatch Courier)' : 'Ready for Customer Pickup (At Shop)' }}</option>
+                                            <option value="COMPLETED">Completed (Settle Ledger)</option>
+                                        </select>
 
-                                    <button
-                                        type="button"
-                                        x-show="chosenStatus !== 'WAITING_APPROVAL'"
-                                        @click="toggleQuoteEditor()"
-                                        class="flex-1 sm:flex-initial rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition shrink-0 whitespace-nowrap"
-                                        x-text="editingQuote ? 'Hide Quote Editor' : 'Edit Final Quote'"
-                                    ></button>
+                                        @if($isCustomRepair)
+                                            <button
+                                                type="button"
+                                                x-show="chosenStatus !== 'WAITING_APPROVAL'"
+                                                @click="toggleQuoteEditor()"
+                                                class="flex-1 sm:flex-initial rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition shrink-0 whitespace-nowrap"
+                                                x-text="editingQuote ? 'Hide Quote Editor' : 'Edit Final Quote'"
+                                            ></button>
+                                        @endif
 
-                                    <button type="submit" class="flex-1 sm:flex-initial rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-white hover:opacity-90 transition shrink-0 whitespace-nowrap">
-                                        Save Status
-                                    </button>
+                                        <button type="submit" class="flex-1 sm:flex-initial rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-white hover:opacity-90 transition shrink-0 whitespace-nowrap">
+                                            Save Status
+                                        </button>
+                                    </div>
+
+                                    @if($jobRequiresCounterCash)
+                                        <div x-show="chosenStatus === 'COMPLETED'" x-cloak class="rounded-lg border border-amber-300 bg-amber-50 p-2.5 space-y-2 text-[11px]">
+                                            <input type="hidden" name="enforce_cod_gate" value="1">
+                                            <label class="flex items-start gap-2 font-semibold text-amber-950 cursor-pointer">
+                                                <input type="checkbox" name="cod_cash_collected" value="1" :required="chosenStatus === 'COMPLETED'" class="mt-0.5 h-4 w-4 rounded accent-amber-700 shrink-0">
+                                                <span>Cash collected at counter (৳{{ number_format((float) ($jobPayCtx['total_payable'] ?? 0), 2) }})</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="pickup_code"
+                                                maxlength="12"
+                                                placeholder="Pickup code (optional)"
+                                                class="w-full rounded-lg border border-[var(--border)] bg-white dark:bg-[var(--card)] px-2.5 py-1.5 text-[11px] font-mono text-[var(--foreground)] outline-none"
+                                            >
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
 
-                            <!-- Collapsible Bench Quote 2 Builder (Parts Breakdown + Warranty Tick & Days) -->
+                            <!-- Collapsible Bench Quote 2 Builder (Only for Custom Repair Bids) -->
+                            @if($isCustomRepair)
                             <template x-if="showQuoteBuilder">
                                 <div class="rounded-lg border border-amber-400/80 bg-amber-50/70 dark:bg-[var(--mint-100)]/10 p-3.5 sm:p-4 space-y-3 text-xs">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1706,6 +2029,7 @@
                                     <input type="hidden" name="final_quoted_amount" :value="totalQuote.toFixed(2)">
                                 </div>
                             </template>
+                            @endif
                         </form>
 
                         @if($jobDeliveries->isNotEmpty())
@@ -1744,6 +2068,12 @@
                     </div>
                 @endforelse
             </div>
+
+            @if($activeJobsIsPaginator && $activeJobs->hasPages())
+                <div class="pt-3 mt-2 border-t border-[var(--border)]">
+                    {{ $activeJobs->links() }}
+                </div>
+            @endif
         </div>
     </div>
 

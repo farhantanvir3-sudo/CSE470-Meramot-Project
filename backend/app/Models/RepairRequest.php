@@ -47,7 +47,11 @@ class RepairRequest extends Model
         'pickup_address',
         'dropoff_address',
         'checkup_fee',
+        'commission_amount',
         'quoted_final_amount',
+        'order_archetype',
+        'payment_method',
+        'pickup_code',
         'voucher_id',
         'voucher_code',
         'discount_amount',
@@ -71,6 +75,7 @@ class RepairRequest extends Model
         'pickup_fee' => 'decimal:2',
         'return_fee' => 'decimal:2',
         'checkup_fee' => 'decimal:2',
+        'commission_amount' => 'decimal:2',
         'quoted_final_amount' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'approved_at' => 'datetime',
@@ -88,7 +93,10 @@ class RepairRequest extends Model
     const STATUS_DIAGNOSING = 'DIAGNOSING';
     const STATUS_WAITING_APPROVAL = 'WAITING_APPROVAL';
     const STATUS_REPAIRING = 'REPAIRING';
+    const STATUS_READY_FOR_DISPATCH = 'READY_FOR_DISPATCH';
+    const STATUS_READY_FOR_PICKUP = 'READY_FOR_PICKUP';
     const STATUS_RETURN_SCHEDULED = 'RETURN_SCHEDULED';
+    const STATUS_OUT_FOR_DELIVERY = 'OUT_FOR_DELIVERY';
     const STATUS_RETURNING = 'RETURNING';
     const STATUS_RETURNED_TO_CUSTOMER = 'RETURNED_TO_CUSTOMER';
     const STATUS_COMPLETED = 'COMPLETED';
@@ -101,17 +109,40 @@ class RepairRequest extends Model
     public static array $validTransitions = [
         self::STATUS_DRAFT => [self::STATUS_PENDING, self::STATUS_BIDDING, self::STATUS_CANCELLED],
         // Direct Orders enter at PENDING -> Vendor Accepts (ASSIGNED) or Declines (REJECTED)
-        self::STATUS_PENDING => [self::STATUS_BIDDING, self::STATUS_ASSIGNED, self::STATUS_REJECTED, self::STATUS_CANCELLED],
+        self::STATUS_PENDING => [
+            self::STATUS_BIDDING,
+            self::STATUS_ASSIGNED,
+            self::STATUS_READY_FOR_DISPATCH,
+            self::STATUS_READY_FOR_PICKUP,
+            self::STATUS_REJECTED,
+            self::STATUS_CANCELLED,
+        ],
         self::STATUS_BIDDING => [self::STATUS_ASSIGNED, self::STATUS_CANCELLED],
-        self::STATUS_ASSIGNED => [self::STATUS_PICKUP_SCHEDULED, self::STATUS_PICKED_UP, self::STATUS_AT_SHOP, self::STATUS_DIAGNOSING, self::STATUS_WAITING_APPROVAL, self::STATUS_REPAIRING, self::STATUS_CANCELLED],
+        self::STATUS_ASSIGNED => [
+            self::STATUS_PICKUP_SCHEDULED,
+            self::STATUS_PICKED_UP,
+            self::STATUS_AT_SHOP,
+            self::STATUS_DIAGNOSING,
+            self::STATUS_WAITING_APPROVAL,
+            self::STATUS_REPAIRING,
+            self::STATUS_READY_FOR_DISPATCH,
+            self::STATUS_READY_FOR_PICKUP,
+            self::STATUS_OUT_FOR_DELIVERY,
+            self::STATUS_RETURN_SCHEDULED,
+            self::STATUS_COMPLETED,
+            self::STATUS_CANCELLED,
+        ],
         self::STATUS_PICKUP_SCHEDULED => [self::STATUS_PICKED_UP, self::STATUS_AT_SHOP, self::STATUS_CANCELLED],
         self::STATUS_PICKED_UP => [self::STATUS_AT_SHOP, self::STATUS_DIAGNOSING],
-        self::STATUS_AT_SHOP => [self::STATUS_DIAGNOSING, self::STATUS_WAITING_APPROVAL, self::STATUS_REPAIRING, self::STATUS_COMPLETED],
+        self::STATUS_AT_SHOP => [self::STATUS_DIAGNOSING, self::STATUS_WAITING_APPROVAL, self::STATUS_REPAIRING, self::STATUS_RETURN_SCHEDULED, self::STATUS_COMPLETED],
         self::STATUS_DIAGNOSING => [self::STATUS_WAITING_APPROVAL, self::STATUS_REPAIRING, self::STATUS_RETURN_SCHEDULED, self::STATUS_COMPLETED],
         // Quote 2 (Final Bench Diagnosis): Approve -> REPAIRING, Decline -> RETURN_SCHEDULED
         self::STATUS_WAITING_APPROVAL => [self::STATUS_REPAIRING, self::STATUS_RETURN_SCHEDULED, self::STATUS_CANCELLED],
-        self::STATUS_REPAIRING => [self::STATUS_RETURN_SCHEDULED, self::STATUS_RETURNING, self::STATUS_COMPLETED],
-        self::STATUS_RETURN_SCHEDULED => [self::STATUS_RETURNING, self::STATUS_RETURNED_TO_CUSTOMER, self::STATUS_COMPLETED],
+        self::STATUS_REPAIRING => [self::STATUS_READY_FOR_DISPATCH, self::STATUS_READY_FOR_PICKUP, self::STATUS_RETURN_SCHEDULED, self::STATUS_RETURNING, self::STATUS_COMPLETED],
+        self::STATUS_READY_FOR_DISPATCH => [self::STATUS_OUT_FOR_DELIVERY, self::STATUS_RETURNING, self::STATUS_COMPLETED, self::STATUS_CANCELLED],
+        self::STATUS_READY_FOR_PICKUP => [self::STATUS_COMPLETED, self::STATUS_CANCELLED],
+        self::STATUS_RETURN_SCHEDULED => [self::STATUS_OUT_FOR_DELIVERY, self::STATUS_RETURNING, self::STATUS_RETURNED_TO_CUSTOMER, self::STATUS_COMPLETED],
+        self::STATUS_OUT_FOR_DELIVERY => [self::STATUS_COMPLETED, self::STATUS_CANCELLED],
         self::STATUS_RETURNING => [self::STATUS_COMPLETED, self::STATUS_RETURNED_TO_CUSTOMER],
         self::STATUS_RETURNED_TO_CUSTOMER => [],
         self::STATUS_COMPLETED => [],
@@ -275,6 +306,11 @@ class RepairRequest extends Model
         return $this->hasOne(VoucherRedemption::class, 'repair_request_id');
     }
 
+    public function order()
+    {
+        return $this->hasOne(Order::class, 'repair_request_id');
+    }
+
     public function resolvedPickupMethod(): string
     {
         if (!empty($this->pickup_method)) {
@@ -351,8 +387,42 @@ class RepairRequest extends Model
         return (bool) ($this->preferred_pickup ?? true);
     }
 
+    public function archetype(): string
+    {
+        return \App\Services\OrderWorkflowResolver::resolveArchetype($this);
+    }
+
+    public function isPureSparePartOrder(): bool
+    {
+        return \App\Services\OrderWorkflowResolver::isPureSparePart($this);
+    }
+
+    public function isSparePartWithInstallOrder(): bool
+    {
+        return \App\Services\OrderWorkflowResolver::isSparePartWithInstall($this);
+    }
+
+    public function resolvedPaymentMethod(): ?string
+    {
+        return \App\Services\OrderWorkflowResolver::resolvePaymentContext($this)['method'];
+    }
+
+    public function workflowMeta(?array $breakdown = null): array
+    {
+        return \App\Services\OrderWorkflowResolver::resolveUiMeta($this, $breakdown);
+    }
+
+    public function paymentContext(?array $breakdown = null): array
+    {
+        return \App\Services\OrderWorkflowResolver::resolvePaymentContext($this, $breakdown);
+    }
+
     public function handoverSummaryLabel(): string
     {
+        if ($this->isPureSparePartOrder()) {
+            return $this->hasReturnCourierLeg() ? 'Courier Delivery' : 'Store Pickup';
+        }
+
         $pickup = $this->resolvedPickupMethod();
         $return = $this->resolvedReturnMethod();
 

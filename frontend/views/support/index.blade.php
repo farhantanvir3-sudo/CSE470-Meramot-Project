@@ -67,7 +67,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                     <form method="POST" action="{{ route('disputes.store') }}" class="space-y-3">
                         @csrf
                         <div>
-                            <label class="block font-bold text-[var(--foreground)] mb-1">Select Repair Order</label>
+                            <label class="block font-bold text-[var(--foreground)] mb-1">Select Order</label>
                             <select name="repair_request_id" required class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-bold text-[var(--foreground)]">
                                 @foreach($myOrders as $ord)
                                     <option value="{{ $ord->id }}" @selected((string) ($preselectedOrderId ?? '') === (string) $ord->id)>
@@ -88,7 +88,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                     </form>
                 @else
                     <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 p-6 text-center text-[var(--muted-foreground)]">
-                        You have no repair orders to attach to a dispute yet. Use the General Support form on the right for account or platform inquiries.
+                        You have no orders to attach to a dispute yet. Use the General Support form on the right for account or platform inquiries.
                     </div>
                 @endif
             </div>

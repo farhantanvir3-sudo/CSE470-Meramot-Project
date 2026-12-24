@@ -91,6 +91,16 @@ class BiddingEngineController extends Controller
                     $q->whereNull('source')->orWhere('source', '!=', 'DIRECT_SERVICE');
                 });
 
+            if ($user->role !== 'admin') {
+                $query->where(function ($q) use ($myShopIds) {
+                    $q->whereNull('source')
+                        ->orWhere('source', '!=', 'DIRECT_CUSTOM_SHOP');
+                    if (!empty($myShopIds)) {
+                        $q->orWhereIn('requested_shop_id', $myShopIds);
+                    }
+                });
+            }
+
             $searchRelevanceOrder = MarketplaceSearchEngine::applySearch(
                 $query,
                 $search,

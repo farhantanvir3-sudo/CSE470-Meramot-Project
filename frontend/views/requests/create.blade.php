@@ -770,7 +770,7 @@
                     addressMode: 'MAP',
                     pinnedLocation: null,
                     pickupAddress: @js(old('pickup_address', auth()->user()->address ?? '')),
-                    selectedArea: @js(old('area', auth()->user()->area ?? 'Banani')),
+                    selectedArea: @js(old('area', auth()->user()->area ?? '')),
                     selectedCity: @js(old('city', 'Dhaka')),
                     applyMapLocation(loc) {
                         if (!loc) return;
@@ -850,7 +850,7 @@
 
                     <button
                         type="button"
-                        @click="addressMode = 'PROFILE'; pickupAddress = @js(auth()->user()->address ?? ''); selectedArea = @js(auth()->user()->area ?? 'Banani'); selectedCity = @js(auth()->user()->city ?? 'Dhaka')"
+                        @click="addressMode = 'PROFILE'; pickupAddress = @js(auth()->user()->address ?? ''); selectedArea = @js(auth()->user()->area ?? ''); selectedCity = @js(auth()->user()->city ?? 'Dhaka')"
                         class="rounded-lg border p-3 text-left transition"
                         :class="addressMode === 'PROFILE' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/50 hover:border-[var(--accent-dark)]/50'"
                     >
@@ -915,23 +915,24 @@
                     }
                 }">
                     <input type="hidden" name="preferred_service_type" :value="computedServiceType">
+                    <input type="hidden" name="on_site_visit" :value="onSiteMode ? 1 : 0">
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1.5">Device Drop-Off *</label>
                             <div class="grid grid-cols-2 gap-2">
                                 <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopWalkInOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
-                                       :class="!onSiteMode && pickupMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40'">
+                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (pickupMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
                                     <span class="flex items-center gap-1.5 min-w-0">
-                                        <input type="radio" name="pickup_method" value="IN_SHOP" x-model="pickupMethod" @change="onSiteMode = false" {{ !$shopWalkInOk ? 'disabled' : '' }} class="accent-[#244229]">
+                                        <input type="radio" name="pickup_method" value="IN_SHOP" x-model="pickupMethod" @change="onSiteMode = false" :disabled="onSiteMode || {{ !$shopWalkInOk ? 'true' : 'false' }}" class="accent-[#244229]">
                                         <span class="truncate">Drop off at shop</span>
                                     </span>
                                     <span class="text-emerald-700 font-bold shrink-0">৳0</span>
                                 </label>
                                 <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopCourierOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
-                                       :class="!onSiteMode && pickupMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40'">
+                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (pickupMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
                                     <span class="flex items-center gap-1.5 min-w-0">
-                                        <input type="radio" name="pickup_method" value="COURIER" x-model="pickupMethod" @change="onSiteMode = false" {{ !$shopCourierOk ? 'disabled' : '' }} class="accent-[#244229]">
+                                        <input type="radio" name="pickup_method" value="COURIER" x-model="pickupMethod" @change="onSiteMode = false" :disabled="onSiteMode || {{ !$shopCourierOk ? 'true' : 'false' }}" class="accent-[#244229]">
                                         <span class="truncate">Courier pickup</span>
                                     </span>
                                     <span class="text-[var(--accent-dark)] font-bold shrink-0">+৳40</span>
@@ -943,17 +944,17 @@
                             <label class="block font-bold text-[var(--foreground)] mb-1.5">Device Return *</label>
                             <div class="grid grid-cols-2 gap-2">
                                 <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopWalkInOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
-                                       :class="!onSiteMode && returnMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40'">
+                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (returnMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
                                     <span class="flex items-center gap-1.5 min-w-0">
-                                        <input type="radio" name="return_method" value="IN_SHOP" x-model="returnMethod" @change="onSiteMode = false" {{ !$shopWalkInOk ? 'disabled' : '' }} class="accent-[#244229]">
+                                        <input type="radio" name="return_method" value="IN_SHOP" x-model="returnMethod" @change="onSiteMode = false" :disabled="onSiteMode || {{ !$shopWalkInOk ? 'true' : 'false' }}" class="accent-[#244229]">
                                         <span class="truncate">Pick up at shop</span>
                                     </span>
                                     <span class="text-emerald-700 font-bold shrink-0">৳0</span>
                                 </label>
                                 <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopCourierOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
-                                       :class="!onSiteMode && returnMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40'">
+                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (returnMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
                                     <span class="flex items-center gap-1.5 min-w-0">
-                                        <input type="radio" name="return_method" value="COURIER" x-model="returnMethod" @change="onSiteMode = false" {{ !$shopCourierOk ? 'disabled' : '' }} class="accent-[#244229]">
+                                        <input type="radio" name="return_method" value="COURIER" x-model="returnMethod" @change="onSiteMode = false" :disabled="onSiteMode || {{ !$shopCourierOk ? 'true' : 'false' }}" class="accent-[#244229]">
                                         <span class="truncate">Courier delivery</span>
                                     </span>
                                     <span class="text-[var(--accent-dark)] font-bold shrink-0">+৳40</span>
@@ -963,11 +964,17 @@
                     </div>
 
                     @if(!$hasLockedShop)
-                        <div class="flex items-center gap-2">
-                            <label class="inline-flex items-center gap-2 text-xs font-medium text-[var(--foreground)] cursor-pointer">
-                                <input type="checkbox" x-model="onSiteMode" class="rounded border-[var(--border)] accent-[#244229]">
-                                <span>Request technician on-site visit instead</span>
-                            </label>
+                        <div class="space-y-2">
+                            <div class="flex items-center gap-2">
+                                <label class="inline-flex items-center gap-2 text-xs font-medium text-[var(--foreground)] cursor-pointer">
+                                    <input type="checkbox" x-model="onSiteMode" class="rounded border-[var(--border)] accent-[#244229]">
+                                    <span>Request technician on-site visit instead</span>
+                                </label>
+                            </div>
+                            <div x-show="onSiteMode" x-cloak class="rounded-lg border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/35 dark:border-emerald-700/60 px-3 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-100 flex items-center gap-2">
+                                <i class="fa-solid fa-house-laptop text-emerald-700 dark:text-emerald-400"></i>
+                                <span>৳0 Courier Fee (On-Site Technician Visit)</span>
+                            </div>
                         </div>
                     @endif
 
@@ -980,7 +987,7 @@
                                 autocomplete="address-level3"
                                 list="meramot-bangladesh-areas"
                                 x-model="selectedArea"
-                                placeholder="Banani, Hatirpool, Agrabad, Zindabazar..."
+                                placeholder="Enter neighborhood or area (e.g. Hatirpool, Agrabad, Zindabazar)"
                                 class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 font-medium outline-none"
                                 required
                             >

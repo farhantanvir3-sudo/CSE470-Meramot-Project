@@ -147,11 +147,23 @@ class MistriVendorQuoteService
                 ? OrderPricingEngine::summarizeQuoteItemsInstallation($jobItems)
                 : ['installation_quote_status' => 'NONE'];
 
-            if (($installSummary['installation_quote_status'] ?? '') === 'REQUESTED') {
+            $installStatus = strtoupper(trim((string) ($installSummary['installation_quote_status'] ?? 'NONE')));
+
+            if ($installStatus === 'REQUESTED') {
                 if ($counts['installation_quotes'] >= $limitPerCategory) {
                     continue;
                 }
-                $qty = max(1, (int) ($installSummary['requested_quote_qty'] ?? 1));
+                $requestedQty = 0;
+                foreach ($jobItems as $ji) {
+                    if (!is_array($ji)) {
+                        continue;
+                    }
+                    $jiStatus = strtoupper(trim((string) ($ji['installation_quote_status'] ?? '')));
+                    if ($jiStatus === 'REQUESTED' || ($jiStatus === '' && !empty($ji['include_installation']))) {
+                        $requestedQty += max(1, (int) ($ji['quantity'] ?? 1));
+                    }
+                }
+                $qty = max(1, (int) ($installSummary['requested_quote_qty'] ?? ($requestedQty > 0 ? $requestedQty : 1)));
                 $perUnitFee = $this->inferInstallationRateForOrder($shop, $jobItems, $instructionClean);
                 $summaryText = "Installation quote requested for {$qty} unit(s). Proposed rate: ৳" . number_format($perUnitFee, 0) . "/unit (+৳" . number_format($perUnitFee * $qty, 0) . ' total fitting).';
 
@@ -185,6 +197,9 @@ class MistriVendorQuoteService
                     ],
                     'secondary_label' => 'Mark Part-Only',
                 ];
+            } elseif (in_array($installStatus, ['QUOTED', 'UNAVAILABLE'], true)) {
+                // Waiting on customer decision — not ready to accept in Direct Orders bucket.
+                continue;
             } else {
                 if ($counts['direct_orders'] >= $limitPerCategory) {
                     continue;

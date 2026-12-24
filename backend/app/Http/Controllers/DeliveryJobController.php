@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DeliveryAgent;
 use App\Models\DeliveryJob;
+use App\Models\RepairRequest;
 use App\Services\DeliveryLifecycleService;
 use Illuminate\Http\Request;
 
@@ -69,11 +70,19 @@ class DeliveryJobController extends Controller
             return $query;
         };
 
+        $jobRelations = [
+            'repairRequest.customer',
+            'repairRequest.payments',
+            'repairRequest.requestedShop',
+            'repairRequest.invoices',
+            'repairJob.shop',
+        ];
+        if (method_exists(RepairRequest::class, 'order')) {
+            $jobRelations[] = 'repairRequest.order';
+        }
+
         $availableJobs = $applyFilters(
-            DeliveryJob::with([
-                'repairRequest.customer',
-                'repairJob.shop',
-            ])
+            DeliveryJob::with($jobRelations)
                 ->whereNull('delivery_agent_id')
                 ->whereIn('status', DeliveryLifecycleService::OPEN_POOL_STATUSES)
                 ->where(function ($query) {
@@ -88,11 +97,7 @@ class DeliveryJobController extends Controller
 
         $activeJobs = $agent
             ? $applyFilters(
-                DeliveryJob::with([
-                    'repairRequest.customer',
-                    'repairJob.shop',
-                    'repairJob.repairRequest.customer',
-                ])
+                DeliveryJob::with(array_merge($jobRelations, ['repairJob.repairRequest.customer']))
                     ->where('delivery_agent_id', $agent->id)
                     ->whereIn('status', [
                         'PENDING',
@@ -111,10 +116,7 @@ class DeliveryJobController extends Controller
 
         $completedJobs = $agent
             ? $applyFilters(
-                DeliveryJob::with([
-                    'repairRequest.customer',
-                    'repairJob.shop',
-                ])
+                DeliveryJob::with($jobRelations)
                     ->where('delivery_agent_id', $agent->id)
                     ->where('status', 'DELIVERED')
             )
@@ -123,6 +125,17 @@ class DeliveryJobController extends Controller
                 ->get()
             : collect();
 
+        $pendingCodJobs = $agent
+            ? DeliveryJob::with($jobRelations)
+                ->where('delivery_agent_id', $agent->id)
+                ->where('is_cod', true)
+                ->whereNotNull('cod_collected_at')
+                ->whereNull('cod_remitted_at')
+                ->orderByDesc('cod_collected_at')
+                ->get()
+            : collect();
+        $codCashHeldTotal = (float) $pendingCodJobs->sum('cod_amount');
+
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
                 'status' => 'success',
@@ -130,6 +143,8 @@ class DeliveryJobController extends Controller
                 'available_jobs' => $availableJobs,
                 'active_jobs' => $activeJobs,
                 'completed_jobs' => $completedJobs,
+                'pending_cod_jobs' => $pendingCodJobs,
+                'cod_cash_held_total' => $codCashHeldTotal,
             ]);
         }
 
@@ -143,7 +158,9 @@ class DeliveryJobController extends Controller
             'typeFilter',
             'availableJobs',
             'activeJobs',
-            'completedJobs'
+            'completedJobs',
+            'pendingCodJobs',
+            'codCashHeldTotal'
         ));
     }
 
@@ -191,6 +208,8 @@ class DeliveryJobController extends Controller
         $validated = $request->validate([
             'milestone' => 'nullable|string|max:40',
             'otp' => 'nullable|string|max:10',
+            'cod_collected' => 'nullable|boolean',
+            'enforce_cod_gate' => 'nullable|boolean',
         ]);
 
         $delivery = $this->lifecycle->advanceMilestone(
@@ -198,7 +217,9 @@ class DeliveryJobController extends Controller
             $agent,
             $validated['milestone'] ?? null,
             $validated['otp'] ?? null,
-            true
+            true,
+            $request->has('enforce_cod_gate'),
+            $request->boolean('cod_collected')
         );
 
         $label = DeliveryLifecycleService::milestoneLabel($delivery);

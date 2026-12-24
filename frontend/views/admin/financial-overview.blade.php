@@ -464,6 +464,67 @@
         </form>
     </div>
 
+    <!-- Rider COD Remittance Queue -->
+    @php $codRemittanceList = $pendingCodRemittances ?? collect(); @endphp
+    <div class="meramot-card p-6 shadow-sm space-y-4 border border-[var(--border)]">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+            <div>
+                <h3 class="text-sm font-bold text-[var(--foreground)] flex items-center gap-2">
+                    <i class="fa-solid fa-hand-holding-dollar text-amber-600"></i>
+                    <span>Rider COD Remittance Queue</span>
+                </h3>
+                <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+                    Confirm cash collected by riders to settle vendor earnings, platform fees, and delivery charges.
+                </p>
+            </div>
+            <span class="inline-flex items-center rounded-md bg-amber-100 dark:bg-amber-950/70 px-3 py-1 text-[11px] font-bold text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800">
+                {{ $codRemittanceList->count() }} Pending
+            </span>
+        </div>
+
+        @if($codRemittanceList->isNotEmpty())
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b border-[var(--border)] text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                            <th class="py-2 pr-3">Rider</th>
+                            <th class="py-2 pr-3">Order</th>
+                            <th class="py-2 pr-3">Tracking Code</th>
+                            <th class="py-2 pr-3">Collected</th>
+                            <th class="py-2 pr-3 text-right">COD Amount</th>
+                            <th class="py-2 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[var(--border)]/60">
+                        @foreach($codRemittanceList as $codJob)
+                            @php
+                                $riderName = $codJob->deliveryAgent?->user?->name ?? $codJob->rider_name ?? ('Rider #' . $codJob->delivery_agent_id);
+                                $orderId = $codJob->repairRequest?->id ?? $codJob->repair_request_id;
+                            @endphp
+                            <tr class="hover:bg-[var(--mint-100)]/40 transition">
+                                <td class="py-3 pr-3 font-semibold text-[var(--foreground)] whitespace-nowrap">{{ $riderName }}</td>
+                                <td class="py-3 pr-3 font-mono text-[var(--foreground)] whitespace-nowrap">#{{ $orderId }}</td>
+                                <td class="py-3 pr-3 font-mono text-[var(--muted-foreground)] whitespace-nowrap">{{ $codJob->tracking_code ?: ('Trip #' . $codJob->id) }}</td>
+                                <td class="py-3 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">{{ optional($codJob->cod_collected_at)->format('d M Y, h:i A') ?? '—' }}</td>
+                                <td class="py-3 pr-3 text-right font-mono font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap">৳{{ number_format((float) ($codJob->cod_amount ?? 0), 2) }}</td>
+                                <td class="py-3 text-right whitespace-nowrap">
+                                    <form method="POST" action="{{ route('admin.financial-overview.remit-cod', $codJob->id) }}" class="inline">
+                                        @csrf
+                                        <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                            Confirm COD Remitted
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <p class="text-xs text-[var(--muted-foreground)]">No collected rider COD amounts awaiting remittance confirmation.</p>
+        @endif
+    </div>
+
     <!-- Customer Refund & Post-Settlement Dispute Resolution Desk -->
     <div class="meramot-card p-6 shadow-sm space-y-5 border border-[var(--border)]">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">

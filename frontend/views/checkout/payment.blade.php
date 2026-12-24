@@ -15,6 +15,9 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
 @section('content')
 @php
     $b = $breakdown ?? \App\Http\Controllers\PaymentGatewayController::computeCheckoutBreakdown($repairRequest);
+    $wfMeta = $repairRequest->workflowMeta($b);
+    $payCtx = $repairRequest->paymentContext($b);
+    $isPureSparePart = ($wfMeta['archetype'] ?? '') === \App\Services\OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL;
     $isDirectService = $b['is_direct_service'];
     $servicesSubtotal = $b['services_subtotal'];
     $escrowFee = $b['escrow_fee'];
@@ -28,6 +31,17 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
     $invoiceDoc = $latestInvoice ?? null;
     $rawDefaultMethod = strtoupper((string) ($preferredChannel ?? 'BKASH'));
     $defaultMethod = in_array($rawDefaultMethod, ['CASH', 'CARD', 'BKASH'], true) ? $rawDefaultMethod : 'BKASH';
+    $voucherCode = (string) ($repairRequest->voucher_code ?? '');
+    $rawVoucherMethod = strtoupper(trim((string) ($repairRequest->voucher?->required_payment_method ?? '')));
+    $normalizedVoucherMethod = $rawVoucherMethod === 'SSLCOMMERZ' ? 'CARD' : $rawVoucherMethod;
+    $voucherPaymentLabel = match ($normalizedVoucherMethod) {
+        'CARD' => 'Card Payment',
+        'BKASH' => 'bKash',
+        'CASH' => $payCtx['cod_label'] ?? 'Cash on Delivery',
+        default => $normalizedVoucherMethod,
+    };
+    $codConfirmCta = 'Confirm ' . $payCtx['cod_label'] . ' ৳' . number_format($totalPayable, 2);
+    $onlineConfirmCta = 'Proceed to Payment ৳' . number_format($totalPayable, 2);
 @endphp
 
 <style>
@@ -140,7 +154,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
     }
 </style>
 
-<div class="mx-auto max-w-3xl px-4 py-6 md:px-6 space-y-5" x-data="{ selectedChannel: '{{ $defaultMethod }}', agreedTerms: true }">
+<div class="mx-auto max-w-3xl px-4 py-6 md:px-6 space-y-5" x-data="{ selectedChannel: @js($defaultMethod), agreedTerms: true, voucherCode: @js($voucherCode), requiredPaymentMethod: @js($normalizedVoucherMethod), requiredPaymentLabel: @js($voucherPaymentLabel) }">
     <!-- Breadcrumb -->
     <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
         <a href="/" class="hover:underline">Home</a>
@@ -217,14 +231,14 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
         <div class="border border-[var(--border)] rounded-lg p-5 bg-[var(--mint-100)] mb-6 text-xs space-y-2.5">
             @if($isDirectService && !empty($quoteItems))
                 <div class="border-b border-[var(--border)] pb-3 mb-1 space-y-1.5">
-                    <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Booked Services</p>
+                    <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">{{ $wfMeta['items_heading'] ?? ($isPureSparePart ? 'Ordered Spare Parts' : 'Booked Services') }}</p>
                     @foreach($quoteItems as $item)
                         @php
                             $itemQty = max(1, (int) ($item['quantity'] ?? 1));
                             $itemLineTotal = ((float) ($item['price'] ?? 0)) * $itemQty;
                         @endphp
                         <div class="flex justify-between gap-3 text-[var(--foreground)]">
-                            <span class="min-w-0 break-words">{{ $item['title'] ?? 'Repair Service' }} × {{ $itemQty }}</span>
+                            <span class="min-w-0 break-words">{{ $item['title'] ?? ($isPureSparePart ? 'Spare Part Item' : 'Repair Service') }} × {{ $itemQty }}</span>
                             <span class="font-bold shrink-0">৳{{ number_format($itemLineTotal, 2) }}</span>
                         </div>
                     @endforeach
@@ -271,7 +285,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
             @include('partials.order-price-breakdown', [
                 'breakdown' => $b,
                 'voucherCode' => $repairRequest->voucher_code ?? null,
-                'itemLabel' => $isDirectService ? 'Services & Parts Price' : 'Approved Workshop Quote (Parts & Labor)',
+                'itemLabel' => $isDirectService ? ($isPureSparePart ? 'Items Price' : 'Services & Parts Price') : 'Approved Workshop Quote (Parts & Labor)',
             ])
         </div>
 
@@ -286,6 +300,13 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                     'availableVouchers' => $availableCheckoutVouchers ?? [],
                 ])
             </div>
+
+            <template x-if="voucherCode && requiredPaymentMethod && selectedChannel !== requiredPaymentMethod">
+                <div class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200 flex items-start gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-700 dark:text-amber-400 mt-0.5 shrink-0"></i>
+                    <span>Voucher <span class="font-mono font-bold" x-text="voucherCode"></span> requires paying with <strong x-text="requiredPaymentLabel"></strong>. Switching payment method will remove this voucher discount.</span>
+                </div>
+            </template>
 
             <form method="POST" action="{{ route('payment.initiate') }}" class="space-y-4">
                 @csrf
@@ -315,10 +336,10 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                         </span>
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-sm font-bold text-[var(--foreground)]">Cash on Delivery</span>
+                                <span class="text-sm font-bold text-[var(--foreground)]">{{ $payCtx['cod_label'] }}</span>
                                 <span class="meramot-pay-badge--popular rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide leading-none">Popular</span>
                             </div>
-                            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Pay when you receive your order</p>
+                            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">{{ $payCtx['cod_subtitle'] }}</p>
                         </div>
                     </button>
 
@@ -401,10 +422,8 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                     class="w-full bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[var(--accent-foreground)] font-bold py-3.5 px-5 rounded-lg text-xs transition flex items-center justify-center gap-2 shadow cursor-pointer"
                 >
                     <i class="fa-solid fa-lock"></i>
-                    <span x-text="selectedChannel === 'CASH'
-                        ? 'Confirm Cash on Delivery ৳{{ number_format($totalPayable, 0) }}'
-                        : 'Proceed to Payment ৳{{ number_format($totalPayable, 0) }}'">
-                        {{ $defaultMethod === 'CASH' ? 'Confirm Cash on Delivery' : 'Proceed to Payment' }} ৳{{ number_format($totalPayable, 0) }}
+                    <span x-text="selectedChannel === 'CASH' ? @js($codConfirmCta) : @js($onlineConfirmCta)">
+                        {{ $defaultMethod === 'CASH' ? $codConfirmCta : $onlineConfirmCta }}
                     </span>
                 </button>
 

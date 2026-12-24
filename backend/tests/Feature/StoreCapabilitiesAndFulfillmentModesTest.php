@@ -421,7 +421,7 @@ class StoreCapabilitiesAndFulfillmentModesTest extends TestCase
 
         $this->actingAs($customer)->get("/checkout/payment/{$req->id}")
             ->assertOk()
-            ->assertSee('In-Shop Walk-In (No Delivery)')
+            ->assertSee('In-Shop Walk-In')
             ->assertSee('0.00')
             ->assertSee('1,620.00');
 
@@ -441,7 +441,7 @@ class StoreCapabilitiesAndFulfillmentModesTest extends TestCase
         $invoice = Invoice::findOrFail($txn->fresh()->invoice_id);
         $this->actingAs($customer)->get("/invoices/{$invoice->id}")
             ->assertOk()
-            ->assertSee('In-Shop Walk-In (No Delivery)');
+            ->assertSee('In-Shop Walk-In');
 
         // Vendor accepts Direct Order -> zero DeliveryJobs created
         $this->actingAs($vendorUser)->post("/vendor/direct-orders/{$req->id}/respond", [

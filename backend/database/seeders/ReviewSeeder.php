@@ -307,6 +307,7 @@ class ReviewSeeder extends Seeder
                         ],
                         [
                             'source' => 'DIRECT_SERVICE',
+                            'order_archetype' => 'SPARE_PART_RETAIL',
                             'title' => $partItem->title,
                             'description' => "Verified Spare Part Order ({$pShop->name}): {$partItem->title}",
                             'problem' => "Spare Part Purchase: {$partItem->title}",
@@ -314,9 +315,12 @@ class ReviewSeeder extends Seeder
                             'brand' => $partItem->brand ?: $pShop->name,
                             'mode' => 'DIRECT_REPAIR',
                             'status' => RepairRequest::STATUS_COMPLETED,
-                            'preferred_pickup' => $usesCourier,
-                            'preferred_service_type' => $usesCourier ? 'pickup_dropoff' : 'walk_in',
+                            'preferred_pickup' => false,
+                            'preferred_service_type' => $usesCourier ? 'courier_delivery' : 'walk_in',
+                            'pickup_method' => 'NONE',
+                            'return_method' => $usesCourier ? 'COURIER' : 'IN_SHOP',
                             'delivery_type' => $usesCourier ? 'REGULAR' : null,
+                            'payment_method' => $usesCourier ? 'BKASH' : 'CASH',
                             'contact_phone' => $chosenCustomer->phone ?: '+8801711000099',
                             'pickup_address' => $usesCourier ? ($chosenCustomer->address ?: 'Road 11, Banani, Dhaka') : null,
                             'dropoff_address' => $pShop->public_address,
@@ -354,6 +358,23 @@ class ReviewSeeder extends Seeder
                             'completed_at' => $completedAt,
                         ]
                     );
+
+                    if ($usesCourier) {
+                        \App\Models\PaymentTransaction::updateOrCreate(
+                            [
+                                'repair_request_id' => $spReq->id,
+                                'payment_method' => 'BKASH',
+                            ],
+                            [
+                                'user_id' => $chosenCustomer->id,
+                                'amount' => round($unitPrice + (float) ($spReq->checkup_fee ?? 0) + (float) ($spReq->return_fee ?? 0), 2),
+                                'currency' => 'BDT',
+                                'status' => 'PAID',
+                                'paid_at' => $completedAt->copy()->subHours(3),
+                                'transaction_reference' => 'SEED-REV-SP-' . $spReq->id,
+                            ]
+                        );
+                    }
 
                     VendorBranchController::settleCompletedJobFinancials(
                         $spJob->fresh(['repairRequest', 'shop.vendorProfile'])

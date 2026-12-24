@@ -9,7 +9,7 @@
     $locLabel = collect([$customerLocation['area'] ?? null, $customerLocation['city'] ?? 'Dhaka'])
         ->filter()
         ->unique()
-        ->implode(', ') ?: 'Banani, Dhaka';
+        ->implode(', ') ?: 'your area';
 
     $offerActive = $listing->isOfferActive();
     $offerWindow = $listing->offerWindowLabel();

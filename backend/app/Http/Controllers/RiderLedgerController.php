@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\DeliveryJob;
 use App\Models\RiderEarnings;
 use App\Models\VendorPayout;
 use App\Services\MultiChannelNotificationService;
@@ -50,6 +51,17 @@ class RiderLedgerController extends Controller
             ? VendorPayout::where('delivery_agent_id', $agent->id)->orderByDesc('id')->get()
             : collect();
 
+        $pendingCodJobs = $agent
+            ? DeliveryJob::with('repairRequest.requestedShop')
+                ->where('delivery_agent_id', $agent->id)
+                ->where('is_cod', true)
+                ->whereNotNull('cod_collected_at')
+                ->whereNull('cod_remitted_at')
+                ->orderByDesc('cod_collected_at')
+                ->get()
+            : collect();
+        $codCashHeldTotal = round((float) $pendingCodJobs->sum('cod_amount'), 2);
+
         $minThreshold = self::MIN_PAYOUT_THRESHOLD;
 
         return view('delivery.earnings', compact(
@@ -60,6 +72,8 @@ class RiderLedgerController extends Controller
             'pendingWithdrawal',
             'settledBalance',
             'payoutHistory',
+            'pendingCodJobs',
+            'codCashHeldTotal',
             'minThreshold'
         ));
     }

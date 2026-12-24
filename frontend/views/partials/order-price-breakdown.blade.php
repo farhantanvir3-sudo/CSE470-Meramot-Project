@@ -51,11 +51,11 @@
         <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
             <span>
                 @if($pickupMethod === 'NONE')
-                    Doorstep Pickup &amp; Delivery (Courier Delivery)
+                    Courier Delivery
                 @elseif($pickupMethod === 'COURIER' && $returnMethod === 'COURIER')
-                    Doorstep Pickup &amp; Delivery (৳{{ number_format($pickupFee, 0) }} + ৳{{ number_format($returnFee, 0) }})
+                    Doorstep Pickup &amp; Return (৳{{ number_format($pickupFee, 0) }} + ৳{{ number_format($returnFee, 0) }})
                 @else
-                    Logistics ({{ $logisticsLabel }})
+                    {{ $logisticsLabel }}
                 @endif
             </span>
             <span class="font-semibold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($logisticsTotal, 2) }}</span>
@@ -63,14 +63,22 @@
     @else
         <div class="flex justify-between gap-2 text-emerald-800 font-semibold">
             <span>
-                @if($pickupMethod === 'IN_SHOP' && $returnMethod === 'IN_SHOP')
-                    Logistics (In-Shop Walk-In (No Delivery))
+                @if($pickupMethod === 'NONE')
+                    Store Pickup
+                @elseif($pickupMethod === 'IN_SHOP' && $returnMethod === 'IN_SHOP')
+                    In-Shop Walk-In
                 @else
-                    Logistics ({{ $logisticsLabel }})
+                    {{ $logisticsLabel }}
                 @endif
             </span>
             <span class="shrink-0 tabular-nums">৳0.00</span>
         </div>
+    @endif
+
+    @if($installQuoteStatus === 'QUOTED')
+        <p class="text-[11px] text-amber-800 leading-snug">
+            Quoted install fee applies only if you approve it above.
+        </p>
     @endif
 
     <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">

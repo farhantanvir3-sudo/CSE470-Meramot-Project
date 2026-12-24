@@ -6,6 +6,8 @@ use App\Models\DeliveryAgent;
 use App\Models\DeliveryJob;
 use App\Models\LocationLog;
 use App\Models\RepairRequest;
+use App\Models\User;
+use App\Services\OrderWorkflowResolver;
 use Illuminate\Http\Request;
 
 /**
@@ -56,7 +58,11 @@ class TrackingController extends Controller
         $repairRequest = $job?->repairRequest;
 
         if (!$job && is_numeric($jobId)) {
-            $repairRequest = RepairRequest::with(['customer', 'requestedShop', 'repairJob.shop'])->find((int) $jobId);
+            $repairRequest = RepairRequest::with([
+                'customer',
+                'requestedShop.vendorProfile',
+                'repairJob.shop.vendorProfile',
+            ])->find((int) $jobId);
         }
 
         if (!$job && !$repairRequest) {
@@ -66,22 +72,74 @@ class TrackingController extends Controller
                 'telemetry' => null,
                 'notFoundId' => $jobId,
                 'canViewOtp' => false,
+                'visible_otp_label' => null,
+                'visible_otp_code' => null,
             ]);
         }
 
+        $this->authorizeViewer($request, $repairRequest, $job);
+
+        if ($repairRequest && !$repairRequest->requiresCourierLogistics()) {
+            return redirect()
+                ->route('requests.track', $repairRequest->id)
+                ->with('info', 'This order uses counter handover — live courier GPS is not needed.');
+        }
+
         $telemetry = $this->buildTelemetryPayload($job, $repairRequest);
-        $viewer = $request->user();
-        $canViewOtp = $viewer && (
-            $viewer->role === 'admin'
-            || ($repairRequest && (int) $viewer->id === (int) $repairRequest->customer_id)
-        );
+        $otpMeta = $this->resolveVisibleOtp($request->user(), $repairRequest, $job, $telemetry['direction']);
 
         return view('tracking.live-map', [
             'job' => $job,
             'repairRequest' => $repairRequest,
             'telemetry' => $telemetry,
             'notFoundId' => null,
-            'canViewOtp' => $canViewOtp,
+            'canViewOtp' => $otpMeta['can_view_otp'],
+            'visible_otp_label' => $otpMeta['visible_otp_label'],
+            'visible_otp_code' => $otpMeta['visible_otp_code'],
+        ]);
+    }
+
+    /**
+     * Render live GPS tracking strictly by RepairRequest ID without colliding with DeliveryJob IDs.
+     * Route: GET /tracking/order/{requestId}
+     */
+    public function showByOrder(Request $request, int $requestId)
+    {
+        $repairRequest = RepairRequest::with([
+            'customer',
+            'requestedShop.vendorProfile',
+            'repairJob.shop.vendorProfile',
+        ])->findOrFail($requestId);
+
+        $job = DeliveryJob::with([
+            'deliveryAgent.user',
+            'repairRequest.customer',
+            'repairRequest.requestedShop.vendorProfile',
+            'repairJob.shop.vendorProfile',
+        ])
+            ->where('repair_request_id', $repairRequest->id)
+            ->latest('id')
+            ->first();
+
+        $this->authorizeViewer($request, $repairRequest, $job);
+
+        if (!$repairRequest->requiresCourierLogistics()) {
+            return redirect()
+                ->route('requests.track', $repairRequest->id)
+                ->with('info', 'This order uses counter handover — live courier GPS is not needed.');
+        }
+
+        $telemetry = $this->buildTelemetryPayload($job, $repairRequest);
+        $otpMeta = $this->resolveVisibleOtp($request->user(), $repairRequest, $job, $telemetry['direction']);
+
+        return view('tracking.live-map', [
+            'job' => $job,
+            'repairRequest' => $repairRequest,
+            'telemetry' => $telemetry,
+            'notFoundId' => null,
+            'canViewOtp' => $otpMeta['can_view_otp'],
+            'visible_otp_label' => $otpMeta['visible_otp_label'],
+            'visible_otp_code' => $otpMeta['visible_otp_code'],
         ]);
     }
 
@@ -95,7 +153,11 @@ class TrackingController extends Controller
         $repairRequest = $job?->repairRequest;
 
         if (!$job && is_numeric($jobId)) {
-            $repairRequest = RepairRequest::with(['customer', 'requestedShop', 'repairJob.shop'])->find((int) $jobId);
+            $repairRequest = RepairRequest::with([
+                'customer',
+                'requestedShop.vendorProfile',
+                'repairJob.shop.vendorProfile',
+            ])->find((int) $jobId);
         }
 
         if (!$job && !$repairRequest) {
@@ -103,6 +165,15 @@ class TrackingController extends Controller
                 'ok' => false,
                 'message' => 'Tracking record not found.',
             ], 404);
+        }
+
+        $this->authorizeViewer($request, $repairRequest, $job);
+
+        if ($repairRequest && !$repairRequest->requiresCourierLogistics()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'This order uses counter handover — live courier GPS is not needed.',
+            ], 422);
         }
 
         return response()->json([
@@ -158,20 +229,127 @@ class TrackingController extends Controller
         ]);
     }
 
+    protected function authorizeViewer(Request $request, ?RepairRequest $req, ?DeliveryJob $job): void
+    {
+        $viewer = $request->user();
+        if (!$viewer) {
+            abort(401, 'Please sign in to view live order tracking.');
+        }
+
+        $role = strtolower((string) $viewer->role);
+        if ($role === 'admin') {
+            return;
+        }
+
+        if ($req && (int) $viewer->id === (int) $req->customer_id) {
+            return;
+        }
+
+        $shopVendorUserId = $job?->repairJob?->shop?->vendorProfile?->user_id
+            ?? $req?->repairJob?->shop?->vendorProfile?->user_id
+            ?? $req?->requestedShop?->vendorProfile?->user_id;
+
+        if ($shopVendorUserId && (int) $viewer->id === (int) $shopVendorUserId) {
+            return;
+        }
+
+        if ($job && $job->delivery_agent_id) {
+            $viewerAgentId = $viewer->deliveryAgent?->id;
+            if ($viewerAgentId && (int) $viewerAgentId === (int) $job->delivery_agent_id) {
+                return;
+            }
+        }
+
+        abort(403, 'You are not authorized to view this tracking page.');
+    }
+
+    /**
+     * Resolve strictly viewer-scoped handover OTP without ever leaking pickup_otp to customers.
+     *
+     * @return array{visible_otp_label: ?string, visible_otp_code: ?string, can_view_otp: bool}
+     */
+    protected function resolveVisibleOtp(?User $viewer, ?RepairRequest $req, ?DeliveryJob $job, string $direction): array
+    {
+        if (!$viewer || !$job) {
+            return [
+                'visible_otp_label' => null,
+                'visible_otp_code' => null,
+                'can_view_otp' => false,
+            ];
+        }
+
+        $isToCustomer = strtoupper($direction) === 'TO_CUSTOMER';
+        $isAdmin = strtolower((string) $viewer->role) === 'admin';
+        $isCustomer = $req && (int) $viewer->id === (int) $req->customer_id;
+
+        $shopVendorUserId = $job->repairJob?->shop?->vendorProfile?->user_id
+            ?? $req?->repairJob?->shop?->vendorProfile?->user_id
+            ?? $req?->requestedShop?->vendorProfile?->user_id;
+        $isVendor = $shopVendorUserId && (int) $viewer->id === (int) $shopVendorUserId;
+
+        if ($isToCustomer) {
+            if ($isCustomer || $isAdmin) {
+                $code = $job->dropoff_otp ?: null;
+                return [
+                    'visible_otp_label' => '4-digit Delivery Code',
+                    'visible_otp_code' => $code,
+                    'can_view_otp' => !empty($code),
+                ];
+            }
+            if ($isVendor) {
+                $code = $job->pickup_otp ?: null;
+                return [
+                    'visible_otp_label' => '4-digit Release Code',
+                    'visible_otp_code' => $code,
+                    'can_view_otp' => !empty($code),
+                ];
+            }
+        } else {
+            if ($isCustomer || $isAdmin) {
+                $code = $job->pickup_otp ?: null;
+                return [
+                    'visible_otp_label' => '4-digit Pickup Code',
+                    'visible_otp_code' => $code,
+                    'can_view_otp' => !empty($code),
+                ];
+            }
+            if ($isVendor) {
+                $code = $job->dropoff_otp ?: null;
+                return [
+                    'visible_otp_label' => '4-digit Check-In Code',
+                    'visible_otp_code' => $code,
+                    'can_view_otp' => !empty($code),
+                ];
+            }
+        }
+
+        return [
+            'visible_otp_label' => null,
+            'visible_otp_code' => null,
+            'can_view_otp' => false,
+        ];
+    }
+
     protected function resolveDeliveryJob($jobId): ?DeliveryJob
     {
+        $relations = [
+            'deliveryAgent.user',
+            'repairRequest.customer',
+            'repairRequest.requestedShop.vendorProfile',
+            'repairJob.shop.vendorProfile',
+        ];
+
         if (!is_numeric($jobId)) {
-            return DeliveryJob::with(['deliveryAgent.user', 'repairRequest.customer', 'repairJob.shop'])
+            return DeliveryJob::with($relations)
                 ->where('tracking_code', (string) $jobId)
                 ->latest('id')
                 ->first();
         }
 
-        $job = DeliveryJob::with(['deliveryAgent.user', 'repairRequest.customer', 'repairJob.shop'])
-            ->find((int) $jobId);
+        $job = DeliveryJob::with($relations)->find((int) $jobId);
 
         if (!$job) {
-            $job = DeliveryJob::with(['deliveryAgent.user', 'repairRequest.customer', 'repairJob.shop'])
+            $job = DeliveryJob::with($relations)
                 ->where('repair_request_id', (int) $jobId)
                 ->orWhere('repair_job_id', (int) $jobId)
                 ->latest('id')
@@ -187,10 +365,32 @@ class TrackingController extends Controller
         $shopLat = $shop?->latitude ? (float) $shop->latitude : null;
         $shopLng = $shop?->longitude ? (float) $shop->longitude : null;
 
-        $pickupAddress = $job?->pickup_address ?? $repairRequest?->pickup_address ?? 'Dhanmondi 27, Dhaka';
-        $dropoffAddress = $job?->dropoff_address ?? $shop?->address ?? 'Multiplan Center, Elephant Road, Dhaka';
+        $isPurePartPending = !$job && $repairRequest && OrderWorkflowResolver::isPureSparePart($repairRequest);
+        $direction = $job?->direction
+            ? strtoupper((string) $job->direction)
+            : ($isPurePartPending ? 'TO_CUSTOMER' : 'TO_SHOP');
+        $isToCustomer = $direction === 'TO_CUSTOMER';
 
-        $isToCustomer = ($job?->direction ?? 'TO_SHOP') === 'TO_CUSTOMER';
+        $shopAddress = $shop?->public_address
+            ?: $shop?->address
+            ?: 'Address confirmation required';
+        $customerAddress = $repairRequest?->pickup_address
+            ?: $repairRequest?->dropoff_address
+            ?: 'Address confirmation required';
+
+        if ($job) {
+            $pickupAddress = $job->pickup_address ?: ($isToCustomer ? $shopAddress : $customerAddress);
+            $dropoffAddress = $job->dropoff_address ?: ($isToCustomer ? $customerAddress : $shopAddress);
+        } elseif ($isToCustomer) {
+            $pickupAddress = $shopAddress;
+            $dropoffAddress = $customerAddress;
+        } else {
+            $pickupAddress = $customerAddress;
+            $dropoffAddress = $shopAddress;
+        }
+
+        $shipmentPurpose = $job?->shipment_purpose
+            ?: ($repairRequest ? OrderWorkflowResolver::shipmentCopy($repairRequest, $direction)['purpose'] : null);
 
         $pickupCoords = $isToCustomer && $shopLat && $shopLng
             ? [$shopLat, $shopLng]
@@ -256,7 +456,8 @@ class TrackingController extends Controller
             'delivery_job_id' => $job?->id,
             'repair_request_id' => $repairRequest?->id,
             'tracking_code' => $job?->tracking_code ?? ($repairRequest ? ('MRM-REQ-' . $repairRequest->id) : 'N/A'),
-            'direction' => $job?->direction ?? 'TO_SHOP',
+            'direction' => $direction,
+            'shipment_purpose' => $shipmentPurpose,
             'type' => $job?->type ?? ($repairRequest?->delivery_type ?? 'REGULAR'),
             'status' => $status,
             'rider_name' => $riderName,

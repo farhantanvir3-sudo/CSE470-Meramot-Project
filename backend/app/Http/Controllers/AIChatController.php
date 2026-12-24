@@ -467,8 +467,19 @@ class AIChatController extends Controller
         }
 
         // Check whether the user is requesting a human-in-the-loop system action
-        // (orders, bids, quotes, cancellations, updates, vendor messaging, or vendor AI queue)
-        if ($unreleasedModel === null && empty($geminiImages)) {
+        // (orders, bids, quotes, cancellations, updates, vendor messaging, or vendor AI queue).
+        // When images are attached, only run action detection if the user explicitly asked to act
+        // so diagnostic photo-only or "what's wrong?" turns never trigger accidental orders.
+        $canAttemptAgentAction = empty($geminiImages)
+            || ($rawUserMessage !== ''
+                && !$this->draftAndCost->isMetaControlMessage($rawUserMessage)
+                && preg_match(
+                    '/\b(order|buy|purchase|add\s+to\s+cart|place\s+(?:an?\s+)?order|checkout|confirm\s+order|cancel\s+(?:my|the|this|latest|#)|accept\s+(?:the\s+)?(?:\w+\s+)?bid|(?:approve|decline|reject)\s+(?:the\s+)?(?:final\s+|bench\s+|workshop\s+|installation\s+)?quote|(?:submit|post|book|place)\s+(?:a\s+|this\s+|the\s+|my\s+)?repair\s*(?:request|booking|order)|(?:talk\s+to|message|contact|ask)\s+(?:the\s+)?(?:vendor|shop|seller)|(?:update|change|edit|modify)\s+(?:my|the)?\s*(?:order|repair\s*request|request)|(?:show|list|view|check|track)\s+(?:all\s+|my\s+|the\s+)?(?:active\s+|recent\s+)?orders?|my\s+orders?|did\s+(?:the\s+)?(?:vendor|shop|seller)\s+reply|(?:generate|draft|make|create|prepare|write)\s+(?:a\s+|an\s+|clean\s+)?(?:quote|quotation|estimate|bid)|(?:process|handle|prepare|manage|draft|check|show)\s+(?:(?:all|my|the)\s+)*(?:pending\s+|offline\s+)?(?:orders?|queue|requests?))\b|(অর্ডার\s*কর|কিনতে\s*চাই|কার্টে\s*যোগ|অর্ডার\s*ক্যানসেল|কোট\s*(?:তৈরি|অ্যাপ্রুভ|বাতিল|রিজেক্ট)|ভেন্ডরকে\s*(?:মেসেজ|জিজ্ঞেস|বল)|দোকানকে\s*(?:মেসেজ|জিজ্ঞেস)|আমার\s*অর্ডার|অর্ডার\s*দেখাও)/iu',
+                    $rawUserMessage
+                ) === 1
+                && preg_match('/\b(should\s+i\s+(?:order|buy)|is\s+it\s+worth\s+(?:buying|ordering)|worth\s+(?:fixing|buying|ordering)|can\s+i\s+fix|what\s+is\s+wrong|diagnos(?:e|tic))\b/iu', $rawUserMessage) !== 1);
+
+        if ($unreleasedModel === null && $canAttemptAgentAction) {
             $agentResult = $this->agentActions->detectAndPrepareAction(
                 $request->user(),
                 $rawUserMessage,

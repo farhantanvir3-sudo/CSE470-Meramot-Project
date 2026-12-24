@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\DeliveryJob;
+use App\Models\FinancialLedger;
+use App\Models\Invoice;
+use App\Models\IssuedWarranty;
 use App\Models\Order;
 use App\Models\RepairJob;
 use App\Models\RepairRequest;
@@ -11,12 +14,15 @@ use App\Models\Tracking;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\VendorProfile;
+use App\Services\BangladeshLocationResolver;
 use App\Services\NotificationHubService;
+use App\Services\OrderWorkflowResolver;
 use App\Services\SparePartInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 /**
  * ============================================================================
@@ -49,50 +55,75 @@ class StatusTransitionController extends Controller
      */
     public function updateStatus(Request $request, $id)
     {
+        $user = $request->user();
+        if (!$user) {
+            abort(401, 'Authentication required.');
+        }
+
         $validated = $request->validate([
-            'status' => 'required|string|in:PENDING,BIDDING,ASSIGNED,PICKUP_SCHEDULED,PICKED_UP,AT_SHOP,DIAGNOSING,WAITING_APPROVAL,REPAIRING,RETURN_SCHEDULED,RETURNING,RETURNED_TO_CUSTOMER,COMPLETED,CANCELLED,REJECTED',
+            'status' => 'required|string|in:PENDING,BIDDING,ASSIGNED,PICKUP_SCHEDULED,PICKED_UP,AT_SHOP,DIAGNOSING,WAITING_APPROVAL,REPAIRING,READY_FOR_DISPATCH,READY_FOR_PICKUP,RETURN_SCHEDULED,OUT_FOR_DELIVERY,RETURNING,RETURNED_TO_CUSTOMER,COMPLETED,CANCELLED,REJECTED',
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $repairRequest = RepairRequest::with('repairJob')->findOrFail($id);
+        $repairRequest = RepairRequest::with(['repairJob.shop', 'requestedShop', 'payments'])->findOrFail($id);
+        $targetStatus = strtoupper($validated['status']);
 
-        if (
-            $request->user()
-            && $request->user()->role === 'customer'
-            && (int) $repairRequest->customer_id !== (int) $request->user()->id
-        ) {
-            abort(403, 'You are not authorized to modify another customer\'s repair request.');
+        $isAdmin = $user->role === 'admin';
+        $isCustomerOwner = $user->role === 'customer' && (int) $repairRequest->customer_id === (int) $user->id;
+        $isVendorOwner = false;
+        if ($user->role === 'vendor') {
+            $vpId = (int) (VendorProfile::where('user_id', $user->id)->value('id') ?? 0);
+            $jobShopVpId = (int) ($repairRequest->repairJob?->shop?->vendor_profile_id ?? 0);
+            $reqShopVpId = (int) ($repairRequest->requestedShop?->vendor_profile_id ?? 0);
+            $isVendorOwner = $vpId > 0 && ($jobShopVpId === $vpId || $reqShopVpId === $vpId);
+        }
+
+        if ($isCustomerOwner && !$isAdmin && !$isVendorOwner) {
+            if ($targetStatus !== RepairRequest::STATUS_CANCELLED) {
+                abort(403, 'Customers may only cancel their own requests and cannot transition orders to bench or completed states.');
+            }
+        } elseif (!$isAdmin && !$isVendorOwner) {
+            abort(403, 'You are not authorized to modify this order\'s status.');
         }
 
         $previousStatus = $repairRequest->status;
 
-        if ($repairRequest->transitionTo($validated['status'])) {
-            if ($repairRequest->repairJob && in_array($validated['status'], [
+        if ($repairRequest->transitionTo($targetStatus)) {
+            if ($repairRequest->repairJob && in_array($targetStatus, [
                 'PICKUP_SCHEDULED', 'PICKED_UP', 'AT_SHOP', 'DIAGNOSING',
-                'WAITING_APPROVAL', 'REPAIRING', 'RETURNING', 'COMPLETED', 'CANCELLED'
+                'WAITING_APPROVAL', 'REPAIRING', 'READY_FOR_DISPATCH', 'READY_FOR_PICKUP',
+                'OUT_FOR_DELIVERY', 'RETURNING', 'COMPLETED', 'CANCELLED'
             ], true)) {
-                $jobUpdates = ['status' => $validated['status']];
-                if ($validated['status'] === 'COMPLETED' && !$repairRequest->repairJob->completed_at) {
+                $jobUpdates = ['status' => $targetStatus];
+                if ($targetStatus === 'COMPLETED' && !$repairRequest->repairJob->completed_at) {
                     $jobUpdates['completed_at'] = now();
                 }
                 $repairRequest->repairJob->update($jobUpdates);
 
-                if ($validated['status'] === 'COMPLETED') {
+                if ($targetStatus === 'COMPLETED') {
                     VendorBranchController::settleCompletedJobFinancials(
                         $repairRequest->repairJob->fresh(['repairRequest', 'shop.vendorProfile'])
                     );
                 }
-            } elseif ($repairRequest->repairJob && in_array($validated['status'], ['RETURN_SCHEDULED', 'RETURNED_TO_CUSTOMER'], true)) {
+            } elseif ($repairRequest->repairJob && in_array($targetStatus, ['RETURN_SCHEDULED', 'RETURNED_TO_CUSTOMER'], true)) {
                 $repairRequest->repairJob->update([
-                    'status' => $validated['status'] === 'RETURN_SCHEDULED' ? 'READY_TO_RETURN' : 'COMPLETED',
+                    'status' => $targetStatus === 'RETURN_SCHEDULED' ? 'READY_TO_RETURN' : 'COMPLETED',
                 ]);
             }
 
-            if ($validated['status'] === 'CANCELLED') {
+            if ($targetStatus === 'CANCELLED') {
                 $repairRequest->bids()->where('status', 'ACTIVE')->update(['status' => 'EXPIRED']);
                 DeliveryJob::where('repair_request_id', $repairRequest->id)
                     ->whereNotIn('status', ['DELIVERED', 'CANCELLED'])
-                    ->update(['status' => 'CANCELLED', 'cancellation_reason' => $validated['notes'] ?? 'Cancelled by customer']);
+                    ->update(['status' => 'CANCELLED', 'cancellation_reason' => $validated['notes'] ?? 'Cancelled']);
+
+                $this->refundOrderPayments(
+                    $repairRequest,
+                    $validated['notes'] ?? 'Order cancelled',
+                    $user->id
+                );
+
+                app(\App\Services\VoucherService::class)->releaseRedemptionForCancelledOrder($repairRequest);
 
                 $restoreType = in_array(strtoupper((string) $previousStatus), self::POST_DISPATCH_STATUSES, true)
                     ? SparePartStockMovement::TYPE_RETURN_RESTORE
@@ -101,32 +132,34 @@ class StatusTransitionController extends Controller
                     $repairRequest,
                     $restoreType,
                     $validated['notes'] ?? 'Order cancelled',
-                    $request->user()?->id
+                    $user->id
                 );
             }
 
-            Tracking::recordEvent($repairRequest->fresh(), $validated['status'], 'Status updated to ' . str_replace('_', ' ', ucfirst(strtolower($validated['status']))), [
-                'actor_user_id' => $request->user()?->id,
+            $freshReq = $repairRequest->fresh();
+            Order::syncFromRepairRequest($freshReq);
+            Tracking::recordEvent($freshReq, $targetStatus, OrderWorkflowResolver::stageLabel($freshReq, $targetStatus), [
+                'actor_user_id' => $user->id,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
             Log::info('Repair request status updated', [
                 'request_id' => $repairRequest->id,
                 'old_status' => $previousStatus,
-                'new_status' => $validated['status'],
+                'new_status' => $targetStatus,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Status updated successfully',
-                'new_status' => $validated['status'],
+                'new_status' => $targetStatus,
             ]);
         }
 
         return response()->json([
             'success' => false,
-            'message' => 'Invalid status transition from ' . $previousStatus . ' to ' . $validated['status'],
+            'message' => 'Invalid status transition from ' . $previousStatus . ' to ' . $targetStatus,
         ], 400);
     }
 
@@ -263,15 +296,15 @@ class StatusTransitionController extends Controller
 
         $repairRequest = RepairRequest::with(['repairJob', 'payments', 'requestedShop'])->findOrFail($id);
 
-        if ($request->user() && $request->user()->role === 'vendor') {
-            $vp = VendorProfile::where('user_id', $request->user()->id)->first();
-            if (
-                !$vp
-                || !$repairRequest->requestedShop
-                || (int) $repairRequest->requestedShop->vendor_profile_id !== (int) $vp->id
-            ) {
-                abort(403, 'You are not authorized to respond to direct orders for another workshop.');
-            }
+        $user = $request->user();
+        $isAdmin = $user && $user->role === 'admin';
+        $isVendorOwner = false;
+        if ($user && $user->role === 'vendor') {
+            $vp = VendorProfile::where('user_id', $user->id)->first();
+            $isVendorOwner = $vp && $repairRequest->requestedShop && (int) $repairRequest->requestedShop->vendor_profile_id === (int) $vp->id;
+        }
+        if (!$isAdmin && !$isVendorOwner) {
+            abort(403, 'You are not authorized to respond to direct orders for this workshop.');
         }
 
         if ($validated['decision'] === 'accept') {
@@ -306,46 +339,49 @@ class StatusTransitionController extends Controller
                 $job = null;
             }
 
-            $freshRequest = $repairRequest->fresh();
+            $freshRequest = $repairRequest->fresh(['repairJob', 'requestedShop', 'payments']);
             $pickupMethod = $freshRequest ? $freshRequest->resolvedPickupMethod() : $repairRequest->resolvedPickupMethod();
             $hasPickupCourier = $freshRequest ? $freshRequest->hasPickupCourierLeg() : $repairRequest->hasPickupCourierLeg();
             $hasReturnCourier = $freshRequest ? $freshRequest->hasReturnCourierLeg() : $repairRequest->hasReturnCourierLeg();
-            $needsCourier = $hasPickupCourier || $hasReturnCourier;
+            $isPureSparePart = $freshRequest ? $freshRequest->isPureSparePartOrder() : $repairRequest->isPureSparePartOrder();
 
             if ($job && $hasPickupCourier) {
                 $this->ensureCourierDeliveryJob($freshRequest ?? $repairRequest, $job, 'TO_SHOP');
             } elseif ($job && $pickupMethod === 'NONE' && $hasReturnCourier) {
                 // Spare parts only (no device drop-off leg): queue direct Vendor -> Customer delivery
-                $this->ensureCourierDeliveryJob($freshRequest ?? $repairRequest, $job, 'TO_CUSTOMER');
+                $deliveryJob = app(\App\Services\DeliveryLifecycleService::class)->ensureDeliveryJob(
+                    $freshRequest ?? $repairRequest,
+                    $job,
+                    'TO_CUSTOMER'
+                );
+                if (Schema::hasColumn('delivery_jobs', 'shipment_purpose') && empty($deliveryJob->shipment_purpose)) {
+                    $deliveryJob->update(['shipment_purpose' => $isPureSparePart ? 'PARTS_DELIVERY' : 'DEVICE_RETURN']);
+                }
             }
 
             $orderRecord = Order::syncFromRepairRequest($freshRequest ?? $repairRequest);
-            $timelineDesc = $hasPickupCourier
-                ? 'Order confirmed & pickup queued'
-                : ($pickupMethod === 'NONE' && $hasReturnCourier
-                    ? 'Order confirmed & delivery queued'
-                    : ($pickupMethod === 'NONE'
-                        ? 'Order confirmed for store pickup'
-                        : 'Order confirmed for in-shop drop-off'));
+            $timelineDesc = OrderWorkflowResolver::stageLabel($freshRequest ?? $repairRequest, 'ASSIGNED');
             $trackingRecord = Tracking::recordEvent(
                 $freshRequest ?? $repairRequest,
                 'ASSIGNED',
                 $timelineDesc,
-                ['actor_user_id' => $request->user()?->id]
+                ['actor_user_id' => $user?->id]
             );
 
             if ($repairRequest->customer_id && Schema::hasTable('user_notifications')) {
                 $buyer = User::find($repairRequest->customer_id);
-                $shopTitle = $repairRequest->requestedShop?->name ?? 'The workshop';
+                $shopTitle = $repairRequest->requestedShop?->name ?? ($isPureSparePart ? 'The store' : 'The workshop');
                 if ($buyer) {
                     $isVendorBuyer = $buyer->role === 'vendor';
-                    $custMsg = $hasPickupCourier
-                        ? "{$shopTitle} confirmed your order and queued courier pickup."
-                        : ($pickupMethod === 'NONE' && $hasReturnCourier
-                            ? "{$shopTitle} confirmed your order and queued courier delivery."
-                            : ($pickupMethod === 'NONE'
-                                ? "{$shopTitle} confirmed your order for store counter pickup."
-                                : "{$shopTitle} confirmed your order. Drop off your device at the workshop."));
+                    if ($isPureSparePart) {
+                        $custMsg = $hasReturnCourier
+                            ? "{$shopTitle} confirmed your spare parts order and queued courier delivery."
+                            : "{$shopTitle} confirmed your spare parts order for store counter pickup.";
+                    } else {
+                        $custMsg = $hasPickupCourier
+                            ? "{$shopTitle} confirmed your booking and queued courier pickup."
+                            : "{$shopTitle} confirmed your booking. Drop off your device at the workshop.";
+                    }
                     app(NotificationHubService::class)->notify($buyer, [
                         'type' => $isVendorBuyer ? 'vendor_bulk_order_update' : 'direct_order_accepted',
                         'source_key' => $isVendorBuyer ? 'vendor_bulk_purchases' : 'orders',
@@ -363,14 +399,15 @@ class StatusTransitionController extends Controller
                 }
             }
 
-            return back()->with(
-                'success',
-                $hasPickupCourier
-                    ? "Order #{$repairRequest->id} confirmed and queued for courier pickup."
-                    : ($pickupMethod === 'NONE' && $hasReturnCourier
-                        ? "Order #{$repairRequest->id} confirmed and queued for courier delivery."
-                        : "Order #{$repairRequest->id} confirmed for in-shop handover.")
-            );
+            $flashMsg = $isPureSparePart
+                ? ($hasReturnCourier
+                    ? "Spare parts order #{$repairRequest->id} confirmed and queued for courier delivery."
+                    : "Spare parts order #{$repairRequest->id} confirmed for store pickup.")
+                : ($hasPickupCourier
+                    ? "Booking #{$repairRequest->id} confirmed and queued for courier pickup."
+                    : "Booking #{$repairRequest->id} confirmed for in-shop handover.");
+
+            return back()->with('success', $flashMsg);
         }
 
         // Vendor declined: transition PENDING -> REJECTED & auto-refund paid/authorized transactions
@@ -379,9 +416,7 @@ class StatusTransitionController extends Controller
         if ($repairRequest->repairJob) {
             $repairRequest->repairJob->update(['status' => 'CANCELLED']);
         }
-        $repairRequest->payments()
-            ->whereIn('status', ['PENDING', 'AUTHORIZED', 'PAID'])
-            ->update(['status' => 'REFUNDED']);
+        $this->refundOrderPayments($repairRequest, $validated['reason'] ?? 'Declined by workshop', $user?->id);
         DeliveryJob::where('repair_request_id', $repairRequest->id)
             ->whereNotIn('status', ['DELIVERED', 'CANCELLED'])
             ->update(['status' => 'CANCELLED', 'cancellation_reason' => 'Declined by workshop']);
@@ -390,12 +425,15 @@ class StatusTransitionController extends Controller
             $repairRequest,
             SparePartStockMovement::TYPE_ORDER_CANCEL_RESTORE,
             $validated['reason'] ?? 'Declined by workshop',
-            $request->user()?->id
+            $user?->id
         );
 
-        $orderRecord = Order::syncFromRepairRequest($repairRequest->fresh());
-        $trackingRecord = Tracking::recordEvent($repairRequest->fresh(), 'REJECTED', 'Order declined by workshop', [
-            'actor_user_id' => $request->user()?->id,
+        app(\App\Services\VoucherService::class)->releaseRedemptionForCancelledOrder($repairRequest);
+
+        $freshDeclined = $repairRequest->fresh();
+        $orderRecord = Order::syncFromRepairRequest($freshDeclined);
+        $trackingRecord = Tracking::recordEvent($freshDeclined, 'REJECTED', OrderWorkflowResolver::stageLabel($freshDeclined, 'REJECTED'), [
+            'actor_user_id' => $user?->id,
             'notes' => $validated['reason'] ?? null,
         ]);
 
@@ -404,7 +442,8 @@ class StatusTransitionController extends Controller
                 ? ' Reason: ' . trim((string) $validated['reason']) . '.'
                 : '';
             $buyer = User::find($repairRequest->customer_id);
-            $shopTitle = $repairRequest->requestedShop?->name ?? 'The workshop';
+            $isPureSparePart = $freshDeclined->isPureSparePartOrder();
+            $shopTitle = $repairRequest->requestedShop?->name ?? ($isPureSparePart ? 'The store' : 'The workshop');
 
             if ($buyer) {
                 $isVendorBuyer = $buyer->role === 'vendor';
@@ -417,7 +456,7 @@ class StatusTransitionController extends Controller
                     'order_id' => $orderRecord?->id,
                     'tracking_id' => $trackingRecord?->id,
                     'severity' => 'warning',
-                    'title' => "Direct Order #{$repairRequest->id} Declined",
+                    'title' => ($isPureSparePart ? "Order #{$repairRequest->id} Declined" : "Direct Order #{$repairRequest->id} Declined"),
                     'message' => "{$shopTitle} could not accept this order.{$reasonSuffix} Any payment hold has been refunded.",
                     'action_url' => '/requests/' . $repairRequest->id . '/track',
                     'meta' => ['shop_name' => $shopTitle],
@@ -437,21 +476,23 @@ class StatusTransitionController extends Controller
     {
         $validated = $request->validate([
             'quote_action' => 'required|in:quote,unavailable',
-            'fee_per_unit' => 'required_if:quote_action,quote|nullable|numeric|min:1|max:100000',
+            'fee_per_unit' => 'nullable|numeric|min:1|max:100000',
+            'item_fees' => 'nullable|array',
+            'item_fees.*' => 'nullable|numeric|min:1|max:100000',
             'note' => 'nullable|string|max:400',
         ]);
 
         $repairRequest = RepairRequest::with(['repairJob', 'customer', 'requestedShop.vendorProfile'])->findOrFail($id);
 
-        if ($request->user() && $request->user()->role === 'vendor') {
-            $vp = VendorProfile::where('user_id', $request->user()->id)->first();
-            if (
-                !$vp
-                || !$repairRequest->requestedShop
-                || (int) $repairRequest->requestedShop->vendor_profile_id !== (int) $vp->id
-            ) {
-                abort(403, 'You are not authorized to quote installation for another workshop.');
-            }
+        $user = $request->user();
+        $isAdmin = $user && $user->role === 'admin';
+        $isVendorOwner = false;
+        if ($user && $user->role === 'vendor') {
+            $vp = VendorProfile::where('user_id', $user->id)->first();
+            $isVendorOwner = $vp && $repairRequest->requestedShop && (int) $repairRequest->requestedShop->vendor_profile_id === (int) $vp->id;
+        }
+        if (!$isAdmin && !$isVendorOwner) {
+            abort(403, 'You are not authorized to quote installation for this workshop.');
         }
 
         if ($repairRequest->status !== RepairRequest::STATUS_PENDING || !$repairRequest->repairJob) {
@@ -460,17 +501,36 @@ class StatusTransitionController extends Controller
                 : back()->with('error', 'This order is no longer awaiting an installation quote.');
         }
 
+        $isQuote = $validated['quote_action'] === 'quote';
+        $itemFeesInput = is_array($validated['item_fees'] ?? null) ? $validated['item_fees'] : [];
+        $hasPerItemFees = false;
+        foreach ($itemFeesInput as $val) {
+            if ($val !== null && $val !== '' && (float) $val > 0) {
+                $hasPerItemFees = true;
+                break;
+            }
+        }
+        $fallbackFeePerUnit = ($validated['fee_per_unit'] ?? null) !== null && (float) $validated['fee_per_unit'] > 0
+            ? round((float) $validated['fee_per_unit'], 2)
+            : null;
+
+        if ($isQuote && !$hasPerItemFees && $fallbackFeePerUnit === null) {
+            throw ValidationException::withMessages([
+                'fee_per_unit' => 'Please enter a valid installation fee per unit.',
+            ]);
+        }
+
         $items = is_array($repairRequest->repairJob->final_quote_items)
             ? $repairRequest->repairJob->final_quote_items
             : [];
 
-        $isQuote = $validated['quote_action'] === 'quote';
-        $feePerUnit = $isQuote ? round((float) $validated['fee_per_unit'], 2) : null;
         $note = trim((string) ($validated['note'] ?? '')) ?: null;
 
         $matched = 0;
         $totalInstallQty = 0;
-        foreach ($items as &$item) {
+        $totalQuotedInstall = 0.0;
+        $displayUnitFee = $fallbackFeePerUnit;
+        foreach ($items as $idx => &$item) {
             if (!is_array($item)) {
                 continue;
             }
@@ -486,8 +546,23 @@ class StatusTransitionController extends Controller
             $qty = max(1, (int) ($item['quantity'] ?? 1));
             $totalInstallQty += $qty;
             if ($isQuote) {
+                $itemKey = (string) ($item['spare_part_id'] ?? $item['id'] ?? $idx);
+                $rawItemFee = $itemFeesInput[$idx]
+                    ?? $itemFeesInput[(string) $idx]
+                    ?? $itemFeesInput[$itemKey]
+                    ?? null;
+                $resolvedUnitFee = ($rawItemFee !== null && $rawItemFee !== '' && (float) $rawItemFee > 0)
+                    ? round((float) $rawItemFee, 2)
+                    : $fallbackFeePerUnit;
+                if ($resolvedUnitFee === null || $resolvedUnitFee <= 0) {
+                    throw ValidationException::withMessages([
+                        'fee_per_unit' => 'Please enter a valid installation fee for every requested item.',
+                    ]);
+                }
+                $displayUnitFee = $displayUnitFee ?? $resolvedUnitFee;
+                $totalQuotedInstall = round($totalQuotedInstall + ($resolvedUnitFee * $qty), 2);
                 $item['installation_quote_status'] = 'QUOTED';
-                $item['quoted_installation_fee_per_unit'] = $feePerUnit;
+                $item['quoted_installation_fee_per_unit'] = $resolvedUnitFee;
                 $item['installation_quote_note'] = $note;
             } else {
                 $item['installation_quote_status'] = 'UNAVAILABLE';
@@ -508,15 +583,17 @@ class StatusTransitionController extends Controller
         $freshRequest = $repairRequest->fresh(['repairJob', 'customer', 'requestedShop']);
         $orderRecord = Order::syncFromRepairRequest($freshRequest);
         $shopTitle = $freshRequest->requestedShop?->name ?? 'The workshop';
-        $totalQuotedInstall = $isQuote ? round((float) $feePerUnit * max(1, $totalInstallQty), 2) : 0.0;
+        $feeSummaryLabel = $hasPerItemFees && $matched > 1
+            ? '৳' . number_format($totalQuotedInstall, 0) . ' total'
+            : '৳' . number_format((float) ($displayUnitFee ?? 0), 0) . '/unit';
 
         $trackingEvent = $isQuote ? 'INSTALLATION_QUOTED' : 'INSTALLATION_UNAVAILABLE';
         $trackingDesc = $isQuote
-            ? "{$shopTitle} quoted ৳" . number_format((float) $feePerUnit, 0) . '/unit for installation'
+            ? "{$shopTitle} quoted {$feeSummaryLabel} for installation"
             : "{$shopTitle} noted installation is unavailable";
 
         $trackingRecord = Tracking::recordEvent($freshRequest, $trackingEvent, $trackingDesc, [
-            'actor_user_id' => $request->user()?->id,
+            'actor_user_id' => $user?->id,
             'notes' => $note,
         ]);
 
@@ -526,7 +603,7 @@ class StatusTransitionController extends Controller
                 ? "Order #{$freshRequest->id} Update: Installation Quote Ready"
                 : "Order #{$freshRequest->id} Update: Installation Unavailable";
             $custMsg = $isQuote
-                ? "{$shopTitle} quoted ৳" . number_format((float) $feePerUnit, 0) . "/unit (৳" . number_format($totalQuotedInstall, 0) . " total) for installation. Choose to proceed with or without the installation quote.{$noteSuffix}"
+                ? "{$shopTitle} quoted {$feeSummaryLabel} (৳" . number_format($totalQuotedInstall, 0) . " total) for installation. Choose to proceed with or without the installation quote.{$noteSuffix}"
                 : "{$shopTitle} does not offer installation for this item. Choose to proceed without installation (part-only) or cancel.{$noteSuffix}";
 
             app(NotificationHubService::class)->notify($freshRequest->customer, [
@@ -543,14 +620,15 @@ class StatusTransitionController extends Controller
                 'action_url' => '/requests/' . $freshRequest->id . '/track',
                 'meta' => [
                     'shop_name' => $shopTitle,
-                    'fee_per_unit' => $feePerUnit,
+                    'fee_per_unit' => $displayUnitFee,
+                    'total_installation_fee' => $totalQuotedInstall,
                     'quote_action' => $validated['quote_action'],
                 ],
             ]);
         }
 
         $flash = $isQuote
-            ? "Sent ৳" . number_format((float) $feePerUnit, 0) . "/unit installation quote for Order #{$freshRequest->id}. Customer notified."
+            ? "Sent {$feeSummaryLabel} installation quote for Order #{$freshRequest->id}. Customer notified."
             : "Notified customer that installation is unavailable on Order #{$freshRequest->id}.";
 
         if ($request->expectsJson()) {
@@ -618,7 +696,7 @@ class StatusTransitionController extends Controller
             }
         } else {
             if ($repairRequest->transitionTo(RepairRequest::STATUS_RETURN_SCHEDULED)) {
-                $requiresCourier = $repairRequest->requiresCourierLogistics();
+                $requiresCourier = $repairRequest->hasReturnCourierLeg();
                 if ($repairRequest->repairJob) {
                     $repairRequest->repairJob->update([
                         'customer_approved' => false,
@@ -675,6 +753,8 @@ class StatusTransitionController extends Controller
     {
         $validated = $request->validate([
             'decision' => 'required|in:with_quote,without_quote',
+            'part_only_return_method' => 'nullable|in:COURIER,IN_SHOP',
+            'delivery_address' => 'nullable|string|max:500',
         ]);
 
         $repairRequest = RepairRequest::with([
@@ -713,6 +793,7 @@ class StatusTransitionController extends Controller
         $ratePct = (float) ($priorBreakdown['platform_fee_rate_pct'] ?? ServicePackageController::resolveCommissionRatePct($shop));
         $vendorAlreadyResponded = in_array($summaryBefore['installation_quote_status'], ['QUOTED', 'UNAVAILABLE'], true);
         $quotedFeeSummary = 0.0;
+        $effectiveCustomerAddress = '';
 
         if ($decision === 'with_quote') {
             foreach ($items as &$item) {
@@ -765,18 +846,47 @@ class StatusTransitionController extends Controller
             $canStorePickup = $shop && !$shop->isPureSparePartsWholesaler() && $shop->supportsInShopRepair();
             $pickupMethod = \App\Services\OrderPricingEngine::METHOD_NONE;
             $prevReturn = $repairRequest->resolvedReturnMethod();
-            $returnMethod = ($prevReturn === 'IN_SHOP' && $canStorePickup)
-                ? \App\Services\OrderPricingEngine::METHOD_IN_SHOP
-                : \App\Services\OrderPricingEngine::METHOD_COURIER;
+            $requestedPartReturn = strtoupper(trim((string) ($validated['part_only_return_method'] ?? '')));
+            if ($requestedPartReturn === 'IN_SHOP' && $canStorePickup) {
+                $returnMethod = \App\Services\OrderPricingEngine::METHOD_IN_SHOP;
+            } elseif ($requestedPartReturn === 'COURIER') {
+                $returnMethod = \App\Services\OrderPricingEngine::METHOD_COURIER;
+            } else {
+                $returnMethod = ($prevReturn === 'IN_SHOP' && $canStorePickup)
+                    ? \App\Services\OrderPricingEngine::METHOD_IN_SHOP
+                    : \App\Services\OrderPricingEngine::METHOD_COURIER;
+            }
             $pickupFee = 0.00;
+            $newDeliveryAddress = trim((string) ($validated['delivery_address'] ?? ''));
+            $effectiveCustomerAddress = $newDeliveryAddress !== ''
+                ? $newDeliveryAddress
+                : trim((string) ($repairRequest->pickup_address ?? ''));
 
             if ($returnMethod === \App\Services\OrderPricingEngine::METHOD_COURIER) {
+                if ($effectiveCustomerAddress === '') {
+                    throw ValidationException::withMessages([
+                        'delivery_address' => 'Please enter a delivery address for courier delivery of your spare parts.',
+                    ]);
+                }
                 $deliveryTier = strtoupper(trim((string) ($repairRequest->delivery_type ?? 'REGULAR')));
                 $deliveryType = $deliveryTier === 'EXPRESS' ? 'EXPRESS' : 'REGULAR';
+                $custCityRaw = trim((string) ($request->user()?->city ?? $repairRequest->customer?->city ?? ''));
+                $custAreaRaw = trim((string) ($request->user()?->area ?? $repairRequest->customer?->area ?? ''));
+                $customerAddrForQuote = $effectiveCustomerAddress ?: trim((string) ($repairRequest->dropoff_address ?? ''));
+                $inferredCity = $custCityRaw !== ''
+                    ? BangladeshLocationResolver::normalizeCity($custCityRaw)
+                    : (trim((string) ($repairRequest->pickup_address ?? '')) !== ''
+                        ? BangladeshLocationResolver::normalizeCity($repairRequest->pickup_address)
+                        : '');
+                $customerLocForQuote = array_filter([
+                    'city' => $inferredCity ?: null,
+                    'area' => $custAreaRaw ?: null,
+                    'address' => $customerAddrForQuote ?: null,
+                ]);
                 $spQuote = $shop
                     ? \App\Models\SparePartListing::calculateDeliveryQuote(
                         $shop,
-                        array_filter(['city' => $shop->city]),
+                        $customerLocForQuote,
                         $deliveryType
                     )
                     : ['delivery_fee' => $deliveryType === 'EXPRESS' ? 150.0 : 80.0];
@@ -825,7 +935,7 @@ class StatusTransitionController extends Controller
 
         DB::transaction(function () use (
             $repairRequest, $job, $items, $decision, $vendorAlreadyResponded,
-            $pickupMethod, $returnMethod, $pickupFee, $returnFee,
+            $pickupMethod, $returnMethod, $pickupFee, $returnFee, $effectiveCustomerAddress,
             $newItemsSubtotal, $newSummary, $newPlatformFee, $newDiscount, $newTotalPayable
         ) {
             $job->update([
@@ -841,15 +951,38 @@ class StatusTransitionController extends Controller
                 'pickup_fee' => $pickupFee,
                 'return_fee' => $returnFee,
                 'preferred_pickup' => $pickupMethod === 'COURIER',
-                'preferred_service_type' => ($pickupMethod === 'COURIER' || $returnMethod === 'COURIER') ? 'pickup_dropoff' : 'walk_in',
                 'commission_amount' => $newPlatformFee,
                 'checkup_fee' => $newPlatformFee,
                 'discount_amount' => $newDiscount,
                 'quoted_final_amount' => $newTotalPayable,
             ];
 
-            if ($decision === 'without_quote' && is_string($repairRequest->title)) {
-                $reqUpdates['title'] = preg_replace('/\s*\+\s*Workshop Installation$/i', '', $repairRequest->title);
+            if ($decision === 'without_quote') {
+                $reqUpdates['order_archetype'] = OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL;
+                $reqUpdates['preferred_service_type'] = $returnMethod === 'COURIER' ? 'courier_delivery' : 'store_pickup';
+                $reqUpdates['model_name'] = 'Spare Parts Order';
+                $reqUpdates['issue_category'] = 'Spare Parts Order';
+                if ($returnMethod === 'COURIER' && $effectiveCustomerAddress !== '') {
+                    $reqUpdates['pickup_address'] = $effectiveCustomerAddress;
+                    $reqUpdates['pickup_code'] = null;
+                } elseif ($returnMethod === 'IN_SHOP' && empty($repairRequest->pickup_code)) {
+                    $reqUpdates['pickup_code'] = str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+                }
+                if (is_string($repairRequest->title)) {
+                    $reqUpdates['title'] = preg_replace('/\s*\+\s*Workshop Installation$/i', '', $repairRequest->title);
+                }
+                $newHandoverText = $returnMethod === 'COURIER' ? 'Courier Delivery' : 'Store Pickup';
+                foreach (['description', 'problem'] as $textCol) {
+                    if (is_string($repairRequest->{$textCol}) && $repairRequest->{$textCol} !== '') {
+                        $cleanedText = preg_replace('/\s*\+\s*Workshop Installation/i', '', $repairRequest->{$textCol});
+                        $cleanedText = preg_replace('/Courier\s+pickup\s*&\s*(?:return\s+)?delivery/i', $newHandoverText, (string) $cleanedText);
+                        $cleanedText = preg_replace('/Direct Service Booking/i', 'Spare Parts Order', (string) $cleanedText);
+                        $reqUpdates[$textCol] = $cleanedText;
+                    }
+                }
+            } else {
+                $reqUpdates['order_archetype'] = OrderWorkflowResolver::ARCHETYPE_SPARE_PART_WITH_INSTALL;
+                $reqUpdates['preferred_service_type'] = ($pickupMethod === 'COURIER' || $returnMethod === 'COURIER') ? 'pickup_dropoff' : 'walk_in';
             }
 
             $repairRequest->update($reqUpdates);
@@ -857,6 +990,9 @@ class StatusTransitionController extends Controller
             $repairRequest->payments()
                 ->where('status', 'PENDING')
                 ->update(['amount' => $newTotalPayable]);
+
+            $paymentCtx = OrderWorkflowResolver::resolvePaymentContext($repairRequest->fresh(['payments', 'repairJob']));
+            $isOnlineUnpaid = !$paymentCtx['is_paid'] && !empty($paymentCtx['method']) && $paymentCtx['method'] !== 'CASH';
 
             if (
                 $repairRequest->status === RepairRequest::STATUS_PENDING
@@ -869,11 +1005,21 @@ class StatusTransitionController extends Controller
                     'started_at' => $job->started_at ?? now(),
                 ]);
 
-                $freshForDelivery = $repairRequest->fresh();
-                if ($pickupMethod === 'COURIER') {
-                    $this->ensureCourierDeliveryJob($freshForDelivery, $job, 'TO_SHOP');
-                } elseif ($pickupMethod === 'NONE' && $returnMethod === 'COURIER') {
-                    $this->ensureCourierDeliveryJob($freshForDelivery, $job, 'TO_CUSTOMER');
+                // Defer courier dispatch for unpaid online orders until payment succeeds
+                if (!$isOnlineUnpaid) {
+                    $freshForDelivery = $repairRequest->fresh();
+                    if ($pickupMethod === 'COURIER') {
+                        $this->ensureCourierDeliveryJob($freshForDelivery, $job, 'TO_SHOP');
+                    } elseif ($pickupMethod === 'NONE' && $returnMethod === 'COURIER') {
+                        $deliveryJob = app(\App\Services\DeliveryLifecycleService::class)->ensureDeliveryJob(
+                            $freshForDelivery,
+                            $job,
+                            'TO_CUSTOMER'
+                        );
+                        if (Schema::hasColumn('delivery_jobs', 'shipment_purpose') && empty($deliveryJob->shipment_purpose)) {
+                            $deliveryJob->update(['shipment_purpose' => 'PARTS_DELIVERY']);
+                        }
+                    }
                 }
             }
         });
@@ -975,9 +1121,11 @@ class StatusTransitionController extends Controller
                 ->whereIn('status', ['ACTIVE', 'ACCEPTED'])
                 ->update(['status' => 'WITHDRAWN']);
 
-            $repairRequest->payments()
-                ->whereIn('status', ['PENDING', 'AUTHORIZED'])
-                ->update(['status' => 'REFUNDED']);
+            $this->refundOrderPayments(
+                $repairRequest,
+                $validated['reason'] ?? 'Cancelled by customer',
+                $request->user()?->id
+            );
 
             DeliveryJob::where('repair_request_id', $repairRequest->id)
                 ->whereNotIn('status', ['DELIVERED', 'CANCELLED'])
@@ -997,7 +1145,9 @@ class StatusTransitionController extends Controller
             );
 
             app(\App\Services\VoucherService::class)->releaseRedemptionForCancelledOrder($repairRequest);
-            Tracking::recordEvent($repairRequest->fresh(), 'CANCELLED', 'Order cancelled', [
+            $freshCancelled = $repairRequest->fresh();
+            Order::syncFromRepairRequest($freshCancelled);
+            Tracking::recordEvent($freshCancelled, 'CANCELLED', OrderWorkflowResolver::stageLabel($freshCancelled, 'CANCELLED'), [
                 'actor_user_id' => $request->user()?->id,
                 'notes' => $validated['reason'] ?? null,
             ]);
@@ -1040,6 +1190,13 @@ class StatusTransitionController extends Controller
             abort(403, 'You are not authorized to return items for this order.');
         }
 
+        if ($repairRequest->isSparePartWithInstallOrder()) {
+            $msg = 'Parts that include workshop installation cannot be returned through retail spare-part returns. Contact support or submit a warranty claim.';
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $msg], 422)
+                : back()->with('error', $msg);
+        }
+
         $quoteItems = $repairRequest->repairJob?->final_quote_items ?? [];
         $hasSpareParts = is_array($quoteItems) && collect($quoteItems)->contains(function ($item) {
             return is_array($item)
@@ -1074,9 +1231,30 @@ class StatusTransitionController extends Controller
                 if ($repairRequest->repairJob) {
                     $repairRequest->repairJob->update(['status' => 'RETURNED']);
                 }
-                $repairRequest->payments()
-                    ->whereIn('status', ['PENDING', 'AUTHORIZED', 'PAID'])
-                    ->update(['status' => 'REFUNDED']);
+
+                $this->refundOrderPayments(
+                    $repairRequest,
+                    $validated['reason'] ?? 'Customer spare part return',
+                    $user->id
+                );
+
+                if (Schema::hasTable('invoices')) {
+                    Invoice::where('repair_request_id', $repairRequest->id)
+                        ->update(['status' => 'REFUNDED']);
+                }
+
+                if (Schema::hasTable('issued_warranties')) {
+                    $warrantyUpdate = Schema::hasColumn('issued_warranties', 'status')
+                        ? ['status' => 'VOIDED']
+                        : ['expires_at' => now()];
+                    IssuedWarranty::where('repair_request_id', $repairRequest->id)->update($warrantyUpdate);
+                }
+
+                if ($repairRequest->repairJob && Schema::hasTable('warranties') && Schema::hasColumn('warranties', 'ends_at')) {
+                    DB::table('warranties')
+                        ->where('repair_job_id', $repairRequest->repairJob->id)
+                        ->update(['ends_at' => now(), 'updated_at' => now()]);
+                }
             }
 
             return $restored;
@@ -1089,12 +1267,88 @@ class StatusTransitionController extends Controller
                 : redirect()->route('requests.track', $repairRequest->id)->with('info', $msg);
         }
 
+        Order::syncFromRepairRequest($repairRequest->fresh());
         $msg = "Returned {$restoredUnits} spare part unit(s) to workshop stock and marked payment refunded.";
         if ($request->expectsJson()) {
             return response()->json(['success' => true, 'restored_units' => $restoredUnits, 'message' => $msg]);
         }
 
         return redirect()->route('requests.track', $repairRequest->id)->with('success', $msg);
+    }
+
+    /**
+     * Refund PENDING, AUTHORIZED, and PAID payments idempotently, updating Invoice,
+     * FinancialLedger (REFUND/DEBIT), and EscrowLedger (REFUND) for paid online transactions.
+     */
+    private function refundOrderPayments(RepairRequest $repairRequest, string $reason, ?int $actorUserId = null): void
+    {
+        $repairRequest->loadMissing(['repairJob.shop.vendorProfile', 'requestedShop.vendorProfile']);
+        $refundablePayments = $repairRequest->payments()
+            ->whereIn('status', ['PENDING', 'AUTHORIZED', 'PAID'])
+            ->get();
+
+        if ($refundablePayments->isEmpty()) {
+            return;
+        }
+
+        $shopId = $repairRequest->repairJob?->shop_id ?? $repairRequest->requested_shop_id;
+        $vendorUserId = $repairRequest->repairJob?->shop?->vendorProfile?->user_id
+            ?? $repairRequest->requestedShop?->vendorProfile?->user_id;
+
+        foreach ($refundablePayments as $payment) {
+            $wasPaid = strtoupper((string) $payment->status) === 'PAID';
+            $isOnline = strtoupper((string) ($payment->payment_method ?? '')) !== 'CASH';
+            $payment->update(['status' => 'REFUNDED']);
+
+            if ($wasPaid && $isOnline) {
+                $invoiceQuery = Invoice::where('repair_request_id', $repairRequest->id);
+                if ($payment->invoice_id) {
+                    $invoiceQuery->orWhere('id', $payment->invoice_id);
+                }
+                $invoiceQuery->update(['status' => 'REFUNDED']);
+
+                $amount = round((float) $payment->amount, 2);
+                if ($amount > 0) {
+                    $alreadyLedgerRefunded = FinancialLedger::where('payment_id', $payment->id)
+                        ->where('entry_type', 'REFUND')
+                        ->exists();
+                    if (!$alreadyLedgerRefunded) {
+                        AdminLedgerController::logEntry(
+                            'REFUND',
+                            'DEBIT',
+                            $amount,
+                            "Refund issued for Order #{$repairRequest->id} ({$reason})",
+                            [
+                                'shop_id' => $shopId ? (int) $shopId : null,
+                                'payment_id' => (int) $payment->id,
+                                'invoice_id' => $payment->invoice_id ? (int) $payment->invoice_id : null,
+                            ]
+                        );
+                    }
+
+                    if (Schema::hasTable('escrow_ledgers')) {
+                        $alreadyEscrowRefunded = DB::table('escrow_ledgers')
+                            ->where('payment_id', $payment->id)
+                            ->where('action', 'REFUND')
+                            ->exists();
+                        if (!$alreadyEscrowRefunded) {
+                            $now = now();
+                            DB::table('escrow_ledgers')->insert([
+                                'payment_id' => $payment->id,
+                                'repair_request_id' => $repairRequest->id,
+                                'customer_user_id' => $repairRequest->customer_id,
+                                'vendor_user_id' => $vendorUserId,
+                                'amount' => $amount,
+                                'action' => 'REFUND',
+                                'note' => "Escrow refunded for Order #{$repairRequest->id} — {$reason}",
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**

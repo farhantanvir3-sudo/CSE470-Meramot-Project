@@ -99,6 +99,7 @@ class DeliveryJobQueueAndMilestoneSyncTest extends TestCase
             'status' => 'BIDDING',
             'pickup_address' => 'House 14, Road 4, Banani, Dhaka',
             'delivery_type' => 'REGULAR',
+            'payment_method' => 'CASH',
         ]);
 
         $bid = Bid::factory()->create([
@@ -285,6 +286,15 @@ class DeliveryJobQueueAndMilestoneSyncTest extends TestCase
         $this->assertDatabaseHas('warranties', [
             'repair_job_id' => $repairJob->id,
         ]);
+        // COD order: commission & payout settle once Admin confirms rider COD remittance
+        $this->assertTrue((bool) $outboundJob->fresh()->is_cod);
+        $this->assertNotNull($outboundJob->fresh()->cod_collected_at);
+        $this->assertNull($outboundJob->fresh()->cod_remitted_at);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->post(route('admin.financial-overview.remit-cod', $outboundJob->id))
+            ->assertRedirect();
+        $this->assertNotNull($outboundJob->fresh()->cod_remitted_at);
         $this->assertTrue(FinancialLedger::where('entry_type', 'PLATFORM_COMMISSION')->exists());
         $this->assertGreaterThanOrEqual(4, UserNotification::where('user_id', $customer->id)->count());
     }

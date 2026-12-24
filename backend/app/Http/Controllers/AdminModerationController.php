@@ -538,6 +538,10 @@ class AdminModerationController extends Controller
                 ? PaymentTransaction::where('repair_request_id', $dispute->repair_request_id)->where('status', 'PAID')->latest('id')->first()
                 : null);
 
+        if (in_array($decision, ['full_refund', 'partial_refund'], true) && $payment && $payment->status !== 'PAID' && $payment->status !== 'REFUNDED') {
+            return back()->with('error', 'Only settled PAID transactions can be refunded.');
+        }
+
         DB::transaction(function () use ($dispute, $decision, $resolutionText, $validated, $payment, $request) {
             $newStatus = match ($decision) {
                 'reject' => 'REJECTED',
@@ -546,7 +550,7 @@ class AdminModerationController extends Controller
                 default => 'RESOLVED',
             };
 
-            if (in_array($decision, ['full_refund', 'partial_refund'], true) && $payment && $payment->status !== 'REFUNDED') {
+            if (in_array($decision, ['full_refund', 'partial_refund'], true) && $payment && $payment->status === 'PAID') {
                 $paidAmount = (float) $payment->amount;
                 $refundAmt = $decision === 'full_refund'
                     ? $paidAmount

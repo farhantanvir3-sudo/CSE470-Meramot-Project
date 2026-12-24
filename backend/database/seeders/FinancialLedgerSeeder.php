@@ -574,36 +574,38 @@ class FinancialLedgerSeeder extends Seeder
             ]);
 
             $vendorUserId = $vendorUserByProfileId[$shop->vendor_profile_id] ?? null;
-            DB::table('escrow_ledgers')->insert([
-                [
-                    'payment_id' => $payment->id,
-                    'repair_request_id' => $repairRequest->id,
-                    'customer_user_id' => $customer->id,
-                    'vendor_user_id' => $vendorUserId,
-                    'amount' => $customerPaidPartsAndService,
-                    'gross_amount' => $customerPaidPartsAndService,
-                    'platform_commission_amount' => $commission,
-                    'vendor_net_amount' => $vendorNet,
-                    'action' => 'HOLD',
-                    'note' => "Escrow hold authorized for {$invoiceNo}",
-                    'created_at' => $tApproved,
-                    'updated_at' => $tApproved,
-                ],
-                [
-                    'payment_id' => $payment->id,
-                    'repair_request_id' => $repairRequest->id,
-                    'customer_user_id' => $customer->id,
-                    'vendor_user_id' => $vendorUserId,
-                    'amount' => $customerPaidPartsAndService,
-                    'gross_amount' => $customerPaidPartsAndService,
-                    'platform_commission_amount' => $commission,
-                    'vendor_net_amount' => $vendorNet,
-                    'action' => 'RELEASE',
-                    'note' => "Escrow released upon verified completion of {$invoiceNo}",
-                    'created_at' => $tPaid,
-                    'updated_at' => $tPaid,
-                ],
-            ]);
+            if (strtoupper((string) $bp['pm']) !== 'CASH') {
+                DB::table('escrow_ledgers')->insert([
+                    [
+                        'payment_id' => $payment->id,
+                        'repair_request_id' => $repairRequest->id,
+                        'customer_user_id' => $customer->id,
+                        'vendor_user_id' => $vendorUserId,
+                        'amount' => $customerPaidPartsAndService,
+                        'gross_amount' => $customerPaidPartsAndService,
+                        'platform_commission_amount' => $commission,
+                        'vendor_net_amount' => $vendorNet,
+                        'action' => 'HOLD',
+                        'note' => "Escrow hold authorized for {$invoiceNo}",
+                        'created_at' => $tApproved,
+                        'updated_at' => $tApproved,
+                    ],
+                    [
+                        'payment_id' => $payment->id,
+                        'repair_request_id' => $repairRequest->id,
+                        'customer_user_id' => $customer->id,
+                        'vendor_user_id' => $vendorUserId,
+                        'amount' => $customerPaidPartsAndService,
+                        'gross_amount' => $customerPaidPartsAndService,
+                        'platform_commission_amount' => $commission,
+                        'vendor_net_amount' => $vendorNet,
+                        'action' => 'RELEASE',
+                        'note' => "Escrow released upon verified completion of {$invoiceNo}",
+                        'created_at' => $tPaid,
+                        'updated_at' => $tPaid,
+                    ],
+                ]);
+            }
 
             // 8. Immutable Double-Entry FinancialLedger Rows
             FinancialLedger::create([

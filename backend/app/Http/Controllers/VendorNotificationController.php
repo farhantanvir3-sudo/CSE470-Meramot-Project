@@ -249,15 +249,19 @@ class VendorNotificationController extends Controller
         ]);
 
         try {
-            app(NotificationHubService::class)->notifyAdmins([
-                'type' => 'VENDOR_SMS_SUBSCRIPTION_PENDING',
-                'source_key' => 'vendor_approvals',
-                'source_label' => 'Vendor Verification',
-                'severity' => 'info',
-                'title' => 'New SMS Lead Pro Subscription Application',
-                'message' => "{$vendorProfile->canonical_brand_name} submitted bKash TrxID {$cleanTrxId} (৳" . number_format((float) $sub->amount_bdt, 0) . ') for verification.',
-                'action_url' => '/admin/vendors/pending',
-            ]);
+            app(NotificationHubService::class)->notifyAdmins(
+                sourceKey: 'vendor_applications',
+                type: 'VENDOR_SMS_SUBSCRIPTION_PENDING',
+                title: 'New SMS Lead Pro Subscription Application',
+                message: "{$vendorProfile->canonical_brand_name} submitted bKash TrxID {$cleanTrxId} (৳" . number_format((float) $sub->amount_bdt, 0) . ') for verification.',
+                actionUrl: '/admin/vendors/pending',
+                severity: 'info',
+                meta: [
+                    'vendor_profile_id' => $vendorProfile->id,
+                    'subscription_request_id' => $sub->id,
+                    'transaction_id' => $cleanTrxId,
+                ],
+            );
         } catch (\Throwable $e) {
             // Non-blocking admin bell notification
         }

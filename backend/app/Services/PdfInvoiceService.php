@@ -25,6 +25,7 @@ class PdfInvoiceService
             'repairRequest.requestedShop.vendorProfile',
             'repairRequest.repairJob.shop.vendorProfile',
             'repairRequest.repairJob.warranty',
+            'repairRequest.issuedWarranties',
             'repairJob.shop.vendorProfile',
             'repairJob.warranty',
             'paymentTransactions',
@@ -36,8 +37,13 @@ class PdfInvoiceService
         $paidTxn = $invoice->paymentTransactions
             ->where('status', 'PAID')
             ->sortByDesc('id')
-            ->first() ?? $invoice->paymentTransactions->sortByDesc('id')->first();
+            ->first();
         $warranty = $invoice->repairJob?->warranty ?? $req?->repairJob?->warranty;
+        $issuedWarranties = $req?->issuedWarranties ?? collect();
+        $engineBreakdown = $req ? OrderPricingEngine::forRepairRequest($req) : null;
+        $uiMeta = $req ? OrderWorkflowResolver::resolveUiMeta($req, $engineBreakdown) : null;
+        $payCtx = $req ? OrderWorkflowResolver::resolvePaymentContext($req, $engineBreakdown) : null;
+        $isPureSparePart = ($uiMeta['archetype'] ?? null) === OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL;
 
         $contentOps = [];
 
@@ -62,13 +68,16 @@ class PdfInvoiceService
         $contentOps[] = $this->pdfText(48, 668, 'F1', 9, 'Email: ' . $customerEmail, [0.25, 0.33, 0.28]);
         $contentOps[] = $this->pdfText(48, 654, 'F1', 9, 'Phone: ' . $customerPhone, [0.25, 0.33, 0.28]);
 
-        $shopName = $this->cleanText($shop->name ?? 'Meramot Partner Workshop');
+        $shopName = $this->cleanText($shop->name ?? ($isPureSparePart ? 'Meramot Partner Store' : 'Meramot Partner Workshop'));
         $orderCode = $this->cleanText('MRM-REQ-' . str_pad((string) ($invoice->repair_request_id ?? $invoice->id), 4, '0', STR_PAD_LEFT));
-        $deviceLabel = $this->cleanText(trim(($req->brand ?? '') . ' ' . ($req->model_name ?? $req->device_type ?? 'Device')));
+        $metaHeading = $isPureSparePart ? 'SELLER & ORDER DETAILS' : 'WORKSHOP & ORDER DETAILS';
+        $metaLine = $isPureSparePart
+            ? 'Order Ref: ' . $orderCode . ' | Order Type: Spare Parts Order'
+            : 'Order Ref: ' . $orderCode . ' | Device: ' . mb_substr($this->cleanText(trim(($req->brand ?? '') . ' ' . ($req->model_name ?? $req->device_type ?? 'Device'))), 0, 26);
 
-        $contentOps[] = $this->pdfText(326, 698, 'F2', 9, 'WORKSHOP & ORDER DETAILS', [0.129, 0.298, 0.204]);
+        $contentOps[] = $this->pdfText(326, 698, 'F2', 9, $metaHeading, [0.129, 0.298, 0.204]);
         $contentOps[] = $this->pdfText(326, 683, 'F2', 11, $shopName, [0.09, 0.21, 0.15]);
-        $contentOps[] = $this->pdfText(326, 668, 'F1', 9, 'Order Ref: ' . $orderCode . ' | Device: ' . mb_substr($deviceLabel, 0, 26), [0.25, 0.33, 0.28]);
+        $contentOps[] = $this->pdfText(326, 668, 'F1', 9, $metaLine, [0.25, 0.33, 0.28]);
         $contentOps[] = $this->pdfText(326, 654, 'F1', 9, 'Issued At: ' . $issuedDate, [0.25, 0.33, 0.28]);
 
         // Table Header
@@ -86,7 +95,7 @@ class PdfInvoiceService
             $fallbackSubtotal = (float) ($invoice->subtotal_amount ?? 0);
             $items = collect([
                 (object) [
-                    'title' => 'Verified Repair & Diagnostic Service',
+                    'title' => $isPureSparePart ? 'Spare Part Item' : 'Verified Repair & Diagnostic Service',
                     'description' => $orderCode,
                     'quantity' => 1,
                     'unit_price' => $fallbackSubtotal,
@@ -99,8 +108,10 @@ class PdfInvoiceService
             if ($idx % 2 === 1) {
                 $contentOps[] = '0.965 0.980 0.957 rg 36 ' . ($y - 6) . ' 540 20 re f';
             }
-            $title = mb_substr($this->cleanText((string) ($item->title ?? $item->description ?? 'Repair Line Item')), 0, 38);
-            $spec = mb_substr($this->cleanText((string) ($item->description ?? 'Workshop bench service')), 0, 28);
+            $defaultItemTitle = $isPureSparePart ? 'Spare Part Item' : 'Repair Line Item';
+            $defaultItemSpec = $isPureSparePart ? 'Spare parts order' : 'Workshop bench service';
+            $title = mb_substr($this->cleanText((string) ($item->title ?? $item->description ?? $defaultItemTitle)), 0, 38);
+            $spec = mb_substr($this->cleanText((string) ($item->description ?? $defaultItemSpec)), 0, 28);
             $qty = (int) ($item->quantity ?? 1);
             $unit = number_format((float) ($item->unit_price ?? 0), 2);
             $tot = number_format((float) ($item->total_price ?? 0), 2);
@@ -117,16 +128,19 @@ class PdfInvoiceService
         $y -= 12;
         $contentOps[] = '0.82 0.88 0.80 RG 1 w 36 ' . ($y + 10) . ' m 576 ' . ($y + 10) . ' l S';
 
-        $engineBreakdown = $req ? OrderPricingEngine::forRepairRequest($req) : null;
         $subtotal = (float) ($invoice->subtotal_amount ?? ($engineBreakdown['items_subtotal'] ?? 0));
         $commissionAmt = (float) ($invoice->commission_amount ?? ($engineBreakdown['platform_fee'] ?? 0));
         $delivery = (float) ($invoice->delivery_amount ?? ($engineBreakdown['logistics_total'] ?? 0));
         $discount = (float) ($invoice->discount_amount ?? ($engineBreakdown['discount_amount'] ?? 0));
         $orderSubTotal = round($subtotal + $delivery + $commissionAmt, 2);
         $grandTotal = (float) ($invoice->total_amount ?? max(0.0, $orderSubTotal - $discount));
-        $logisticsTitle = $req
-            ? 'Logistics (' . $this->cleanText($req->handoverSummaryLabel()) . '):'
+        $handoverShort = $req ? mb_substr($this->cleanText($req->handoverSummaryLabel()), 0, 20) : '';
+        $logisticsTitle = $handoverShort !== ''
+            ? 'Logistics (' . $handoverShort . '):'
             : 'Logistics:';
+        if (mb_strlen($logisticsTitle) > 34) {
+            $logisticsTitle = mb_substr($logisticsTitle, 0, 31) . '...:';
+        }
 
         $summaryRows = [
             ['Items / Services Price:', 'BDT ' . number_format($subtotal, 2)],
@@ -140,13 +154,13 @@ class PdfInvoiceService
         }
 
         foreach ($summaryRows as [$label, $val]) {
-            $contentOps[] = $this->pdfText(320, $y - 6, 'F1', 9.0, $label, [0.22, 0.30, 0.25]);
-            $contentOps[] = $this->pdfText(482, $y - 6, 'F2', 9.5, $val, [0.10, 0.18, 0.13]);
+            $contentOps[] = $this->pdfText(312, $y - 6, 'F1', 8.5, mb_substr($label, 0, 34), [0.22, 0.30, 0.25]);
+            $contentOps[] = $this->pdfText(486, $y - 6, 'F2', 9.5, $val, [0.10, 0.18, 0.13]);
             $y -= 17;
         }
 
-        $contentOps[] = '0.129 0.298 0.204 rg 320 ' . ($y - 14) . ' 256 26 re f';
-        $contentOps[] = $this->pdfText(332, $y - 5, 'F2', 11, 'GRAND TOTAL (BDT):', [1, 1, 1]);
+        $contentOps[] = '0.129 0.298 0.204 rg 312 ' . ($y - 14) . ' 264 26 re f';
+        $contentOps[] = $this->pdfText(324, $y - 5, 'F2', 11, 'GRAND TOTAL (BDT):', [1, 1, 1]);
         $contentOps[] = $this->pdfText(472, $y - 5, 'F2', 11, 'BDT ' . number_format($grandTotal, 2), [0.89, 0.98, 0.84]);
 
         // Payment, Escrow & Warranty Governance Footer
@@ -155,10 +169,36 @@ class PdfInvoiceService
 
         $payMethod = $paidTxn ? strtoupper((string) $paidTxn->payment_method) : 'PENDING SETTLEMENT';
         $txnRef = $paidTxn ? $this->cleanText((string) ($paidTxn->transaction_reference ?: ('TXN-' . $paidTxn->id))) : 'N/A';
-        $commissionNote = 'Buyer Protection: Funds remain held safely by Meramot until verified completion and handover.';
-        $warrantyNote = $warranty
-            ? ('Active Warranty: ' . (int) $warranty->duration_days . ' days coverage (Ends: ' . optional($warranty->ends_at)->format('d M Y') . '). ' . mb_substr($this->cleanText((string) ($warranty->details ?: $warranty->title)), 0, 68))
-            : 'Warranty Protection: Activated automatically upon workshop completion and customer handover verification.';
+
+        if ($paidTxn && strtoupper((string) $paidTxn->payment_method) === 'CASH') {
+            $codLbl = $payCtx['cod_label'] ?? 'Cash';
+            $commissionNote = 'Payment Mode: Cash (' . $codLbl . ') - No Escrow Hold';
+        } elseif ($isPureSparePart) {
+            $commissionNote = 'Buyer Protection: Funds remain held safely by Meramot until verified delivery and handover.';
+        } else {
+            $commissionNote = 'Buyer Protection: Funds remain held safely by Meramot until verified completion and handover.';
+        }
+
+        if ($issuedWarranties->isNotEmpty()) {
+            if ($issuedWarranties->count() === 1) {
+                $iw = $issuedWarranties->first();
+                $warrantyNote = 'Warranty Cert: ' . (int) $iw->duration_days . ' days - '
+                    . mb_substr($this->cleanText((string) ($iw->item_title ?: 'Covered Item')), 0, 32)
+                    . ' (Ends: ' . (optional($iw->expires_at)->format('d M Y') ?: 'N/A') . ', ' . strtoupper((string) $iw->status) . ')';
+            } else {
+                $maxExpiry = $issuedWarranties->pluck('expires_at')->filter()->max();
+                $firstTitle = mb_substr($this->cleanText((string) ($issuedWarranties->first()->item_title ?: 'Item')), 0, 26);
+                $warrantyNote = 'Warranty Certs (' . $issuedWarranties->count() . '): ' . $firstTitle . ' + '
+                    . ($issuedWarranties->count() - 1) . ' more (Latest expiry: '
+                    . ($maxExpiry ? $maxExpiry->format('d M Y') : 'N/A') . ')';
+            }
+        } elseif ($warranty) {
+            $warrantyNote = 'Active Warranty: ' . (int) $warranty->duration_days . ' days coverage (Ends: ' . optional($warranty->ends_at)->format('d M Y') . '). ' . mb_substr($this->cleanText((string) ($warranty->details ?: $warranty->title)), 0, 68);
+        } else {
+            $warrantyNote = $isPureSparePart
+                ? 'Warranty Protection: Activated automatically upon verified spare parts delivery or pickup.'
+                : 'Warranty Protection: Activated automatically upon workshop completion and customer handover verification.';
+        }
 
         $contentOps[] = $this->pdfText(48, $y + 2, 'F2', 9.5, 'PAYMENT & PROTECTION RECORD', [0.129, 0.298, 0.204]);
         $payerPhoneSegment = !empty($paidTxn?->payer_phone)

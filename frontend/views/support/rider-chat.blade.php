@@ -33,7 +33,7 @@ INSTRUCTIONS FOR NAFIUL:
 
 <div class="max-w-2xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col h-[500px]">
     <div class="p-4 border-b border-slate-200 font-semibold text-sm text-slate-800">
-        Active Chat Channel (Rider ID: #{{ $riderId ?? 1 }})
+        Active Chat Channel @if(!empty($riderId))(Rider ID: #{{ $riderId }})@endif
     </div>
     
     <div class="flex-grow p-4 overflow-y-auto space-y-3" id="chat-messages">
@@ -51,7 +51,7 @@ INSTRUCTIONS FOR NAFIUL:
 
     <form method="POST" action="/api/support/rider-chat/send" class="p-4 border-t border-slate-200 flex gap-2">
         @csrf
-        <input type="hidden" name="delivery_agent_id" value="{{ $riderId ?? 1 }}">
+        <input type="hidden" name="delivery_agent_id" value="{{ $riderId ?? '' }}">
         <input type="hidden" name="sender_role" value="rider">
         <input type="text" name="message_text" placeholder="Type support message..." class="flex-grow rounded-lg border-slate-300 text-xs px-3 py-2">
         <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">Send</button>

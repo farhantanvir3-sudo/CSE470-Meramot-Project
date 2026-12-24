@@ -52,7 +52,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
         city: @js(old('city', $profile->city ?? 'Dhaka') ?: 'Dhaka'),
         area: @js(old('area', $profile->area ?? '')),
         isBranched: {{ old('is_branched', $profile->is_branched ?? false) ? 'true' : 'false' }},
-        branchName: @js(old('branch_name', optional(optional($profile)->shops)->first()->branch_name ?? '')),
+        branchName: @js(old('branch_name', optional(optional($profile)->shops)->first()?->branch_name ?? '')),
         presetOptions: @js($presetSpecialties),
         selectedSpecialties: @js(array_values($existingSpecs)),
         customSpecialty: '',

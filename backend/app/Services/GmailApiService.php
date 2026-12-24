@@ -350,9 +350,9 @@ class GmailApiService
         $subject = "Meramot Partner Network — {$shopName} Has Been Approved";
         $html = "
             <div style=\"font-family: Arial, sans-serif; color: #173626; line-height: 1.65; max-width: 580px; margin: 0 auto; padding: 26px; border: 1px solid #D7E2D2; border-radius: 16px; background: #ffffff;\">
-                <h2 style=\"color: #214c34; margin-top: 0;\">Your Workshop Application Is Approved</h2>
+                <h2 style=\"color: #214c34; margin-top: 0;\">Your Partner Application Is Approved</h2>
                 <p>Congratulations, <strong>" . e($vendorName) . "</strong>.</p>
-                <p>Your workshop, <strong>" . e($shopName) . "</strong>, has completed administrative trade license and identity verification. Sign in to finalize your service catalog, pricing, and storefront settings.</p>
+                <p>Your storefront, <strong>" . e($shopName) . "</strong>, has completed administrative trade license and identity verification. Sign in to finalize your spare parts catalog, services, pricing, and storefront settings.</p>
                 <div style=\"margin: 24px 0; text-align: center;\">
                     <a href=\"{$loginUrl}\" style=\"background-color: #214c34; color: #ffffff; padding: 12px 26px; text-decoration: none; border-radius: 999px; font-weight: bold; display: inline-block;\">Access Vendor Portal</a>
                 </div>
@@ -418,7 +418,7 @@ class GmailApiService
             ? "
                 <div style=\"background-color: #fff7ed; padding: 14px 18px; border-radius: 10px; margin: 16px 0; color: #7c2d12; border: 1px solid #fed7aa;\">
                     <p style=\"margin: 0 0 6px 0;\"><strong>Account Restriction Applied:</strong> New ordering and posting privileges have been suspended on your account.</p>
-                    <p style=\"margin: 0;\">You may continue to sign in to Meramot at any time to view and track your <strong>ongoing and completed orders</strong> via <a href=\"{$requestsUrl}\" style=\"color: #7c2d12; font-weight: bold;\">My Orders &amp; Repair Requests</a>. However, placing new service bookings, using the cart, submitting repair requests, and posting reviews are disabled while this restriction remains in effect.</p>
+                    <p style=\"margin: 0;\">You may continue to sign in to Meramot at any time to view and track your <strong>ongoing and completed orders</strong> via <a href=\"{$requestsUrl}\" style=\"color: #7c2d12; font-weight: bold;\">My Orders &amp; Repair Requests</a>. However, placing new orders or service bookings, using the cart, submitting repair requests, and posting reviews are disabled while this restriction remains in effect.</p>
                 </div>
             "
             : '';
@@ -455,7 +455,7 @@ class GmailApiService
             <div style=\"font-family: Arial, sans-serif; color: #173626; line-height: 1.65; max-width: 580px; margin: 0 auto; padding: 26px; border: 1px solid #D7E2D2; border-radius: 16px; background: #ffffff;\">
                 <h2 style=\"color: #214c34; margin-top: 0;\">Your Account Privileges Have Been Restored</h2>
                 <p>Hello <strong>" . e($recipientName) . "</strong>,</p>
-                <p>Following an administrative review, the restriction on your Meramot account has been lifted. Full access to book repair services, submit custom repair requests, use the cart, and publish verified reviews is now active.</p>
+                <p>Following an administrative review, the restriction on your Meramot account has been lifted. Full access to order spare parts, book repair services, submit custom repair requests, use the cart, and publish verified reviews is now active.</p>
                 <div style=\"margin: 22px 0; text-align: center;\">
                     <a href=\"{$loginUrl}\" style=\"background-color: #214c34; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 999px; font-weight: bold; display: inline-block;\">Sign In to Meramot</a>
                 </div>

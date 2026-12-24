@@ -752,8 +752,8 @@ class OrderPricingEngine
     {
         if (!$isRepair || $pickupMethod === self::METHOD_NONE) {
             return $returnMethod === self::METHOD_IN_SHOP
-                ? 'Pick up at store'
-                : 'Courier delivery';
+                ? 'Store Pickup'
+                : 'Courier Delivery';
         }
 
         if ($pickupMethod === self::METHOD_IN_SHOP && $returnMethod === self::METHOD_IN_SHOP) {
@@ -774,11 +774,12 @@ class OrderPricingEngine
         return self::detectQuoteItemsSourceType(array_values($cart));
     }
 
-    private static function detectQuoteItemsSourceType(array $quoteItems): string
+    public static function detectQuoteItemsSourceType(array $quoteItems): string
     {
         $hasSpare = false;
         $hasInstall = false;
         $hasShopService = false;
+        $installActiveStatuses = ['REQUESTED', 'QUOTED', 'ACCEPTED', 'FIXED'];
 
         foreach ($quoteItems as $item) {
             if (!is_array($item)) {
@@ -787,7 +788,8 @@ class OrderPricingEngine
             $src = strtoupper((string) ($item['source'] ?? ''));
             if ($src === 'SPARE_PART' || !empty($item['spare_part_id'])) {
                 $hasSpare = true;
-                if (!empty($item['include_installation'])) {
+                $installStatus = strtoupper(trim((string) ($item['installation_quote_status'] ?? '')));
+                if (!empty($item['include_installation']) || in_array($installStatus, $installActiveStatuses, true)) {
                     $hasInstall = true;
                 }
             } elseif ($src === 'SHOP_SERVICE') {
@@ -796,7 +798,9 @@ class OrderPricingEngine
         }
 
         if ($hasSpare) {
-            return $hasInstall ? self::SOURCE_SPARE_PARTS_WITH_INSTALL : self::SOURCE_SPARE_PARTS;
+            return ($hasInstall || $hasShopService)
+                ? self::SOURCE_SPARE_PARTS_WITH_INSTALL
+                : self::SOURCE_SPARE_PARTS;
         }
         if ($hasShopService) {
             return self::SOURCE_SHOP_PROFILE_SERVICE;

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\DeliveryJob;
 use App\Models\FinancialLedger;
 use App\Models\PaymentTransaction;
 use App\Models\RepairJob;
@@ -340,6 +341,13 @@ class AdminLedgerController extends Controller
             ->limit(20)
             ->get();
 
+        $pendingCodRemittances = DeliveryJob::with(['deliveryAgent.user', 'repairRequest.requestedShop'])
+            ->where('is_cod', true)
+            ->whereNotNull('cod_collected_at')
+            ->whereNull('cod_remitted_at')
+            ->orderByDesc('cod_collected_at')
+            ->get();
+
         return view('admin.financial-overview', [
             'entries'                 => $paginatedEntries,
             'totalCredits'            => $totalCredits,
@@ -357,6 +365,7 @@ class AdminLedgerController extends Controller
             'fundDistribution'        => $fundDistribution,
             'shops'                   => $shops,
             'pendingRefundDisputes'   => $pendingRefundDisputes,
+            'pendingCodRemittances'   => $pendingCodRemittances,
             'settledPayments'         => $settledPayments,
             'bestPerformingShops'     => $biMetrics['bestPerformingShops'],
             'platformIncomeTrend'     => $biMetrics['platformIncomeTrend'],
@@ -544,7 +553,10 @@ class AdminLedgerController extends Controller
         // Strictly allow deletion ONLY for manual adjusted settlement audits
         $eligibleIds = FinancialLedger::whereIn('id', $ids)
             ->where(function ($q) {
-                $q->where('entry_type', 'ADJUSTMENT')
+                $q->where(function ($aq) {
+                    $aq->where('entry_type', 'ADJUSTMENT')
+                       ->whereRaw("LOWER(COALESCE(description, '')) NOT LIKE ?", ['%counter cash commission offset%']);
+                })
                   ->orWhere('description', 'ILIKE', '%[Manual Settlement]%')
                   ->orWhere(function ($mq) {
                       $mq->whereNull('payment_id')
@@ -603,7 +615,7 @@ class AdminLedgerController extends Controller
     public static function isManualAdjustedAudit(FinancialLedger $entry): bool
     {
         if ($entry->entry_type === 'ADJUSTMENT') {
-            return true;
+            return stripos((string) ($entry->description ?? ''), 'counter cash commission offset') === false;
         }
 
         $desc = (string) ($entry->description ?? '');
@@ -636,6 +648,10 @@ class AdminLedgerController extends Controller
         if ($payment->status === 'REFUNDED') {
             return redirect()->route('admin.financial-overview')
                 ->with('warning', "Transaction {$payment->transaction_reference} has already been fully refunded.");
+        }
+
+        if ($payment->status !== 'PAID') {
+            return back()->with('error', 'Only settled PAID transactions can be refunded.');
         }
 
         if ($refundAmount > (float) $payment->amount) {
@@ -1222,6 +1238,229 @@ class AdminLedgerController extends Controller
             'vendor_payout_id' => $references['vendor_payout_id'] ?? null,
             'effective_at'     => now(),
         ]);
+    }
+
+    /**
+     * Confirm admin receipt of Cash-on-Delivery funds collected by a rider and
+     * atomically settle vendor earning, platform commission, and delivery fee.
+     * Route: POST /admin/financial-overview/remit-cod/{deliveryJob}
+     */
+    public function remitRiderCod(Request $request, DeliveryJob $deliveryJob)
+    {
+        if (auth()->user()?->role !== 'admin') {
+            abort(403, 'Only administrators can confirm rider COD remittances.');
+        }
+
+        if (!$deliveryJob->is_cod) {
+            return back()->with('warning', "Delivery Job #{$deliveryJob->id} is not a Cash on Delivery shipment.");
+        }
+        if (!$deliveryJob->cod_collected_at) {
+            return back()->with('warning', "Delivery Job #{$deliveryJob->id} has not been collected by the rider yet.");
+        }
+        if ($deliveryJob->cod_remitted_at) {
+            return back()->with('warning', "Cash on Delivery for Delivery Job #{$deliveryJob->id} was already remitted.");
+        }
+
+        $settledSummary = DB::transaction(function () use ($deliveryJob, $request) {
+            $now = now();
+            $deliveryJob->update(['cod_remitted_at' => $now]);
+
+            $req = $deliveryJob->repairRequest()
+                ->with(['requestedShop.vendorProfile', 'repairJob.shop.vendorProfile', 'bids.shop.vendorProfile', 'invoices', 'payments'])
+                ->first();
+
+            $payment = $req?->payments
+                ?->filter(fn ($p) => strtoupper((string) $p->status) === 'PAID' && strtoupper((string) $p->payment_method) === 'CASH')
+                ->sortByDesc('id')
+                ->first()
+                ?? $req?->payments
+                    ?->filter(fn ($p) => strtoupper((string) $p->status) === 'PAID')
+                    ->sortByDesc('id')
+                    ->first();
+
+            $invoice = $payment?->invoice_id
+                ? $req?->invoices?->firstWhere('id', $payment->invoice_id)
+                : $req?->invoices?->sortByDesc('id')->first();
+
+            $shopId = $req?->repairJob?->shop_id
+                ?? $req?->requested_shop_id
+                ?? $req?->bids?->firstWhere('id', $req->selected_bid_id)?->shop_id
+                ?? $invoice?->shop_id;
+
+            $breakdown = $req ? \App\Services\OrderPricingEngine::forRepairRequest($req) : null;
+            $vendorNet = round((float) ($invoice?->subtotal_amount ?? $breakdown['invoice_subtotal'] ?? $breakdown['items_subtotal'] ?? 0), 2);
+            $commissionAmt = round((float) ($invoice?->commission_amount ?? $breakdown['escrow_fee'] ?? $breakdown['platform_fee'] ?? 0), 2);
+            $deliveryAmt = round((float) ($invoice?->delivery_amount ?? $breakdown['delivery_fee'] ?? $breakdown['logistics_total'] ?? 0), 2);
+
+            $voucherCodeUpper = strtoupper((string) ($req?->voucher_code ?? ''));
+            $isFreeCourierVoucher = in_array($voucherCodeUpper, ['FREEDELIVERY', 'SHOPFREE', 'FREECOURIER'], true);
+            if (!$isFreeCourierVoucher && $voucherCodeUpper !== '' && Schema::hasTable('vouchers')) {
+                $vRow = $req?->voucher_id
+                    ? \App\Models\Voucher::find($req->voucher_id)
+                    : \App\Models\Voucher::where('code', $voucherCodeUpper)->first();
+                $isFreeCourierVoucher = $vRow && $vRow->discount_type === \App\Models\Voucher::DISCOUNT_FREE_COURIER;
+            }
+            $deliveryDiscounted = $isFreeCourierVoucher
+                ? min($deliveryAmt, (float) ($invoice?->discount_amount ?? $breakdown['discount_amount'] ?? 0))
+                : 0.0;
+            $netDeliveryFee = max(0.0, round($deliveryAmt - $deliveryDiscounted, 2));
+
+            $shop = $shopId ? RepairShop::with('vendorProfile')->find($shopId) : null;
+            $defaultRateDecimal = ServicePackageController::resolveCommissionRatePct($shop) / 100.0;
+            $rateDecimal = ($vendorNet > 0.009 && $commissionAmt > 0.009)
+                ? ($commissionAmt / $vendorNet)
+                : $defaultRateDecimal;
+
+            $alreadySettled = $payment
+                ? FinancialLedger::where('payment_id', $payment->id)
+                    ->whereIn('entry_type', ['PLATFORM_COMMISSION', 'VENDOR_EARNING'])
+                    ->exists()
+                : false;
+
+            if ($shopId && $vendorNet > 0.009 && !$alreadySettled) {
+                self::settleOrderWithCommission(
+                    $vendorNet,
+                    (int) $shopId,
+                    $payment?->id,
+                    $invoice?->id,
+                    $rateDecimal,
+                    "Rider COD remitted (Delivery Job #{$deliveryJob->id})"
+                );
+            }
+
+            $hasDeliveryLedger = $payment
+                ? FinancialLedger::where('payment_id', $payment->id)
+                    ->where('entry_type', 'DELIVERY_FEE')
+                    ->exists()
+                : false;
+
+            if ($netDeliveryFee > 0.009 && !$hasDeliveryLedger) {
+                self::logEntry(
+                    'DELIVERY_FEE',
+                    'CREDIT',
+                    $netDeliveryFee,
+                    "Platform pickup & delivery logistics fee remitted from rider COD (Delivery Job #{$deliveryJob->id})",
+                    [
+                        'shop_id' => $shopId ? (int) $shopId : null,
+                        'payment_id' => $payment?->id,
+                        'invoice_id' => $invoice?->id,
+                    ]
+                );
+            }
+
+            AuditLog::create([
+                'actor_id' => auth()->id(),
+                'action' => 'rider_cod_remitted',
+                'target_resource' => "delivery_jobs:{$deliveryJob->id}",
+                'payload_before' => [
+                    'cod_remitted_at' => null,
+                    'cod_amount' => (float) $deliveryJob->cod_amount,
+                ],
+                'payload_after' => [
+                    'cod_remitted_at' => $now->toIso8601String(),
+                    'payment_id' => $payment?->id,
+                    'invoice_id' => $invoice?->id,
+                    'shop_id' => $shopId ? (int) $shopId : null,
+                    'vendor_net' => $vendorNet,
+                    'delivery_fee' => $netDeliveryFee,
+                    'already_settled' => $alreadySettled,
+                ],
+                'ip_address' => $request->ip() ?? '127.0.0.1',
+            ]);
+
+            return [
+                'vendor_net' => $vendorNet,
+                'delivery_fee' => $netDeliveryFee,
+            ];
+        });
+
+        return redirect()
+            ->back()
+            ->with(
+                'success',
+                "COD remittance confirmed for Delivery Job #{$deliveryJob->id} (৳"
+                . number_format((float) $deliveryJob->cod_amount, 2)
+                . ") and settled to the Double-Entry Ledger (Vendor ৳"
+                . number_format((float) $settledSummary['vendor_net'], 2)
+                . ", Logistics ৳"
+                . number_format((float) $settledSummary['delivery_fee'], 2)
+                . ').'
+            );
+    }
+
+    /**
+     * Record owed platform commission for Counter Cash orders (IN_SHOP / STORE_PICKUP + CASH)
+     * where the vendor already collected the customer's cash directly.
+     *
+     * Does NOT credit fake CUSTOMER_PAYMENT into Meramot Treasury and does NOT credit
+     * withdrawable VENDOR_EARNING — instead offsets the owed commission from vendor payouts.
+     */
+    public static function settleCounterCashCommission(
+        float $vendorNet,
+        int $shopId,
+        int $paymentId,
+        int $invoiceId,
+        float $commissionRateDecimal,
+        string $referenceNote = ''
+    ): void {
+        if (FinancialLedger::where('payment_id', $paymentId)->where('entry_type', 'PLATFORM_COMMISSION')->exists()) {
+            return;
+        }
+
+        $normalized = $commissionRateDecimal > 1.0 ? ($commissionRateDecimal / 100.0) : $commissionRateDecimal;
+        $rateDecimal = min(
+            VendorProfile::MAX_COMMISSION_RATE / 100.0,
+            max(VendorProfile::MIN_COMMISSION_RATE / 100.0, $normalized)
+        );
+
+        $vendorAmount = round(max(0.0, $vendorNet), 2);
+        $commission = round($vendorAmount * $rateDecimal, 2);
+        if ($commission <= 0.009) {
+            return;
+        }
+
+        $ratePct = round($rateDecimal * 100, 2);
+        $rateLabel = rtrim(rtrim(number_format($ratePct, 2), '0'), '.');
+        $noteSuffix = trim($referenceNote) !== '' ? ' — Note: ' . trim($referenceNote) : '';
+        $wasAlreadySuppressed = \App\Services\NotificationHubService::$suppressAutoLedgerHook;
+
+        \App\Services\NotificationHubService::withoutAutoLedgerNotifications(function () use (
+            $commission, $vendorAmount, $rateLabel, $shopId, $paymentId, $invoiceId, $noteSuffix
+        ) {
+            self::logEntry(
+                'PLATFORM_COMMISSION',
+                'CREDIT',
+                $commission,
+                "Counter cash commission owed by vendor ({$rateLabel}% on ৳{$vendorAmount}; Shop #{$shopId}){$noteSuffix}",
+                [
+                    'shop_id' => $shopId,
+                    'payment_id' => $paymentId,
+                    'invoice_id' => $invoiceId,
+                ]
+            );
+
+            self::logEntry(
+                'ADJUSTMENT',
+                'DEBIT',
+                $commission,
+                "Counter cash commission offset against vendor payout ({$rateLabel}% on ৳{$vendorAmount}; Shop #{$shopId}){$noteSuffix}",
+                [
+                    'shop_id' => $shopId,
+                    'payment_id' => $paymentId,
+                    'invoice_id' => $invoiceId,
+                ]
+            );
+        });
+
+        if (!$wasAlreadySuppressed && (!app()->runningInConsole() || app()->runningUnitTests())) {
+            app(\App\Services\NotificationHubService::class)->notifyAdmins(
+                sourceKey: 'ledger_changes',
+                type: 'LEDGER_SETTLEMENT',
+                title: "Counter Cash Commission Logged (Shop #{$shopId})",
+                message: "Counter cash commission owed by vendor: ৳" . number_format($commission, 2) . " ({$rateLabel}% of ৳" . number_format($vendorAmount, 2) . ").",
+                actionUrl: '/admin/financial-overview'
+            );
+        }
     }
 
     /**

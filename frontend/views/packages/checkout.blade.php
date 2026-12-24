@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Booking Checkout | Meramot')
+@section('title', (!empty($isSparePartCart) && empty($hasInstallationInCart)) ? 'Spare Parts Checkout | Meramot' : 'Booking Checkout | Meramot')
 
 {{-- ==========================================================================
      FEATURE R8: Direct-Order Checkout Confirmation Screen
@@ -11,6 +11,7 @@
 @section('content')
 @php
     $isRepairMode = isset($isRepairCart) ? (bool) $isRepairCart : empty($isSparePartCart);
+    $isPureSparePartCart = !empty($isSparePartCart) && empty($hasInstallationInCart);
     $regCourierFee = (float) ($regularDeliveryFee ?? 80);
     $expCourierFee = (float) ($expressDeliveryFee ?? 150);
     $regLegFee = (float) ($regularLegFee ?? 40);
@@ -38,6 +39,8 @@ window.meramotCheckoutState = function(cfg) {
     return {
         isRepairCart: !!cfg.isRepairCart,
         isSparePartCart: !!cfg.isSparePartCart,
+        isPureSparePartCart: !!cfg.isPureSparePartCart,
+        hasPendingInstallationQuote: !!cfg.hasPendingInstallationQuote,
         canCourierPickup: !!cfg.canCourierPickup,
         canInShopRepair: !!cfg.canInShopRepair,
         canInShopStorePickup: !!cfg.canInShopStorePickup,
@@ -116,12 +119,26 @@ window.meramotCheckoutState = function(cfg) {
         },
         get logisticsSummaryLabel() {
             if (!this.isRepairCart) {
-                return this.returnMethod === 'IN_SHOP' ? 'Logistics (Pick up at store)' : 'Doorstep Pickup & Delivery';
+                return this.returnMethod === 'IN_SHOP' ? 'Store Pickup' : 'Courier Delivery';
             }
             if (this.courierLegCount === 0) return 'Logistics (Drop off & pick up at shop)';
             if (this.courierLegCount === 2) return 'Doorstep Pickup & Delivery';
             if (this.pickupMethod === 'COURIER') return 'Logistics (Courier pickup → Pick up at shop)';
             return 'Logistics (Drop off at shop → Courier delivery)';
+        },
+        get codLabel() {
+            if (this.isCourierMode) return 'Cash on Delivery';
+            return this.isRepairCart ? 'Pay at Workshop' : 'Pay at Store';
+        },
+        get codSubtitle() {
+            if (this.isCourierMode) {
+                return this.isRepairCart
+                    ? 'Pay courier when device is returned'
+                    : 'Pay cash to the courier upon delivery';
+            }
+            return this.isRepairCart
+                ? 'Pay cash at the workshop on completion'
+                : 'Pay cash at the store counter on pickup';
         },
         get orderSubTotal() {
             return Math.round((this.subtotal + (this.subtotal > 0 ? this.deliveryFee : 0) + this.serviceCharge) * 100) / 100;
@@ -413,6 +430,8 @@ window.meramotCheckoutState = function(cfg) {
 <div class="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-5 md:px-6" x-data="window.meramotCheckoutState({
     isRepairCart: @js($isRepairMode),
     isSparePartCart: @js(!empty($isSparePartCart)),
+    isPureSparePartCart: @js($isPureSparePartCart),
+    hasPendingInstallationQuote: @js(!empty($hasPendingInstallationQuote)),
     canCourierPickup: @js($allowCourier),
     canInShopRepair: @js($allowInShop),
     canInShopStorePickup: @js($allowStorePickup),
@@ -422,7 +441,7 @@ window.meramotCheckoutState = function(cfg) {
     deliveryType: @js(old('delivery_type', 'REGULAR')),
     paymentMethod: @js($initPaymentMethod),
     checkoutAddress: @js(old('address', auth()->user()->address ?? ($customerLocation['address'] ?? ''))),
-    checkoutArea: @js(old('area', auth()->user()->area ?? ($customerLocation['area'] ?? 'Banani'))),
+    checkoutArea: @js(old('area', auth()->user()->area ?? ($customerLocation['area'] ?? ''))),
     subtotal: {{ (float) ($total ?? 0) }},
     serviceCharge: {{ (float) ($serviceCharge ?? 0) }},
     regularLegFee: {{ $regLegFee }},
@@ -442,7 +461,7 @@ window.meramotCheckoutState = function(cfg) {
         <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
             <a href="{{ route('cart.view') }}" class="hover:underline" data-i18n="back_to_cart">&larr; Back to Cart</a>
         </div>
-        <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]" data-i18n="booking_checkout">Booking Checkout</h1>
+        <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]"@if(!$isPureSparePartCart) data-i18n="booking_checkout"@endif>{{ $isPureSparePartCart ? 'Spare Parts Checkout' : 'Booking Checkout' }}</h1>
     </div>
 
     @if(session('error'))
@@ -473,13 +492,13 @@ window.meramotCheckoutState = function(cfg) {
         <!-- Left: Order Items & Pickup Details -->
         <div class="min-w-0 space-y-6">
             <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm space-y-4">
-                <h2 class="text-base font-bold text-[var(--foreground)] border-b border-[var(--border)] pb-3" data-i18n="workshop_pickup_details">
-                    Workshop &amp; Pickup Details
+                <h2 class="text-base font-bold text-[var(--foreground)] border-b border-[var(--border)] pb-3"@if(!$isPureSparePartCart) data-i18n="workshop_pickup_details"@endif>
+                    {{ $isPureSparePartCart ? 'Seller & Delivery Details' : 'Workshop & Pickup Details' }}
                 </h2>
 
                 <div class="min-w-0">
                     <label class="block font-bold text-[var(--foreground)] mb-1">
-                        {{ !empty($isSparePartCart) ? 'Dispatched By Seller Workshop' : 'Assigned Local Workshop' }}
+                        {{ $isPureSparePartCart ? 'Seller Store' : (!empty($isSparePartCart) ? 'Dispatched By Seller Workshop' : 'Assigned Local Workshop') }}
                     </label>
                     @if((!empty($shopLocked) || !empty($isSparePartCart)) && isset($activeShop) && $activeShop)
                         <input type="hidden" name="shop_id" value="{{ $activeShop->id }}">
@@ -520,9 +539,9 @@ window.meramotCheckoutState = function(cfg) {
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block font-bold text-[var(--foreground)] mb-1" x-text="isCourierMode ? 'Handover Schedule *' : 'Visit Schedule *'">Handover Schedule *</label>
+                        <label class="block font-bold text-[var(--foreground)] mb-1" x-text="isPureSparePartCart ? (isCourierMode ? 'Delivery Schedule *' : 'Store Pickup Schedule *') : (isCourierMode ? 'Handover Schedule *' : 'Visit Schedule *')">{{ $isPureSparePartCart ? ($initReturn === 'IN_SHOP' ? 'Store Pickup Schedule *' : 'Delivery Schedule *') : 'Handover Schedule *' }}</label>
                         <select name="schedule_type" x-model="scheduleType" class="w-full min-w-0 max-w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 font-semibold text-[var(--foreground)] outline-none">
-                            <option value="NOW" x-text="isCourierMode ? 'Dispatch Now' : 'Drop Off Today'">Dispatch Now</option>
+                            <option value="NOW" x-text="isPureSparePartCart ? (isCourierMode ? 'Dispatch Now' : 'Collect at store once confirmed') : (isCourierMode ? 'Dispatch Now' : 'Drop Off Today')">Dispatch Now</option>
                             <option value="LATER" data-i18n="schedule_later">Schedule for Later</option>
                         </select>
                     </div>
@@ -539,11 +558,11 @@ window.meramotCheckoutState = function(cfg) {
                     <div x-show="!isCourierMode" x-cloak class="rounded-lg border border-emerald-300 bg-emerald-50/75 p-4 text-xs space-y-1">
                         <div class="font-bold text-emerald-950 flex items-center gap-2">
                             <i class="fa-solid fa-store text-emerald-700"></i>
-                            <span>In-Shop Service Location (Zero Delivery Fee)</span>
+                            <span>{{ $isPureSparePartCart ? 'Store Pickup Counter (Zero Delivery Fee)' : 'In-Shop Service Location (Zero Delivery Fee)' }}</span>
                         </div>
                         <p class="font-bold text-[var(--foreground)]">{{ $activeShop->name }}{{ $activeShop->display_branch_tag ? ' [' . $activeShop->display_branch_tag . ']' : '' }}</p>
                         <p class="text-[var(--muted-foreground)]">{{ $activeShop->public_address }}</p>
-                        <p class="text-[11px] text-emerald-800 pt-0.5">Bring your device to the counter during service hours. All payments remain protected through Meramot.</p>
+                        <p class="text-[11px] text-emerald-800 pt-0.5">{{ $isPureSparePartCart ? 'Collect your items at the store counter during opening hours. All payments remain protected through Meramot.' : 'Bring your device to the counter during service hours. All payments remain protected through Meramot.' }}</p>
                     </div>
                 @endif
 
@@ -623,8 +642,13 @@ window.meramotCheckoutState = function(cfg) {
                 </div>
 
                 <div>
-                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="device_notes_optional">Device Model &amp; Notes (Optional)</label>
-                    <textarea name="problem_note" rows="2" placeholder="Device model or bench handling notes..." class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] px-4 py-2.5 text-[var(--foreground)] outline-none">{{ old('problem_note') }}</textarea>
+                    @if($isPureSparePartCart)
+                        <label class="block font-bold text-[var(--foreground)] mb-1">Delivery Notes (Optional)</label>
+                        <textarea name="problem_note" rows="2" placeholder="Gate instructions, call on arrival, or packaging notes..." class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] px-4 py-2.5 text-[var(--foreground)] outline-none">{{ old('problem_note') }}</textarea>
+                    @else
+                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="device_notes_optional">Device Model &amp; Notes (Optional)</label>
+                        <textarea name="problem_note" rows="2" placeholder="Device model or bench handling notes..." class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] px-4 py-2.5 text-[var(--foreground)] outline-none">{{ old('problem_note') }}</textarea>
+                    @endif
                 </div>
             </div>
         </div>
@@ -734,7 +758,7 @@ window.meramotCheckoutState = function(cfg) {
                     </div>
                 @endif
                 <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
-                    <span x-text="logisticsSummaryLabel">Doorstep Pickup &amp; Delivery</span>
+                    <span x-text="logisticsSummaryLabel">{{ $isPureSparePartCart ? ($initReturn === 'IN_SHOP' ? 'Store Pickup' : 'Courier Delivery') : 'Doorstep Pickup & Delivery' }}</span>
                     <span class="shrink-0 font-semibold tabular-nums" :class="deliveryFee > 0 ? 'text-[var(--foreground)]' : 'text-emerald-700'">৳<span x-text="deliveryFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })">{{ number_format($deliveryQuote['logistics_total'] ?? $regCourierFee, 2) }}</span></span>
                 </div>
                 <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
@@ -753,7 +777,7 @@ window.meramotCheckoutState = function(cfg) {
                 </template>
                 <div class="pt-2 border-t border-[var(--border)] flex justify-between gap-2 text-base font-bold text-[var(--foreground)]">
                     <span data-i18n="total_label">Total Payable</span>
-                    <span class="text-[var(--accent-dark)] shrink-0 tabular-nums">৳<span x-text="grandTotal.toLocaleString()">{{ number_format(max(0, ($orderSubtotal ?? ($total + ($serviceCharge ?? 0) + ($deliveryQuote['logistics_total'] ?? $regCourierFee))) - ($discountAmount ?? 0))) }}</span></span>
+                    <span class="text-[var(--accent-dark)] shrink-0 tabular-nums">৳<span x-text="grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })">{{ number_format(max(0, ($orderSubtotal ?? ($total + ($serviceCharge ?? 0) + ($deliveryQuote['logistics_total'] ?? $regCourierFee))) - ($discountAmount ?? 0)), 2) }}</span></span>
                 </div>
             </div>
 
@@ -780,10 +804,10 @@ window.meramotCheckoutState = function(cfg) {
                     </span>
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="text-xs font-bold text-[var(--foreground)]">Cash on Delivery</span>
+                            <span class="text-xs font-bold text-[var(--foreground)]" x-text="codLabel">{{ ($isRepairMode ? ($initPickup === 'COURIER' || $initReturn === 'COURIER') : ($initReturn === 'COURIER')) ? 'Cash on Delivery' : ($isRepairMode ? 'Pay at Workshop' : 'Pay at Store') }}</span>
                             <span class="meramot-co-badge--popular rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide leading-none">Popular</span>
                         </div>
-                        <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5" x-text="isCourierMode ? 'Pay when you receive your order' : 'Pay at workshop on completion'">Pay when you receive your order</p>
+                        <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5" x-text="codSubtitle">{{ ($isRepairMode ? ($initPickup === 'COURIER' || $initReturn === 'COURIER') : ($initReturn === 'COURIER')) ? ($isRepairMode ? 'Pay courier when device is returned' : 'Pay cash to the courier upon delivery') : ($isRepairMode ? 'Pay cash at the workshop on completion' : 'Pay cash at the store counter on pickup') }}</p>
                     </div>
                 </button>
 
@@ -843,6 +867,13 @@ window.meramotCheckoutState = function(cfg) {
                     <img src="/images/bkash-logo.svg" alt="bKash" data-keep-light class="h-5 w-auto shrink-0 bg-white rounded px-1 py-0.5">
                 </button>
             </div>
+
+            <template x-if="hasPendingInstallationQuote && (paymentMethod === 'BKASH' || paymentMethod === 'CARD')">
+                <div class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200 flex items-start gap-2">
+                    <i class="fa-solid fa-circle-info text-amber-700 dark:text-amber-400 mt-0.5 shrink-0"></i>
+                    <span>Online payment unlocks after the workshop sends your installation quote and you approve it.</span>
+                </div>
+            </template>
 
             <button
                 type="button"

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Controllers\AdminLedgerController;
 use App\Models\AuditLog;
+use App\Models\DeliveryJob;
 use App\Models\IssuedWarranty;
 use App\Models\PaymentTransaction;
 use App\Models\RepairJob;
@@ -12,7 +13,6 @@ use App\Models\RepairShop;
 use App\Models\SparePartListing;
 use App\Models\SparePartWarranty;
 use App\Models\User;
-use App\Models\UserNotification;
 use App\Models\WarrantyClaim;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -59,20 +59,39 @@ class WarrantyLifecycleService
             return null;
         }
 
+        $shop = $listing->shop_id ? RepairShop::find($listing->shop_id) : null;
+        $isPurePartsWholesaler = $shop && $shop->isPureSparePartsWholesaler();
+
         if ($coversReplacement !== null || $coversFreeRepair !== null || $coversRefund !== null) {
+            $effectiveFreeRepair = $isPurePartsWholesaler ? false : (bool) $coversFreeRepair;
             $derived = SparePartWarranty::coverageTypeFromFlags(
                 (bool) $coversReplacement,
-                (bool) $coversFreeRepair,
+                $effectiveFreeRepair,
                 (bool) $coversRefund
             );
             if ($derived === null) {
                 throw ValidationException::withMessages([
-                    'warranty_remedies' => ['Select at least one covered remedy (Replacement, Free Repair, or Refund) when setting a warranty window.'],
+                    'warranty_remedies' => [
+                        $isPurePartsWholesaler
+                            ? 'Pure spare-parts stores cannot offer Free Repair without a workshop bench. Select Replacement and/or Refund.'
+                            : 'Select at least one covered remedy (Replacement, Free Repair, or Refund) when setting a warranty window.',
+                    ],
                 ]);
             }
             $normType = $derived;
         } else {
             $normType = SparePartWarranty::normalizeCoverageType($coverageType);
+            if ($isPurePartsWholesaler) {
+                $baseMeta = SparePartWarranty::metaForType($normType);
+                if ($baseMeta['covers_free_repair']) {
+                    $derived = SparePartWarranty::coverageTypeFromFlags(
+                        (bool) $baseMeta['covers_replacement'],
+                        false,
+                        (bool) $baseMeta['covers_refund']
+                    );
+                    $normType = $derived ?? SparePartWarranty::COVERAGE_REPLACEMENT_ONLY;
+                }
+            }
         }
 
         $meta = SparePartWarranty::metaForType($normType);
@@ -168,6 +187,15 @@ class WarrantyLifecycleService
             }
 
             $expiresAt = $startsAt->copy()->addDays($issuedDays);
+            $includeInstall = !empty($item['include_installation']);
+            $installFeePerUnit = $includeInstall
+                ? max(0, round((float) ($item['installation_fee_per_unit'] ?? 0), 2))
+                : 0.0;
+            if (isset($item['part_unit_price']) && is_numeric($item['part_unit_price'])) {
+                $warrantyUnitPrice = round(max(0, (float) $item['part_unit_price']) + $installFeePerUnit, 2);
+            } else {
+                $warrantyUnitPrice = max(0, round((float) ($item['price'] ?? 0), 2));
+            }
 
             $issued[] = $this->createIssuedWarrantyIfMissing([
                 'repair_request_id' => $req->id,
@@ -181,7 +209,7 @@ class WarrantyLifecycleService
                 'item_title' => Str::limit((string) ($item['title'] ?? $listing?->title ?? 'Spare Part'), 220, ''),
                 'item_type' => 'SPARE_PART',
                 'quantity' => max(1, (int) ($item['quantity'] ?? 1)),
-                'unit_price' => max(0, round((float) ($item['part_unit_price'] ?? $item['price'] ?? 0), 2)),
+                'unit_price' => $warrantyUnitPrice,
                 'coverage_type' => $coverageType,
                 'terms' => $terms,
                 'duration_days' => $issuedDays,
@@ -532,6 +560,42 @@ class WarrantyLifecycleService
                     );
                     $claimUpdates['replacement_movement_id'] = $movement->id;
                 }
+
+                $origReq = $warranty->repairRequest;
+                if ($origReq && $origReq->hasReturnCourierLeg()) {
+                    $shop = $warranty->shop;
+                    $fallbackArea = trim(implode(', ', array_filter([$shop?->area, $shop?->city])));
+                    $shopAddress = $shop?->public_address
+                        ?: $shop?->address
+                        ?: ($fallbackArea !== '' ? $fallbackArea : 'Address confirmation required');
+                    $customerAddress = $origReq->pickup_address
+                        ?: $origReq->dropoff_address
+                        ?: ($shop?->address ?: 'Address confirmation required');
+
+                    DeliveryJob::create([
+                        'repair_job_id' => $warranty->repair_job_id,
+                        'repair_request_id' => $origReq->id,
+                        'delivery_agent_id' => null,
+                        'direction' => 'TO_CUSTOMER',
+                        'type' => strtoupper((string) ($origReq->delivery_type ?? 'REGULAR')) === 'EXPRESS' ? 'EXPRESS' : 'REGULAR',
+                        'status' => 'PENDING',
+                        'shipment_purpose' => 'WARRANTY_REPLACEMENT',
+                        'partner_name' => 'Meramot Logistics',
+                        'tracking_code' => 'MRM-WRP-' . $origReq->id . '-' . strtoupper(Str::random(4)),
+                        'pickup_address' => $shopAddress,
+                        'dropoff_address' => $customerAddress,
+                        'pickup_otp' => (string) random_int(1000, 9999),
+                        'dropoff_otp' => (string) random_int(1000, 9999),
+                        'distance_km' => 4.20,
+                        'fee' => 0.00,
+                        'is_cod' => false,
+                        'cod_amount' => 0.00,
+                        'milestone_timestamps' => [
+                            'PENDING' => $now->toIso8601String(),
+                        ],
+                    ]);
+                }
+
                 $claimUpdates['status'] = WarrantyClaim::STATUS_APPROVED_REPLACEMENT;
                 $warranty->increment('approved_claims_count');
                 $warranty->increment('replacements_issued', max(1, (int) $lockedClaim->claimed_quantity));
@@ -802,30 +866,40 @@ class WarrantyLifecycleService
             return;
         }
 
+        $notifier = app(MultiChannelNotificationService::class);
+
         $admins = User::where('role', 'admin')->limit(10)->get();
         foreach ($admins as $admin) {
-            UserNotification::create([
-                'user_id' => $admin->id,
-                'type' => 'warranty_claim_new',
-                'severity' => ((int) $claim->misuse_risk_score >= 50) ? 'warning' : 'info',
-                'title' => "Warranty Claim #{$claim->id} (Order #{$claim->repair_request_id})",
-                'message' => "{$customer->name} filed Claim #{$claim->claim_number} for {$warranty->item_title}."
+            $notifier->notifyUser(
+                user: $admin,
+                eventType: 'warranty_claim_new',
+                title: "Warranty Claim #{$claim->id} (Order #{$claim->repair_request_id})",
+                message: "{$customer->name} filed Claim #{$claim->claim_number} for {$warranty->item_title}."
                     . (((int) $claim->misuse_risk_score >= 25) ? " Risk score: {$claim->misuse_risk_score}/100." : ''),
-                'action_url' => '/admin/warranties?status=PENDING',
-                'is_read' => false,
-            ]);
+                actionUrl: '/admin/warranties?status=PENDING',
+                repairRequestId: $claim->repair_request_id,
+                severity: ((int) $claim->misuse_risk_score >= 50) ? 'warning' : 'info',
+                sendEmail: false,
+                sendSms: false,
+                sourceKey: 'moderation_disputes',
+                sourceLabel: 'Moderation & Disputes'
+            );
         }
 
         if ($vendorUser = $warranty->shop?->vendorProfile?->user) {
-            UserNotification::create([
-                'user_id' => $vendorUser->id,
-                'type' => 'warranty_claim_vendor_notice',
-                'severity' => 'info',
-                'title' => "Warranty Claim Filed on Order #{$claim->repair_request_id}",
-                'message' => "Customer filed warranty Claim #{$claim->claim_number} on {$warranty->item_title}. Meramot Admin is reviewing.",
-                'action_url' => "/requests/{$claim->repair_request_id}/track#warranty-section",
-                'is_read' => false,
-            ]);
+            $notifier->notifyUser(
+                user: $vendorUser,
+                eventType: 'warranty_claim_vendor_notice',
+                title: "Warranty Claim Filed on Order #{$claim->repair_request_id}",
+                message: "Customer filed warranty Claim #{$claim->claim_number} on {$warranty->item_title}. Meramot Admin is reviewing.",
+                actionUrl: "/requests/{$claim->repair_request_id}/track#warranty-section",
+                repairRequestId: $claim->repair_request_id,
+                severity: 'info',
+                sendEmail: true,
+                sendSms: false,
+                sourceKey: 'warranties',
+                sourceLabel: 'Warranties'
+            );
         }
     }
 
@@ -835,6 +909,8 @@ class WarrantyLifecycleService
             return;
         }
 
+        $notifier = app(MultiChannelNotificationService::class);
+
         $decisionText = match ($claim->admin_decision) {
             WarrantyClaim::DECISION_REPLACEMENT => "Replacement approved and queued from stock for {$warranty->item_title}.",
             WarrantyClaim::DECISION_FREE_REPAIR => "Free warranty repair approved (Follow-up Order #{$claim->followup_repair_request_id}).",
@@ -842,31 +918,42 @@ class WarrantyLifecycleService
             default => "Warranty Claim #{$claim->claim_number} was declined after admin assessment.",
         };
 
-        UserNotification::create([
-            'user_id' => $customer->id,
-            'type' => 'warranty_claim_assessed',
-            'severity' => $claim->admin_decision === WarrantyClaim::DECISION_REJECT ? 'warning' : 'info',
-            'title' => "Warranty Update • Claim #{$claim->claim_number} ({$claim->statusBadgeLabel()})",
-            'message' => "{$decisionText} Note: " . Str::limit((string) $claim->admin_reply, 180),
-            'action_url' => "/requests/{$claim->repair_request_id}/track#warranty-section",
-            'is_read' => false,
-        ]);
+        $notifier->notifyUser(
+            user: $customer,
+            eventType: 'warranty_claim_assessed',
+            title: "Warranty Update • Claim #{$claim->claim_number} ({$claim->statusBadgeLabel()})",
+            message: "{$decisionText} Note: " . Str::limit((string) $claim->admin_reply, 180),
+            actionUrl: "/requests/{$claim->repair_request_id}/track#warranty-section",
+            repairRequestId: $claim->repair_request_id,
+            severity: $claim->admin_decision === WarrantyClaim::DECISION_REJECT ? 'warning' : 'info',
+            sendEmail: true,
+            sendSms: false,
+            sourceKey: 'warranties',
+            sourceLabel: 'Warranties'
+        );
 
         if (
             in_array($claim->admin_decision, [WarrantyClaim::DECISION_REPLACEMENT, WarrantyClaim::DECISION_FREE_REPAIR, WarrantyClaim::DECISION_REFUND], true)
             && ($vendorUser = $warranty->shop?->vendorProfile?->user)
         ) {
-            UserNotification::create([
-                'user_id' => $vendorUser->id,
-                'type' => 'warranty_claim_ruling',
-                'severity' => 'info',
-                'title' => "Admin Warranty Ruling on Order #{$claim->repair_request_id}",
-                'message' => "Platform Admin issued {$claim->admin_decision} on Claim #{$claim->claim_number} ({$warranty->item_title}).",
-                'action_url' => $claim->followup_repair_request_id
+            $isRepairRoute = !empty($claim->followup_repair_request_id)
+                || strtoupper((string) $warranty->item_type) === 'REPAIR_SERVICE';
+
+            $notifier->notifyUser(
+                user: $vendorUser,
+                eventType: 'warranty_claim_ruling',
+                title: "Admin Warranty Ruling on Order #{$claim->repair_request_id}",
+                message: "Platform Admin issued {$claim->admin_decision} on Claim #{$claim->claim_number} ({$warranty->item_title}).",
+                actionUrl: $isRepairRoute
                     ? '/vendor/dashboard?tab=assigned_jobs'
                     : '/vendor/dashboard?tab=spare_parts',
-                'is_read' => false,
-            ]);
+                repairRequestId: $claim->repair_request_id,
+                severity: 'info',
+                sendEmail: true,
+                sendSms: false,
+                sourceKey: 'warranties',
+                sourceLabel: 'Warranties'
+            );
         }
     }
 }

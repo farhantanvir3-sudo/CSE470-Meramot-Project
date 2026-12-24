@@ -28,7 +28,7 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
             </p>
             <div class="flex justify-center gap-3 pt-2">
                 <a href="/requests" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
-                    View My Repair Orders
+                    View My Orders
                 </a>
                 <a href="/" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-5 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
                     Back to Marketplace
@@ -38,6 +38,11 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
     @else
         @php
             $t = $telemetry;
+            $isPurePartTracking = $repairRequest?->isPureSparePartOrder() ?? false;
+            $tripPurpose = strtoupper((string) ($t['shipment_purpose'] ?? $job?->shipment_purpose ?? ''));
+            $isPartsDeliveryLeg = $isPurePartTracking || $tripPurpose === 'PARTS_DELIVERY';
+            $visibleOtpLabelText = $visibleOtpLabel ?? $visible_otp_label ?? null;
+            $visibleOtpCodeVal = $visibleOtpCode ?? $visible_otp_code ?? null;
             $milestones = [
                 ['key' => 'PENDING', 'label' => 'Pool Queued', 'icon' => 'fa-clock'],
                 ['key' => 'DISPATCHED', 'label' => 'Rider Assigned', 'icon' => 'fa-motorcycle'],
@@ -47,6 +52,7 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
             ];
             $statusOrder = ['PENDING' => 0, 'SCHEDULED' => 1, 'DISPATCHED' => 1, 'PICKED_UP' => 2, 'IN_TRANSIT' => 3, 'DELIVERED' => 4];
             $initialStep = $statusOrder[$t['status']] ?? 0;
+            $toCustomerLegLabel = $isPartsDeliveryLeg ? 'Store → Customer Parts Delivery' : 'Workshop → Customer Return';
         @endphp
 
         <div x-data="meramotLiveTrackingMap(@js($t), @js($statusOrder))" x-init="boot()" class="space-y-5">
@@ -67,7 +73,7 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                     <h1 class="text-2xl font-bold text-[var(--foreground)]">Real-Time Courier Route &amp; ETA</h1>
                     <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
                         Ref: <span class="font-mono font-bold text-[var(--foreground)]" x-text="state.tracking_code"></span>
-                        • Leg: <span class="font-bold" x-text="state.direction === 'TO_CUSTOMER' ? 'Workshop → Customer Return' : 'Customer → Workshop Pickup'"></span>
+                        • Leg: <span class="font-bold" x-text="state.direction === 'TO_CUSTOMER' ? @js($toCustomerLegLabel) : 'Customer → Workshop Pickup'"></span>
                     </p>
                 </div>
 
@@ -148,8 +154,8 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
 
                         @if($job)
                             <div class="flex flex-wrap gap-2 pt-1">
-                                <a href="/support/rider-chat/{{ $job->id }}" class="flex-1 text-center rounded-md bg-[var(--accent-dark)] py-2.5 px-3 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
-                                    <i class="fa-solid fa-comments mr-1"></i> Rider Chat
+                                <a href="{{ url('/support?order_id=' . ($repairRequest?->id ?? '')) }}" class="flex-1 text-center rounded-md bg-[var(--accent-dark)] py-2.5 px-3 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                    <i class="fa-solid fa-comments mr-1"></i> Support Desk
                                 </a>
                                 @if(!empty($t['rider_phone']))
                                     <a href="tel:{{ $t['rider_phone'] }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] py-2.5 px-4 font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
@@ -180,21 +186,15 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                     </div>
 
                     <!-- Owner-Only Handover OTP Security Card -->
-                    @if($canViewOtp && $job)
+                    @if($canViewOtp && $job && !empty($visibleOtpCodeVal))
                         <div class="rounded-lg border border-emerald-300 bg-emerald-50/90 p-5 shadow-sm space-y-2 text-xs">
                             <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-900">
-                                <i class="fa-solid fa-key mr-1"></i> Secure Chain-of-Custody OTP
+                                <i class="fa-solid fa-key mr-1"></i> Secure Chain-of-Custody Code
                             </p>
-                            <p class="text-[11px] text-emerald-900/85">Share this 6-digit PIN only when handing over or receiving your device in person:</p>
-                            <div class="grid grid-cols-2 gap-2 pt-1">
-                                <div class="rounded-xl bg-white border border-emerald-200 p-2.5 text-center">
-                                    <span class="text-[10px] text-emerald-800 font-bold block">Pickup OTP</span>
-                                    <span class="font-mono text-base font-bold tracking-widest text-emerald-950">{{ $job->pickup_otp ?? '—' }}</span>
-                                </div>
-                                <div class="rounded-xl bg-white border border-emerald-200 p-2.5 text-center">
-                                    <span class="text-[10px] text-emerald-800 font-bold block">Dropoff OTP</span>
-                                    <span class="font-mono text-base font-bold tracking-widest text-emerald-950">{{ $job->dropoff_otp ?? '—' }}</span>
-                                </div>
+                            <p class="text-[11px] text-emerald-900/85">Share this 4-digit handover code only when handing over or receiving {{ $isPurePartTracking ? 'your order' : 'your device' }} in person:</p>
+                            <div class="rounded-xl bg-white border border-emerald-200 p-3 text-center">
+                                <span class="text-[10px] text-emerald-800 font-bold block">{{ $visibleOtpLabelText ?: 'Handover Code' }}</span>
+                                <span class="font-mono text-xl font-bold tracking-widest text-emerald-950">{{ $visibleOtpCodeVal }}</span>
                             </div>
                         </div>
                     @endif

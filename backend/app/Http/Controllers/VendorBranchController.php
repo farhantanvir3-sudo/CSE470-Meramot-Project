@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AiServiceSuggestion;
 use App\Models\Bid;
+use App\Models\DeliveryJob;
 use App\Models\FinancialLedger;
 use App\Models\Invoice;
 use App\Models\InvoiceLineItem;
@@ -24,10 +25,12 @@ use App\Services\DeliveryLifecycleService;
 use App\Services\MarketplaceSearchEngine;
 use App\Services\MistriVendorQuoteService;
 use App\Services\NotificationHubService;
+use App\Services\OrderWorkflowResolver;
 use App\Support\InputSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -101,18 +104,23 @@ class VendorBranchController extends Controller
         $selectedShopId = $activeBranch ? (string) $activeBranch->id : 'all';
         $scopedShopIds = $activeBranch ? [$activeBranch->id] : $branchIds;
 
-        // Direct orders scoped to selected branch (or all vendor branches + unassigned demo direct orders)
-        $directOrdersQuery = RepairRequest::with(['customer', 'requestedShop'])
+        // Direct orders scoped strictly to selected branch (or this vendor's branches)
+        $directOrdersQuery = RepairRequest::with([
+            'customer',
+            'requestedShop',
+            'repairJob',
+            'payments',
+            'invoices',
+            'order',
+            'deliveryJobs',
+        ])
             ->where('source', 'DIRECT_SERVICE')
             ->where('status', 'PENDING');
 
         if ($activeBranch) {
             $directOrdersQuery->where('requested_shop_id', $activeBranch->id);
         } else {
-            $directOrdersQuery->where(function ($q) use ($scopedShopIds) {
-                $q->whereIn('requested_shop_id', $scopedShopIds)
-                  ->orWhereNull('requested_shop_id');
-            });
+            $directOrdersQuery->whereIn('requested_shop_id', $scopedShopIds);
         }
         $directOrders = $directOrdersQuery->latest()->get();
 
@@ -121,17 +129,54 @@ class VendorBranchController extends Controller
             ->where(function ($q) {
                 $q->whereNull('source')->orWhere('source', '!=', 'DIRECT_SERVICE');
             })
+            ->where(function ($q) use ($scopedShopIds) {
+                $q->whereNull('source')
+                    ->orWhere('source', '!=', 'DIRECT_CUSTOM_SHOP')
+                    ->orWhereIn('requested_shop_id', $scopedShopIds);
+            })
             ->latest()
-            ->take(8)
+            ->take(12)
             ->get();
 
-        $activeJobs = RepairJob::with(['repairRequest.customer', 'repairRequest.deliveryJobs.deliveryAgent.user', 'acceptedBid', 'shop'])
+        $jobsBaseQuery = RepairJob::with([
+            'repairRequest.customer',
+            'repairRequest.payments',
+            'repairRequest.invoices',
+            'repairRequest.order',
+            'repairRequest.deliveryJobs.deliveryAgent.user',
+            'acceptedBid',
+            'shop',
+        ])
             ->whereIn('shop_id', $scopedShopIds)
             ->where('status', '!=', 'CANCELLED')
+            ->whereHas('repairRequest', function ($rq) {
+                $rq->whereNotIn('status', [
+                    RepairRequest::STATUS_PENDING,
+                    RepairRequest::STATUS_REJECTED,
+                    RepairRequest::STATUS_CANCELLED,
+                ]);
+            });
+
+        $sparePartOrders = (clone $jobsBaseQuery)
+            ->whereHas('repairRequest', function ($rq) {
+                $rq->where('order_archetype', OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL);
+            })
             ->orderByRaw("CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END")
             ->latest()
-            ->take(10)
-            ->get();
+            ->paginate(30, ['*'], 'sp_orders_page')
+            ->withQueryString();
+
+        $activeJobs = (clone $jobsBaseQuery)
+            ->whereHas('repairRequest', function ($rq) {
+                $rq->where(function ($sub) {
+                    $sub->whereNull('order_archetype')
+                        ->orWhere('order_archetype', '!=', OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL);
+                });
+            })
+            ->orderByRaw("CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END")
+            ->latest()
+            ->paginate(20, ['*'], 'jobs_page')
+            ->withQueryString();
 
         $ledgerGross = (float) FinancialLedger::whereIn('shop_id', $scopedShopIds)
             ->where('entry_type', 'CUSTOMER_PAYMENT')
@@ -160,7 +205,8 @@ class VendorBranchController extends Controller
             'paid_out' => $escrowSummary['paid_out'],
             'pending_requested' => $escrowSummary['pending_requested'],
             'available_to_request' => $escrowSummary['available_to_request'],
-            'active_jobs_count' => $activeJobs->count(),
+            'active_jobs_count' => $activeJobs->total(),
+            'spare_part_orders_count' => $sparePartOrders->total(),
             'avg_rating' => $avgRating,
             'total_reviews' => $totalReviews,
             'branch_count' => $branches->count(),
@@ -374,6 +420,7 @@ class VendorBranchController extends Controller
             'directOrders',
             'marketplaceRequests',
             'activeJobs',
+            'sparePartOrders',
             'branchMetrics',
             'vendorPayoutHistory',
             'bangladeshDistricts',
@@ -802,6 +849,15 @@ class VendorBranchController extends Controller
             }
         }
 
+        if (
+            strtoupper((string) ($repairRequest->source ?? '')) === 'DIRECT_CUSTOM_SHOP'
+            && $repairRequest->requested_shop_id
+            && (int) $repairRequest->requested_shop_id !== (int) $shop->id
+            && (!$request->user() || $request->user()->role !== 'admin')
+        ) {
+            abort(403, 'This direct repair request is reserved for the customer\'s selected workshop.');
+        }
+
         $laborCost = round((float) ($validated['labor_cost'] ?? 0), 2);
         $topLevelWarranty = self::resolveWarrantyConfig($request, $validated, 90);
         $hasPartsArray = $request->has('parts_items') && is_array($request->input('parts_items'));
@@ -959,7 +1015,7 @@ class VendorBranchController extends Controller
             return $redirect;
         }
 
-        $job = RepairJob::with(['repairRequest', 'shop.vendorProfile'])->findOrFail($jobId);
+        $job = RepairJob::with(['repairRequest.payments', 'repairRequest.deliveryJobs', 'shop.vendorProfile'])->findOrFail($jobId);
 
         if ($request->user() && $request->user()->role === 'vendor') {
             $ownedProfile = VendorProfile::where('user_id', $request->user()->id)->first();
@@ -969,7 +1025,7 @@ class VendorBranchController extends Controller
         }
 
         $validated = $request->validate([
-            'status' => 'required|in:AT_SHOP,DIAGNOSING,WAITING_APPROVAL,REPAIRING,RETURN_SCHEDULED,COMPLETED',
+            'status' => 'required|in:AT_SHOP,DIAGNOSING,WAITING_APPROVAL,REPAIRING,READY_FOR_DISPATCH,READY_FOR_PICKUP,RETURN_SCHEDULED,OUT_FOR_DELIVERY,COMPLETED',
             'final_quoted_amount' => 'nullable|numeric|min:50|max:2000000',
             'parts_items' => 'nullable|array|max:30',
             'parts_items.*.name' => 'nullable|string|max:160',
@@ -982,9 +1038,63 @@ class VendorBranchController extends Controller
             'warranty_configured' => 'nullable',
             'warranty_days' => 'nullable|integer|min:0|max:730',
             'diagnosis_notes' => 'nullable|string|max:1000',
+            'cod_cash_collected' => 'nullable|boolean',
+            'enforce_cod_gate' => 'nullable|boolean',
+            'pickup_code' => 'nullable|string|max:12',
         ]);
 
         $newStatus = $validated['status'];
+        $hasQuoteBreakdownInput = $request->has('parts_items') || $request->filled('labor_cost');
+
+        if ($job->repairRequest) {
+            $pendingPricing = \App\Services\OrderPricingEngine::forRepairRequest($job->repairRequest);
+            if (!empty($pendingPricing['has_pending_installation_quote'])) {
+                return back()->with('error', 'This order has a pending installation quote. Resolve the installation quote before updating its status.');
+            }
+
+            $archetype = OrderWorkflowResolver::resolveArchetype($job->repairRequest);
+            $isCustomRepairBid = $archetype === OrderWorkflowResolver::ARCHETYPE_CUSTOM_REPAIR;
+            if (!$isCustomRepairBid && ($hasQuoteBreakdownInput || $request->filled('final_quoted_amount'))) {
+                return back()->with('error', 'Final quote line items can only be edited on custom repair requests.');
+            }
+
+            if ($newStatus === 'COMPLETED') {
+                $hasActiveDelivery = DeliveryJob::where('repair_request_id', $job->repairRequest->id)
+                    ->where(function ($q) {
+                        $q->where(function ($outbound) {
+                            $outbound->where('direction', 'TO_CUSTOMER')
+                                ->whereIn('status', ['PENDING', 'SCHEDULED', 'DISPATCHED', 'PICKED_UP', 'IN_TRANSIT']);
+                        })->orWhereIn('status', ['SCHEDULED', 'DISPATCHED', 'PICKED_UP', 'IN_TRANSIT']);
+                    })
+                    ->exists();
+                if ($hasActiveDelivery) {
+                    return back()->with('error', 'Wait for the assigned courier to complete delivery before closing this order.');
+                }
+
+                $payCtx = OrderWorkflowResolver::resolvePaymentContext($job->repairRequest, $pendingPricing);
+                if (
+                    $payCtx['is_cod']
+                    && !$payCtx['is_paid']
+                    && !$job->repairRequest->hasReturnCourierLeg()
+                    && $request->has('enforce_cod_gate')
+                ) {
+                    if (!$request->boolean('cod_cash_collected')) {
+                        return back()->with('error', 'Confirm that cash payment was collected at the counter before closing this order.');
+                    }
+                    $enteredCode = trim((string) ($validated['pickup_code'] ?? ''));
+                    $expectedCode = trim((string) ($job->repairRequest->pickup_code ?? ''));
+                    if ($enteredCode !== '' && $expectedCode !== '' && $enteredCode !== $expectedCode) {
+                        return back()->with('error', 'The entered pickup code does not match this order.');
+                    }
+                }
+            }
+
+            $currentReqStatus = strtoupper((string) ($job->repairRequest->status ?? ''));
+            if ($currentReqStatus !== $newStatus && !$job->repairRequest->canTransitionTo($newStatus)) {
+                return back()->with('error', "Invalid status transition from {$currentReqStatus} to {$newStatus}.");
+            }
+        }
+
         $jobUpdates = ['status' => $newStatus === 'RETURN_SCHEDULED' ? 'READY_TO_RETURN' : $newStatus];
         $updatedFinalQuote = null;
 
@@ -1003,7 +1113,6 @@ class VendorBranchController extends Controller
             ? self::resolveWarrantyConfig($request, $validated, $job->resolvedWarrantyDays() ?: 90)
             : ['has_warranty' => $job->hasWarrantyCoverage(), 'warranty_days' => $job->resolvedWarrantyDays() ?: 90];
 
-        $hasQuoteBreakdownInput = $request->has('parts_items') || $request->filled('labor_cost');
         if ($hasQuoteBreakdownInput) {
             $normalizedParts = Bid::normalizePartsList(
                 $request->input('parts_items', []),
@@ -1069,24 +1178,21 @@ class VendorBranchController extends Controller
         $job->update($jobUpdates);
 
         if ($job->repairRequest) {
-            $reqUpdates = ['status' => $newStatus];
-            if ($updatedFinalQuote !== null) {
-                $reqUpdates['quoted_final_amount'] = $updatedFinalQuote;
+            $currentReqStatus = strtoupper((string) ($job->repairRequest->status ?? ''));
+            if ($currentReqStatus !== $newStatus) {
+                if (!$job->repairRequest->transitionTo($newStatus)) {
+                    return back()->with('error', "Invalid status transition from {$currentReqStatus} to {$newStatus}.");
+                }
             }
-            $job->repairRequest->update($reqUpdates);
+            if ($updatedFinalQuote !== null) {
+                $job->repairRequest->update(['quoted_final_amount' => $updatedFinalQuote]);
+            }
 
-            $requiresCourier = $job->repairRequest->requiresCourierLogistics();
-            $freshReq = $job->repairRequest->fresh();
+            $freshReq = $job->repairRequest->fresh(['repairJob', 'requestedShop', 'payments', 'deliveryJobs']);
+            $hasReturnCourier = $freshReq->hasReturnCourierLeg();
+            $isPureSparePart = $freshReq->isPureSparePartOrder();
             $orderRecord = Order::syncFromRepairRequest($freshReq);
-            $stageLabel = match ($newStatus) {
-                'AT_SHOP' => 'Device checked in at workshop',
-                'DIAGNOSING' => 'Bench diagnostics underway',
-                'WAITING_APPROVAL' => 'Final diagnostic quote ready',
-                'REPAIRING' => 'Repair in progress',
-                'RETURN_SCHEDULED' => $requiresCourier ? 'Ready for return courier' : 'Ready for in-shop pickup',
-                'COMPLETED' => 'Repair completed & settled',
-                default => 'Workshop status updated',
-            };
+            $stageLabel = OrderWorkflowResolver::stageLabel($freshReq, $newStatus);
             $trackingRecord = Tracking::recordEvent($freshReq, $newStatus, $stageLabel, [
                 'actor_user_id' => $request->user()?->id,
                 'location_text' => $job->shop?->name,
@@ -1097,17 +1203,19 @@ class VendorBranchController extends Controller
             $isVendorBuyer = $buyerUser && strtolower((string) $buyerUser->role) === 'vendor';
             $buyerSourceKey = $isVendorBuyer ? 'vendor_bulk_purchases' : 'tracking';
             $buyerSourceLabel = $isVendorBuyer ? 'Bulk Parts Purchases' : 'Tracking Updates';
-            $shopTitle = $job->shop?->name ?? 'The workshop';
+            $shopTitle = $job->shop?->name ?? ($isPureSparePart ? 'The store' : 'The workshop');
             $hub = app(NotificationHubService::class);
 
-            $hasReturnCourier = $freshReq->hasReturnCourierLeg();
-            if ($newStatus === 'RETURN_SCHEDULED') {
-                if ($hasReturnCourier) {
+            if (in_array($newStatus, ['RETURN_SCHEDULED', 'READY_FOR_DISPATCH', 'READY_FOR_PICKUP'], true)) {
+                if ($hasReturnCourier && in_array($newStatus, ['RETURN_SCHEDULED', 'READY_FOR_DISPATCH'], true)) {
                     $returnDelivery = app(DeliveryLifecycleService::class)->ensureDeliveryJob(
                         $freshReq,
                         $job->fresh(),
                         'TO_CUSTOMER'
                     );
+                    if (Schema::hasColumn('delivery_jobs', 'shipment_purpose') && empty($returnDelivery->shipment_purpose)) {
+                        $returnDelivery->update(['shipment_purpose' => $isPureSparePart ? 'PARTS_DELIVERY' : 'DEVICE_RETURN']);
+                    }
 
                     if ($buyerUser) {
                         $hub->notify($buyerUser, [
@@ -1119,8 +1227,10 @@ class VendorBranchController extends Controller
                             'order_id' => $orderRecord?->id,
                             'tracking_id' => $trackingRecord?->id,
                             'severity' => 'info',
-                            'title' => 'Ready for Return Delivery',
-                            'message' => "{$shopTitle} completed bench service for #{$freshReq->id} and queued a return courier ({$returnDelivery->tracking_code}).",
+                            'title' => $isPureSparePart ? 'Spare Parts Packed & Ready for Delivery' : 'Ready for Return Delivery',
+                            'message' => $isPureSparePart
+                                ? "{$shopTitle} packed your spare parts order #{$freshReq->id} and queued a courier ({$returnDelivery->tracking_code})."
+                                : "{$shopTitle} completed bench service for #{$freshReq->id} and queued a return courier ({$returnDelivery->tracking_code}).",
                             'action_url' => '/requests/' . $freshReq->id . '/track',
                             'meta' => ['shop_name' => $shopTitle],
                         ]);
@@ -1135,19 +1245,22 @@ class VendorBranchController extends Controller
                         'order_id' => $orderRecord?->id,
                         'tracking_id' => $trackingRecord?->id,
                         'severity' => 'info',
-                        'title' => 'Device Ready for In-Shop Pickup',
-                        'message' => "{$shopTitle} finished servicing order #{$freshReq->id}. Pick up your device at the shop and complete payment via Meramot.",
+                        'title' => $isPureSparePart ? 'Ready for Store Pickup' : 'Device Ready for In-Shop Pickup',
+                        'message' => $isPureSparePart
+                            ? "Your spare parts order #{$freshReq->id} is packed and ready for collection at {$shopTitle}."
+                            : "{$shopTitle} finished servicing order #{$freshReq->id}. Pick up your device at the shop.",
                         'action_url' => '/requests/' . $freshReq->id . '/track',
                         'meta' => ['shop_name' => $shopTitle],
                     ]);
                 }
-            } elseif ($buyerUser && in_array($newStatus, ['AT_SHOP', 'DIAGNOSING', 'WAITING_APPROVAL', 'REPAIRING', 'COMPLETED'], true)) {
+            } elseif ($buyerUser && in_array($newStatus, ['AT_SHOP', 'DIAGNOSING', 'WAITING_APPROVAL', 'REPAIRING', 'OUT_FOR_DELIVERY', 'COMPLETED'], true)) {
                 $statusMessages = [
                     'AT_SHOP' => ["Device Checked In (#{$freshReq->id})", "{$shopTitle} checked in your device for inspection."],
                     'DIAGNOSING' => ["Bench Diagnostics Started (#{$freshReq->id})", "{$shopTitle} started diagnostic testing on your device."],
                     'WAITING_APPROVAL' => ["Final Quote Ready (#{$freshReq->id})", "{$shopTitle} published the final diagnostic quote of ৳" . number_format((float) ($freshReq->quoted_final_amount ?? 0), 0) . ' for your review.'],
-                    'REPAIRING' => ["Repair Underway (#{$freshReq->id})", "{$shopTitle} is actively repairing your order."],
-                    'COMPLETED' => ["Order #{$freshReq->id} Completed", "{$shopTitle} marked order #{$freshReq->id} completed. Invoice & warranty details are ready."],
+                    'REPAIRING' => ["Repair Underway (#{$freshReq->id})", "{$shopTitle} is actively servicing your order."],
+                    'OUT_FOR_DELIVERY' => [$isPureSparePart ? "Parts Out for Delivery (#{$freshReq->id})" : "Out for Delivery (#{$freshReq->id})", $isPureSparePart ? "Your spare parts order is on the way." : "Your device is on the way back to you."],
+                    'COMPLETED' => ["Order #{$freshReq->id} Completed", $isPureSparePart ? "{$shopTitle} marked spare parts order #{$freshReq->id} completed. Invoice details are ready." : "{$shopTitle} marked order #{$freshReq->id} completed. Invoice & warranty details are ready."],
                 ];
                 [$notifTitle, $notifBody] = $statusMessages[$newStatus];
                 $hub->notify($buyerUser, [
@@ -1166,23 +1279,34 @@ class VendorBranchController extends Controller
                 ]);
             }
 
-            // When repair completes, generate Invoice + Warranty + Escrow Release + 10%/90% Double-Entry Ledger
+            // When repair/order completes, cancel any stale unclaimed TO_SHOP pickup jobs and settle Invoice + Warranty + Ledger
             if ($newStatus === 'COMPLETED') {
+                DeliveryJob::where('repair_request_id', $freshReq->id)
+                    ->where('direction', 'TO_SHOP')
+                    ->where('status', 'PENDING')
+                    ->whereNull('delivery_agent_id')
+                    ->update(['status' => 'CANCELLED']);
                 self::settleCompletedJobFinancials($job->fresh(['repairRequest', 'shop.vendorProfile']));
             }
         }
 
+        $isPureSparePartFlash = $job->repairRequest && $job->repairRequest->isPureSparePartOrder();
         $returnMsg = ($job->repairRequest && !$job->repairRequest->hasReturnCourierLeg())
-            ? ' — Customer notified that device is ready for in-shop pickup.'
-            : ' — Return pickup task queued in courier dispatch pool.';
+            ? ($isPureSparePartFlash
+                ? ' — Customer notified that items are ready for store pickup.'
+                : ' — Customer notified that device is ready for in-shop pickup.')
+            : ' — Courier dispatch queued.';
+        $completedMsg = $isPureSparePartFlash
+            ? ' — Invoice & order ledger settled.'
+            : ' — Invoice, warranty & ledger settled.';
 
-        return redirect('/vendor/dashboard?tab=assigned_jobs')
+        return redirect('/vendor/dashboard?tab=' . ($isPureSparePartFlash ? 'spare_part_orders' : 'assigned_jobs'))
             ->with(
                 'success',
-                "Updated Job #{$job->id} status to {$newStatus}"
+                "Updated " . ($isPureSparePartFlash ? 'Order' : 'Job') . " #{$job->id} status to {$newStatus}"
                 . ($newStatus === 'WAITING_APPROVAL' ? ' — Final quote sent to customer for approval.' : '')
-                . ($newStatus === 'RETURN_SCHEDULED' ? $returnMsg : '')
-                . ($newStatus === 'COMPLETED' ? ' — Invoice, warranty & 10%/90% ledger settled.' : '')
+                . (in_array($newStatus, ['RETURN_SCHEDULED', 'READY_FOR_DISPATCH', 'READY_FOR_PICKUP'], true) ? $returnMsg : '')
+                . ($newStatus === 'COMPLETED' ? $completedMsg : '')
             );
     }
 
@@ -1373,124 +1497,268 @@ class VendorBranchController extends Controller
             DB::table('invoice_line_items')->insert($invoiceLines);
         }
 
-        $hasWarranty = $job->hasWarrantyCoverage();
-        $warrantyDays = $hasWarranty ? $job->resolvedWarrantyDays() : 0;
+        $isPureSparePartOrder = $job->repairRequest->isPureSparePartOrder();
+        if (!$isPureSparePartOrder) {
+            $hasWarranty = $job->hasWarrantyCoverage();
+            $warrantyDays = $hasWarranty ? $job->resolvedWarrantyDays() : 0;
 
-        $warrantiedPartLabels = [];
-        foreach ($job->resolvedPartsItems() as $part) {
-            $partDays = (int) ($part['warranty_days'] ?? 0);
-            if (!empty($part['has_warranty']) && $partDays > 0) {
-                $warrantiedPartLabels[] = "{$part['name']} ({$partDays} days)";
+            $warrantiedPartLabels = [];
+            foreach ($job->resolvedPartsItems() as $part) {
+                $partDays = (int) ($part['warranty_days'] ?? 0);
+                if (!empty($part['has_warranty']) && $partDays > 0) {
+                    $warrantiedPartLabels[] = "{$part['name']} ({$partDays} days)";
+                }
             }
+
+            $warrantyDetails = $hasWarranty
+                ? (!empty($warrantiedPartLabels)
+                    ? 'Covered parts: ' . implode(', ', $warrantiedPartLabels) . '.'
+                    : "Covers replaced hardware components and bench workmanship for {$warrantyDays} days from completion.")
+                : 'Completed without extended parts warranty coverage per accepted workshop quote.';
+
+            DB::table('warranties')->updateOrInsert(
+                ['repair_job_id' => $job->id],
+                [
+                    'title' => $hasWarranty
+                        ? "{$warrantyDays}-Day Meramot Verified Repair Warranty"
+                        : 'Standard Bench Sign-Off (No Extended Warranty)',
+                    'details' => $warrantyDetails,
+                    'duration_days' => $warrantyDays,
+                    'starts_at' => $now,
+                    'ends_at' => $now->copy()->addDays($warrantyDays),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]
+            );
         }
-
-        $warrantyDetails = $hasWarranty
-            ? (!empty($warrantiedPartLabels)
-                ? 'Covered parts: ' . implode(', ', $warrantiedPartLabels) . '.'
-                : "Covers replaced hardware components and bench workmanship for {$warrantyDays} days from completion.")
-            : 'Completed without extended parts warranty coverage per accepted workshop quote.';
-
-        DB::table('warranties')->updateOrInsert(
-            ['repair_job_id' => $job->id],
-            [
-                'title' => $hasWarranty
-                    ? "{$warrantyDays}-Day Meramot Verified Repair Warranty"
-                    : 'Standard Bench Sign-Off (No Extended Warranty)',
-                'details' => $warrantyDetails,
-                'duration_days' => $warrantyDays,
-                'starts_at' => $now,
-                'ends_at' => $now->copy()->addDays($warrantyDays),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]
-        );
 
         app(\App\Services\WarrantyLifecycleService::class)->issueOrderWarrantiesForCompletedJob($job);
 
-        $payment = PaymentTransaction::where('repair_request_id', $job->repairRequest->id)
+        $paidOnlineTxn = PaymentTransaction::where('repair_request_id', $job->repairRequest->id)
+            ->where('status', 'PAID')
+            ->where('payment_method', '!=', 'CASH')
+            ->orderByDesc('id')
+            ->first();
+
+        $reqDisc = round(max(0.0, (float) ($pricing['discount_amount'] ?? $job->repairRequest->discount_amount ?? 0)), 2);
+        $totalPayable = max(0.0, round($vendorNet + $commission + $deliveryAmt - $reqDisc, 2));
+
+        $voucherCodeUpper = strtoupper((string) ($job->repairRequest->voucher_code ?? ''));
+        $isFreeCourierVoucher = in_array($voucherCodeUpper, ['FREEDELIVERY', 'SHOPFREE', 'FREECOURIER'], true);
+        if (!$isFreeCourierVoucher && $voucherCodeUpper !== '' && Schema::hasTable('vouchers')) {
+            $vRow = $job->repairRequest->voucher_id
+                ? \App\Models\Voucher::find($job->repairRequest->voucher_id)
+                : \App\Models\Voucher::where('code', $voucherCodeUpper)->first();
+            $isFreeCourierVoucher = $vRow && $vRow->discount_type === \App\Models\Voucher::DISCOUNT_FREE_COURIER;
+        }
+        $deliveryDiscounted = $isFreeCourierVoucher ? min($deliveryAmt, $reqDisc) : 0.0;
+        $netLogisticsInflow = max(0.0, round($deliveryAmt - $deliveryDiscounted, 2));
+
+        $effectiveRateDecimal = $vendorNet > 0 ? ($commission / $vendorNet) : $rateDecimal;
+        $displayPct = rtrim(rtrim(number_format($effectiveRateDecimal * 100, 2), '0'), '.');
+
+        // Branch A: Already paid online (NEVER flip an abandoned online txn to PAID)
+        if ($paidOnlineTxn) {
+            $payment = $paidOnlineTxn;
+            if (!$payment->invoice_id) {
+                $payment->update(['invoice_id' => $invoiceId]);
+            }
+
+            $vendorUserId = $job->shop?->vendorProfile?->user_id;
+            $hasEscrowHold = DB::table('escrow_ledgers')
+                ->where('payment_id', $payment->id)
+                ->where('action', 'HOLD')
+                ->exists();
+            $hasEscrowRelease = DB::table('escrow_ledgers')
+                ->where('payment_id', $payment->id)
+                ->where('action', 'RELEASE')
+                ->exists();
+
+            if (!$hasEscrowHold) {
+                DB::table('escrow_ledgers')->insert([
+                    'payment_id' => $payment->id,
+                    'repair_request_id' => $job->repairRequest->id,
+                    'customer_user_id' => $job->repairRequest->customer_id,
+                    'vendor_user_id' => $vendorUserId,
+                    'amount' => (float) $payment->amount,
+                    'gross_amount' => round($vendorNet + $commission, 2),
+                    'platform_commission_amount' => $commission,
+                    'vendor_net_amount' => $vendorNet,
+                    'action' => 'HOLD',
+                    'note' => "Escrow hold captured for Repair Job #{$job->id}",
+                    'created_at' => $job->started_at ?? $now,
+                    'updated_at' => $job->started_at ?? $now,
+                ]);
+            }
+
+            if (!$hasEscrowRelease) {
+                DB::table('escrow_ledgers')->insert([
+                    'payment_id' => $payment->id,
+                    'repair_request_id' => $job->repairRequest->id,
+                    'customer_user_id' => $job->repairRequest->customer_id,
+                    'vendor_user_id' => $vendorUserId,
+                    'amount' => (float) $payment->amount,
+                    'gross_amount' => round($vendorNet + $commission, 2),
+                    'platform_commission_amount' => $commission,
+                    'vendor_net_amount' => $vendorNet,
+                    'action' => 'RELEASE',
+                    'note' => "Escrow released upon completion of Repair Job #{$job->id}",
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            $hasCustomerPayment = FinancialLedger::where('payment_id', $payment->id)
+                ->where('entry_type', 'CUSTOMER_PAYMENT')
+                ->exists();
+            $hasVendorEarning = FinancialLedger::where('payment_id', $payment->id)
+                ->where('entry_type', 'VENDOR_EARNING')
+                ->exists();
+
+            if (!$hasCustomerPayment) {
+                NotificationHubService::withoutAutoLedgerNotifications(function () use ($vendorNet, $job, $payment, $invoiceId, $effectiveRateDecimal, $netLogisticsInflow) {
+                    AdminLedgerController::settleOrderWithCommission(
+                        $vendorNet,
+                        (int) $job->shop_id,
+                        (int) $payment->id,
+                        $invoiceId,
+                        $effectiveRateDecimal,
+                        "Repair Job #{$job->id} ({$job->repairRequest->title})"
+                    );
+
+                    if ($netLogisticsInflow > 0.009) {
+                        AdminLedgerController::logEntry(
+                            'DELIVERY_FEE',
+                            'CREDIT',
+                            $netLogisticsInflow,
+                            "Platform pickup & delivery logistics fee for Repair Job #{$job->id}",
+                            ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
+                        );
+                    }
+                });
+            } elseif (!$hasVendorEarning) {
+                NotificationHubService::withoutAutoLedgerNotifications(function () use ($job, $commission, $vendorNet, $displayPct, $payment, $invoiceId) {
+                    $noteSuffix = " — Note: Repair Job #{$job->id} ({$job->repairRequest->title})";
+                    AdminLedgerController::logEntry(
+                        'PLATFORM_COMMISSION',
+                        'CREDIT',
+                        $commission,
+                        "{$displayPct}% platform fee on vendor earning ৳{$vendorNet} (excl. delivery){$noteSuffix}",
+                        ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
+                    );
+                    AdminLedgerController::logEntry(
+                        'VENDOR_EARNING',
+                        'DEBIT',
+                        $vendorNet,
+                        "100% vendor listed price allocated to workshop escrow (৳{$vendorNet}){$noteSuffix}",
+                        ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
+                    );
+                });
+            }
+
+            if (!$hasCustomerPayment || !$hasVendorEarning) {
+                if (!app()->runningInConsole() || app()->runningUnitTests()) {
+                    app(NotificationHubService::class)->notifyAdmins(
+                        sourceKey: 'ledger_changes',
+                        type: 'LEDGER_SETTLEMENT',
+                        title: "Ledger Settled: Job #{$job->id}",
+                        message: "Recorded ৳" . number_format($vendorNet + $commission + $netLogisticsInflow, 2) . " settlement (Fee ৳" . number_format($commission, 2) . ") for " . ($job->shop?->name ?? "Shop #{$job->shop_id}") . '.',
+                        actionUrl: '/admin/financial-overview'
+                    );
+                }
+            }
+
+            return;
+        }
+
+        // Branch B: CASH / COD settlement (never touch abandoned/failed online transactions!)
+        $resolvedMethod = $job->repairRequest->resolvedPaymentMethod();
+        $paidCashTxn = PaymentTransaction::where('repair_request_id', $job->repairRequest->id)
+            ->where('payment_method', 'CASH')
             ->orderByRaw("CASE WHEN status = 'PAID' THEN 0 ELSE 1 END")
             ->orderByDesc('id')
             ->first();
 
-        if (!$payment) {
-            $reqDisc = round(max(0.0, (float) ($job->repairRequest->discount_amount ?? 0)), 2);
+        if ($resolvedMethod !== 'CASH' && !$paidCashTxn) {
+            // Unpaid online order — do not fabricate cash settlement or flip online txn to PAID.
+            DB::table('invoices')->where('id', $invoiceId)->update([
+                'status' => 'ISSUED',
+                'paid_at' => null,
+                'updated_at' => $now,
+            ]);
+            return;
+        }
+
+        if (!$paidCashTxn) {
             $payment = PaymentTransaction::create([
                 'repair_request_id' => $job->repairRequest->id,
                 'user_id' => $job->repairRequest->customer_id,
                 'invoice_id' => $invoiceId,
-                'amount' => max(0.0, round($vendorNet + $commission + $deliveryAmt - $reqDisc, 2)),
+                'amount' => $totalPayable,
                 'currency' => 'BDT',
                 'payment_method' => 'CASH',
                 'status' => 'PAID',
                 'paid_at' => $now,
                 'transaction_reference' => 'MRM-JOB-' . $job->id . '-' . strtoupper(Str::random(4)),
             ]);
-        } elseif ($payment->status !== 'PAID' || !$payment->invoice_id) {
-            $reqDisc = round(max(0.0, (float) ($job->repairRequest->discount_amount ?? 0)), 2);
+        } else {
+            $payment = $paidCashTxn;
             $payment->update([
                 'invoice_id' => $invoiceId,
                 'status' => 'PAID',
                 'paid_at' => $payment->paid_at ?? $now,
-                'amount' => (float) $payment->amount > 0 ? $payment->amount : max(0.0, round($vendorNet + $commission + $deliveryAmt - $reqDisc, 2)),
+                'amount' => $totalPayable,
             ]);
         }
 
-        $vendorUserId = $job->shop?->vendorProfile?->user_id;
-        $hasEscrowHold = DB::table('escrow_ledgers')
-            ->where('payment_id', $payment->id)
-            ->where('action', 'HOLD')
-            ->exists();
-        $hasEscrowRelease = DB::table('escrow_ledgers')
-            ->where('payment_id', $payment->id)
-            ->where('action', 'RELEASE')
-            ->exists();
-
-        if (!$hasEscrowHold) {
-            DB::table('escrow_ledgers')->insert([
-                'payment_id' => $payment->id,
-                'repair_request_id' => $job->repairRequest->id,
-                'customer_user_id' => $job->repairRequest->customer_id,
-                'vendor_user_id' => $vendorUserId,
-                'amount' => (float) $payment->amount,
-                'gross_amount' => round($vendorNet + $commission, 2),
-                'platform_commission_amount' => $commission,
-                'vendor_net_amount' => $vendorNet,
-                'action' => 'HOLD',
-                'note' => "Escrow hold captured for Repair Job #{$job->id}",
-                'created_at' => $job->started_at ?? $now,
-                'updated_at' => $job->started_at ?? $now,
-            ]);
+        // Write NO fake EscrowLedger HOLD/RELEASE rows for CASH transactions!
+        $hasReturnCourier = $job->repairRequest->hasReturnCourierLeg();
+        if (!$hasReturnCourier) {
+            // Counter Cash: vendor collected cash directly at the counter — zero double payout!
+            $alreadyCommissionPosted = FinancialLedger::where('payment_id', $payment->id)
+                ->where('entry_type', 'PLATFORM_COMMISSION')
+                ->exists();
+            if (!$alreadyCommissionPosted) {
+                NotificationHubService::withoutAutoLedgerNotifications(function () use ($vendorNet, $commission, $displayPct, $job, $payment, $invoiceId, $effectiveRateDecimal) {
+                    if (method_exists(AdminLedgerController::class, 'settleCounterCashCommission')) {
+                        AdminLedgerController::settleCounterCashCommission(
+                            $vendorNet,
+                            (int) $job->shop_id,
+                            (int) $payment->id,
+                            $invoiceId,
+                            $effectiveRateDecimal,
+                            "Counter Cash — Repair Job #{$job->id} ({$job->repairRequest->title})"
+                        );
+                    } else {
+                        AdminLedgerController::logEntry(
+                            'PLATFORM_COMMISSION',
+                            'CREDIT',
+                            $commission,
+                            "{$displayPct}% counter-cash platform fee receivable on vendor subtotal ৳{$vendorNet} — Note: Job #{$job->id} ({$job->repairRequest->title})",
+                            ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
+                        );
+                    }
+                });
+            }
+            return;
         }
 
-        if (!$hasEscrowRelease) {
-            DB::table('escrow_ledgers')->insert([
-                'payment_id' => $payment->id,
-                'repair_request_id' => $job->repairRequest->id,
-                'customer_user_id' => $job->repairRequest->customer_id,
-                'vendor_user_id' => $vendorUserId,
-                'amount' => (float) $payment->amount,
-                'gross_amount' => round($vendorNet + $commission, 2),
-                'platform_commission_amount' => $commission,
-                'vendor_net_amount' => $vendorNet,
-                'action' => 'RELEASE',
-                'note' => "Escrow released upon completion of Repair Job #{$job->id}",
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+        // Courier COD: defer payout until Admin confirms rider COD remittance if an unremitted COD delivery job exists.
+        if (Schema::hasColumn('delivery_jobs', 'is_cod') && Schema::hasColumn('delivery_jobs', 'cod_remitted_at')) {
+            $hasUnremittedCodDelivery = DeliveryJob::where('repair_request_id', $job->repairRequest->id)
+                ->where('is_cod', true)
+                ->whereNull('cod_remitted_at')
+                ->exists();
+            if ($hasUnremittedCodDelivery) {
+                return;
+            }
         }
 
         $hasCustomerPayment = FinancialLedger::where('payment_id', $payment->id)
             ->where('entry_type', 'CUSTOMER_PAYMENT')
             ->exists();
-        $hasVendorEarning = FinancialLedger::where('payment_id', $payment->id)
-            ->where('entry_type', 'VENDOR_EARNING')
-            ->exists();
-
-        $effectiveRateDecimal = $vendorNet > 0 ? ($commission / $vendorNet) : $rateDecimal;
-        $displayPct = rtrim(rtrim(number_format($effectiveRateDecimal * 100, 2), '0'), '.');
-
         if (!$hasCustomerPayment) {
-            NotificationHubService::withoutAutoLedgerNotifications(function () use ($vendorNet, $job, $payment, $invoiceId, $effectiveRateDecimal, $deliveryAmt) {
+            NotificationHubService::withoutAutoLedgerNotifications(function () use ($vendorNet, $job, $payment, $invoiceId, $effectiveRateDecimal, $netLogisticsInflow) {
                 AdminLedgerController::settleOrderWithCommission(
                     $vendorNet,
                     (int) $job->shop_id,
@@ -1500,11 +1768,11 @@ class VendorBranchController extends Controller
                     "Repair Job #{$job->id} ({$job->repairRequest->title})"
                 );
 
-                if ($deliveryAmt > 0.009) {
+                if ($netLogisticsInflow > 0.009) {
                     AdminLedgerController::logEntry(
                         'DELIVERY_FEE',
                         'CREDIT',
-                        $deliveryAmt,
+                        $netLogisticsInflow,
                         "Platform pickup & delivery logistics fee for Repair Job #{$job->id}",
                         ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
                     );
@@ -1516,35 +1784,7 @@ class VendorBranchController extends Controller
                     sourceKey: 'ledger_changes',
                     type: 'LEDGER_SETTLEMENT',
                     title: "Ledger Settled: Job #{$job->id}",
-                    message: "Recorded ৳" . number_format($vendorNet + $commission + $deliveryAmt, 2) . " settlement (Fee ৳" . number_format($commission, 2) . ") for " . ($job->shop?->name ?? "Shop #{$job->shop_id}") . '.',
-                    actionUrl: '/admin/financial-overview'
-                );
-            }
-        } elseif (!$hasVendorEarning) {
-            NotificationHubService::withoutAutoLedgerNotifications(function () use ($job, $commission, $vendorNet, $displayPct, $payment, $invoiceId) {
-                $noteSuffix = " — Note: Repair Job #{$job->id} ({$job->repairRequest->title})";
-                AdminLedgerController::logEntry(
-                    'PLATFORM_COMMISSION',
-                    'CREDIT',
-                    $commission,
-                    "{$displayPct}% platform fee on vendor earning ৳{$vendorNet} (excl. delivery){$noteSuffix}",
-                    ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
-                );
-                AdminLedgerController::logEntry(
-                    'VENDOR_EARNING',
-                    'DEBIT',
-                    $vendorNet,
-                    "100% vendor listed price allocated to workshop escrow (৳{$vendorNet}){$noteSuffix}",
-                    ['shop_id' => (int) $job->shop_id, 'payment_id' => (int) $payment->id, 'invoice_id' => $invoiceId]
-                );
-            });
-
-            if (!app()->runningInConsole() || app()->runningUnitTests()) {
-                app(NotificationHubService::class)->notifyAdmins(
-                    sourceKey: 'ledger_changes',
-                    type: 'LEDGER_SETTLEMENT',
-                    title: "Ledger Commission Allocated: Job #{$job->id}",
-                    message: "Allocated ৳" . number_format($vendorNet, 2) . " vendor earning & ৳" . number_format($commission, 2) . " platform fee.",
+                    message: "Recorded ৳" . number_format($vendorNet + $commission + $netLogisticsInflow, 2) . " settlement (Fee ৳" . number_format($commission, 2) . ") for " . ($job->shop?->name ?? "Shop #{$job->shop_id}") . '.',
                     actionUrl: '/admin/financial-overview'
                 );
             }

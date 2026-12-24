@@ -1556,6 +1556,7 @@ class SprintOneDemoSeeder extends Seeder
                         ],
                         [
                             'source' => 'DIRECT_SERVICE',
+                            'order_archetype' => 'SPARE_PART_RETAIL',
                             'requested_shop_id' => $demoSpListing->shop_id,
                             'description' => "Verified Direct Spare Part Order — {$demoSpListing->title} from {$demoSpListing->shop->name}.",
                             'problem' => "Direct spare part purchase: {$demoSpListing->title}",
@@ -1567,6 +1568,9 @@ class SprintOneDemoSeeder extends Seeder
                             'status' => RepairRequest::STATUS_COMPLETED,
                             'preferred_pickup' => false,
                             'preferred_service_type' => 'walk_in',
+                            'pickup_method' => 'NONE',
+                            'return_method' => 'IN_SHOP',
+                            'payment_method' => 'CASH',
                             'contact_phone' => $customer->phone ?: '01711000000',
                             'dropoff_address' => $demoSpListing->shop->public_address ?: $demoSpListing->shop->address,
                             'quoted_final_amount' => $spUnit,

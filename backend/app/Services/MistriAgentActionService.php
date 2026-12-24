@@ -578,6 +578,20 @@ class MistriAgentActionService
         $wantsCourier = preg_match('/\b(courier|deliver|delivery|shipping|home\s*delivery)\b/i', $lower) === 1;
         $wantsPickup = preg_match('/\b(pick\s*up|pickup|in[\s\-]*shop|walk[\s\-]*in|store\s*pickup)\b/i', $lower) === 1;
 
+        $paymentMethod = 'CASH';
+        if (preg_match('/\b(bkash|b-kash)\b|(বিকাশ)/iu', $lower)) {
+            $paymentMethod = 'BKASH';
+        } elseif (preg_match('/\b(card|visa|mastercard|debit|credit|pay(?:ing|ment)?\s+online|online\s+pay(?:ment)?)\b|(কার্ড|অনলাইন\s*পেমেন্ট)/iu', $lower)) {
+            $paymentMethod = 'CARD';
+        } elseif (preg_match('/\b(cash|cod|cash\s*on\s*delivery|pay\s*at\s*(?:store|shop))\b|(ক্যাশ|নগদ\s*টাকা)/iu', $lower)) {
+            $paymentMethod = 'CASH';
+        }
+
+        $deliveryType = 'REGULAR';
+        if (preg_match('/\b(express|urgent|same[\s\-]*day|fast\s*delivery|asap)\b|(এক্সপ্রেস|জরুরি|আজকের\s*মধ্যে)/iu', $lower)) {
+            $deliveryType = 'EXPRESS';
+        }
+
         $activeIdentity = $convContext['active_identity'] ?? [];
         $activeQuery = (string) ($convContext['active_query'] ?? $msg);
         $brand = (string) ($activeIdentity['brand'] ?? '');
@@ -641,16 +655,53 @@ class MistriAgentActionService
         }
 
         $shop = $listing->shop;
-        $specOpt = $listing->has_specs ? ($listing->normalizedSpecOptions()[0] ?? null) : null;
+        $variantOptions = [];
+        $specOpt = null;
+        if ($listing->has_specs) {
+            $allSpecs = $listing->normalizedSpecOptions();
+            foreach ($allSpecs as $opt) {
+                $optStock = $listing->availableStock($opt['code']);
+                $optBreakdown = $listing->calculatePricingBreakdown($qty, $opt['code']);
+                $variantOptions[] = [
+                    'code' => (string) $opt['code'],
+                    'name' => (string) $opt['name'],
+                    'subtitle' => (string) ($opt['subtitle'] ?? ''),
+                    'unit_price' => round((float) $optBreakdown['effective_unit_price'], 2),
+                    'stock' => $optStock,
+                    'in_stock' => $optStock >= $qty,
+                ];
+            }
+            // Pick first variant with sufficient stock for requested qty, then any stock > 0, then [0]
+            foreach ($allSpecs as $opt) {
+                if ($listing->availableStock($opt['code']) >= $qty) {
+                    $specOpt = $opt;
+                    break;
+                }
+            }
+            if (!$specOpt) {
+                foreach ($allSpecs as $opt) {
+                    if ($listing->availableStock($opt['code']) > 0) {
+                        $specOpt = $opt;
+                        break;
+                    }
+                }
+            }
+            if (!$specOpt && !empty($allSpecs)) {
+                $specOpt = $allSpecs[0];
+            }
+        }
         $specCode = $specOpt['code'] ?? null;
         $installPolicy = $listing->resolveInstallationPricing($shop);
         $maxInstallQty = $listing->maxInstallationQuantity();
-        $canInstall = ($user->role !== 'vendor') && !empty($installPolicy['eligible']) && $qty <= $maxInstallQty;
+        $canInstallBase = ($user->role !== 'vendor') && !empty($installPolicy['eligible']);
+        $canInstall = $canInstallBase && $qty <= $maxInstallQty;
         $includeInstallation = $includeInstallation && $canInstall;
 
         $cartPreview = $this->buildSparePartCartArray($listing, $shop, $qty, $specCode, $includeInstallation, $user);
         $canStorePickup = !$shop->isPureSparePartsWholesaler() && $shop->supportsInShopRepair();
-        $deliveryMethod = ($wantsPickup && $canStorePickup && !$wantsCourier)
+        $shopSupportsCourier = $shop->supportsCourierPickup();
+        $canCourierDelivery = $includeInstallation ? $shopSupportsCourier : true;
+        $requestedDeliveryMethod = ($wantsPickup && $canStorePickup && !$wantsCourier)
             ? OrderPricingEngine::METHOD_IN_SHOP
             : OrderPricingEngine::METHOD_COURIER;
 
@@ -666,15 +717,19 @@ class MistriAgentActionService
         $rawItemsSubtotal = collect($cartPreview)->sum(fn ($i) => ((float) $i['price']) * ((int) $i['quantity']));
         $prelimLogistics = OrderPricingEngine::resolveAndValidateLogistics(
             [
-                'pickup_method' => $includeInstallation ? $deliveryMethod : OrderPricingEngine::METHOD_NONE,
-                'return_method' => $deliveryMethod,
-                'delivery_type' => 'REGULAR',
+                'pickup_method' => $includeInstallation ? $requestedDeliveryMethod : OrderPricingEngine::METHOD_NONE,
+                'return_method' => $requestedDeliveryMethod,
+                'delivery_type' => $deliveryType,
             ],
             $cartPreview,
             $shop,
             $customerLoc,
             false
         );
+
+        // Emit coerced delivery method & speed from OrderPricingEngine so in-shop-only workshops never emit COURIER
+        $deliveryMethod = (string) ($prelimLogistics['return_method'] ?? $requestedDeliveryMethod);
+        $resolvedDeliveryType = (string) ($prelimLogistics['delivery_type'] ?? $deliveryType);
 
         foreach ($shop->availableVouchers() as $voucher) {
             $eval = ServicePackageController::evaluateVoucher(
@@ -684,7 +739,7 @@ class MistriAgentActionService
                 $shop,
                 $user,
                 $ratePct,
-                'CASH',
+                $paymentMethod,
                 (bool) ($prelimLogistics['needs_courier'] ?? false),
                 false
             );
@@ -701,11 +756,11 @@ class MistriAgentActionService
             [
                 'pickup_method' => $includeInstallation ? $deliveryMethod : OrderPricingEngine::METHOD_NONE,
                 'return_method' => $deliveryMethod,
-                'delivery_type' => 'REGULAR',
+                'delivery_type' => $resolvedDeliveryType,
             ],
             $bestVoucherCode,
             $user,
-            'CASH',
+            $paymentMethod,
             true,
             false
         );
@@ -734,22 +789,34 @@ class MistriAgentActionService
                     'slug' => (string) $listing->slug,
                     'url' => '/spare-parts/' . rawurlencode((string) $listing->slug),
                     'unit_price' => $unitPrice,
-                    'stock_quantity' => (int) $listing->stock_quantity,
+                    'stock_quantity' => (int) $listing->availableStock($specCode),
                     'spec_code' => $specCode,
                     'spec_name' => $specOpt['name'] ?? null,
+                    'spec_label' => (string) ($listing->spec_label ?: 'Variant'),
                     'shop_id' => (int) $shop->id,
                     'shop_name' => (string) $shop->name,
                     'shop_rating' => round((float) ($shop->rating ?? 0), 2),
                     'shop_area' => (string) ($shop->area ?: ($shop->city ?? '')),
                     'can_store_pickup' => $canStorePickup,
-                    'installation_eligible' => $canInstall,
+                    'can_courier' => $canCourierDelivery,
+                    'shop_supports_courier' => $shopSupportsCourier,
+                    'installation_eligible' => $canInstallBase,
+                    'max_install_qty' => $maxInstallQty,
                     'installation_mode' => (string) ($installPolicy['mode'] ?? 'NONE'),
                     'installation_fee_per_unit' => isset($installPolicy['fee_per_unit']) ? (float) $installPolicy['fee_per_unit'] : null,
+                    'regular_delivery_fee' => round((float) ($prelimLogistics['regular_delivery_fee'] ?? 80.0), 2),
+                    'express_delivery_fee' => round((float) ($prelimLogistics['express_delivery_fee'] ?? 150.0), 2),
+                    'regular_leg_fee' => (float) OrderPricingEngine::REPAIR_REGULAR_LEG_FEE,
+                    'express_leg_fee' => (float) OrderPricingEngine::REPAIR_EXPRESS_LEG_FEE,
+                    'platform_fee_rate_pct' => round((float) $ratePct, 2),
                 ],
+                'variant_options' => $variantOptions,
+                'selected_spec_code' => $specCode,
                 'quantity' => $qty,
                 'include_installation' => $includeInstallation,
                 'delivery_method' => $deliveryMethod,
-                'payment_method' => 'CASH',
+                'delivery_type' => $resolvedDeliveryType,
+                'payment_method' => $paymentMethod,
                 'contact_phone' => (string) ($user->phone ?? ''),
                 'delivery_address' => (string) ($user->address ?? ''),
                 'area' => (string) ($user->area ?? ''),
@@ -1424,10 +1491,15 @@ class MistriAgentActionService
         }
 
         $cart = $this->buildSparePartCartArray($listing, $shop, $qty, $specOpt['code'] ?? null, $includeInstall, $user);
+        $cartItem = reset($cart);
+        $effectiveIncludeInstall = !empty($cartItem['include_installation']);
 
         $deliveryMethod = strtoupper(trim((string) ($payload['delivery_method'] ?? OrderPricingEngine::METHOD_COURIER)));
+        $deliveryType = strtoupper(trim((string) ($payload['delivery_type'] ?? 'REGULAR'))) === 'EXPRESS'
+            ? 'EXPRESS'
+            : 'REGULAR';
         $paymentMethod = strtoupper(trim((string) ($payload['payment_method'] ?? 'CASH')));
-        if (!in_array($paymentMethod, ['CASH', 'SSLCOMMERZ', 'BKASH', 'NAGAD', 'CARD'], true)) {
+        if (!in_array($paymentMethod, ['CASH', 'BKASH', 'CARD'], true)) {
             $paymentMethod = 'CASH';
         }
 
@@ -1437,12 +1509,13 @@ class MistriAgentActionService
         ]);
 
         $logisticsInput = [
-            'pickup_method' => $includeInstall ? $deliveryMethod : OrderPricingEngine::METHOD_NONE,
+            'pickup_method' => $effectiveIncludeInstall ? $deliveryMethod : OrderPricingEngine::METHOD_NONE,
             'return_method' => $deliveryMethod,
-            'delivery_type' => 'REGULAR',
+            'delivery_type' => $deliveryType,
         ];
         $logisticsCheck = OrderPricingEngine::resolveAndValidateLogistics($logisticsInput, $cart, $shop, $customerLocation, true);
         $isCourierPickup = (bool) $logisticsCheck['needs_courier'];
+        $resolvedDeliveryType = (string) ($logisticsCheck['delivery_type'] ?? $deliveryType);
         $address = trim((string) ($payload['delivery_address'] ?? $payload['address'] ?? $user->address ?? ''));
 
         if ($isCourierPickup && $address === '') {
@@ -1471,6 +1544,11 @@ class MistriAgentActionService
         $returnMethod = (string) $orderPricing['return_method'];
         $pickupFee = (float) $orderPricing['pickup_fee'];
         $returnFee = (float) $orderPricing['return_fee'];
+        $orderArchetype = $effectiveIncludeInstall
+            ? OrderWorkflowResolver::ARCHETYPE_SPARE_PART_WITH_INSTALL
+            : OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL;
+        $isStorePickup = ($pickupMethod === OrderPricingEngine::METHOD_IN_SHOP || $returnMethod === OrderPricingEngine::METHOD_IN_SHOP);
+        $pickupCode = $isStorePickup ? str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT) : null;
         $voucherEval = $orderPricing['voucher_eval'];
         $appliedVoucherId = !empty($voucherEval['valid']) ? $voucherEval['voucher_id'] : null;
         $appliedVoucherModel = !empty($voucherEval['valid']) ? $voucherEval['voucher'] : null;
@@ -1496,20 +1574,24 @@ class MistriAgentActionService
         $repairRequest = DB::transaction(function () use (
             $user, $shop, $cart, $firstItem, $listing, $cleanPhone, $title, $serviceLines,
             $subtotal, $serviceCharge, $deliveryFee, $isCourierPickup, $pickupMethod, $returnMethod,
-            $pickupFee, $returnFee, $totalAmount, $address, $paymentMethod, $appliedVoucherId,
+            $pickupFee, $returnFee, $resolvedDeliveryType, $orderArchetype, $pickupCode, $effectiveIncludeInstall,
+            $totalAmount, $address, $paymentMethod, $appliedVoucherId,
             $appliedVoucherModel, $appliedVoucherCode, $discountAmount, $warrantyDays, $hasPendingInstallQuoteRequest
         ) {
             $req = RepairRequest::create([
                 'customer_id' => $user->id,
                 'source' => 'DIRECT_SERVICE',
                 'requested_shop_id' => $shop->id,
-                'requested_service_id' => $listing->id,
+                'requested_service_id' => null,
+                'order_archetype' => $orderArchetype,
+                'payment_method' => $paymentMethod,
+                'pickup_code' => $pickupCode,
                 'title' => $title,
-                'description' => "Direct Spare Part Order ({$shop->name})\n{$serviceLines}\nPayment: {$paymentMethod} | Total Payable: ৳" . number_format($totalAmount, 2),
+                'description' => "Direct Spare Part Order ({$shop->name})\n{$serviceLines}\nPayment: {$paymentMethod} | Delivery: " . ($isCourierPickup ? $resolvedDeliveryType : 'IN_SHOP') . ' | Total Payable: ৳' . number_format($totalAmount, 2),
                 'problem' => "Booked Direct Order:\n{$serviceLines}",
                 'device_type' => $firstItem['category'] ?? 'Spare Parts',
-                'brand' => $shop->name,
-                'model_name' => 'Direct Service Booking',
+                'brand' => $effectiveIncludeInstall ? $shop->name : ($listing->brand ?: $shop->name),
+                'model_name' => $effectiveIncludeInstall ? 'Parts + Installation' : 'Spare Parts Order',
                 'issue_category' => 'Direct Order',
                 'mode' => 'DIRECT_REPAIR',
                 'status' => RepairRequest::STATUS_PENDING,
@@ -1519,7 +1601,7 @@ class MistriAgentActionService
                 'return_method' => $returnMethod,
                 'pickup_fee' => $pickupFee,
                 'return_fee' => $returnFee,
-                'delivery_type' => $isCourierPickup ? 'REGULAR' : null,
+                'delivery_type' => $isCourierPickup ? $resolvedDeliveryType : null,
                 'contact_phone' => $cleanPhone,
                 'pickup_address' => $isCourierPickup ? $address : null,
                 'dropoff_address' => $shop->public_address ?: ($shop->address ?: trim(implode(', ', array_filter([$shop->area, $shop->city])))),
@@ -1568,17 +1650,45 @@ class MistriAgentActionService
                 'location_text' => $shop->area ?: $shop->city,
             ]);
 
+            $isVendorBuyer = $user->role === 'vendor';
+            $hub = app(NotificationHubService::class);
+
             if ($shop->vendorProfile?->user && Schema::hasTable('user_notifications')) {
-                app(NotificationHubService::class)->notify($shop->vendorProfile->user, [
-                    'type' => 'direct_order_new',
-                    'source_key' => 'incoming_orders',
-                    'source_label' => 'Incoming Orders',
+                $actionNote = $hasPendingInstallQuoteRequest
+                    ? 'Installation quote per quantity requested by customer.'
+                    : ($isCourierPickup
+                        ? 'Review and confirm courier delivery.'
+                        : 'Review and confirm store pickup order.');
+
+                $hub->notify($shop->vendorProfile->user, [
+                    'type' => $isVendorBuyer ? 'vendor_b2b_order_received' : 'direct_order_new',
+                    'source_key' => $isVendorBuyer ? 'vendor_b2b_incoming' : 'incoming_orders',
+                    'source_label' => $isVendorBuyer ? 'Vendor Orders Received' : 'Incoming Orders',
                     'order_id' => $orderRecord?->id,
                     'tracking_id' => $trackingRecord?->id,
                     'severity' => 'info',
-                    'title' => $hasPendingInstallQuoteRequest ? "New Order #{$req->id} • Installation Quote Needed" : "New Direct Order #{$req->id}",
-                    'message' => "{$user->name} ordered {$title} (৳" . number_format($totalAmount, 0) . ').',
+                    'title' => $isVendorBuyer
+                        ? "Vendor Bulk Order #{$req->id}"
+                        : ($hasPendingInstallQuoteRequest ? "New Order #{$req->id} • Installation Quote Needed" : "New Direct Order #{$req->id}"),
+                    'message' => "{$user->name} ordered {$title} (৳" . number_format($totalAmount, 0) . "). {$actionNote}",
                     'action_url' => '/vendor/dashboard?tab=direct_orders',
+                ]);
+            }
+
+            if (Schema::hasTable('user_notifications')) {
+                $hub->notify($user, [
+                    'type' => $isVendorBuyer ? 'vendor_bulk_order_placed' : 'direct_order_placed',
+                    'source_key' => $isVendorBuyer ? 'vendor_bulk_purchases' : 'orders',
+                    'source_label' => $isVendorBuyer ? 'Bulk Parts Purchases' : 'Orders & Quotes',
+                    'source_entity_type' => 'shop',
+                    'source_entity_id' => $shop->id,
+                    'order_id' => $orderRecord?->id,
+                    'tracking_id' => $trackingRecord?->id,
+                    'severity' => 'info',
+                    'title' => $isVendorBuyer ? "Bulk Parts Order #{$req->id} Placed" : "Order #{$req->id} Placed",
+                    'message' => "Placed with {$shop->name} for {$title} (৳" . number_format($totalAmount, 0) . ").",
+                    'action_url' => '/requests/' . $req->id . '/track',
+                    'meta' => ['shop_name' => $shop->name],
                 ]);
             }
 
@@ -2178,7 +2288,36 @@ class MistriAgentActionService
             'reason' => $payload['reason'] ?? null,
         ]);
         $subReq->setUserResolver(fn () => $user);
-        app(StatusTransitionController::class)->respondToDirectOrder($subReq, $reqId);
+        $resp = app(StatusTransitionController::class)->respondToDirectOrder($subReq, $reqId);
+
+        $sessionError = null;
+        if ($resp instanceof \Illuminate\Http\RedirectResponse && $resp->getSession()) {
+            $sessionError = $resp->getSession()->get('error');
+        }
+        if (!$sessionError && session()->isStarted()) {
+            $sessionError = session()->get('error');
+        }
+        if ($sessionError) {
+            if (session()->isStarted()) {
+                session()->forget('error');
+            }
+            throw ValidationException::withMessages([
+                'decision' => (string) $sessionError,
+            ]);
+        }
+
+        $freshOrder = $repairRequest->fresh();
+        $freshStatus = strtoupper((string) ($freshOrder?->status ?? ''));
+        if ($decision === 'accept' && $freshStatus !== RepairRequest::STATUS_ASSIGNED) {
+            throw ValidationException::withMessages([
+                'decision' => "Direct Order #{$reqId} could not be accepted (current status: {$freshStatus}).",
+            ]);
+        }
+        if ($decision === 'decline' && $freshStatus !== RepairRequest::STATUS_REJECTED) {
+            throw ValidationException::withMessages([
+                'decision' => "Direct Order #{$reqId} could not be declined (current status: {$freshStatus}).",
+            ]);
+        }
 
         return [
             'ok' => true,
@@ -2343,7 +2482,8 @@ class MistriAgentActionService
             ? ['eligible' => false, 'mode' => 'NONE', 'fee_per_unit' => null, 'source' => null]
             : $listing->resolveInstallationPricing($shop);
         $supportsInstall = (bool) ($installPricing['eligible'] ?? false);
-        $includeInstallation = $wantInstallation && $supportsInstall && $qty <= $listing->maxInstallationQuantity();
+        $maxInstallQty = $listing->maxInstallationQuantity();
+        $includeInstallation = $wantInstallation && $supportsInstall && $qty <= $maxInstallQty;
 
         $breakdown = $listing->calculatePricingBreakdown($qty, $selectedSpec['code'] ?? null);
         $partUnitPrice = (float) $breakdown['effective_unit_price'];
@@ -2358,7 +2498,7 @@ class MistriAgentActionService
         $title = $includeInstallation ? ($baseTitle . ' + Workshop Installation') : $baseTitle;
         $installQuoteStatus = $includeInstallation
             ? ($installMode === 'QUOTE_REQUIRED' ? 'REQUESTED' : 'FIXED')
-            : 'NONE';
+            : null;
 
         $itemKey = 'sp_' . $listing->id . ($selectedSpec ? ('_' . $selectedSpec['code']) : '');
         $warrantyDays = (int) ($listing->warrantyCoverage?->duration_days ?? $listing->warranty_days ?? 0);
@@ -2372,6 +2512,10 @@ class MistriAgentActionService
                 'title' => $title,
                 'description' => $listing->part_category . ' • Seller: ' . $shop->name,
                 'part_unit_price' => $partUnitPrice,
+                'supports_installation' => $supportsInstall,
+                'max_install_qty' => $maxInstallQty,
+                'installation_pricing_mode' => (string) ($installPricing['mode'] ?? 'NONE'),
+                'vendor_preset_install_fee' => $installPricing['fee_per_unit'] ?? null,
                 'include_installation' => $includeInstallation,
                 'installation_eligible' => $supportsInstall,
                 'installation_mode' => $installMode,
@@ -2394,6 +2538,8 @@ class MistriAgentActionService
                 'duration' => max(1, (int) ($listing->handling_hours ?: 1)),
                 'has_warranty' => (bool) ($listing->warrantyCoverage !== null || $warrantyDays > 0),
                 'warranty_days' => $warrantyDays,
+                'warranty_coverage_type' => $listing->warrantyCoverage?->coverage_type ?? \App\Models\SparePartWarranty::COVERAGE_FULL_PROTECTION,
+                'warranty_terms' => $listing->warrantyCoverage?->terms,
                 'warranty_months' => max(0, (int) round($warrantyDays / 30)),
                 'max_stock' => (int) $listing->stock_quantity,
                 'quantity' => $qty,

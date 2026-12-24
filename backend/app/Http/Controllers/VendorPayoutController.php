@@ -35,6 +35,7 @@ class VendorPayoutController extends Controller
             return [
                 'gross_inflow' => 0.0,
                 'commission_deducted' => 0.0,
+                'cod_commission_owed' => 0.0,
                 'net_allocated' => 0.0,
                 'paid_out' => 0.0,
                 'pending_requested' => 0.0,
@@ -72,12 +73,22 @@ class VendorPayoutController extends Controller
             ->where('status', 'PENDING')
             ->sum('amount'), 2);
 
-        $unsettledBalance = max(0.0, round($netAllocated - $paidOut, 2));
+        $codCommissionOwed = round((float) FinancialLedger::whereIn('shop_id', $shopIds)
+            ->where('entry_type', 'ADJUSTMENT')
+            ->where('direction', 'DEBIT')
+            ->where(function ($q) {
+                $q->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", ['%counter cash commission offset%'])
+                  ->orWhereHas('payment', fn ($pq) => $pq->where('payment_method', 'CASH'));
+            })
+            ->sum('amount'), 2);
+
+        $unsettledBalance = max(0.0, round($netAllocated - $paidOut - $codCommissionOwed, 2));
         $availableToRequest = max(0.0, round($unsettledBalance - $pendingRequested, 2));
 
         return [
             'gross_inflow' => round($grossInflow, 2),
             'commission_deducted' => max(0.0, round($commissionCredit - $commissionDebit, 2)),
+            'cod_commission_owed' => $codCommissionOwed,
             'net_allocated' => $netAllocated,
             'paid_out' => $paidOut,
             'pending_requested' => $pendingRequested,

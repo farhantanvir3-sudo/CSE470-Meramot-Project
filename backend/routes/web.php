@@ -131,8 +131,9 @@ Route::post('/delivery-agent/status/resend-credentials', [AdminDeliveryControlle
 Route::get('/delivery-agent/edit', [AdminDeliveryController::class, 'editApplication'])->name('delivery.edit');                           // R1 Unlimited Edit
 Route::post('/delivery-agent/edit', [AdminDeliveryController::class, 'updateApplication'])->name('delivery.edit.update');                 // R1
 
-Route::get('/tracking/{jobId}', [TrackingController::class, 'showMap'])->name('tracking.show');        // R4
-Route::get('/tracking/{jobId}/live', [TrackingController::class, 'liveTelemetry'])->name('tracking.live'); // R4 Live Polling
+Route::get('/tracking/order/{requestId}', [TrackingController::class, 'showByOrder'])->middleware('auth')->name('tracking.order'); // R4 Order Tracking
+Route::get('/tracking/{jobId}', [TrackingController::class, 'showMap'])->middleware('auth')->name('tracking.show');        // R4
+Route::get('/tracking/{jobId}/live', [TrackingController::class, 'liveTelemetry'])->middleware('auth')->name('tracking.live'); // R4 Live Polling
 Route::get('/support/rider-chat/{riderId}', [RiderChatController::class, 'index']);                    // R5
 Route::post('/support/rider-chat/send', [RiderChatController::class, 'sendMessage']);                  // R5
 Route::post('/api/support/rider-chat/send', [RiderChatController::class, 'sendMessage']);              // R5
@@ -171,7 +172,7 @@ Route::post('/requests', [RepairRequestController::class, 'store'])->name('reque
 Route::get('/requests/{id}/track', [RepairRequestController::class, 'track'])->name('requests.track'); // R7
 Route::get('/requests/{requestId}/invoice', [PaymentGatewayController::class, 'showRequestInvoice'])->name('requests.invoice'); // R17
 Route::post('/requests/{id}/bids', [VendorBranchController::class, 'submitBid']);                      // R7/R12 Web Bid Alias
-Route::post('/requests/{id}/update-status', [StatusTransitionController::class, 'updateStatus']);      // R7
+Route::post('/requests/{id}/update-status', [StatusTransitionController::class, 'updateStatus'])->middleware('auth');      // R7
 Route::get('/requests/{id}/available-transitions', [StatusTransitionController::class, 'getAvailableTransitions']); // R7
 Route::post('/requests/{id}/accept-bid', [StatusTransitionController::class, 'acceptBid'])->name('requests.accept-bid'); // R7
 Route::post('/requests/{id}/respond-final-quote', [StatusTransitionController::class, 'respondToFinalQuote'])->name('requests.respond-final-quote'); // R7 Quote 2
@@ -300,6 +301,7 @@ Route::prefix('admin')->middleware('admin.access')->group(function () {
     Route::post('/financial-overview/auto-settle', [AdminLedgerController::class, 'autoSettleBatch'])->name('admin.financial-overview.auto-settle'); // R16
     Route::post('/financial-overview/bulk-delete', [AdminLedgerController::class, 'bulkDelete'])->name('admin.financial-overview.bulk-delete'); // R16
     Route::post('/financial-overview/issue-refund', [AdminLedgerController::class, 'issueRefund'])->name('admin.financial-overview.issue-refund'); // R16
+    Route::post('/financial-overview/remit-cod/{deliveryJob}', [AdminLedgerController::class, 'remitRiderCod'])->name('admin.financial-overview.remit-cod'); // R16 Rider COD Remittance
     Route::post('/shops/{shop}/commission-rate', [AdminLedgerController::class, 'updateShopCommissionRate'])->name('admin.shops.commission-rate'); // R16 Dynamic 5-10% Commission
 
     // Feature R18: Automated Vendor & Courier Payout Settlements

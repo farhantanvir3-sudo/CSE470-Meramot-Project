@@ -1631,7 +1631,7 @@ class SparePartsMarketplaceTest extends TestCase
             $resp = $this->actingAs($customer)->get($route);
             $resp->assertStatus(200)
                 ->assertSee('Service & Buyer Protection Fee')
-                ->assertSee('Doorstep Pickup & Delivery');
+                ->assertSee('Courier Delivery');
             foreach ($forbidden as $phrase) {
                 $resp->assertDontSee($phrase, false);
             }

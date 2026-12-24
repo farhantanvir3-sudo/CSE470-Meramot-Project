@@ -148,6 +148,21 @@ Controller: RepairRequestController@index
                 $reqPricing = ($req->quoted_final_amount || $req->repairJob?->final_quoted_amount)
                     ? \App\Services\OrderPricingEngine::forRepairRequest($req)
                     : null;
+                $wfMeta = $req->workflowMeta($reqPricing);
+                $payCtx = $req->paymentContext($reqPricing);
+                $isPurePartReq = $req->isPureSparePartOrder();
+                $installQuoteStatus = $reqPricing['installation_quote_status'] ?? null;
+                $hasInstallQuoteAction = $st === 'PENDING' && in_array($installQuoteStatus, ['QUOTED', 'UNAVAILABLE'], true);
+                $cleanTitle = preg_replace('/\s+Direct Service Booking\s*[—–-]\s*/i', ' — ', (string) ($req->title ?? ''));
+                $cleanTitle = trim($cleanTitle !== '' ? $cleanTitle : (string) ($req->title ?? $wfMeta['entity_label']));
+                $displayHeading = ($isPurePartReq || ($req->source ?? '') === 'DIRECT_SERVICE')
+                    ? $cleanTitle
+                    : trim(($req->brand ? $req->brand . ' ' : '') . ($req->model_name ? $req->model_name . ' — ' : '') . $cleanTitle);
+                $payToneClasses = match ($payCtx['payment_badge_tone'] ?? 'slate') {
+                    'emerald' => 'bg-emerald-100 text-emerald-900 border-emerald-300',
+                    'amber' => 'bg-amber-100 text-amber-950 border-amber-300',
+                    default => 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)]',
+                };
             @endphp
             <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 md:p-6 shadow-sm hover:border-[var(--accent-dark)]/50 transition">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -158,11 +173,19 @@ Controller: RepairRequestController@index
                                 {{ str_replace('_', ' ', $st) }}
                             </span>
                             <span class="rounded border border-[var(--border)] bg-[var(--mint-100)]/70 px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">
-                                {{ ($req->source ?? 'MARKETPLACE') === 'DIRECT_SERVICE' ? 'Workshop Booking' : 'Custom Quote Request' }}
+                                {{ $wfMeta['type_badge'] }}
                             </span>
                             <span class="rounded border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)]">
-                                {{ $req->handoverSummaryLabel() }}
+                                {{ $wfMeta['service_mode_label'] }}
                             </span>
+                            <span class="rounded border px-2.5 py-0.5 text-[10px] font-bold {{ $payToneClasses }}">
+                                {{ $payCtx['payment_badge_text'] }}
+                            </span>
+                            @if($hasInstallQuoteAction)
+                                <span class="rounded border border-amber-400 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-950">
+                                    {{ $installQuoteStatus === 'QUOTED' ? 'Action Needed: Install Quote Ready' : 'Action Needed: Install Unavailable' }}
+                                </span>
+                            @endif
                             @if($assignedShop)
                                 <span class="text-xs font-bold text-[var(--accent-dark)] break-words">
                                     <i class="fa-solid fa-store mr-1"></i>{{ $assignedShop->name }}{{ $assignedShop->display_branch_tag ? ' [' . $assignedShop->display_branch_tag . ']' : '' }}
@@ -171,7 +194,7 @@ Controller: RepairRequestController@index
                         </div>
 
                         <h2 class="break-words text-base md:text-lg font-bold text-[var(--foreground)]">
-                            {{ $req->brand }} {{ $req->model_name }} — {{ $req->title }}
+                            {{ $displayHeading }}
                         </h2>
 
                         <p class="text-xs text-[var(--muted-foreground)] line-clamp-2 break-words">
@@ -179,9 +202,13 @@ Controller: RepairRequestController@index
                         </p>
 
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] text-[var(--muted-foreground)]">
-                            <span><i class="fa-solid fa-laptop-medical mr-1 text-[var(--accent-dark)]"></i>{{ $req->device_type }}</span>
-                            @if($req->pickup_address)
+                            @if(!$isPurePartReq && $req->device_type)
+                                <span><i class="fa-solid fa-laptop-medical mr-1 text-[var(--accent-dark)]"></i>{{ $req->device_type }}</span>
+                            @endif
+                            @if($req->pickup_address && $req->requiresCourierLogistics())
                                 <span class="break-words"><i class="fa-solid fa-location-dot mr-1 text-[var(--accent-dark)]"></i>{{ $req->pickup_address }}</span>
+                            @elseif(!$req->requiresCourierLogistics() && $assignedShop)
+                                <span class="break-words"><i class="fa-solid fa-location-dot mr-1 text-[var(--accent-dark)]"></i>{{ $assignedShop->public_address ?: ($assignedShop->area ? $assignedShop->area . ', ' . ($assignedShop->city ?? 'Dhaka') : $assignedShop->name) }}</span>
                             @endif
                             <span><i class="fa-regular fa-clock mr-1"></i>{{ $req->created_at?->diffForHumans() }}</span>
                         </div>
@@ -244,7 +271,7 @@ Controller: RepairRequestController@index
                                             class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-emerald-600/40 bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition"
                                         >
                                             <i class="fa-solid fa-certificate text-[11px]"></i>
-                                            <span>Write Verified Repair Review</span>
+                                            <span>{{ $wfMeta['review_cta_label'] }}</span>
                                         </a>
                                     @endif
                                 @endif
@@ -269,7 +296,7 @@ Controller: RepairRequestController@index
                                 href="{{ route('requests.track', $req->id) }}"
                                 class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition"
                             >
-                                <span>{{ $st === 'WAITING_APPROVAL' ? 'Review Quote 2' : ($st === 'BIDDING' && $activeBidsCount > 0 ? 'Compare Bids' : 'Track Lifecycle') }}</span>
+                                <span>{{ $hasInstallQuoteAction ? 'Review Install Quote' : ($st === 'WAITING_APPROVAL' ? 'Review Quote 2' : ($st === 'BIDDING' && $activeBidsCount > 0 ? 'Compare Bids' : ($isPurePartReq ? 'Track Order' : 'Track Lifecycle'))) }}</span>
                                 <i class="fa-solid fa-arrow-right text-[10px]"></i>
                             </a>
                         </div>
@@ -279,14 +306,19 @@ Controller: RepairRequestController@index
         @empty
             <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-10 text-center shadow-sm">
                 <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]">
-                    <i class="fa-solid fa-screwdriver-wrench text-xl"></i>
+                    <i class="fa-solid fa-box-open text-xl"></i>
                 </div>
-                <h3 class="text-lg font-bold text-[var(--foreground)]">No repair requests match this filter yet</h3>
-                <p class="mt-1 text-xs text-[var(--muted-foreground)]">Publish a repair request to receive estimates from verified local workshops.</p>
+                <h3 class="text-lg font-bold text-[var(--foreground)]">No orders or requests match this filter yet</h3>
+                <p class="mt-1 text-xs text-[var(--muted-foreground)]">Order spare parts, book a workshop service, or post a repair request to receive quotes.</p>
                 @if(!$isBannedViewer)
-                    <a href="/requests/create" class="mt-5 inline-flex items-center gap-2 rounded-md bg-[var(--accent-dark)] px-6 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
-                        Post a Repair Request &rarr;
-                    </a>
+                    <div class="mt-5 flex flex-wrap justify-center gap-2.5">
+                        <a href="/requests/create" class="inline-flex items-center gap-2 rounded-md bg-[var(--accent-dark)] px-6 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                            Post a Repair Request &rarr;
+                        </a>
+                        <a href="/spare-parts" class="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-5 py-2.5 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                            Browse Spare Parts
+                        </a>
+                    </div>
                 @endif
             </div>
         @endforelse

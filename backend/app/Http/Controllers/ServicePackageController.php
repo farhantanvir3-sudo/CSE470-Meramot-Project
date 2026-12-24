@@ -1154,34 +1154,13 @@ class ServicePackageController extends Controller
      */
     private function resolveShopFulfillmentCapabilities(?RepairShop $shop, bool $isSparePartCart): array
     {
-        if ($isSparePartCart) {
-            return [
-                'can_courier' => true,
-                'can_in_shop' => false,
-                'default_mode' => 'COURIER_PICKUP',
-            ];
-        }
-
-        if (!$shop) {
-            return [
-                'can_courier' => true,
-                'can_in_shop' => true,
-                'default_mode' => 'COURIER_PICKUP',
-            ];
-        }
-
-        $canCourier = $shop->supportsCourierPickup();
-        $canInShop = $shop->supportsInShopRepair();
-        if (!$canCourier && !$canInShop && $shop->supportsFixedPackages()) {
-            $canInShop = true;
-        }
-
-        $defaultMode = $canCourier ? 'COURIER_PICKUP' : ($canInShop ? 'IN_SHOP' : 'COURIER_PICKUP');
+        $cart = $isSparePartCart ? [['source' => 'SPARE_PART', 'include_installation' => false]] : [];
+        $caps = OrderPricingEngine::resolveCartCapabilities($cart, $shop);
 
         return [
-            'can_courier' => $canCourier,
-            'can_in_shop' => $canInShop,
-            'default_mode' => $defaultMode,
+            'can_courier' => (bool) $caps['can_courier'],
+            'can_in_shop' => (bool) $caps['can_in_shop'],
+            'default_mode' => (string) $caps['default_mode'],
         ];
     }
 
@@ -2591,22 +2570,54 @@ class ServicePackageController extends Controller
             ? \Carbon\Carbon::parse($validated['scheduled_at'])
             : null;
 
+        $hasInstallationInCart = $isSparePartCart && collect($cart)->contains(
+            fn ($item) => ($item['source'] ?? '') === 'SPARE_PART' && !empty($item['include_installation'])
+        );
+        $orderArchetype = $isSparePartCart
+            ? ($hasInstallationInCart
+                ? \App\Services\OrderWorkflowResolver::ARCHETYPE_SPARE_PART_WITH_INSTALL
+                : \App\Services\OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL)
+            : \App\Services\OrderWorkflowResolver::ARCHETYPE_DIRECT_SERVICE;
+        $isPureSparePartOrder = $orderArchetype === \App\Services\OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL;
+        $isCourierReturn = $returnMethod === OrderPricingEngine::METHOD_COURIER;
+        $pickupCode = !$isCourierReturn
+            ? str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT)
+            : null;
+
         $serviceLines = collect($cart)->values()->map(function ($item, $idx) {
             return ($idx + 1) . '. ' . $item['title'] . ' × ' . $item['quantity'] . ' — ৳' . number_format($item['price'] * $item['quantity'], 2);
         })->implode("\n");
 
         $firstItem = reset($cart);
+        $firstListingBrand = null;
+        if ($isPureSparePartOrder && is_array($firstItem)) {
+            $firstListingBrand = trim((string) ($firstItem['brand'] ?? '')) ?: null;
+            if (!$firstListingBrand && !empty($firstItem['spare_part_id'])) {
+                $firstListingBrand = trim((string) (SparePartListing::where('id', (int) $firstItem['spare_part_id'])->value('brand') ?? '')) ?: null;
+            }
+        }
+
         $title = count($cart) === 1
             ? $firstItem['title']
-            : count($cart) . ' Direct Services • ' . $shop->name;
+            : count($cart) . ($isPureSparePartOrder ? ' Spare Parts • ' : ' Direct Services • ') . $shop->name;
 
-        $scheduleLabel = $isCourierPickup
-            ? ($validated['schedule_type'] === 'NOW'
-                ? 'Immediate Courier Pickup (NOW)'
-                : 'Scheduled Courier Pickup (' . $validated['scheduled_at'] . ')')
-            : ($validated['schedule_type'] === 'NOW'
-                ? 'Walk-In Drop-Off (Today)'
-                : 'Scheduled Workshop Visit (' . $validated['scheduled_at'] . ')');
+        if ($isPureSparePartOrder) {
+            $scheduleLabel = $isCourierReturn
+                ? ($validated['schedule_type'] === 'NOW'
+                    ? 'Courier Delivery (Dispatch ASAP)'
+                    : 'Scheduled Courier Delivery (' . $validated['scheduled_at'] . ')')
+                : ($validated['schedule_type'] === 'NOW'
+                    ? 'Store Pickup (Today)'
+                    : 'Scheduled Store Pickup (' . $validated['scheduled_at'] . ')');
+        } else {
+            $scheduleLabel = $isCourierPickup
+                ? ($validated['schedule_type'] === 'NOW'
+                    ? 'Immediate Courier Pickup (NOW)'
+                    : 'Scheduled Courier Pickup (' . $validated['scheduled_at'] . ')')
+                : ($validated['schedule_type'] === 'NOW'
+                    ? 'Walk-In Drop-Off (Today)'
+                    : 'Scheduled Workshop Visit (' . $validated['scheduled_at'] . ')');
+        }
 
         $customerCity = $customerLocation['city'] ?? ($shop->city ?: 'Dhaka');
         $fullAddress = '';
@@ -2625,7 +2636,8 @@ class ServicePackageController extends Controller
             $subtotal, $commissionRatePct, $serviceCharge, $deliveryFee, $deliveryType, $isCourierPickup,
             $pickupMethod, $returnMethod, $pickupFee, $returnFee, $logisticsHandoverLabel,
             $totalAmount, $fullAddress, $customerCity, $appliedVoucherId, $appliedVoucherModel, $appliedVoucherCode,
-            $discountAmount, $scheduledPickupAt, $isSparePartCart, $hasPendingInstallQuoteRequest
+            $discountAmount, $scheduledPickupAt, $isSparePartCart, $hasPendingInstallQuoteRequest,
+            $orderArchetype, $isPureSparePartOrder, $isCourierReturn, $pickupCode, $firstListingBrand
         ) {
             $requestedServiceId = is_numeric($firstItem['id'] ?? null) ? (int) $firstItem['id'] : null;
             $discountLine = $discountAmount > 0 ? " | Discount ({$appliedVoucherCode}): -৳" . number_format($discountAmount, 2) : '';
@@ -2633,30 +2645,45 @@ class ServicePackageController extends Controller
                 ? "{$logisticsHandoverLabel} ({$deliveryType} • ৳" . number_format($deliveryFee, 2) . ')'
                 : "{$logisticsHandoverLabel} (৳0.00)";
 
+            $headerLine = $isPureSparePartOrder
+                ? "Spare Parts Order ({$shop->name})"
+                : "Direct Service Booking ({$shop->name})";
+            $itemsHeading = $isPureSparePartOrder ? 'Ordered Parts' : 'Selected Services';
+            $problemBody = $isPureSparePartOrder
+                ? (!empty($validated['problem_note'])
+                    ? trim($validated['problem_note']) . "\n\nOrdered Spare Parts:\n" . $serviceLines
+                    : "Ordered Spare Parts:\n" . $serviceLines)
+                : (!empty($validated['problem_note'])
+                    ? trim($validated['problem_note']) . "\n\nBooked Services:\n" . $serviceLines
+                    : "Booked Direct Services:\n" . $serviceLines);
+
             $req = RepairRequest::create([
                 'customer_id' => $user->id,
                 'source' => 'DIRECT_SERVICE',
                 'requested_shop_id' => $shop->id,
                 'requested_service_id' => $requestedServiceId,
                 'title' => $title,
-                'description' => "Direct Service Booking ({$shop->name})\n"
+                'description' => "{$headerLine}\n"
                     . "Schedule: {$scheduleLabel}\n"
                     . "Handover: {$logisticsSummary}\n"
                     . "Payment: {$validated['payment_method']}\n"
                     . "Items Price: ৳" . number_format($subtotal, 2) . " | Service & Protection Fee: ৳" . number_format($serviceCharge, 2) . $discountLine . " | Total Payable: ৳" . number_format($totalAmount, 2) . "\n\n"
-                    . "Selected Services:\n{$serviceLines}",
-                'problem' => !empty($validated['problem_note'])
-                    ? trim($validated['problem_note']) . "\n\nBooked Services:\n" . $serviceLines
-                    : "Booked Direct Services:\n" . $serviceLines,
-                'device_type' => $firstItem['category'] ?? 'Service Order',
-                'brand' => $shop->name,
-                'model_name' => 'Direct Service Booking',
-                'issue_category' => 'Direct Order',
+                    . "{$itemsHeading}:\n{$serviceLines}",
+                'problem' => $problemBody,
+                'device_type' => $firstItem['category'] ?? ($isPureSparePartOrder ? 'Spare Part' : 'Service Order'),
+                'brand' => $isPureSparePartOrder ? ($firstListingBrand ?: $shop->name) : $shop->name,
+                'model_name' => $isPureSparePartOrder ? 'Spare Parts Order' : 'Direct Service Booking',
+                'issue_category' => $isPureSparePartOrder ? 'Spare Parts Order' : 'Direct Order',
                 'mode' => 'DIRECT_REPAIR',
+                'order_archetype' => $orderArchetype,
+                'payment_method' => $validated['payment_method'],
+                'pickup_code' => $pickupCode,
                 // Starts as PENDING in Vendor Dashboard "Direct Orders" queue
                 'status' => RepairRequest::STATUS_PENDING,
                 'preferred_pickup' => $pickupMethod === 'COURIER',
-                'preferred_service_type' => $isCourierPickup ? 'pickup_dropoff' : 'walk_in',
+                'preferred_service_type' => $isPureSparePartOrder
+                    ? ($isCourierReturn ? 'courier_delivery' : 'store_pickup')
+                    : ($isCourierPickup ? 'pickup_dropoff' : 'walk_in'),
                 'pickup_method' => $pickupMethod,
                 'return_method' => $returnMethod,
                 'pickup_fee' => $pickupFee,
@@ -2728,17 +2755,22 @@ class ServicePackageController extends Controller
                 app(\App\Services\SparePartInventoryService::class)->reserveForOrder($req, $cart, $user->id);
             }
 
-            $orderRecord = Order::syncFromRepairRequest($req, [
+            $reqFresh = $req->fresh(['repairJob', 'customer', 'requestedShop.vendorProfile']);
+            $orderRecord = Order::syncFromRepairRequest($reqFresh, [
                 'is_spare_part' => $isSparePartCart,
+                'order_archetype' => $orderArchetype,
+                'payment_method' => $validated['payment_method'],
                 'item_summary' => $title,
                 'total_amount' => $totalAmount,
             ]);
 
-            $trackingRecord = Tracking::recordEvent($req, 'ORDER_PLACED', 'Order placed', [
+            $trackingRecord = Tracking::recordEvent($reqFresh, 'ORDER_PLACED', 'Order placed', [
                 'actor_user_id' => $user->id,
                 'location_text' => $shop->area ?: $customerCity,
                 'order_overrides' => [
                     'is_spare_part' => $isSparePartCart,
+                    'order_archetype' => $orderArchetype,
+                    'payment_method' => $validated['payment_method'],
                     'item_summary' => $title,
                     'total_amount' => $totalAmount,
                 ],
@@ -2750,9 +2782,13 @@ class ServicePackageController extends Controller
             if ($shop->vendorProfile?->user && Schema::hasTable('user_notifications')) {
                 $actionNote = $hasPendingInstallQuoteRequest
                     ? 'Installation quote per quantity requested by customer.'
-                    : ($isCourierPickup
-                        ? 'Review and confirm courier pickup.'
-                        : 'Review and confirm in-shop walk-in booking.');
+                    : ($isPureSparePartOrder
+                        ? ($isCourierReturn
+                            ? 'Confirm stock and pack for courier delivery.'
+                            : 'Confirm stock and prepare for store pickup.')
+                        : ($isCourierPickup
+                            ? 'Review and confirm courier pickup.'
+                            : 'Review and confirm in-shop walk-in booking.'));
 
                 $hub->notify($shop->vendorProfile->user, [
                     'type' => $isVendorBuyer ? 'vendor_b2b_order_received' : 'direct_order_new',
@@ -2763,8 +2799,10 @@ class ServicePackageController extends Controller
                     'severity' => 'info',
                     'title' => $isVendorBuyer
                         ? "Vendor Bulk Order #{$req->id}"
-                        : ($hasPendingInstallQuoteRequest ? "New Order #{$req->id} • Installation Quote Needed" : "New Direct Order #{$req->id}"),
-                    'message' => "{$user->name} booked {$title} (৳" . number_format($totalAmount, 0) . "). {$actionNote}",
+                        : ($hasPendingInstallQuoteRequest
+                            ? "New Order #{$req->id} • Installation Quote Needed"
+                            : ($isPureSparePartOrder ? "New Spare Parts Order #{$req->id}" : "New Direct Order #{$req->id}")),
+                    'message' => "{$user->name} " . ($isPureSparePartOrder ? 'ordered' : 'booked') . " {$title} (৳" . number_format($totalAmount, 0) . "). {$actionNote}",
                     'action_url' => '/vendor/dashboard?tab=direct_orders',
                 ]);
             }
@@ -2791,20 +2829,22 @@ class ServicePackageController extends Controller
 
         session()->forget(['cart', 'cart_shop_id', 'cart_shop_locked', 'cart_shop_manual', 'cart_voucher_code']);
 
+        $orderNoun = $isPureSparePartOrder ? 'Order' : 'Booking';
+
         if ($hasPendingInstallQuoteRequest) {
             return redirect()
                 ->route('requests.track', $repairRequest->id)
-                ->with('success', "Booking #{$repairRequest->id} sent to {$shop->name}. Waiting for workshop installation quote — we will notify you once updated.");
+                ->with('success', "Order #{$repairRequest->id} sent to {$shop->name}. Waiting for workshop installation quote — we will notify you once updated.");
         }
 
         if ($validated['payment_method'] !== 'CASH') {
             session()->flash('preselected_payment_method', $validated['payment_method']);
             return redirect("/checkout/payment/{$repairRequest->id}")
-                ->with('success', "Booking #{$repairRequest->id} created with {$shop->name}. Complete checkout below.");
+                ->with('success', "{$orderNoun} #{$repairRequest->id} created with {$shop->name}. Complete checkout below.");
         }
 
         return redirect()
             ->route('requests.track', $repairRequest->id)
-            ->with('success', "Booking #{$repairRequest->id} sent to {$shop->name} and awaiting confirmation.");
+            ->with('success', "{$orderNoun} #{$repairRequest->id} sent to {$shop->name} and awaiting confirmation.");
     }
 }

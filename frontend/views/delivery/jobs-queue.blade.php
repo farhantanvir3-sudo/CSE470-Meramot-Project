@@ -155,17 +155,28 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                     @foreach($availableList as $job)
                         @php
                             $req = $job->repairRequest ?? $job->repairJob?->repairRequest;
-                            $shop = $job->repairJob?->shop;
+                            $shop = $job->repairJob?->shop ?? $req?->requestedShop;
                             $isReturn = strtoupper((string) $job->direction) === 'TO_CUSTOMER';
                             $isExpress = strtoupper((string) $job->type) === 'EXPRESS';
+                            $isPartsDelivery = strtoupper((string) ($job->shipment_purpose ?? '')) === 'PARTS_DELIVERY';
                         @endphp
                         <article class="rounded-lg border border-[#d9e5d5] bg-[#f8fbf6] p-4 flex flex-col justify-between gap-4 min-w-0">
                             <div class="space-y-3 min-w-0">
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                                         <span class="rounded px-2.5 py-0.5 text-[10px] font-bold border {{ $isReturn ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-[#eef4ea] text-[#163625] border-[#d9e5d5]' }}">
-                                            {{ $isReturn ? 'Shop → Customer' : 'Customer → Shop' }}
+                                            {{ $isReturn ? ($isPartsDelivery ? 'Store → Customer' : 'Shop → Customer') : 'Customer → Shop' }}
                                         </span>
+                                        @if($isPartsDelivery)
+                                            <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-sky-50 text-sky-900 border-sky-200">Parts Delivery</span>
+                                        @endif
+                                        @if($job->is_cod && !$job->cod_collected_at)
+                                            <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-amber-100 text-amber-950 border-amber-300">COLLECT COD: ৳{{ number_format((float) ($job->cod_amount ?? 0), 2) }}</span>
+                                        @elseif(!$job->is_cod)
+                                            <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-100 text-emerald-900 border-emerald-300">PREPAID ONLINE</span>
+                                        @else
+                                            <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-50 text-emerald-900 border-emerald-300">COD COLLECTED: ৳{{ number_format((float) ($job->cod_amount ?? 0), 2) }}</span>
+                                        @endif
                                         <span class="rounded px-2 py-0.5 text-[10px] font-bold border {{ $isExpress ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-white text-[#163625]/75 border-[#d9e5d5]' }}">
                                             {{ $isExpress ? 'Express' : 'Standard' }}
                                         </span>
@@ -188,7 +199,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                         {{ $req?->title ?? ('Delivery Task #' . $job->id) }}
                                     </h3>
                                     @if($shop?->name)
-                                        <p class="text-xs text-[#163625]/70 mt-0.5 break-words">Workshop: {{ $shop->name }}</p>
+                                        <p class="text-xs text-[#163625]/70 mt-0.5 break-words">{{ $isPartsDelivery ? 'Store' : 'Workshop' }}: {{ $shop->name }}</p>
                                     @endif
                                 </div>
 
@@ -249,13 +260,15 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                     @foreach($activeList as $active)
                         @php
                             $req = $active->repairRequest ?? $active->repairJob?->repairRequest;
-                            $shop = $active->repairJob?->shop;
+                            $shop = $active->repairJob?->shop ?? $req?->requestedShop;
                             $cust = $req?->customer;
                             $isReturn = strtoupper((string) $active->direction) === 'TO_CUSTOMER';
+                            $isPartsDelivery = strtoupper((string) ($active->shipment_purpose ?? '')) === 'PARTS_DELIVERY';
                             $milestoneLabel = DeliveryLifecycleService::milestoneLabel($active);
                             $stages = DeliveryLifecycleService::canonicalStages($active);
                             $nextAction = DeliveryLifecycleService::nextQueueAction($active);
                             $statusUpper = strtoupper((string) $active->status);
+                            $requiresCodConfirm = $active->is_cod && !$active->cod_collected_at && strtoupper((string) ($nextAction['target'] ?? '')) === 'DELIVERED';
                             $badgeClass = match ($statusUpper) {
                                 'IN_TRANSIT', 'PICKED_UP' => 'bg-sky-100 text-sky-900 border-sky-300',
                                 'DISPATCHED', 'SCHEDULED' => 'bg-amber-100 text-amber-900 border-amber-300',
@@ -266,8 +279,15 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                                     <span class="rounded px-2.5 py-0.5 text-[10px] font-bold border {{ $isReturn ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-[#eef4ea] text-[#163625] border-[#d9e5d5]' }}">
-                                        {{ $isReturn ? 'Return Delivery' : 'Inbound Pickup' }}
+                                        {{ $isPartsDelivery ? 'Parts Delivery' : ($isReturn ? 'Return Delivery' : 'Inbound Pickup') }}
                                     </span>
+                                    @if($active->is_cod && !$active->cod_collected_at)
+                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-amber-100 text-amber-950 border-amber-300">COLLECT COD: ৳{{ number_format((float) ($active->cod_amount ?? 0), 2) }}</span>
+                                    @elseif(!$active->is_cod)
+                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-100 text-emerald-900 border-emerald-300">PREPAID ONLINE</span>
+                                    @else
+                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-50 text-emerald-900 border-emerald-300">COD COLLECTED: ৳{{ number_format((float) ($active->cod_amount ?? 0), 2) }}</span>
+                                    @endif
                                     @if($active->tracking_code)
                                         <span class="font-mono text-[11px] font-semibold text-[#163625]/70">{{ $active->tracking_code }}</span>
                                     @endif
@@ -312,6 +332,14 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                 <form method="POST" action="/delivery/jobs/{{ $active->id }}/milestone" class="rounded-xl border border-[#d9e5d5] bg-white p-3 space-y-2.5">
                                     @csrf
                                     <input type="hidden" name="milestone" value="{{ $nextAction['target'] }}">
+
+                                    @if($requiresCodConfirm)
+                                        <input type="hidden" name="enforce_cod_gate" value="1">
+                                        <label class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950 cursor-pointer">
+                                            <input type="checkbox" name="cod_collected" value="1" required class="mt-0.5 h-4 w-4 rounded accent-amber-700 shrink-0">
+                                            <span>I collected ৳{{ number_format((float) ($active->cod_amount ?? 0), 2) }} cash from customer</span>
+                                        </label>
+                                    @endif
 
                                     @if($nextAction['requires_otp'])
                                         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">

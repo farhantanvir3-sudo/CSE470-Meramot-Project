@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DeliveryAgent;
 use App\Models\DeliveryJob;
 use App\Models\LocationLog;
+use App\Models\RepairRequest;
 use App\Models\RiderChatMessage;
 use App\Services\DeliveryLifecycleService;
 use App\Services\GmailApiService;
@@ -170,11 +171,19 @@ class DeliveryPortalController extends Controller
         $user = $agent->user;
         $viewMode = strtoupper((string) $request->query('view', 'ACTIVE')) === 'ASSIGNED' ? 'ASSIGNED' : 'ACTIVE';
 
-        $deliveries = DeliveryJob::with([
+        $jobRelations = [
             'repairRequest.customer',
+            'repairRequest.payments',
+            'repairRequest.requestedShop',
+            'repairRequest.invoices',
             'repairJob.shop',
             'repairJob.repairRequest.customer',
-        ])
+        ];
+        if (method_exists(RepairRequest::class, 'order')) {
+            $jobRelations[] = 'repairRequest.order';
+        }
+
+        $deliveries = DeliveryJob::with($jobRelations)
             ->where('delivery_agent_id', $agent->id)
             ->orderByRaw("CASE WHEN status IN ('IN_TRANSIT','PICKED_UP','DISPATCHED','SCHEDULED','PENDING') THEN 0 ELSE 1 END")
             ->orderByDesc('updated_at')
@@ -192,10 +201,20 @@ class DeliveryPortalController extends Controller
             fn (DeliveryJob $d) => strtoupper((string) $d->status) === 'DELIVERED'
         )->sum('fee');
 
+        $pendingCodJobs = $deliveries->filter(
+            fn (DeliveryJob $d) => (bool) $d->is_cod
+                && $d->cod_collected_at !== null
+                && $d->cod_remitted_at === null
+        )->values();
+        $codCashHeldTotal = (float) $pendingCodJobs->sum('cod_amount');
+
         $visibleDeliveries = $viewMode === 'ASSIGNED' ? $deliveries : $activeDeliveries;
 
         $openPoolQuery = DeliveryJob::with([
             'repairRequest.customer',
+            'repairRequest.payments',
+            'repairRequest.requestedShop',
+            'repairRequest.invoices',
             'repairJob.shop',
         ])
             ->whereNull('delivery_agent_id')
@@ -220,7 +239,9 @@ class DeliveryPortalController extends Controller
             'completedCount',
             'completedEarnings',
             'openPoolCount',
-            'openPoolJobs'
+            'openPoolJobs',
+            'pendingCodJobs',
+            'codCashHeldTotal'
         ));
     }
 
@@ -416,11 +437,18 @@ class DeliveryPortalController extends Controller
         }
 
         $user = $agent->user;
-        $delivery = DeliveryJob::with([
+        $orderRelations = [
             'repairRequest.customer',
+            'repairRequest.payments',
+            'repairRequest.requestedShop',
+            'repairRequest.invoices',
             'repairJob.shop',
             'repairJob.repairRequest.customer',
-        ])->findOrFail($id);
+        ];
+        if (method_exists(RepairRequest::class, 'order')) {
+            $orderRelations[] = 'repairRequest.order';
+        }
+        $delivery = DeliveryJob::with($orderRelations)->findOrFail($id);
 
         if ($delivery->delivery_agent_id !== null && (int) $delivery->delivery_agent_id !== (int) $agent->id) {
             abort(403, 'This delivery order is assigned to another courier partner.');
@@ -493,6 +521,8 @@ class DeliveryPortalController extends Controller
         $validated = $request->validate([
             'milestone' => 'nullable|string|max:40',
             'otp' => 'nullable|string|max:10',
+            'cod_collected' => 'nullable|boolean',
+            'enforce_cod_gate' => 'nullable|boolean',
         ]);
 
         // Security invariant: always enforce 4-digit handover OTP on physical custody transitions
@@ -501,7 +531,9 @@ class DeliveryPortalController extends Controller
             $agent,
             $validated['milestone'] ?? null,
             $validated['otp'] ?? null,
-            true
+            true,
+            $request->has('enforce_cod_gate'),
+            $request->boolean('cod_collected')
         );
 
         return redirect("/delivery/order/{$updated->id}")

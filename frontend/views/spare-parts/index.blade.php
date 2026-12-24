@@ -7,7 +7,7 @@
     $locLabel = collect([$customerLocation['area'] ?? null, $customerLocation['city'] ?? 'Dhaka'])
         ->filter()
         ->unique()
-        ->implode(', ') ?: 'Banani, Dhaka';
+        ->implode(', ') ?: 'your area';
 
     $currentQuery = request()->query();
     $buildFilterUrl = function (array $overrides = [], array $remove = ['page']) use ($currentQuery) {

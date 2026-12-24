@@ -1194,10 +1194,11 @@
             } else if (act.type === 'prepare_spare_part_order') {
                 payload = {
                     spare_part_id: act.listing?.id,
-                    spec_code: act.listing?.spec_code || null,
+                    spec_code: act.selected_spec_code || act.listing?.spec_code || null,
                     quantity: Number(act.quantity || 1),
                     include_installation: Boolean(act.include_installation),
                     delivery_method: act.delivery_method || 'COURIER',
+                    delivery_type: act.delivery_type || 'REGULAR',
                     payment_method: act.payment_method || 'CASH',
                     contact_phone: act.contact_phone || '',
                     delivery_address: act.delivery_address || '',
@@ -1299,6 +1300,83 @@
                 if (batchItem) batchItem._busy = false;
                 else msg._actionBusy = false;
             }
+        },
+
+        selectSparePartVariant(act) {
+            if (!act || !Array.isArray(act.variant_options)) return;
+            const found = act.variant_options.find(v => v.code === act.selected_spec_code);
+            if (!found) return;
+            act.listing = {
+                ...(act.listing || {}),
+                spec_code: found.code,
+                spec_name: found.name,
+                unit_price: Number(found.unit_price || 0),
+                stock_quantity: Number(found.stock || 0)
+            };
+            if (Number(act.quantity || 1) > Number(found.stock || 1) && Number(found.stock || 0) > 0) {
+                act.quantity = Number(found.stock);
+            }
+            this.recalcSparePartOrder(act);
+        },
+
+        recalcSparePartOrder(act) {
+            if (!act || !act.listing) return;
+            const stock = Math.max(1, Number(act.listing.stock_quantity || 100));
+            const qty = Math.max(1, Math.min(stock, Number(act.quantity || 1)));
+            act.quantity = qty;
+
+            const maxInstallQty = Number(act.listing.max_install_qty || 3);
+            if (qty > maxInstallQty && act.include_installation) {
+                act.include_installation = false;
+            }
+
+            const canStorePickup = Boolean(act.listing.can_store_pickup);
+            const canCourier = act.include_installation
+                ? (act.listing.shop_supports_courier !== false)
+                : (act.listing.can_courier !== false);
+            if (!canCourier && act.delivery_method === 'COURIER' && canStorePickup) {
+                act.delivery_method = 'IN_SHOP';
+            } else if (!canStorePickup && act.delivery_method === 'IN_SHOP' && canCourier) {
+                act.delivery_method = 'COURIER';
+            }
+
+            const unitPrice = Number(act.listing.unit_price || 0);
+            const installPerUnit = (act.include_installation && act.listing.installation_mode === 'FIXED')
+                ? Number(act.listing.installation_fee_per_unit || 0)
+                : 0;
+            const itemsSubtotal = Math.round((unitPrice + installPerUnit) * qty * 100) / 100;
+
+            const isCourier = act.delivery_method === 'COURIER';
+            if (!isCourier) {
+                act.delivery_type = 'REGULAR';
+            }
+            const isExpress = isCourier && (act.delivery_type || 'REGULAR') === 'EXPRESS';
+            let logisticsTotal = 0;
+            if (isCourier) {
+                if (act.include_installation) {
+                    const legFee = isExpress
+                        ? Number(act.listing.express_leg_fee || 75)
+                        : Number(act.listing.regular_leg_fee || 40);
+                    logisticsTotal = Math.round(legFee * 2 * 100) / 100;
+                } else {
+                    logisticsTotal = isExpress
+                        ? Number(act.listing.express_delivery_fee || 150)
+                        : Number(act.listing.regular_delivery_fee || 80);
+                }
+            }
+
+            const ratePct = Number(act.listing.platform_fee_rate_pct || 0);
+            const platformFee = itemsSubtotal > 0 ? Math.round(itemsSubtotal * (ratePct / 100) * 100) / 100 : 0;
+            const discountAmount = Number(act.pricing?.discount_amount || 0);
+            const totalPayable = Math.max(0, Math.round((itemsSubtotal + logisticsTotal + platformFee - discountAmount) * 100) / 100);
+
+            act.pricing = {
+                ...(act.pricing || {}),
+                items_subtotal: itemsSubtotal,
+                logistics_total: logisticsTotal,
+                platform_fee: platformFee,
+                total_payable: totalPayable
+            };
         },
 
         quickPrompt(device, symptom) {
@@ -1606,17 +1684,48 @@
                                             <div x-show="m.assistant_action.voucher_code" class="text-emerald-700 font-semibold" x-text="'Voucher applied: ' + m.assistant_action.voucher_code"></div>
                                         </div>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                                            <template x-if="Array.isArray(m.assistant_action.variant_options) && m.assistant_action.variant_options.length > 1">
+                                                <div class="sm:col-span-2">
+                                                    <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5" x-text="m.assistant_action.listing?.spec_label || 'Variant'"></label>
+                                                    <select x-model="m.assistant_action.selected_spec_code" @change="selectSparePartVariant(m.assistant_action)" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                                        <template x-for="opt in m.assistant_action.variant_options" :key="opt.code">
+                                                            <option :value="opt.code" :disabled="Number(opt.stock || 0) <= 0" :selected="opt.code === m.assistant_action.selected_spec_code" x-text="opt.name + ' — ৳' + Number(opt.unit_price).toLocaleString() + (Number(opt.stock || 0) > 0 ? (' (' + opt.stock + ' in stock)') : ' (Out of stock)')"></option>
+                                                        </template>
+                                                    </select>
+                                                </div>
+                                            </template>
                                             <div>
                                                 <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Quantity</label>
-                                                <input type="number" min="1" :max="m.assistant_action.listing?.stock_quantity || 10" x-model.number="m.assistant_action.quantity" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                                <input type="number" min="1" :max="m.assistant_action.listing?.stock_quantity || 10" x-model.number="m.assistant_action.quantity" @input="recalcSparePartOrder(m.assistant_action)" @change="recalcSparePartOrder(m.assistant_action)" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
                                             </div>
                                             <div>
                                                 <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Delivery Method</label>
-                                                <select x-model="m.assistant_action.delivery_method" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
-                                                    <option value="COURIER">Courier Delivery</option>
-                                                    <option value="IN_SHOP" x-show="m.assistant_action.listing?.can_store_pickup">Pick up at Store (৳0)</option>
+                                                <select x-model="m.assistant_action.delivery_method" @change="recalcSparePartOrder(m.assistant_action)" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                                    <template x-if="m.assistant_action.include_installation ? (m.assistant_action.listing?.shop_supports_courier !== false) : (m.assistant_action.listing?.can_courier !== false)">
+                                                        <option value="COURIER" :selected="m.assistant_action.delivery_method === 'COURIER'">Courier Delivery</option>
+                                                    </template>
+                                                    <template x-if="m.assistant_action.listing?.can_store_pickup">
+                                                        <option value="IN_SHOP" :selected="m.assistant_action.delivery_method === 'IN_SHOP'" x-text="m.assistant_action.include_installation ? 'Walk-in at Workshop (৳0)' : 'Pick up at Store (৳0)'"></option>
+                                                    </template>
                                                 </select>
                                             </div>
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Payment Method</label>
+                                                <select x-model="m.assistant_action.payment_method" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                                    <option value="CASH" :selected="(m.assistant_action.payment_method || 'CASH') === 'CASH'" x-text="m.assistant_action.delivery_method === 'COURIER' ? 'Cash on Delivery' : (m.assistant_action.include_installation ? 'Pay at Workshop' : 'Pay at Store')"></option>
+                                                    <option value="BKASH" :selected="m.assistant_action.payment_method === 'BKASH'">bKash</option>
+                                                    <option value="CARD" :selected="m.assistant_action.payment_method === 'CARD'">Card</option>
+                                                </select>
+                                            </div>
+                                            <template x-if="m.assistant_action.delivery_method === 'COURIER'">
+                                                <div>
+                                                    <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Delivery Speed</label>
+                                                    <select x-model="m.assistant_action.delivery_type" @change="recalcSparePartOrder(m.assistant_action)" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                                        <option value="REGULAR" :selected="(m.assistant_action.delivery_type || 'REGULAR') === 'REGULAR'">Regular</option>
+                                                        <option value="EXPRESS" :selected="m.assistant_action.delivery_type === 'EXPRESS'">Express</option>
+                                                    </select>
+                                                </div>
+                                            </template>
                                             <div>
                                                 <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">Contact Phone *</label>
                                                 <input type="text" x-model="m.assistant_action.contact_phone" placeholder="01XXXXXXXXX" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
@@ -1628,8 +1737,8 @@
                                         </div>
                                         <template x-if="m.assistant_action.listing?.installation_eligible">
                                             <label class="flex items-center gap-2 text-[11px] font-semibold text-[var(--foreground)] cursor-pointer">
-                                                <input type="checkbox" x-model="m.assistant_action.include_installation" :disabled="Boolean(m.action_result)" class="rounded border-[var(--border)]">
-                                                <span x-text="m.assistant_action.listing?.installation_mode === 'FIXED' ? ('Include Workshop Installation (+৳' + m.assistant_action.listing?.installation_fee_per_unit + '/unit)') : 'Request Workshop Installation Quote'"></span>
+                                                <input type="checkbox" x-model="m.assistant_action.include_installation" @change="recalcSparePartOrder(m.assistant_action)" :disabled="Boolean(m.action_result) || Number(m.assistant_action.quantity || 1) > Number(m.assistant_action.listing?.max_install_qty || 3)" class="rounded border-[var(--border)]">
+                                                <span x-text="Number(m.assistant_action.quantity || 1) > Number(m.assistant_action.listing?.max_install_qty || 3) ? ('Installation unavailable above ' + (m.assistant_action.listing?.max_install_qty || 3) + ' units') : (m.assistant_action.listing?.installation_mode === 'FIXED' ? ('Include Workshop Installation (+৳' + m.assistant_action.listing?.installation_fee_per_unit + '/unit)') : 'Request Workshop Installation Quote')"></span>
                                             </label>
                                         </template>
                                         <template x-if="!m.action_result">

@@ -266,14 +266,14 @@ class ReviewTest extends TestCase
         // Logged-in Customer B (with 0 orders) must NOT see Customer A's orders
         $respB = $this->actingAs($customerB)->get('/requests?filter=COMPLETED');
         $respB->assertStatus(200);
-        $respB->assertSee('No repair requests match this filter yet');
+        $respB->assertSee('No orders or requests match this filter yet');
         $respB->assertDontSee('Secret Customer A Past Order Title');
 
         // Logged-in Customer A sees their own completed order and the Verified Review CTA
         $respA = $this->actingAs($customerA)->get('/requests?filter=COMPLETED');
         $respA->assertStatus(200);
         $respA->assertSee('Secret Customer A Past Order Title');
-        $respA->assertSee('Write Verified Repair Review');
+        $respA->assertSee('Review Workshop');
     }
 
     /** @test */

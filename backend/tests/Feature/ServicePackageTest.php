@@ -279,7 +279,18 @@ class ServicePackageTest extends TestCase
     public function it_places_direct_order_into_vendor_pending_queue_and_creates_repair_job()
     {
         $customer = User::factory()->create(['role' => 'customer']);
-        $shop = RepairShop::factory()->create(['name' => 'ProTech Banani', 'rating' => 4.9]);
+        $vendorUser = User::factory()->create(['role' => 'vendor']);
+        $vendorProfile = VendorProfile::create([
+            'user_id' => $vendorUser->id,
+            'shop_name' => 'ProTech Banani',
+            'business_license_no' => 'TRAD/DNCC/' . uniqid(),
+            'nid_number' => '1990112233445',
+            'verification_status' => 'approved',
+            'shop_address' => 'Road 11, Banani, Dhaka',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+        ]);
+        $shop = RepairShop::factory()->create(['name' => 'ProTech Banani', 'rating' => 4.9, 'vendor_profile_id' => $vendorProfile->id]);
         $package = ServicePackage::factory()->create(['title' => 'iPhone 13 OLED Swap', 'fixed_price' => 2800]);
 
         $this->actingAs($customer)->postJson('/cart/add', [
@@ -323,7 +334,7 @@ class ServicePackageTest extends TestCase
         ]);
 
         // Vendor accepts Direct Order -> PENDING transitions to ASSIGNED
-        $this->post("/vendor/direct-orders/{$createdReq->id}/respond", [
+        $this->actingAs($vendorUser)->post("/vendor/direct-orders/{$createdReq->id}/respond", [
             'decision' => 'accept',
         ])->assertRedirect();
 

@@ -75,11 +75,14 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
 
         <div class="p-6 md:p-7 space-y-5">
             <!-- Order Context -->
+            @php
+                $isPurePartPayment = $req?->isPureSparePartOrder() ?? false;
+            @endphp
             <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/80 p-4 text-xs flex flex-wrap justify-between gap-3">
                 <div>
-                    <p class="font-bold text-[var(--foreground)]">{{ $req?->title ?? 'Verified Electronics Repair' }}</p>
+                    <p class="font-bold text-[var(--foreground)]">{{ $req?->title ?? ($isPurePartPayment ? 'Spare Parts Order' : 'Verified Electronics Repair') }}</p>
                     <p class="text-[var(--muted-foreground)] mt-0.5">
-                        Customer: {{ $req?->customer?->name ?? 'Meramot Customer' }} • Workshop: {{ $inv?->shop?->name ?? 'Assigned Partner Shop' }}
+                        Customer: {{ $req?->customer?->name ?? 'Meramot Customer' }} • {{ $isPurePartPayment ? 'Store' : 'Workshop' }}: {{ $inv?->shop?->name ?? ($isPurePartPayment ? 'Spare Parts Store' : 'Assigned Partner Shop') }}
                     </p>
                 </div>
                 <span class="self-start rounded-md border border-[var(--border)] bg-white px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)]">
