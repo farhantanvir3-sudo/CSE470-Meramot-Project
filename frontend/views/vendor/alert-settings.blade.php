@@ -131,7 +131,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 <!-- Instant bKash Tokenized Checkout Gateway -->
                 <div class="rounded-lg border p-4 flex flex-wrap items-center justify-between gap-4" style="border-color: rgba(226, 19, 110, 0.35); background-color: rgba(226, 19, 110, 0.06);">
                     <div class="flex items-center gap-3 min-w-0">
-                        <span class="inline-flex items-center justify-center rounded-md bg-white border border-pink-200 px-2.5 py-1.5 shrink-0">
+                        <span data-keep-light class="inline-flex items-center justify-center rounded-md bg-white border border-pink-200 px-2.5 py-1.5 shrink-0">
                             <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto object-contain">
                         </span>
                         <div class="min-w-0">
@@ -147,7 +147,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                             class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-lg px-5 py-2.5 text-xs font-bold shadow-sm hover:opacity-90 transition cursor-pointer"
                             style="background-color: #E2136E; color: #FFFFFF;"
                         >
-                            <span class="inline-flex items-center rounded bg-white px-1.5 py-0.5 shrink-0">
+                            <span data-keep-light class="inline-flex items-center rounded bg-white px-1.5 py-0.5 shrink-0">
                                 <img src="/images/bkash-logo.svg" alt="bKash" class="h-4 w-auto object-contain">
                             </span>
                             <span>Pay ৳{{ number_format($planFee, 0) }} Instantly via bKash Gateway</span>
@@ -169,11 +169,11 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                         <div class="md:col-span-5 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <p class="font-bold text-[var(--foreground)]">Step 1: Send Money via bKash</p>
-                                <span class="inline-flex items-center rounded-md border border-pink-200 bg-white px-2.5 py-1 shadow-2xs">
+                                <span data-keep-light class="inline-flex items-center rounded-md border border-pink-200 bg-white px-2.5 py-1 shadow-2xs">
                                     <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto object-contain">
                                 </span>
                             </div>
-                            <div class="flex items-center justify-between gap-2 rounded-md border border-pink-200 bg-white px-3 py-2.5">
+                            <div data-keep-light class="flex items-center justify-between gap-2 rounded-md border border-pink-200 bg-white px-3 py-2.5">
                                 <div class="flex items-center gap-2.5 min-w-0">
                                     <img src="/images/bkash-logo.svg" alt="bKash" class="h-5 w-auto object-contain shrink-0">
                                     <div class="min-w-0">

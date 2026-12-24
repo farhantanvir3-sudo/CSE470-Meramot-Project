@@ -840,7 +840,7 @@ window.meramotCheckoutState = function(cfg) {
                         <span class="text-xs font-bold text-[var(--foreground)] block">bKash</span>
                         <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Pay with bKash mobile wallet</p>
                     </div>
-                    <img src="/images/bkash-logo.svg" alt="bKash" class="h-5 w-auto shrink-0 bg-white rounded px-1 py-0.5">
+                    <img src="/images/bkash-logo.svg" alt="bKash" data-keep-light class="h-5 w-auto shrink-0 bg-white rounded px-1 py-0.5">
                 </button>
             </div>
 

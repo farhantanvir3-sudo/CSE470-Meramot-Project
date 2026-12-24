@@ -43,7 +43,7 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
         </div>
     </div>
 
-    @if(session('success') || request()->boolean('paid'))
+    @if(!session('success') && request()->boolean('paid'))
         <div class="rounded-lg border border-emerald-400 bg-emerald-50 p-4 text-xs text-emerald-950 flex items-center gap-3 print:hidden">
             <i class="fa-solid fa-circle-check text-emerald-700 text-base"></i>
             <div>

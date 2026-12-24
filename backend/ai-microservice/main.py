@@ -258,9 +258,9 @@ def _call_gemini_with_quota(
     primary_model = os.getenv("GEMINI_MODEL", "gemini-4-helium").strip() or "gemini-4-helium"
     fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
     api_version = os.getenv("GEMINI_API_VERSION", "v1beta").strip() or "v1beta"
-    thinking_level = os.getenv("GEMINI_THINKING_LEVEL", "low").strip().lower() or "low"
+    thinking_level = os.getenv("GEMINI_THINKING_LEVEL", "minimal").strip().lower() or "minimal"
     if thinking_level not in {"minimal", "low", "medium", "high", "xhigh"}:
-        thinking_level = "low"
+        thinking_level = "minimal"
 
     now = time.time()
     skip_primary = bool(fallback_model and fallback_model != primary_model and now < _PRIMARY_COOLDOWN_UNTIL)
@@ -299,7 +299,7 @@ def _call_gemini_with_quota(
                 clean_cfg["maxOutputTokens"] = max_output_tokens
             attempt_configs.append(clean_cfg)
 
-        req_timeout = 6.5 if is_gen4 else 10.0
+        req_timeout = 18.0 if is_gen4 else 12.0
 
         for cfg in attempt_configs:
             url = f"https://generativelanguage.googleapis.com/{api_version}/models/{model_name}:generateContent"

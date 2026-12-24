@@ -441,11 +441,11 @@ class GeminiHydrogenService
         if (strtolower($apiVersion) === 'v1') {
             $apiVersion = 'v1beta';
         }
-        $thinkingLevel = strtolower(trim((string) config('services.gemini.thinking_level', 'low')));
+        $thinkingLevel = strtolower(trim((string) config('services.gemini.thinking_level', 'minimal')));
         if (!in_array($thinkingLevel, ['minimal', 'low', 'medium', 'high', 'xhigh'], true)) {
-            $thinkingLevel = 'low';
+            $thinkingLevel = 'minimal';
         }
-        $timeout = max(3.0, (float) config('services.gemini.timeout', 7.0));
+        $timeout = max(3.0, (float) config('services.gemini.timeout', 18.0));
 
         $useCircuitBreaker = !app()->environment('testing');
         $cooldownReason = $useCircuitBreaker ? Cache::get(self::PRIMARY_COOLDOWN_CACHE_KEY) : null;
@@ -500,7 +500,7 @@ class GeminiHydrogenService
             $url = "https://generativelanguage.googleapis.com/{$apiVersion}/models/{$modelName}:generateContent";
             $attemptTimeout = $timeoutOverride !== null
                 ? max(3.0, $timeoutOverride)
-                : ($supportsThinkingLevel ? min(max($timeout, 9.0), 11.0) : max($timeout, 10.0));
+                : ($supportsThinkingLevel ? min(max($timeout, 18.0), 25.0) : max($timeout, 12.0));
 
             try {
                 $response = Http::timeout($attemptTimeout)
@@ -876,7 +876,7 @@ PROMPT;
         }
 
         $maxTokens = $imageCount > 0 ? 2600 : 2200;
-        $timeoutOverride = $imageCount > 0 ? 14.0 : null;
+        $timeoutOverride = $imageCount > 0 ? 22.0 : null;
 
         return [
             'system_prompt' => $systemPrompt,

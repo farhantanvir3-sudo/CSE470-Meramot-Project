@@ -43,9 +43,9 @@ return [
         'model' => env('GEMINI_MODEL', 'gemini-4-helium'),
         'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash-lite'),
         'api_version' => env('GEMINI_API_VERSION', 'v1beta'),
-        'thinking_level' => env('GEMINI_THINKING_LEVEL', 'low'),
+        'thinking_level' => env('GEMINI_THINKING_LEVEL', 'minimal'),
         'enable_ai_chat' => filter_var(env('ENABLE_AI_CHAT', true), FILTER_VALIDATE_BOOLEAN),
-        'timeout' => (float) env('GEMINI_TIMEOUT', 7.0),
+        'timeout' => (float) env('GEMINI_TIMEOUT', 18.0),
     ],
 
     'reddit' => [

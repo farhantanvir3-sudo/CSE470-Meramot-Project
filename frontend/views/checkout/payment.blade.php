@@ -375,7 +375,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                             <span class="text-sm font-bold text-[var(--foreground)] block">bKash</span>
                             <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Pay with bKash mobile wallet</p>
                         </div>
-                        <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto shrink-0 bg-white rounded px-1.5 py-0.5">
+                        <img src="/images/bkash-logo.svg" alt="bKash" data-keep-light class="h-6 w-auto shrink-0 bg-white rounded px-1.5 py-0.5">
                     </button>
                 </div>
 
