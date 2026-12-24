@@ -228,6 +228,7 @@ class SmsService
 
             $apiError = is_array($json) && !empty($json['error_message']) ? (string) $json['error_message'] : null;
             $errorDetail = $apiError ?? (self::ERROR_CODE_MAP[$code] ?? 'SMS gateway rejected request');
+            Log::warning("[SmsService] BulkSMS BD rejected {$eventKey} to {$digits} with code {$code}: {$errorDetail}");
             $this->recordLog(
                 $digits,
                 $eventKey,

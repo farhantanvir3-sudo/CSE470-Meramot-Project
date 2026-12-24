@@ -249,6 +249,16 @@ class BkashGatewayController extends Controller
             $payment->repair_request_id
         );
 
+        if (!($smsRes['sent'] ?? false)) {
+            $errCode = (string) ($smsRes['code'] ?? '5002');
+            $errReason = (string) ($smsRes['reason'] ?? 'SMS gateway error');
+            return response()->json([
+                'ok' => false,
+                'statusCode' => $errCode,
+                'statusMessage' => "Unable to send bKash verification SMS right now ({$errReason}). Please try again shortly.",
+            ], 502);
+        }
+
         $masked = $this->maskBangladeshiPhone($localPhone);
         $nowTs = now()->timestamp;
 

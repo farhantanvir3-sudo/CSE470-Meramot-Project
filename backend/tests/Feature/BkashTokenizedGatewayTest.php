@@ -521,6 +521,35 @@ class BkashTokenizedGatewayTest extends TestCase
     }
 
     /** @test */
+    public function send_otp_fails_loudly_with_502_when_sms_gateway_rejects(): void
+    {
+        [$customer, , , , , , $payment] = $this->createRepairOrderFixture();
+
+        $mockSms = Mockery::mock(SmsService::class)->makePartial();
+        $mockSms->shouldReceive('sendSms')
+            ->once()
+            ->andReturn([
+                'sent' => false,
+                'simulated' => false,
+                'code' => 1011,
+                'reason' => 'User ID not found',
+            ]);
+        $this->app->instance(SmsService::class, $mockSms);
+
+        $this->actingAs($customer)
+            ->postJson(route('payment.bkash.send-otp', $payment->transaction_reference), [
+                'phone' => '01903514278',
+            ])
+            ->assertStatus(502)
+            ->assertJson([
+                'ok' => false,
+                'statusCode' => '1011',
+            ]);
+
+        $this->assertNull(Cache::get('bkash_otp:' . $payment->transaction_reference));
+    }
+
+    /** @test */
     public function other_users_cannot_access_another_customers_bkash_session(): void
     {
         [, $otherUser, , , , , $payment] = $this->createRepairOrderFixture();
