@@ -223,7 +223,7 @@
                             </label>
                             <template x-if="previewUrl">
                                 <span class="inline-flex items-center gap-1 rounded bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                                    <i class="fa-solid fa-sparkles"></i> New File Selected
+                                    <i class="fa-solid fa-circle-check"></i> New File Selected
                                 </span>
                             </template>
                             <template x-if="!previewUrl && existingUrl">

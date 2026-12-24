@@ -57,11 +57,16 @@ class OrderPricingEngine
     {
         $isSparePartCart = false;
         $hasInstallation = false;
+        $installActiveStatuses = ['REQUESTED', 'QUOTED', 'ACCEPTED', 'FIXED'];
 
         foreach ($cart as $item) {
-            if (($item['source'] ?? '') === 'SPARE_PART') {
+            if (!is_array($item)) {
+                continue;
+            }
+            if (($item['source'] ?? '') === 'SPARE_PART' || !empty($item['spare_part_id'])) {
                 $isSparePartCart = true;
-                if (!empty($item['include_installation'])) {
+                $installStatus = strtoupper(trim((string) ($item['installation_quote_status'] ?? '')));
+                if (!empty($item['include_installation']) || in_array($installStatus, $installActiveStatuses, true)) {
                     $hasInstallation = true;
                 }
             }
@@ -429,8 +434,12 @@ class OrderPricingEngine
         $commissionRatePct = ServicePackageController::resolveCommissionRatePct($shop);
         $discountAmount = round(max(0.0, (float) ($repairRequest->discount_amount ?? 0)), 2);
 
+        $archetype = OrderWorkflowResolver::resolveArchetype($repairRequest);
         $pickupMethod = $repairRequest->resolvedPickupMethod();
         $returnMethod = $repairRequest->resolvedReturnMethod();
+        if ($archetype === OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL && empty($repairRequest->pickup_method)) {
+            $pickupMethod = self::METHOD_NONE;
+        }
         $needsCourier = ($pickupMethod === self::METHOD_COURIER || $returnMethod === self::METHOD_COURIER);
         $deliveryTier = strtoupper(trim((string) ($repairRequest->delivery_type ?? 'REGULAR')));
         $isExpress = $deliveryTier === 'EXPRESS';
@@ -468,6 +477,13 @@ class OrderPricingEngine
                     $pickupFee = 0.00;
                     $returnFee = $logisticsTotal;
                 }
+            } elseif ($archetype === OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL && $pickupMethod === self::METHOD_NONE) {
+                $spQuote = $shop
+                    ? SparePartListing::calculateDeliveryQuote($shop, [], $isExpress ? 'EXPRESS' : 'REGULAR')
+                    : ['delivery_fee' => $isExpress ? 150.00 : 80.00];
+                $pickupFee = 0.00;
+                $returnFee = $returnMethod === self::METHOD_COURIER ? round((float) ($spQuote['delivery_fee'] ?? 80.00), 2) : 0.00;
+                $logisticsTotal = round($pickupFee + $returnFee, 2);
             } else {
                 $legRate = $isExpress ? self::REPAIR_EXPRESS_LEG_FEE : self::REPAIR_REGULAR_LEG_FEE;
                 $pickupFee = $pickupMethod === self::METHOD_COURIER ? $legRate : 0.00;

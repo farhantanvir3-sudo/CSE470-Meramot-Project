@@ -27,7 +27,7 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <h1 class="text-2xl font-semibold text-[#163625]">Rider Earnings &amp; Payout Ledger</h1>
-            <p class="text-xs text-[#163625]/70 mt-1">Real-time trip commissions, courier bonuses, and instant mobile wallet withdrawals</p>
+            <p class="text-xs text-[#163625]/70 mt-1">Trip commissions, courier bonuses, and wallet withdrawals</p>
         </div>
         <a href="/delivery" class="self-start sm:self-auto rounded-md bg-[#163625] px-4 py-2 text-xs font-bold text-[#E4FCD5] hover:opacity-90 transition">
             <i class="fa-solid fa-arrow-left mr-1"></i> Delivery Dashboard
@@ -125,12 +125,12 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
         @endif
     </div>
 
-    <!-- Payout Destination & Instant Withdrawal Request -->
+    <!-- Payout Destination & Withdrawal Request -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-7 rounded-lg border border-[#d9e5d5] bg-white p-5 sm:p-6 shadow-sm space-y-4">
             <div class="flex items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base font-semibold text-[#163625]">Request Instant Wallet Withdrawal</h2>
+                    <h2 class="text-base font-semibold text-[#163625]">Request Wallet Withdrawal</h2>
                     <p class="text-xs text-[#163625]/65 mt-0.5">Withdraw unsettled courier commissions directly to bKash, Nagad, Rocket, or Bank</p>
                 </div>
                 <span class="rounded-md bg-[#eef4ea] border border-[#d9e5d5] px-3 py-1 text-[11px] font-bold text-[#163625]">
@@ -162,9 +162,9 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
                         <p class="font-bold text-[#163625]">Eligible Withdrawal Amount: <span class="text-emerald-700 font-bold">BDT {{ number_format($unsettledBalance ?? 0, 2) }}</span></p>
                         <p class="text-[11px] text-[#163625]/70">
                             @if(($unsettledBalance ?? 0) >= $threshold)
-                                Ready for instant disbursement approval by Meramot Treasury.
+                                Ready for disbursement approval by Meramot Treasury.
                             @else
-                                Complete trips worth BDT {{ number_format(max(0, $threshold - ($unsettledBalance ?? 0)), 2) }} more to unlock instant withdrawal.
+                                Complete trips worth BDT {{ number_format(max(0, $threshold - ($unsettledBalance ?? 0)), 2) }} more to unlock withdrawal.
                             @endif
                         </p>
                     </div>

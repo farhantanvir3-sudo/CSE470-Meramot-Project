@@ -122,7 +122,7 @@
         $navItems = [
             ['name' => 'Dashboard', 'icon' => 'fa-house', 'path' => '/delivery', 'active' => $currentPath === '/delivery' || str_starts_with($currentPath, '/delivery/order'), 'badge' => 0],
             ['name' => 'Job Queue', 'icon' => 'fa-boxes-packing', 'path' => '/delivery/jobs-queue', 'active' => $currentPath === '/delivery/jobs-queue', 'badge' => $openPoolCountBadge],
-            ['name' => 'Live Map', 'icon' => 'fa-map-location-dot', 'path' => '/delivery/map', 'active' => $currentPath === '/delivery/map', 'badge' => 0],
+            ['name' => 'Delivery Map', 'icon' => 'fa-map-location-dot', 'path' => '/delivery/map', 'active' => $currentPath === '/delivery/map', 'badge' => 0],
             ['name' => 'Earnings', 'icon' => 'fa-wallet', 'path' => '/delivery/earnings', 'active' => $currentPath === '/delivery/earnings', 'badge' => 0],
             ['name' => 'Profile', 'icon' => 'fa-user-shield', 'path' => '/delivery/profile', 'active' => $currentPath === '/delivery/profile', 'badge' => 0],
         ];
@@ -304,7 +304,7 @@
                             </span>
                         @endif
                     </span>
-                    <span class="truncate max-w-full">{{ $item['name'] === 'Job Queue' ? 'Queue' : ($item['name'] === 'Live Map' ? 'Map' : $item['name']) }}</span>
+                    <span class="truncate max-w-full">{{ $item['name'] === 'Job Queue' ? 'Queue' : ($item['name'] === 'Delivery Map' ? 'Map' : $item['name']) }}</span>
                 </a>
             @endforeach
         </div>

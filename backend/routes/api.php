@@ -26,9 +26,11 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 // Feature R2 & R4: Delivery Pool & Live Courier GPS Telemetry API
-Route::get('/delivery/jobs', [DeliveryJobController::class, 'index']);
-Route::get('/tracking/{jobId}/live', [TrackingController::class, 'liveTelemetry']);
-Route::post('/tracking/ping', [TrackingController::class, 'pingLocation']);
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/delivery/jobs', [DeliveryJobController::class, 'index']);
+    Route::get('/tracking/{jobId}/live', [TrackingController::class, 'liveTelemetry']);
+    Route::post('/tracking/ping', [TrackingController::class, 'pingLocation']);
+});
 
 // Feature R6: Shop Search with Nationwide Distance & Multi-Branch Filtering
 Route::prefix('shops')->group(function () {
@@ -53,21 +55,27 @@ Route::prefix('ai')->middleware('throttle:60,1')->group(function () {
 Route::prefix('vendors')->group(function () {
     Route::get('/onboarding', [VendorOnboardingController::class, 'show']);
     Route::post('/onboarding', [VendorOnboardingController::class, 'store']);
-    Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching']);
-    Route::post('/branches', [VendorBranchController::class, 'storeBranch']);
-    Route::patch('/branches/{shopId}', [VendorBranchController::class, 'updateBranchAddresses']);
-    Route::post('/{id}/verify', [VendorOnboardingController::class, 'verify']);
-    Route::get('/{id}/analytics', [VendorAnalyticsController::class, 'getPerformanceMetrics']);
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching']);
+        Route::post('/branches', [VendorBranchController::class, 'storeBranch']);
+        Route::patch('/branches/{shopId}', [VendorBranchController::class, 'updateBranchAddresses']);
+        Route::post('/{id}/verify', [VendorOnboardingController::class, 'verify'])->middleware('admin.access');
+        Route::get('/{id}/analytics', [VendorAnalyticsController::class, 'getPerformanceMetrics']);
+    });
 });
 
 // Feature R12, R13 & R14: Live Bidding Engine, AI Triage & Multi-Channel Alerts
 Route::prefix('requests/{requestId}')->group(function () {
-    Route::get('/bids', [BiddingEngineController::class, 'index']);
-    Route::post('/bids', [BiddingEngineController::class, 'store']);
-    Route::post('/summarize-ai', [AISummaryController::class, 'generateSummary']); // R13
-    Route::post('/ai-summary', [AISummaryController::class, 'generateSummary']);   // R13 Alias
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/bids', [BiddingEngineController::class, 'index']);
+        Route::post('/bids', [BiddingEngineController::class, 'store']);
+        Route::post('/summarize-ai', [AISummaryController::class, 'generateSummary']); // R13
+        Route::post('/ai-summary', [AISummaryController::class, 'generateSummary']);   // R13 Alias
+    });
     Route::post('/notify-vendors', [VendorNotificationController::class, 'dispatchBiddingAlert']); // R14
 });
 
-Route::post('/bids/{bidId}/accept', [BiddingEngineController::class, 'acceptBid']);
-Route::post('/bids/{bidId}/withdraw', [BiddingEngineController::class, 'withdrawBid']);
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/bids/{bidId}/accept', [BiddingEngineController::class, 'acceptBid']);
+    Route::post('/bids/{bidId}/withdraw', [BiddingEngineController::class, 'withdrawBid']);
+});

@@ -1197,7 +1197,7 @@
                             <i :class="darkMode ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-[var(--foreground)]'"></i>
                         </button>
 
-                        <!-- Direct 1-Click Workspace Pill for Active Rider / Vendor / Admin Sessions -->
+                        <!-- Workspace Pill for Active Rider / Vendor / Admin Sessions -->
                         @if($isRiderAuth && !request()->is('delivery*'))
                             <a
                                 href="/delivery"
@@ -1274,7 +1274,7 @@
                                         </a>
                                         @if($navVendorReady)
                                             <a href="/vendor/bidding-board" class="mt-1 block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                                Live Bidding Board
+                                                Bidding Board
                                             </a>
                                         @endif
                                         @if($navVendorApproved)
@@ -1306,7 +1306,7 @@
                                             <i class="fa-solid fa-motorcycle mr-1.5"></i> Rider Dashboard
                                         </a>
                                         <a href="/delivery/map" class="mt-1 block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                            Live Delivery Map
+                                            Delivery Map
                                         </a>
                                         <a href="/delivery/earnings" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             Rider Earnings
@@ -1619,7 +1619,7 @@
                         <i class="fa-solid fa-motorcycle mr-2"></i> Rider Dashboard
                     </a>
                     <a href="/delivery/map" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                        Live Delivery Map
+                        Delivery Map
                     </a>
                     <a href="/delivery/earnings" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                         Rider Earnings
@@ -1637,7 +1637,7 @@
                     </a>
                     @if($navVendorReady)
                         <a href="/vendor/bidding-board" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                            Live Bidding Board
+                            Bidding Board
                         </a>
                     @endif
                     @if($navVendorApproved)
@@ -1870,7 +1870,7 @@
                         <!-- Interactive OpenStreetMap + Leaflet Canvas -->
                         <div id="meramot-leaflet-map" class="h-full w-full z-10"></div>
 
-                        <!-- Bottom-Left Live Coordinate & Interaction Micro-Pill -->
+                        <!-- Bottom-Left Coordinate & Interaction Micro-Pill -->
                         <div class="meramot-map-pin-pill pointer-events-none absolute bottom-3 left-3 z-[400] inline-flex max-w-[calc(100%-6.5rem)] items-center gap-2 rounded-md px-3 py-1.5 text-[11px] font-medium shadow-sm backdrop-blur-md">
                             <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
                             <span class="truncate">Click map or drag pin</span>

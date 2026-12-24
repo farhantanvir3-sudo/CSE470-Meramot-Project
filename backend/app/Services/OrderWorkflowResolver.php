@@ -106,8 +106,8 @@ class OrderWorkflowResolver
             $method = strtoupper(trim((string) $req->payment_method));
         } elseif ($pendingTxn && !empty($pendingTxn->payment_method)) {
             $method = strtoupper(trim((string) $pendingTxn->payment_method));
-        } elseif (preg_match('/Payment:\s*CASH\b/i', (string) ($req->description ?? ''))) {
-            $method = 'CASH';
+        } elseif (preg_match('/Payment:\s*(BKASH|NAGAD|CARD|CASH|SSLCOMMERZ)\b/i', (string) ($req->description ?? ''), $payMatch)) {
+            $method = strtoupper($payMatch[1]);
         }
 
         $breakdown = $breakdown ?? OrderPricingEngine::forRepairRequest($req);
@@ -178,8 +178,8 @@ class OrderWorkflowResolver
             'payment_badge_tone' => $paymentBadgeTone,
             'can_pay_online' => $canPayOnline,
             'show_pay_online_as_secondary' => $showPayOnlineAsSecondary,
-            'requires_counter_cash_collection' => $isCod && !$isPaid && !$hasReturnCourier,
-            'requires_rider_cod_collection' => $isCod && !$isPaid && $hasReturnCourier,
+            'requires_counter_cash_collection' => $isCod && !$isPaid && !$isTerminalUnpaid && !$hasReturnCourier,
+            'requires_rider_cod_collection' => $isCod && !$isPaid && !$isTerminalUnpaid && $hasReturnCourier,
         ];
     }
 
@@ -195,7 +195,13 @@ class OrderWorkflowResolver
         $statusUpper = strtoupper((string) ($req->status ?? RepairRequest::STATUS_PENDING));
 
         $activeDeliveryJob = self::resolveActiveDeliveryJob($req);
-        $showLiveGps = $req->requiresCourierLogistics() && $activeDeliveryJob !== null;
+        $isTerminalOrder = in_array($statusUpper, [
+            RepairRequest::STATUS_CANCELLED,
+            RepairRequest::STATUS_REJECTED,
+            RepairRequest::STATUS_COMPLETED,
+            RepairRequest::STATUS_RETURNED_TO_CUSTOMER,
+        ], true);
+        $showLiveGps = !$isTerminalOrder && $req->requiresCourierLogistics() && $activeDeliveryJob !== null;
 
         if ($isPurePart) {
             $addressLabel = $hasReturnCourier ? 'Delivery Address' : 'Store Location';
@@ -530,11 +536,21 @@ class OrderWorkflowResolver
         $isTerminalDone = in_array($statusUpper, [RepairRequest::STATUS_COMPLETED, RepairRequest::STATUS_RETURNED_TO_CUSTOMER], true);
         $isCancelled = in_array($statusUpper, [RepairRequest::STATUS_CANCELLED, RepairRequest::STATUS_REJECTED], true);
 
+        if ($isCancelled) {
+            $first = $defs[0] ?? ['key' => 'PLACED', 'label' => 'Order Placed'];
+            return [
+                ['key' => $first['key'], 'label' => $first['label'], 'state' => 'done'],
+                [
+                    'key' => $statusUpper,
+                    'label' => $statusUpper === RepairRequest::STATUS_REJECTED ? 'Declined' : 'Cancelled',
+                    'state' => 'cancelled',
+                ],
+            ];
+        }
+
         $steps = [];
         foreach ($defs as $idx => $def) {
-            if ($isCancelled) {
-                $state = $idx < $activeIdx ? 'done' : ($idx === $activeIdx ? 'cancelled' : 'upcoming');
-            } elseif ($isTerminalDone || $idx < $activeIdx) {
+            if ($isTerminalDone || $idx < $activeIdx) {
                 $state = 'done';
             } elseif ($idx === $activeIdx) {
                 $state = 'active';

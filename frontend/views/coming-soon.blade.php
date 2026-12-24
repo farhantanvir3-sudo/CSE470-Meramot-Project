@@ -3,26 +3,21 @@
 @section('title', 'Coming Soon — ' . ($meta['title'] ?? 'Upcoming Feature') . ' | Meramot')
 
 @section('content')
-<div class="mx-auto max-w-3xl px-4 py-10 md:px-6 md:py-14">
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-8 md:p-12 shadow-lg text-center relative overflow-hidden">
-
-        <!-- Decorative Mint Glow -->
-        <div class="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-[var(--mint-200)]/60 blur-2xl"></div>
-        <div class="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-[var(--mint-200)]/60 blur-2xl"></div>
-
-        <div class="relative z-10 flex flex-col items-center">
+<div class="mx-auto max-w-2xl px-4 py-10 md:px-6 md:py-14">
+    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-8 md:p-10 shadow-sm text-center">
+        <div class="flex flex-col items-center">
             <!-- Icon Badge -->
-            <div class="mb-5 flex h-20 w-20 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] shadow-sm">
-                <i class="fa-solid {{ $meta['icon'] ?? 'fa-hourglass-half' }} text-3xl"></i>
+            <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)]">
+                <i class="fa-solid {{ $meta['icon'] ?? 'fa-hourglass-half' }} text-2xl"></i>
             </div>
 
-            <!-- Roadmap Pill -->
+            <!-- Status Pill -->
             <div class="mb-3 flex flex-wrap items-center justify-center gap-2">
-                <span class="rounded-md bg-[var(--accent-dark)] px-4 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--accent-foreground)]">
+                <span class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-foreground)]">
                     Coming Soon
                 </span>
                 @if(!empty($meta['sprint']))
-                    <span class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-1 text-[11px] font-bold text-[var(--accent-dark)]">
+                    <span class="dev-only-badge rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)]">
                         {{ $meta['sprint'] }} Roadmap
                     </span>
                 @endif
@@ -45,34 +40,9 @@
                 </div>
             @endif
 
-            <p class="mt-4 max-w-xl text-sm leading-relaxed text-[var(--muted-foreground)]">
-                {{ $meta['summary'] ?? 'This feature is scheduled for an upcoming platform release.' }}
+            <p class="mt-3 max-w-lg text-sm leading-relaxed text-[var(--muted-foreground)]">
+                {{ $meta['summary'] ?? 'This feature is currently in development and will be available in an upcoming update.' }}
             </p>
-
-            <!-- Live Platform Highlights Box -->
-            <div class="mt-7 w-full max-w-xl rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/70 p-4 text-left text-xs">
-                <p class="font-semibold uppercase tracking-wider text-[10px] text-[var(--accent-dark)] mb-2">
-                    <i class="fa-solid fa-circle-check mr-1"></i> Available Now on Meramot
-                </p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--foreground)] font-medium">
-                    <a href="/shops" class="flex items-center gap-2 rounded-xl bg-[var(--card)] px-3 py-2 border border-[var(--border)] hover:border-[var(--accent-dark)] transition">
-                        <i class="fa-solid fa-map-location-dot text-[var(--accent-dark)]"></i>
-                        <span>Nationwide Shop Search &amp; Map</span>
-                    </a>
-                    <a href="/requests/create" class="flex items-center gap-2 rounded-xl bg-[var(--card)] px-3 py-2 border border-[var(--border)] hover:border-[var(--accent-dark)] transition">
-                        <i class="fa-solid fa-screwdriver-wrench text-[var(--accent-dark)]"></i>
-                        <span>Post &amp; Track Repair Requests</span>
-                    </a>
-                    <a href="/vendor/onboarding" class="flex items-center gap-2 rounded-xl bg-[var(--card)] px-3 py-2 border border-[var(--border)] hover:border-[var(--accent-dark)] transition">
-                        <i class="fa-solid fa-store text-[var(--accent-dark)]"></i>
-                        <span>Vendor Onboarding &amp; Branches</span>
-                    </a>
-                    <a href="/delivery-agent/register" class="flex items-center gap-2 rounded-xl bg-[var(--card)] px-3 py-2 border border-[var(--border)] hover:border-[var(--accent-dark)] transition">
-                        <i class="fa-solid fa-id-badge text-[var(--accent-dark)]"></i>
-                        <span>Delivery Partner Onboarding</span>
-                    </a>
-                </div>
-            </div>
 
             <!-- Action Buttons -->
             <div class="mt-7 flex flex-wrap items-center justify-center gap-3">

@@ -53,7 +53,7 @@
         <section class="lg:col-span-7 rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4 text-xs">
             <div class="flex items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-lg font-bold text-[var(--foreground)]">Escrow Order Disputes Arbitration</h2>
+                    <h2 class="text-lg font-bold text-[var(--foreground)]">Order Disputes</h2>
                     <p class="text-xs text-[var(--muted-foreground)]">Resolve customer-workshop disputes with optional full or partial escrow refunds.</p>
                 </div>
                 <span class="rounded-md bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-900">
@@ -120,7 +120,7 @@
         <section class="lg:col-span-5 rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4 text-xs"
                  x-data="{ targetType: 'user' }">
             <div>
-                <h2 class="text-lg font-bold text-[var(--foreground)]">Direct Governance Sanction Desk</h2>
+                <h2 class="text-lg font-bold text-[var(--foreground)]">Account &amp; Shop Moderation</h2>
                 <p class="text-xs text-[var(--muted-foreground)]">Issue official warnings, account suspensions, or workshop delistings.</p>
             </div>
 
@@ -432,7 +432,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h2 class="text-lg font-bold text-[var(--foreground)]">Moderation Audit Log</h2>
-                <p class="text-xs text-[var(--muted-foreground)]">Immutable record of review deletions, user bans, and account restorations.</p>
+                <p class="text-xs text-[var(--muted-foreground)]">Audit record of review deletions, user bans, and account restorations.</p>
             </div>
         </div>
 

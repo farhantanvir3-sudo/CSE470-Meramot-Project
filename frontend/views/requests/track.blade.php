@@ -46,6 +46,7 @@
             if ($currentStatus === 'BIDDING_OPEN') {
                 $currentStatus = 'BIDDING';
             }
+            $isTerminalCancelled = in_array($currentStatus, ['CANCELLED', 'REJECTED'], true);
             $viewer = auth()->user();
             $viewerRole = $viewer?->role ?? 'guest';
             $canActAsCustomer = !$viewer
@@ -78,9 +79,9 @@
                         <i class="fa-solid fa-shield-halved mr-1"></i> Pay Online Securely
                     </a>
                 @endif
-                @if($wfMeta['show_live_gps'] && $activeDeliveryJob)
+                @if(!$isTerminalCancelled && $wfMeta['show_live_gps'] && $activeDeliveryJob)
                     <a href="{{ route('tracking.show', $activeDeliveryJob->id) }}" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
-                        <i class="fa-solid fa-location-dot mr-1 text-[var(--accent-dark)]"></i> Live GPS Map
+                        <i class="fa-solid fa-location-dot mr-1 text-[var(--accent-dark)]"></i> Courier Map
                     </a>
                 @endif
                 <a href="{{ url('/support?order_id=' . $repairRequest->id) }}" class="rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 transition">
@@ -756,7 +757,7 @@
                                 Courier &amp; Handover Status
                             </h2>
                             <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-                                Live pickup and return milestones synced directly with your assigned courier.
+                                {{ $isTerminalCancelled ? 'Courier dispatch has been cancelled for this order.' : 'Pickup and return milestones synced with your assigned courier.' }}
                             </p>
                         </div>
                     </div>
@@ -766,7 +767,8 @@
                             @php
                                 $isReturnTrip = strtoupper((string) $trip->direction) === 'TO_CUSTOMER';
                                 $tripUpper = strtoupper((string) $trip->status);
-                                $tripLabel = \App\Services\DeliveryLifecycleService::milestoneLabel($trip);
+                                $isCancelledTrip = $isTerminalCancelled || in_array($tripUpper, ['CANCELLED', 'FAILED'], true);
+                                $tripLabel = $isCancelledTrip ? 'Cancelled' : \App\Services\DeliveryLifecycleService::milestoneLabel($trip);
                                 $tripStages = \App\Services\DeliveryLifecycleService::canonicalStages($trip);
                                 $shipCopy = \App\Services\OrderWorkflowResolver::shipmentCopy($repairRequest, (string) $trip->direction);
                                 $customerHandoverCode = !$isReturnTrip
@@ -785,7 +787,9 @@
                                             @endif
                                         </div>
                                         <p class="mt-1.5 text-xs text-[var(--foreground)] break-words">
-                                            @if($trip->rider_name || $trip->deliveryAgent?->user?->name)
+                                            @if($isCancelledTrip)
+                                                <span class="text-[var(--muted-foreground)]">Dispatch cancelled.</span>
+                                            @elseif($trip->rider_name || $trip->deliveryAgent?->user?->name)
                                                 Courier: <strong>{{ $trip->rider_name ?? $trip->deliveryAgent?->user?->name }}</strong>
                                                 @if($trip->rider_phone || $trip->deliveryAgent?->user?->phone)
                                                     &bull; {{ $trip->rider_phone ?? $trip->deliveryAgent?->user?->phone }}
@@ -797,32 +801,40 @@
                                     </div>
 
                                     <div class="flex items-center gap-2 shrink-0">
-                                        <span class="rounded-md px-3 py-1 text-[11px] font-bold border {{ $tripUpper === 'DELIVERED' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-[var(--card)] text-[var(--accent-dark)] border-[var(--border)]' }}">
+                                        <span class="rounded-md px-3 py-1 text-[11px] font-bold border {{ $isCancelledTrip ? 'bg-rose-100 text-rose-800 border-rose-300' : ($tripUpper === 'DELIVERED' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-[var(--card)] text-[var(--accent-dark)] border-[var(--border)]') }}">
                                             {{ $tripLabel }}
                                         </span>
-                                        <a href="{{ route('tracking.show', $trip->id) }}" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                                            Live Map
-                                        </a>
+                                        @if(!$isCancelledTrip)
+                                            <a href="{{ route('tracking.show', $trip->id) }}" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                                                Route Map
+                                            </a>
+                                        @endif
                                     </div>
                                 </div>
 
-                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                                    @foreach($tripStages as $st)
-                                        <div class="rounded-lg border px-2 py-1.5 text-center {{ $st['state'] === 'done' ? 'bg-emerald-100/80 border-emerald-300 text-emerald-900' : ($st['state'] === 'current' ? 'bg-[var(--accent-dark)] border-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)]') }}">
-                                            <p class="text-[10px] font-bold truncate">{{ $st['label'] }}</p>
+                                @if(!$isCancelledTrip)
+                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                                        @foreach($tripStages as $st)
+                                            <div class="rounded-lg border px-2 py-1.5 text-center {{ $st['state'] === 'done' ? 'bg-emerald-100/80 border-emerald-300 text-emerald-900' : ($st['state'] === 'current' ? 'bg-[var(--accent-dark)] border-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)]') }}">
+                                                <p class="text-[10px] font-bold truncate">{{ $st['label'] }}</p>
+                                            </div>
+                                        @endforeach
+                                    </div>
+
+                                    @if($canActAsCustomer && $customerHandoverCode)
+                                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs">
+                                            <span class="font-medium text-amber-950">
+                                                {{ $isReturnTrip ? ('Share this delivery confirmation code when receiving ' . ($isPureSparePart ? 'your order:' : 'your device:')) : 'Share this pickup code with the courier at handover:' }}
+                                            </span>
+                                            <span class="rounded-lg bg-white border border-amber-300 px-3 py-1 font-mono text-sm font-bold tracking-widest text-[#163625]">
+                                                {{ $customerHandoverCode }}
+                                            </span>
                                         </div>
-                                    @endforeach
-                                </div>
-
-                                @if($canActAsCustomer && $customerHandoverCode)
-                                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs">
-                                        <span class="font-medium text-amber-950">
-                                            {{ $isReturnTrip ? ('Share this delivery confirmation code when receiving ' . ($isPureSparePart ? 'your order:' : 'your device:')) : 'Share this pickup code with the courier at handover:' }}
-                                        </span>
-                                        <span class="rounded-lg bg-white border border-amber-300 px-3 py-1 font-mono text-sm font-bold tracking-widest text-[#163625]">
-                                            {{ $customerHandoverCode }}
-                                        </span>
-                                    </div>
+                                    @endif
+                                @else
+                                    <p class="text-xs font-medium text-rose-800 dark:text-rose-300">
+                                        Trip cancelled — no courier handover or delivery is scheduled.
+                                    </p>
                                 @endif
                             </div>
                         @endforeach
@@ -833,6 +845,21 @@
                     $walkInShop = $repairRequest->repairJob?->shop ?? $repairRequest->requestedShop;
                     $walkInShopName = $walkInShop?->name ?? ($isPureSparePart ? 'the store' : 'the workshop');
                 @endphp
+                @if($isTerminalCancelled)
+                    <div class="meramot-card p-5 sm:p-6 shadow-sm border border-rose-300 bg-rose-50/50 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-rose-900">
+                                <i class="fa-solid fa-ban mr-1.5 text-rose-700"></i>{{ $isPureSparePart ? 'Store Pickup — Cancelled' : 'In-Shop Walk-In Service — Cancelled' }}
+                            </h2>
+                            <span class="rounded bg-rose-100 border border-rose-300 px-3 py-0.5 text-[11px] font-bold text-rose-800">
+                                {{ $currentStatus === 'REJECTED' ? 'Declined' : 'Cancelled' }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+                            This order has been {{ $currentStatus === 'REJECTED' ? 'declined' : 'cancelled' }}. No counter pickup or drop-off is required at {{ $walkInShopName }}.
+                        </p>
+                    </div>
+                @else
                 <div class="meramot-card p-5 sm:p-6 shadow-sm border border-emerald-300 bg-emerald-50/60 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-950">
@@ -882,6 +909,7 @@
                         </div>
                     @endif
                 </div>
+                @endif
             @endif
 
             <!-- Device / Order Information Card -->
@@ -913,10 +941,20 @@
                 </div>
                 @endif
 
+                @php
+                    $rawIssueTitle = (string) ($repairRequest->issue_title ?? '');
+                    $rawIssueDesc = (string) ($repairRequest->issue_description ?? '');
+                    if ($isPureSparePart) {
+                        $rawIssueTitle = preg_replace('/Direct Service Booking/i', 'Spare Parts Order', $rawIssueTitle);
+                        $rawIssueDesc = preg_replace('/Booked Direct Services:/i', 'Ordered Spare Parts:', $rawIssueDesc);
+                        $rawIssueDesc = preg_replace('/Selected Services:/i', 'Ordered Spare Parts:', $rawIssueDesc);
+                        $rawIssueDesc = preg_replace('/Direct Service Booking/i', 'Spare Parts Order', $rawIssueDesc);
+                    }
+                @endphp
                 <div class="{{ $isPureSparePart ? '' : 'mt-4 pt-4 border-t border-[var(--border)]' }}">
                     <p class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider font-bold mb-1">{{ $isPureSparePart ? 'Order Notes' : 'Issue / Order Details' }}</p>
-                    <h3 class="text-base font-bold text-[var(--foreground)] mb-2">{{ $repairRequest->issue_title }}</h3>
-                    <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed whitespace-pre-line">{{ $repairRequest->issue_description }}</p>
+                    <h3 class="text-base font-bold text-[var(--foreground)] mb-2">{{ $rawIssueTitle }}</h3>
+                    <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed whitespace-pre-line">{{ $rawIssueDesc }}</p>
                     @if($wfMeta['show_ai_summary'])
                         @include('partials.ai-summary-card', ['repairRequest' => $repairRequest, 'allowRegenerate' => ($viewerRole === 'vendor' || $viewerRole === 'admin')])
                     @endif
@@ -950,7 +988,7 @@
                 @if($wfMeta['show_ai_summary'] && $repairRequest->ai_diagnostic_summary)
                 <div class="mt-4 pt-4 border-t border-[var(--border)]">
                     <div class="flex items-center gap-2 mb-2">
-                        <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+                        <i class="fa-solid fa-microchip text-amber-600"></i>
                         <p class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider font-bold">AI Diagnostic Summary</p>
                     </div>
                     <p class="text-xs sm:text-sm text-[var(--foreground)] bg-[var(--mint-100)] border border-[var(--border)] p-3.5 rounded-lg">
@@ -1177,9 +1215,9 @@
                         </a>
                     @endif
 
-                    @if($wfMeta['show_live_gps'] && $activeDeliveryJob)
+                    @if(!$isTerminalCancelled && $wfMeta['show_live_gps'] && $activeDeliveryJob)
                         <a href="{{ route('tracking.show', $activeDeliveryJob->id) }}" class="block w-full py-2.5 rounded-full bg-[var(--accent-dark)] text-center text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
-                            <i class="fa-solid fa-location-dot mr-2"></i>Track Live Rider GPS
+                            <i class="fa-solid fa-location-dot mr-2"></i>Track Rider Route
                         </a>
                     @endif
 
@@ -1265,7 +1303,9 @@
                             </span>
                         </div>
                         @if($payCtx['is_cod'] && !$payCtx['is_paid'])
-                            <p class="text-[11px] text-[var(--muted-foreground)] leading-snug">{{ $payCtx['cod_subtitle'] }}</p>
+                            <p class="text-[11px] text-[var(--muted-foreground)] leading-snug">
+                                {{ $isTerminalCancelled ? 'Order closed — no payment due.' : $payCtx['cod_subtitle'] }}
+                            </p>
                         @elseif($payCtx['is_paid'] && $orderPaidTxn)
                             <p class="text-[11px] text-emerald-800 leading-snug">
                                 Paid via {{ strtoupper((string) ($orderPaidTxn->payment_method ?? 'ONLINE')) }}
@@ -1273,7 +1313,7 @@
                         @endif
                     </div>
 
-                    @if($canActAsCustomer && !$repairRequest->hasReturnCourierLeg() && !empty($repairRequest->pickup_code))
+                    @if(!$isTerminalCancelled && $canActAsCustomer && !$repairRequest->hasReturnCourierLeg() && !empty($repairRequest->pickup_code))
                         <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
                             <span class="text-[var(--muted-foreground)]">Counter Pickup Code</span>
                             <span class="rounded border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-sm font-bold tracking-widest text-[#163625]">

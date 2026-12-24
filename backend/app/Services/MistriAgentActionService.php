@@ -1570,14 +1570,34 @@ class MistriAgentActionService
         $title = (string) $firstItem['title'];
         $serviceLines = "1. {$title} × {$qty} — ৳" . number_format(((float) $firstItem['price']) * $qty, 2);
         $warrantyDays = max(0, (int) ($firstItem['warranty_days'] ?? 0));
+        $isPureSparePartOrder = ($orderArchetype === OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL);
+        $isCourierReturn = ($returnMethod === OrderPricingEngine::METHOD_COURIER);
+        $listingBrand = trim((string) ($listing->brand ?? ''));
+        if ($listingBrand !== '' && strcasecmp($listingBrand, (string) $shop->name) === 0) {
+            $listingBrand = '';
+        }
+        $handoverLabel = (string) ($orderPricing['logistics_label'] ?? OrderPricingEngine::formatHandoverLabel($pickupMethod, $returnMethod, !$isPureSparePartOrder));
+        $discountLine = $discountAmount > 0 ? " | Discount ({$appliedVoucherCode}): -৳" . number_format($discountAmount, 2) : '';
+        $logisticsSummary = $isCourierPickup
+            ? "{$handoverLabel} ({$resolvedDeliveryType} • ৳" . number_format($deliveryFee, 2) . ')'
+            : "{$handoverLabel} (৳0.00)";
 
         $repairRequest = DB::transaction(function () use (
-            $user, $shop, $cart, $firstItem, $listing, $cleanPhone, $title, $serviceLines,
+            $user, $shop, $cart, $firstItem, $listingBrand, $cleanPhone, $title, $serviceLines,
             $subtotal, $serviceCharge, $deliveryFee, $isCourierPickup, $pickupMethod, $returnMethod,
             $pickupFee, $returnFee, $resolvedDeliveryType, $orderArchetype, $pickupCode, $effectiveIncludeInstall,
+            $isPureSparePartOrder, $isCourierReturn, $handoverLabel, $logisticsSummary, $discountLine,
             $totalAmount, $address, $paymentMethod, $appliedVoucherId,
             $appliedVoucherModel, $appliedVoucherCode, $discountAmount, $warrantyDays, $hasPendingInstallQuoteRequest
         ) {
+            $headerLine = $isPureSparePartOrder
+                ? "Spare Parts Order ({$shop->name})"
+                : "Parts & Installation Order ({$shop->name})";
+            $itemsHeading = $isPureSparePartOrder ? 'Ordered Spare Parts' : 'Ordered Parts & Installation';
+            $scheduleLabel = $isPureSparePartOrder
+                ? ($isCourierReturn ? 'Courier Delivery (Dispatch ASAP)' : 'Store Pickup (Today)')
+                : ($isCourierPickup ? 'Immediate Courier Pickup (NOW)' : 'Walk-In Drop-Off (Today)');
+
             $req = RepairRequest::create([
                 'customer_id' => $user->id,
                 'source' => 'DIRECT_SERVICE',
@@ -1587,16 +1607,27 @@ class MistriAgentActionService
                 'payment_method' => $paymentMethod,
                 'pickup_code' => $pickupCode,
                 'title' => $title,
-                'description' => "Direct Spare Part Order ({$shop->name})\n{$serviceLines}\nPayment: {$paymentMethod} | Delivery: " . ($isCourierPickup ? $resolvedDeliveryType : 'IN_SHOP') . ' | Total Payable: ৳' . number_format($totalAmount, 2),
-                'problem' => "Booked Direct Order:\n{$serviceLines}",
-                'device_type' => $firstItem['category'] ?? 'Spare Parts',
-                'brand' => $effectiveIncludeInstall ? $shop->name : ($listing->brand ?: $shop->name),
-                'model_name' => $effectiveIncludeInstall ? 'Parts + Installation' : 'Spare Parts Order',
-                'issue_category' => 'Direct Order',
-                'mode' => 'DIRECT_REPAIR',
+                'description' => "{$headerLine}\n"
+                    . "Schedule: {$scheduleLabel}\n"
+                    . "Handover: {$logisticsSummary}\n"
+                    . "Payment: {$paymentMethod}\n"
+                    . "Items Price: ৳" . number_format($subtotal, 2) . " | Service & Protection Fee: ৳" . number_format($serviceCharge, 2) . $discountLine . " | Total Payable: ৳" . number_format($totalAmount, 2) . "\n\n"
+                    . "{$itemsHeading}:\n{$serviceLines}",
+                'problem' => $isPureSparePartOrder
+                    ? "Ordered Spare Parts:\n{$serviceLines}"
+                    : "Booked Direct Services:\n{$serviceLines}",
+                'device_type' => $firstItem['category'] ?? ($isPureSparePartOrder ? 'Spare Part' : 'Spare Parts'),
+                'brand' => $isPureSparePartOrder
+                    ? ($listingBrand !== '' ? $listingBrand : 'Spare Parts')
+                    : ($listingBrand !== '' ? $listingBrand : $shop->name),
+                'model_name' => $isPureSparePartOrder ? 'Spare Parts Order' : 'Parts + Installation',
+                'issue_category' => $isPureSparePartOrder ? 'Spare Parts Order' : 'Direct Order',
+                'mode' => $effectiveIncludeInstall ? 'CHECKUP_AND_REPAIR' : 'DIRECT_REPAIR',
                 'status' => RepairRequest::STATUS_PENDING,
                 'preferred_pickup' => $pickupMethod === 'COURIER',
-                'preferred_service_type' => $isCourierPickup ? 'pickup_dropoff' : 'walk_in',
+                'preferred_service_type' => $isPureSparePartOrder
+                    ? ($isCourierReturn ? 'courier_delivery' : 'store_pickup')
+                    : ($isCourierPickup ? 'pickup_dropoff' : 'walk_in'),
                 'pickup_method' => $pickupMethod,
                 'return_method' => $returnMethod,
                 'pickup_fee' => $pickupFee,
@@ -1641,6 +1672,8 @@ class MistriAgentActionService
 
             $orderRecord = Order::syncFromRepairRequest($req, [
                 'is_spare_part' => true,
+                'order_archetype' => $orderArchetype,
+                'payment_method' => $paymentMethod,
                 'item_summary' => $title,
                 'total_amount' => $totalAmount,
             ]);
@@ -1753,18 +1786,30 @@ class MistriAgentActionService
             $pickupFee = $isCourier ? OrderPricingEngine::REPAIR_REGULAR_LEG_FEE : 0.0;
             $returnFee = $isCourier ? OrderPricingEngine::REPAIR_REGULAR_LEG_FEE : 0.0;
 
+            $yearText = trim((string) ($payload['year'] ?? ''));
+            $specsText = trim((string) ($payload['specs'] ?? ''));
+            $extraMeta = [];
+            if ($yearText !== '') {
+                $extraMeta[] = "Release Year: {$yearText}";
+            }
+            if ($specsText !== '') {
+                $extraMeta[] = "Specifications: {$specsText}";
+            }
+            $enrichedDesc = !empty($extraMeta)
+                ? $issueDesc . "\n\n" . implode(' | ', $extraMeta)
+                : $issueDesc;
+
             $created = RepairRequest::create([
                 'customer_id' => $user->id,
                 'source' => $shop ? 'DIRECT_CUSTOM_SHOP' : 'MARKETPLACE',
+                'order_archetype' => OrderWorkflowResolver::ARCHETYPE_CUSTOM_REPAIR,
                 'requested_shop_id' => $shop?->id,
                 'title' => $issueTitle,
-                'description' => $issueDesc,
-                'problem' => $issueDesc,
+                'description' => $enrichedDesc,
+                'problem' => $enrichedDesc,
                 'device_type' => $deviceType,
                 'brand' => $brand,
                 'model_name' => $modelName,
-                'year' => !empty($payload['year']) ? (string) $payload['year'] : null,
-                'specs' => !empty($payload['specs']) ? (string) $payload['specs'] : null,
                 'issue_category' => trim((string) ($payload['issue_category'] ?? 'Other')) ?: 'Other',
                 'mode' => $shop ? 'DIRECT_REPAIR' : 'CHECKUP_AND_REPAIR',
                 'status' => RepairRequest::STATUS_BIDDING,
@@ -1835,7 +1880,7 @@ class MistriAgentActionService
                 $repairRequest->repairJob->update(['status' => 'CANCELLED']);
             }
             $repairRequest->bids()->whereIn('status', ['ACTIVE', 'ACCEPTED'])->update(['status' => 'WITHDRAWN']);
-            $repairRequest->payments()->whereIn('status', ['PENDING', 'AUTHORIZED'])->update(['status' => 'REFUNDED']);
+            StatusTransitionController::refundOrderPayments($repairRequest, $reason, $user->id);
             DeliveryJob::where('repair_request_id', $repairRequest->id)
                 ->whereNotIn('status', ['DELIVERED', 'CANCELLED'])
                 ->update(['status' => 'CANCELLED', 'cancellation_reason' => $reason]);
@@ -2532,6 +2577,7 @@ class MistriAgentActionService
                 'wholesale_savings' => (float) $breakdown['wholesale_savings'],
                 'spec_code' => $selectedSpec['code'] ?? null,
                 'spec_name' => $selectedSpec['name'] ?? null,
+                'brand' => trim((string) ($listing->brand ?? '')) ?: null,
                 'image_url' => $listing->image_url,
                 'part_category' => $listing->part_category,
                 'category' => 'Spare Parts • ' . $listing->part_category,

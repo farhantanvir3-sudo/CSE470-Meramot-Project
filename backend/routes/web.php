@@ -168,18 +168,18 @@ Route::get('/spare-parts/{slug}', [SparePartController::class, 'show'])->name('s
 Route::get('/requests', [RepairRequestController::class, 'index'])->name('requests.index');            // R7 Customer Hub
 Route::get('/orders', [RepairRequestController::class, 'index'])->name('orders.index');                // R7 Alias
 Route::get('/requests/create', [RepairRequestController::class, 'create'])->name('requests.create');   // R7
-Route::post('/requests', [RepairRequestController::class, 'store'])->name('requests.store');           // R7
-Route::get('/requests/{id}/track', [RepairRequestController::class, 'track'])->name('requests.track'); // R7
-Route::get('/requests/{requestId}/invoice', [PaymentGatewayController::class, 'showRequestInvoice'])->name('requests.invoice'); // R17
-Route::post('/requests/{id}/bids', [VendorBranchController::class, 'submitBid']);                      // R7/R12 Web Bid Alias
+Route::post('/requests', [RepairRequestController::class, 'store'])->middleware('auth')->name('requests.store');           // R7
+Route::get('/requests/{id}/track', [RepairRequestController::class, 'track'])->middleware('auth')->name('requests.track'); // R7
+Route::get('/requests/{requestId}/invoice', [PaymentGatewayController::class, 'showRequestInvoice'])->middleware('auth')->name('requests.invoice'); // R17
+Route::post('/requests/{id}/bids', [VendorBranchController::class, 'submitBid'])->middleware('auth');                      // R7/R12 Web Bid Alias
 Route::post('/requests/{id}/update-status', [StatusTransitionController::class, 'updateStatus'])->middleware('auth');      // R7
-Route::get('/requests/{id}/available-transitions', [StatusTransitionController::class, 'getAvailableTransitions']); // R7
-Route::post('/requests/{id}/accept-bid', [StatusTransitionController::class, 'acceptBid'])->name('requests.accept-bid'); // R7
-Route::post('/requests/{id}/respond-final-quote', [StatusTransitionController::class, 'respondToFinalQuote'])->name('requests.respond-final-quote'); // R7 Quote 2
-Route::post('/requests/{id}/respond-installation-quote', [StatusTransitionController::class, 'respondToInstallationQuote'])->name('requests.respond-installation-quote'); // Spare-part installation quote choice
-Route::post('/requests/{id}/cancel', [StatusTransitionController::class, 'cancel'])->name('requests.cancel'); // R7
-Route::post('/requests/{id}/return-parts', [StatusTransitionController::class, 'returnSparePartOrder'])->name('requests.return-parts');
-Route::post('/warranties/{warranty}/claims', [WarrantyClaimController::class, 'store'])->name('warranties.claims.store');
+Route::get('/requests/{id}/available-transitions', [StatusTransitionController::class, 'getAvailableTransitions'])->middleware('auth'); // R7
+Route::post('/requests/{id}/accept-bid', [StatusTransitionController::class, 'acceptBid'])->middleware('auth')->name('requests.accept-bid'); // R7
+Route::post('/requests/{id}/respond-final-quote', [StatusTransitionController::class, 'respondToFinalQuote'])->middleware('auth')->name('requests.respond-final-quote'); // R7 Quote 2
+Route::post('/requests/{id}/respond-installation-quote', [StatusTransitionController::class, 'respondToInstallationQuote'])->middleware('auth')->name('requests.respond-installation-quote'); // Spare-part installation quote choice
+Route::post('/requests/{id}/cancel', [StatusTransitionController::class, 'cancel'])->middleware('auth')->name('requests.cancel'); // R7
+Route::post('/requests/{id}/return-parts', [StatusTransitionController::class, 'returnSparePartOrder'])->middleware('auth')->name('requests.return-parts');
+Route::post('/warranties/{warranty}/claims', [WarrantyClaimController::class, 'store'])->middleware('auth')->name('warranties.claims.store');
 
 Route::post('/location/sync', [ServicePackageController::class, 'syncCustomerLocation'])->name('location.sync');
 Route::get('/packages/catalog', [ServicePackageController::class, 'index'])->name('packages.catalog'); // R8
@@ -218,63 +218,65 @@ Route::prefix('vendor')->group(function () {
     Route::post('/apply', [VendorOnboardingController::class, 'storeApply'])->name('vendor.apply.store');           // R11
     Route::get('/apply/success', [VendorOnboardingController::class, 'showApplySuccess'])->name('vendor.apply.success'); // R11
     Route::get('/status', [VendorOnboardingController::class, 'showStatus'])->name('vendor.status');                // R11
-    Route::get('/setup-shop', [VendorOnboardingController::class, 'showSetupShop'])->name('vendor.setup-shop');     // R11 Post-Approval Shop Setup
-    Route::post('/setup-shop', [VendorOnboardingController::class, 'completeSetupShop'])->name('vendor.setup-shop.store'); // R11
     Route::get('/onboarding', [VendorOnboardingController::class, 'show'])->name('vendor.onboarding');             // R11
     Route::post('/onboarding', [VendorOnboardingController::class, 'store'])->name('vendor.onboarding.store');     // R11
+    Route::middleware('auth')->group(function () {
+        Route::get('/setup-shop', [VendorOnboardingController::class, 'showSetupShop'])->name('vendor.setup-shop');     // R11 Post-Approval Shop Setup
+        Route::post('/setup-shop', [VendorOnboardingController::class, 'completeSetupShop'])->name('vendor.setup-shop.store'); // R11
 
-    Route::get('/bidding-board', [BiddingEngineController::class, 'index'])->name('vendor.bidding-board');         // R12
-    Route::post('/bids/{bidId}/withdraw', [BiddingEngineController::class, 'withdrawBid'])->name('vendor.bids.withdraw'); // R12
+        Route::get('/bidding-board', [BiddingEngineController::class, 'index'])->name('vendor.bidding-board');         // R12
+        Route::post('/bids/{bidId}/withdraw', [BiddingEngineController::class, 'withdrawBid'])->name('vendor.bids.withdraw'); // R12
 
-    Route::get('/request-details/{id}', [AISummaryController::class, 'showRequestDetails'])->name('vendor.request-details'); // R13
-    Route::post('/request-details/{id}/regenerate', [AISummaryController::class, 'regenerateSummary'])->name('vendor.request-details.regenerate'); // R13
+        Route::get('/request-details/{id}', [AISummaryController::class, 'showRequestDetails'])->name('vendor.request-details'); // R13
+        Route::post('/request-details/{id}/regenerate', [AISummaryController::class, 'regenerateSummary'])->name('vendor.request-details.regenerate'); // R13
 
-    Route::get('/alert-settings', [VendorNotificationController::class, 'settings'])->name('vendor.alert-settings'); // R14
-    Route::post('/alert-settings', [VendorNotificationController::class, 'updateSettings'])->name('vendor.alert-settings.update'); // R14
-    Route::post('/alert-settings/test', [VendorNotificationController::class, 'sendTestAlert'])->name('vendor.alert-settings.test'); // R14
-    Route::post('/alert-settings/subscribe', [VendorNotificationController::class, 'submitSmsSubscription'])->name('vendor.sms-subscription.submit');
-    Route::post('/alert-settings/subscribe/bkash', [BkashGatewayController::class, 'initiateVendorSmsPro'])->name('vendor.sms-subscription.bkash');
+        Route::get('/alert-settings', [VendorNotificationController::class, 'settings'])->name('vendor.alert-settings'); // R14
+        Route::post('/alert-settings', [VendorNotificationController::class, 'updateSettings'])->name('vendor.alert-settings.update'); // R14
+        Route::post('/alert-settings/test', [VendorNotificationController::class, 'sendTestAlert'])->name('vendor.alert-settings.test'); // R14
+        Route::post('/alert-settings/subscribe', [VendorNotificationController::class, 'submitSmsSubscription'])->name('vendor.sms-subscription.submit');
+        Route::post('/alert-settings/subscribe/bkash', [BkashGatewayController::class, 'initiateVendorSmsPro'])->name('vendor.sms-subscription.bkash');
 
-    Route::get('/dashboard', [VendorBranchController::class, 'dashboard'])->name('vendor.dashboard');              // R15 + Multi-Branch + R18 Payouts Tab
-    Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching'])->name('vendor.branches.toggle');
-    Route::post('/branches', [VendorBranchController::class, 'storeBranch'])->name('vendor.branches.store');
-    Route::patch('/branches/{shopId}', [VendorBranchController::class, 'updateBranchAddresses'])->name('vendor.branches.update');
-    Route::post('/direct-orders/{id}/respond', [StatusTransitionController::class, 'respondToDirectOrder'])->name('vendor.direct-orders.respond');
-    Route::post('/direct-orders/{id}/installation-quote', [StatusTransitionController::class, 'submitInstallationQuote'])->name('vendor.direct-orders.installation-quote');
-    Route::post('/requests/{id}/bid', [VendorBranchController::class, 'submitBid'])->name('vendor.requests.bid');  // R12 Real Web Bid
-    Route::post('/jobs/{jobId}/status', [VendorBranchController::class, 'updateJobStatus'])->name('vendor.jobs.status'); // Bench Status + R16 Settlement
+        Route::get('/dashboard', [VendorBranchController::class, 'dashboard'])->name('vendor.dashboard');              // R15 + Multi-Branch + R18 Payouts Tab
+        Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching'])->name('vendor.branches.toggle');
+        Route::post('/branches', [VendorBranchController::class, 'storeBranch'])->name('vendor.branches.store');
+        Route::patch('/branches/{shopId}', [VendorBranchController::class, 'updateBranchAddresses'])->name('vendor.branches.update');
+        Route::post('/direct-orders/{id}/respond', [StatusTransitionController::class, 'respondToDirectOrder'])->name('vendor.direct-orders.respond');
+        Route::post('/direct-orders/{id}/installation-quote', [StatusTransitionController::class, 'submitInstallationQuote'])->name('vendor.direct-orders.installation-quote');
+        Route::post('/requests/{id}/bid', [VendorBranchController::class, 'submitBid'])->name('vendor.requests.bid');  // R12 Real Web Bid
+        Route::post('/jobs/{jobId}/status', [VendorBranchController::class, 'updateJobStatus'])->name('vendor.jobs.status'); // Bench Status + R16 Settlement
 
-    Route::post('/payouts/settings', [VendorPayoutController::class, 'saveVendorSettings'])->name('vendor.payouts.settings'); // R18
-    Route::post('/payouts/request', [VendorPayoutController::class, 'requestVendorPayout'])->name('vendor.payouts.request');   // R18
+        Route::post('/payouts/settings', [VendorPayoutController::class, 'saveVendorSettings'])->name('vendor.payouts.settings'); // R18
+        Route::post('/payouts/request', [VendorPayoutController::class, 'requestVendorPayout'])->name('vendor.payouts.request');   // R18
 
-    // Vendor Spare Parts Inventory, Spec Options, Sale Offers & Wholesale Tiers
-    Route::post('/spare-parts/installation-rates', [SparePartController::class, 'updateCategoryInstallationRates'])->name('vendor.spare-parts.installation-rates');
-    Route::post('/spare-parts', [SparePartController::class, 'store'])->name('vendor.spare-parts.store');
-    Route::put('/spare-parts/{id}', [SparePartController::class, 'update'])->name('vendor.spare-parts.update');
-    Route::post('/spare-parts/{id}/toggle', [SparePartController::class, 'toggleStatus'])->name('vendor.spare-parts.toggle');
-    Route::delete('/spare-parts/{id}', [SparePartController::class, 'destroy'])->name('vendor.spare-parts.destroy');
+        // Vendor Spare Parts Inventory, Spec Options, Sale Offers & Wholesale Tiers
+        Route::post('/spare-parts/installation-rates', [SparePartController::class, 'updateCategoryInstallationRates'])->name('vendor.spare-parts.installation-rates');
+        Route::post('/spare-parts', [SparePartController::class, 'store'])->name('vendor.spare-parts.store');
+        Route::put('/spare-parts/{id}', [SparePartController::class, 'update'])->name('vendor.spare-parts.update');
+        Route::post('/spare-parts/{id}/toggle', [SparePartController::class, 'toggleStatus'])->name('vendor.spare-parts.toggle');
+        Route::delete('/spare-parts/{id}', [SparePartController::class, 'destroy'])->name('vendor.spare-parts.destroy');
 
-    // Vendor Branch-Specific & All-Branches Vouchers
-    Route::post('/vouchers', [VoucherManagementController::class, 'vendorStore'])->name('vendor.vouchers.store');
-    Route::put('/vouchers/{voucher}', [VoucherManagementController::class, 'vendorUpdate'])->name('vendor.vouchers.update');
-    Route::post('/vouchers/{voucher}/toggle', [VoucherManagementController::class, 'vendorToggle'])->name('vendor.vouchers.toggle');
-    Route::delete('/vouchers/{voucher}', [VoucherManagementController::class, 'vendorDestroy'])->name('vendor.vouchers.destroy');
+        // Vendor Branch-Specific & All-Branches Vouchers
+        Route::post('/vouchers', [VoucherManagementController::class, 'vendorStore'])->name('vendor.vouchers.store');
+        Route::put('/vouchers/{voucher}', [VoucherManagementController::class, 'vendorUpdate'])->name('vendor.vouchers.update');
+        Route::post('/vouchers/{voucher}/toggle', [VoucherManagementController::class, 'vendorToggle'])->name('vendor.vouchers.toggle');
+        Route::delete('/vouchers/{voucher}', [VoucherManagementController::class, 'vendorDestroy'])->name('vendor.vouchers.destroy');
 
-    // Vendor Deal Pricing for Fixed-Price Repair Packages & Workshop Services
-    Route::put('/service-deals/packages/{package}', [VendorServiceDealController::class, 'updatePackageDeal'])->name('vendor.service-deals.packages.update');
-    Route::post('/service-deals/packages/{package}/toggle', [VendorServiceDealController::class, 'togglePackageDeal'])->name('vendor.service-deals.packages.toggle');
-    Route::put('/service-deals/services/{service}', [VendorServiceDealController::class, 'updateShopServiceDeal'])->name('vendor.service-deals.services.update');
-    Route::post('/service-deals/services/{service}/toggle', [VendorServiceDealController::class, 'toggleShopServiceDeal'])->name('vendor.service-deals.services.toggle');
+        // Vendor Deal Pricing for Fixed-Price Repair Packages & Workshop Services
+        Route::put('/service-deals/packages/{package}', [VendorServiceDealController::class, 'updatePackageDeal'])->name('vendor.service-deals.packages.update');
+        Route::post('/service-deals/packages/{package}/toggle', [VendorServiceDealController::class, 'togglePackageDeal'])->name('vendor.service-deals.packages.toggle');
+        Route::put('/service-deals/services/{service}', [VendorServiceDealController::class, 'updateShopServiceDeal'])->name('vendor.service-deals.services.update');
+        Route::post('/service-deals/services/{service}/toggle', [VendorServiceDealController::class, 'toggleShopServiceDeal'])->name('vendor.service-deals.services.toggle');
 
-    // Vendor AI Service Suggestions (Gemini 4 Hydrogen)
-    Route::patch('/ai-suggestions/preferences', [AiFeatureController::class, 'updateVendorAiPreferences'])->name('vendor.ai-suggestions.preferences');
-    Route::post('/ai-suggestions/generate', [AiFeatureController::class, 'generateVendorServiceSuggestions'])->name('vendor.ai-suggestions.generate');
-    Route::post('/ai-suggestions/{suggestion}/accept', [AiFeatureController::class, 'acceptVendorServiceSuggestion'])->name('vendor.ai-suggestions.accept');
-    Route::post('/ai-suggestions/{suggestion}/reject', [AiFeatureController::class, 'rejectVendorServiceSuggestion'])->name('vendor.ai-suggestions.reject');
+        // Vendor AI Service Suggestions (Gemini 4 Hydrogen)
+        Route::patch('/ai-suggestions/preferences', [AiFeatureController::class, 'updateVendorAiPreferences'])->name('vendor.ai-suggestions.preferences');
+        Route::post('/ai-suggestions/generate', [AiFeatureController::class, 'generateVendorServiceSuggestions'])->name('vendor.ai-suggestions.generate');
+        Route::post('/ai-suggestions/{suggestion}/accept', [AiFeatureController::class, 'acceptVendorServiceSuggestion'])->name('vendor.ai-suggestions.accept');
+        Route::post('/ai-suggestions/{suggestion}/reject', [AiFeatureController::class, 'rejectVendorServiceSuggestion'])->name('vendor.ai-suggestions.reject');
 
-    // Vendor AI Quote Generator & Simultaneous Batch Queue Assistant
-    Route::post('/ai-quote/generate', [VendorBranchController::class, 'generateAiQuote'])->name('vendor.ai-quote.generate');
-    Route::post('/ai-queue/prepare-batch', [VendorBranchController::class, 'prepareAiBatchQueue'])->name('vendor.ai-queue.prepare-batch');
+        // Vendor AI Quote Generator & Simultaneous Batch Queue Assistant
+        Route::post('/ai-quote/generate', [VendorBranchController::class, 'generateAiQuote'])->name('vendor.ai-quote.generate');
+        Route::post('/ai-queue/prepare-batch', [VendorBranchController::class, 'prepareAiBatchQueue'])->name('vendor.ai-queue.prepare-batch');
+    });
 });
 
 // -------------------------------------------------------------
@@ -337,17 +339,21 @@ Route::prefix('admin')->middleware('admin.access')->group(function () {
 // -------------------------------------------------------------
 // Payment Checkout, Escrow Sandbox & PDF Invoices (R17 — Sprint 2)
 // -------------------------------------------------------------
-Route::get('/checkout/payment/{requestId}', [PaymentGatewayController::class, 'showCheckout'])->name('payment.checkout'); // R17
-Route::get('/payment/checkout/{requestId}', [PaymentGatewayController::class, 'showCheckout'])->name('checkout.payment'); // R17 Alias
-Route::post('/checkout/payment/{requestId}/voucher', [PaymentGatewayController::class, 'applyRequestVoucher'])->name('payment.voucher.apply');
-Route::match(['post', 'delete'], '/checkout/payment/{requestId}/voucher/remove', [PaymentGatewayController::class, 'removeRequestVoucher'])->name('payment.voucher.remove');
-Route::post('/payment/initiate', [PaymentGatewayController::class, 'initiatePayment'])->name('payment.initiate');         // R17 Hosted Checkout
-Route::post('/payment/pay-via-ajax', [PaymentGatewayController::class, 'payViaAjax'])->name('payment.pay-via-ajax'); // R17 EasyCheckout Popup
-Route::get('/payment/bkash/{transactionRef}', [BkashGatewayController::class, 'showGateway'])->name('payment.bkash'); // R17 bKash Gateway
-Route::post('/payment/bkash/{transactionRef}/send-otp', [BkashGatewayController::class, 'sendOtp'])->name('payment.bkash.send-otp');
-Route::post('/payment/bkash/{transactionRef}/verify-otp', [BkashGatewayController::class, 'verifyOtp'])->name('payment.bkash.verify-otp');
-Route::post('/payment/bkash/{transactionRef}/execute', [BkashGatewayController::class, 'executePin'])->name('payment.bkash.execute');
-Route::post('/payment/bkash/{transactionRef}/cancel', [BkashGatewayController::class, 'cancelGateway'])->name('payment.bkash.cancel');
+Route::middleware('auth')->group(function () {
+    Route::get('/checkout/payment/{requestId}', [PaymentGatewayController::class, 'showCheckout'])->name('payment.checkout'); // R17
+    Route::get('/payment/checkout/{requestId}', [PaymentGatewayController::class, 'showCheckout'])->name('checkout.payment'); // R17 Alias
+    Route::post('/checkout/payment/{requestId}/voucher', [PaymentGatewayController::class, 'applyRequestVoucher'])->name('payment.voucher.apply');
+    Route::match(['post', 'delete'], '/checkout/payment/{requestId}/voucher/remove', [PaymentGatewayController::class, 'removeRequestVoucher'])->name('payment.voucher.remove');
+    Route::post('/payment/initiate', [PaymentGatewayController::class, 'initiatePayment'])->name('payment.initiate');         // R17 Hosted Checkout
+    Route::post('/payment/pay-via-ajax', [PaymentGatewayController::class, 'payViaAjax'])->name('payment.pay-via-ajax'); // R17 EasyCheckout Popup
+    Route::get('/payment/bkash/{transactionRef}', [BkashGatewayController::class, 'showGateway'])->name('payment.bkash'); // R17 bKash Gateway
+    Route::post('/payment/bkash/{transactionRef}/send-otp', [BkashGatewayController::class, 'sendOtp'])->name('payment.bkash.send-otp');
+    Route::post('/payment/bkash/{transactionRef}/verify-otp', [BkashGatewayController::class, 'verifyOtp'])->name('payment.bkash.verify-otp');
+    Route::post('/payment/bkash/{transactionRef}/execute', [BkashGatewayController::class, 'executePin'])->name('payment.bkash.execute');
+    Route::post('/payment/bkash/{transactionRef}/cancel', [BkashGatewayController::class, 'cancelGateway'])->name('payment.bkash.cancel');
+    Route::get('/invoices/{invoice}', [PaymentGatewayController::class, 'showInvoice'])->name('invoices.show');               // R17
+    Route::get('/invoices/{invoice}/pdf', [PaymentGatewayController::class, 'downloadPdf'])->name('invoices.pdf');            // R17
+});
 Route::get('/payment/sandbox/{transactionRef}', [PaymentGatewayController::class, 'showSandbox'])->name('payment.sandbox'); // R17
 Route::match(['get', 'post'], '/payment/success', [PaymentGatewayController::class, 'handleSuccess'])->name('payment.success'); // R17
 Route::match(['get', 'post'], '/payment/fail', [PaymentGatewayController::class, 'handleFail'])->name('payment.fail');    // R17
@@ -355,39 +361,40 @@ Route::match(['get', 'post'], '/payment/cancel', [PaymentGatewayController::clas
 Route::post('/payment/ipn', [PaymentGatewayController::class, 'handleIpn'])
     ->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class])
     ->name('payment.ipn'); // R17
-Route::get('/invoices/{invoice}', [PaymentGatewayController::class, 'showInvoice'])->name('invoices.show');               // R17
-Route::get('/invoices/{invoice}/pdf', [PaymentGatewayController::class, 'downloadPdf'])->name('invoices.pdf');            // R17
 
 // -------------------------------------------------------------
 // Notifications (R14), Support & Escrow Disputes (R19), Profile & Roadmap Endpoints
 // -------------------------------------------------------------
 Route::match(['get', 'post'], '/coming-soon/{feature?}', [ComingSoonController::class, 'show'])->name('coming-soon');
 Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
-Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
-Route::patch('/profile', [ProfileController::class, 'update']);
-Route::match(['post', 'put'], '/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
-Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 Route::get('/settings', [ProfileController::class, 'show'])->name('settings.show');
 Route::get('/api/profile', [ProfileController::class, 'show']);
-Route::put('/api/profile', [ProfileController::class, 'update']);
-Route::delete('/api/profile', [ProfileController::class, 'destroy']);
+Route::middleware('auth')->group(function () {
+    Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('/profile', [ProfileController::class, 'update']);
+    Route::match(['post', 'put'], '/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::put('/api/profile', [ProfileController::class, 'update']);
+    Route::delete('/api/profile', [ProfileController::class, 'destroy']);
 
-Route::get('/notifications', [VendorNotificationController::class, 'notificationCenter'])->name('notifications.index');   // R14
+    Route::get('/notifications', [VendorNotificationController::class, 'notificationCenter'])->name('notifications.index');   // R14
+    Route::post('/notifications/mark-read', [NotificationController::class, 'markRead'])->name('notifications.mark-read');
+    Route::post('/notifications/clear', [NotificationController::class, 'clearAll'])->name('notifications.clear');
+    Route::post('/notifications/{id}/dismiss', [NotificationController::class, 'dismiss'])->whereNumber('id')->name('notifications.dismiss');
+    Route::post('/notifications/{id}/toggle-read', [NotificationController::class, 'toggleRead'])->whereNumber('id')->name('notifications.toggle-read');
+    Route::post('/notifications/mute', [NotificationController::class, 'muteSource'])->name('notifications.mute');
+    Route::post('/notifications/unmute', [NotificationController::class, 'unmuteSource'])->name('notifications.unmute');
+
+    Route::post('/disputes', [AdminModerationController::class, 'storeDispute'])->name('disputes.store');                     // R19
+    Route::post('/disputes/{id}/notes', [AdminModerationController::class, 'addDisputeNote'])->name('disputes.notes.store');  // R19
+    Route::post('/support/tickets', [AdminModerationController::class, 'storeSupportTicket'])->name('support.tickets.store'); // R19
+    Route::post('/support/tickets/{id}/reply', [AdminModerationController::class, 'replySupportTicket'])->name('support.tickets.reply'); // R19
+});
 Route::get('/notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
-Route::post('/notifications/mark-read', [NotificationController::class, 'markRead'])->name('notifications.mark-read');
-Route::post('/notifications/clear', [NotificationController::class, 'clearAll'])->name('notifications.clear');
-Route::post('/notifications/{id}/dismiss', [NotificationController::class, 'dismiss'])->whereNumber('id')->name('notifications.dismiss');
-Route::post('/notifications/{id}/toggle-read', [NotificationController::class, 'toggleRead'])->whereNumber('id')->name('notifications.toggle-read');
-Route::post('/notifications/mute', [NotificationController::class, 'muteSource'])->name('notifications.mute');
-Route::post('/notifications/unmute', [NotificationController::class, 'unmuteSource'])->name('notifications.unmute');
 Route::post('/realtime/auth', [RealtimeAuthController::class, 'authenticate'])->middleware('auth')->name('realtime.auth');
 
 Route::get('/support', [AdminModerationController::class, 'supportDesk'])->name('support.index');                         // R19
 Route::get('/help', [AdminModerationController::class, 'supportDesk'])->name('support.help');                             // R19
-Route::post('/disputes', [AdminModerationController::class, 'storeDispute'])->name('disputes.store');                     // R19
-Route::post('/disputes/{id}/notes', [AdminModerationController::class, 'addDisputeNote'])->name('disputes.notes.store');  // R19
-Route::post('/support/tickets', [AdminModerationController::class, 'storeSupportTicket'])->name('support.tickets.store'); // R19
-Route::post('/support/tickets/{id}/reply', [AdminModerationController::class, 'replySupportTicket'])->name('support.tickets.reply'); // R19
 
 Route::get('/terms', fn (Request $r) => app(ComingSoonController::class)->show($r, 'terms-of-service'));
 Route::get('/privacy', fn (Request $r) => app(ComingSoonController::class)->show($r, 'privacy-policy'));

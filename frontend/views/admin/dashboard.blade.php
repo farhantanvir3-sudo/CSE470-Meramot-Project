@@ -85,7 +85,7 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-[var(--border)] pb-4 sm:pb-5">
         <div class="max-w-2xl">
-            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--accent-dark)]">Operations &amp; Governance</p>
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--accent-dark)]">Admin Overview</p>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight leading-tight text-[var(--foreground)] mt-0.5 sm:mt-1">
                 Meramot Platform Admin Console
             </h1>
@@ -96,7 +96,7 @@
         <div class="grid grid-cols-2 sm:flex md:flex-col items-stretch md:items-end justify-start md:justify-end gap-2 w-full sm:w-auto shrink-0 md:ml-auto md:text-right">
             <a href="/shops" class="whitespace-nowrap inline-flex items-center justify-center rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
                 <span class="sm:hidden">Directory ({{ number_format($kpis['public_shops']) }})</span>
-                <span class="hidden sm:inline">View Live Directory ({{ number_format($kpis['public_shops']) }} Shops)</span>
+                <span class="hidden sm:inline">Workshop Directory ({{ number_format($kpis['public_shops']) }} Shops)</span>
             </a>
             <a href="/admin/warranties" class="whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
                 <i class="fa-solid fa-shield-halved text-[11px] text-[var(--accent-dark)]"></i>
@@ -285,7 +285,7 @@
                     <span class="inline-block rounded bg-[var(--mint-100)] px-2 sm:px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-[var(--accent-dark)]">Operations &bull; Queue</span>
                     <h3 class="mt-1.5 sm:mt-2 font-bold text-xs sm:text-sm leading-snug text-[var(--foreground)]">Rider Dispatch Queue</h3>
                 </div>
-                <p class="mt-1 text-[10px] sm:text-[11px] leading-snug line-clamp-2 sm:line-clamp-none text-[var(--muted-foreground)]">Live pickup and return trip allocation with OTP handover milestones.</p>
+                <p class="mt-1 text-[10px] sm:text-[11px] leading-snug line-clamp-2 sm:line-clamp-none text-[var(--muted-foreground)]">Pickup and return trip allocation with OTP handover milestones.</p>
             </a>
 
             <a href="/admin/payouts/manage" class="rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 hover:border-[var(--accent-dark)] transition flex flex-col justify-between min-w-0">
@@ -309,7 +309,7 @@
                     <span class="inline-block rounded bg-emerald-100 px-2 sm:px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-emerald-800">Active Compliance</span>
                     <h3 class="mt-1.5 sm:mt-2 font-bold text-xs sm:text-sm leading-snug text-[var(--foreground)]">Security Audit Monitor</h3>
                 </div>
-                <p class="mt-1 text-[10px] sm:text-[11px] leading-snug line-clamp-2 sm:line-clamp-none text-[var(--muted-foreground)]">Immutable IP forensics and state-transition compliance audit trail.</p>
+                <p class="mt-1 text-[10px] sm:text-[11px] leading-snug line-clamp-2 sm:line-clamp-none text-[var(--muted-foreground)]">Login, session, and state-transition audit logs.</p>
             </a>
         </div>
     </div>

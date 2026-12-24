@@ -39,7 +39,7 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
             <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
                 <a href="/vendor/dashboard" class="hover:underline">Vendor Dashboard</a>
                 <span>&rsaquo;</span>
-                <a href="/vendor/bidding-board" class="hover:underline">Live Bidding Board</a>
+                <a href="/vendor/bidding-board" class="hover:underline">Bidding Board</a>
                 <span>&rsaquo;</span>
                 <span class="font-semibold text-[var(--foreground)]">Ticket #{{ $req?->id ?? 'Preview' }}</span>
             </div>
@@ -51,7 +51,7 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                 <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-[10px] border border-emerald-300">
                     Feature R13 • Farhan Tanvir [22299179]
                 </span>
-                <span>Automated component-level symptom triage, bench labor estimation, and 1-click parts pre-fill.</span>
+                <span>Component-level symptom triage, bench labor estimation, and parts pre-fill.</span>
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -142,7 +142,7 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                         <div class="flex items-center gap-2">
                             <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)]">
-                                <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+                                <i class="fa-solid fa-microchip text-sm"></i>
                             </span>
                             <div>
                                 <h3 class="text-base font-bold text-[var(--foreground)]">AI Diagnostic Brief</h3>
@@ -234,7 +234,7 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                                     @click="$dispatch('meramot-prefill-quote-parts', { requestId: {{ (int) $req->id }}, parts: @js($suggestedParts) })"
                                     class="w-full rounded-md bg-[var(--accent-dark)] px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
                                 >
-                                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>1-Click Pre-Fill Parts into Quote Builder
+                                    <i class="fa-solid fa-list-check mr-1"></i>Pre-Fill Parts into Quote
                                 </button>
                             @endif
                         </div>

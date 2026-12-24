@@ -203,7 +203,7 @@
                 </div>
                 <div>
                     <h2 class="text-sm font-bold text-[var(--foreground)]">Verification Documents</h2>
-                    <p class="text-[11px] text-[var(--muted-foreground)]">Click or drag &amp; drop clear photos or PDFs (up to 15MB each) with live thumbnail preview so the Admin Verification Desk can inspect your credentials.</p>
+                    <p class="text-[11px] text-[var(--muted-foreground)]">Click or drag &amp; drop clear photos or PDFs (up to 15MB each) with thumbnail preview so the Admin Verification Desk can inspect your credentials.</p>
                 </div>
             </div>
 

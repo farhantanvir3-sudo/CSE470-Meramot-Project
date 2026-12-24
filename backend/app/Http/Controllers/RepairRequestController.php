@@ -7,7 +7,9 @@ use App\Models\IssuedWarranty;
 use App\Models\RepairRequest;
 use App\Models\RepairShop;
 use App\Models\User;
+use App\Models\VendorProfile;
 use App\Services\MediaUploadService;
+use App\Services\OrderWorkflowResolver;
 use App\Services\WarrantyLifecycleService;
 use App\Support\InputSanitizer;
 use Illuminate\Http\Request;
@@ -205,18 +207,24 @@ class RepairRequestController extends Controller
      */
     public function store(Request $request)
     {
-        if ($user = $request->user()) {
-            if ($user->role !== 'customer') {
-                return $request->expectsJson()
-                    ? response()->json(['message' => 'Only customer accounts can post repair requests.'], 403)
-                    : $this->redirectForNonCustomer($user);
-            }
-            if ($user->isBanned()) {
-                return $request->expectsJson()
-                    ? response()->json(['message' => 'Account Restricted: Banned accounts cannot post repair requests.'], 403)
-                    : redirect('/requests')
-                        ->with('error', 'Account Restricted: Banned accounts cannot post new repair requests. You may still view and track your ongoing and past orders.');
-            }
+        $user = $request->user();
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Authentication required.'], 401)
+                : redirect()->guest(route('login'))
+                    ->with('warning', 'Please sign in as a customer to publish a repair request.');
+        }
+
+        if ($user->role !== 'customer') {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Only customer accounts can post repair requests.'], 403)
+                : $this->redirectForNonCustomer($user);
+        }
+        if ($user->isBanned()) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Account Restricted: Banned accounts cannot post repair requests.'], 403)
+                : redirect('/requests')
+                    ->with('error', 'Account Restricted: Banned accounts cannot post new repair requests. You may still view and track your ongoing and past orders.');
         }
 
         $validated = $request->validate([
@@ -229,6 +237,7 @@ class RepairRequestController extends Controller
             'issue_category' => 'nullable|string|max:120',
             'issue_title' => 'required|string|max:255',
             'issue_description' => 'required|string',
+            'mode' => 'nullable|in:CHECKUP_ONLY,DIRECT_REPAIR,CHECKUP_AND_REPAIR',
             'preferred_service_type' => 'required_without_all:pickup_method,return_method|nullable|in:pickup_dropoff,walk_in,technician_home_visit,on_site',
             'pickup_method' => 'nullable|in:IN_SHOP,COURIER',
             'return_method' => 'nullable|in:IN_SHOP,COURIER',
@@ -257,8 +266,7 @@ class RepairRequestController extends Controller
             }
         }
 
-        $customerId = $request->user()?->id ?? User::where('role', 'customer')->value('id');
-        abort_if(!$customerId, 403, 'A customer account is required to post a repair request.');
+        $customerId = $user->id;
         $requestedShopId = $validated['preferred_shop_id'] ?? null;
         $targetShop = $requestedShopId ? RepairShop::find($requestedShopId) : null;
 
@@ -406,6 +414,11 @@ class RepairRequestController extends Controller
             }
         }
 
+        $resolvedMode = strtoupper(trim((string) ($validated['mode'] ?? 'CHECKUP_AND_REPAIR')));
+        if (!in_array($resolvedMode, ['CHECKUP_ONLY', 'DIRECT_REPAIR', 'CHECKUP_AND_REPAIR'], true)) {
+            $resolvedMode = 'CHECKUP_AND_REPAIR';
+        }
+
         $repairRequest = RepairRequest::create([
             'customer_id' => $customerId,
             'source' => $requestedShopId ? 'DIRECT_CUSTOM_SHOP' : 'MARKETPLACE',
@@ -419,8 +432,8 @@ class RepairRequestController extends Controller
             'serial_number' => $validated['serial_number'] ?? null,
             'issue_category' => $resolvedCategory !== '' ? $resolvedCategory : 'General Hardware Diagnostics',
             'image_urls' => $photoPaths,
-            'mode' => 'CHECKUP_AND_REPAIR',
-            'order_archetype' => 'CUSTOM_REPAIR_BID',
+            'mode' => $resolvedMode,
+            'order_archetype' => OrderWorkflowResolver::ARCHETYPE_CUSTOM_REPAIR,
             'status' => RepairRequest::STATUS_BIDDING,
             'preferred_pickup' => !$isOnSiteHomeVisit && $pickupMethod === 'COURIER',
             'preferred_service_type' => $serviceType,
@@ -474,17 +487,25 @@ class RepairRequestController extends Controller
      * Track status and bids of a specific repair request.
      * Route: GET /requests/{id}/track
      */
-    public function track($id)
+    public function track(Request $request, $id)
     {
+        $user = $request->user();
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Authentication required.'], 401)
+                : redirect()->guest(route('login'))
+                    ->with('warning', 'Please sign in to view and track this order.');
+        }
+
         $repairRequest = RepairRequest::with([
             'bids' => function ($query) {
                 $query->where('status', '!=', 'WITHDRAWN')
-                    ->with('shop')
+                    ->with('shop.vendorProfile')
                     ->orderBy('proposed_cost', 'asc');
             },
             'customer',
-            'requestedShop',
-            'repairJob.shop',
+            'requestedShop.vendorProfile',
+            'repairJob.shop.vendorProfile',
             'repairJob.acceptedBid',
             'deliveryJobs.deliveryAgent.user',
             'payments',
@@ -493,11 +514,71 @@ class RepairRequestController extends Controller
             'issuedWarranties.sparePartListing',
         ])->findOrFail($id);
 
+        if (!$this->canUserViewRepairRequest($user, $repairRequest)) {
+            abort(403, 'You are not authorized to view or track this order.');
+        }
+
         if (strtoupper((string) $repairRequest->status) === RepairRequest::STATUS_COMPLETED && $repairRequest->repairJob) {
             app(WarrantyLifecycleService::class)->issueOrderWarrantiesForCompletedJob($repairRequest->repairJob);
             $repairRequest->load(['issuedWarranties.claims.reviewer', 'issuedWarranties.sparePartListing']);
         }
 
         return view('requests.track', compact('repairRequest'));
+    }
+
+    /**
+     * Authorize read access to `/requests/{id}/track`.
+     * Note: Banned customer owners retain read-only tracking access to their own orders.
+     */
+    private function canUserViewRepairRequest(User $user, RepairRequest $repairRequest): bool
+    {
+        $role = strtolower((string) $user->role);
+
+        if ($role === 'admin') {
+            return true;
+        }
+
+        if ((int) $repairRequest->customer_id === (int) $user->id) {
+            return true;
+        }
+
+        if ($role === 'vendor') {
+            $vendorProfileId = (int) (VendorProfile::where('user_id', $user->id)->value('id') ?? 0);
+            if ($vendorProfileId <= 0) {
+                return false;
+            }
+
+            $assignedShopVpId = (int) ($repairRequest->repairJob?->shop?->vendor_profile_id ?? 0);
+            $requestedShopVpId = (int) ($repairRequest->requestedShop?->vendor_profile_id ?? 0);
+            if ($assignedShopVpId === $vendorProfileId || $requestedShopVpId === $vendorProfileId) {
+                return true;
+            }
+
+            $statusUpper = strtoupper((string) $repairRequest->status);
+            $sourceUpper = strtoupper((string) ($repairRequest->source ?? 'MARKETPLACE'));
+            if (
+                in_array($statusUpper, [RepairRequest::STATUS_BIDDING, RepairRequest::STATUS_PENDING], true)
+                && $sourceUpper !== 'DIRECT_SERVICE'
+                && $sourceUpper !== 'DIRECT_CUSTOM_SHOP'
+            ) {
+                return $repairRequest->bids
+                    ->where('status', '!=', 'WITHDRAWN')
+                    ->contains(fn ($bid) => (int) ($bid->shop?->vendor_profile_id ?? 0) === $vendorProfileId);
+            }
+
+            return false;
+        }
+
+        if (in_array($role, ['delivery_agent', 'delivery'], true)) {
+            $agentId = (int) ($user->deliveryAgent?->id ?? 0);
+            if ($agentId <= 0) {
+                return false;
+            }
+
+            return $repairRequest->deliveryJobs
+                ->contains(fn ($dj) => (int) ($dj->delivery_agent_id ?? 0) === $agentId);
+        }
+
+        return false;
     }
 }

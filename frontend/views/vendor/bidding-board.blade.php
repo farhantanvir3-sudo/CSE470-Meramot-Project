@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Vendor Live Bidding Board | Meramot')
+@section('title', 'Vendor Bidding Board | Meramot')
 
 @section('content')
 @php
@@ -43,13 +43,13 @@
         <div>
             <h1 class="text-2xl font-bold text-[var(--foreground)] flex items-center gap-2">
                 <i class="fa-solid fa-gavel text-amber-700"></i>
-                Live Repair Bidding Marketplace
+                Repair Bidding Board
             </h1>
             <p class="text-xs text-[var(--muted-foreground)] mt-1 flex flex-wrap items-center gap-2">
                 <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-[10px] border border-emerald-300">
                     Feature R12 &amp; R13 • Assigned: Farhan Tanvir [22299179] (Lead)
                 </span>
-                <span>Inspect AI hardware triage reports and submit itemized diagnostic estimates on live customer tickets.</span>
+                <span>Inspect AI hardware triage reports and submit itemized diagnostic estimates on open customer tickets.</span>
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 self-start">
@@ -60,7 +60,7 @@
                 &larr; Vendor Dashboard
             </a>
             <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)] font-bold text-xs px-3.5 py-2 inline-flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                <span class="h-2 w-2 rounded-full bg-emerald-600"></span>
                 <span><span x-text="liveCount">{{ $totalTickets }}</span> Open Leads</span>
             </span>
         </div>
@@ -99,7 +99,7 @@
                     </a>
                 @endforeach
             </div>
-            <span class="text-[11px] text-[var(--muted-foreground)]">Live sync: <span class="font-mono font-semibold" x-text="lastSynced"></span></span>
+            <span class="text-[11px] text-[var(--muted-foreground)]">Synced: <span class="font-mono font-semibold" x-text="lastSynced"></span></span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">

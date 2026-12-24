@@ -50,6 +50,11 @@ class PaymentGatewayController extends Controller
      */
     public function showCheckout(Request $request, $requestId)
     {
+        $user = $request->user();
+        if (!$user) {
+            return redirect()->guest(route('login'))->with('warning', 'Please sign in to complete your payment.');
+        }
+
         $repairRequest = RepairRequest::with([
             'bids.shop',
             'requestedShop',
@@ -62,6 +67,10 @@ class PaymentGatewayController extends Controller
 
         if (!$repairRequest) {
             return app(ComingSoonController::class)->show($request, 'sslcommerz-payment');
+        }
+
+        if ((int) $repairRequest->customer_id !== (int) $user->id && $user->role !== 'admin') {
+            abort(403, 'Only the order owner or an administrator can access checkout for this order.');
         }
 
         if ($blockReason = $this->resolveCheckoutBlockReason($repairRequest)) {
@@ -341,9 +350,10 @@ class PaymentGatewayController extends Controller
                 foreach ($staleOnline as $staleTxn) {
                     $meta = json_decode((string) $staleTxn->gateway_response, true);
                     if (!is_array($meta)) {
-                        $meta = [];
+                        $meta = $staleTxn->gateway_response ? ['raw_gateway_response' => (string) $staleTxn->gateway_response] : [];
                     }
                     $meta['reason'] = 'switched_to_cash';
+                    $meta['void_reason'] = 'Switched to Cash payment';
                     $meta['switched_to_cash_at'] = now()->toIso8601String();
                     $staleTxn->update([
                         'status' => 'FAILED',
@@ -366,12 +376,17 @@ class PaymentGatewayController extends Controller
                     ]);
 
                     foreach ($pendingCashRows->slice(1) as $dup) {
+                        $dupMeta = json_decode((string) $dup->gateway_response, true);
+                        if (!is_array($dupMeta)) {
+                            $dupMeta = $dup->gateway_response ? ['raw_gateway_response' => (string) $dup->gateway_response] : [];
+                        }
                         $dup->update([
                             'status' => 'FAILED',
-                            'gateway_response' => json_encode([
+                            'gateway_response' => json_encode(array_merge($dupMeta, [
                                 'reason' => 'superseded_duplicate_cash',
+                                'void_reason' => 'Superseded by newer Cash selection',
                                 'superseded_at' => now()->toIso8601String(),
-                            ]),
+                            ])),
                         ]);
                     }
                 } else {
@@ -439,6 +454,11 @@ class PaymentGatewayController extends Controller
      */
     public function payViaAjax(Request $request)
     {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['status' => 'fail', 'data' => null, 'message' => 'Unauthenticated.'], 401);
+        }
+
         $cartJson = json_decode((string) $request->input('cart_json', '{}'), true);
         if (!is_array($cartJson)) {
             $cartJson = [];
@@ -473,8 +493,7 @@ class PaymentGatewayController extends Controller
             return response()->json(['status' => 'fail', 'data' => null, 'message' => 'Repair order not found.'], 404);
         }
 
-        $user = $request->user() ?? $repairRequest->customer;
-        if (!$user || ($request->user() && (int) $repairRequest->customer_id !== (int) $user->id && $user->role !== 'admin')) {
+        if ((int) $repairRequest->customer_id !== (int) $user->id && $user->role !== 'admin') {
             return response()->json(['status' => 'fail', 'data' => null, 'message' => 'Unauthorized payment session.'], 403);
         }
 
@@ -616,6 +635,23 @@ class PaymentGatewayController extends Controller
                 ]);
             }
 
+            $stalePendingTxns = PaymentTransaction::where('repair_request_id', $repairRequest->id)
+                ->where('status', 'PENDING')
+                ->get();
+
+            foreach ($stalePendingTxns as $staleTxn) {
+                $staleMeta = json_decode((string) $staleTxn->gateway_response, true);
+                if (!is_array($staleMeta)) {
+                    $staleMeta = $staleTxn->gateway_response ? ['raw_gateway_response' => (string) $staleTxn->gateway_response] : [];
+                }
+                $staleMeta['void_reason'] = 'Superseded by new checkout attempt';
+                $staleMeta['superseded_at'] = $now->toIso8601String();
+                $staleTxn->update([
+                    'status' => 'FAILED',
+                    'gateway_response' => json_encode($staleMeta),
+                ]);
+            }
+
             $payment = PaymentTransaction::create([
                 'user_id' => $repairRequest->customer_id,
                 'repair_request_id' => $repairRequest->id,
@@ -703,13 +739,18 @@ class PaymentGatewayController extends Controller
      */
     public function showSandbox(Request $request, string $transactionRef)
     {
+        $user = $request->user();
+        if (!$user) {
+            return redirect()->guest(route('login'))->with('warning', 'Please sign in to access this payment session.');
+        }
+
         $payment = PaymentTransaction::with([
             'repairRequest.customer',
             'invoice.lineItems',
             'invoice.shop',
         ])->where('transaction_reference', $transactionRef)->firstOrFail();
 
-        if ($request->user() && (int) $payment->user_id !== (int) $request->user()->id && $request->user()->role !== 'admin') {
+        if ((int) $payment->user_id !== (int) $user->id && $user->role !== 'admin') {
             abort(403, 'Unauthorized payment session.');
         }
 
@@ -965,19 +1006,38 @@ class PaymentGatewayController extends Controller
      */
     public function showRequestInvoice(Request $request, $requestId)
     {
-        $invoice = Invoice::where('repair_request_id', $requestId)
+        $user = $request->user();
+        if (!$user) {
+            return redirect()->guest(route('login'))->with('warning', 'Please sign in to view this invoice.');
+        }
+
+        $req = RepairRequest::with([
+            'bids.shop.vendorProfile',
+            'requestedShop.vendorProfile',
+            'repairJob.acceptedBid',
+            'repairJob.shop.vendorProfile',
+        ])->findOrFail($requestId);
+
+        $isAdmin = $user->role === 'admin';
+        $isCustomerOwner = (int) $req->customer_id === (int) $user->id;
+        $isVendorOwner = false;
+        if ($user->role === 'vendor') {
+            $vpId = (int) (VendorProfile::where('user_id', $user->id)->value('id') ?? 0);
+            $jobShopVpId = (int) ($req->repairJob?->shop?->vendor_profile_id ?? 0);
+            $reqShopVpId = (int) ($req->requestedShop?->vendor_profile_id ?? 0);
+            $isVendorOwner = $vpId > 0 && ($jobShopVpId === $vpId || $reqShopVpId === $vpId);
+        }
+
+        if (!$isAdmin && !$isCustomerOwner && !$isVendorOwner) {
+            abort(403, 'You do not have permission to access this invoice.');
+        }
+
+        $invoice = Invoice::where('repair_request_id', $req->id)
             ->orderByRaw("CASE WHEN status = 'PAID' THEN 0 ELSE 1 END")
             ->orderByDesc('id')
             ->first();
 
         if (!$invoice) {
-            $req = RepairRequest::with([
-                'bids.shop',
-                'requestedShop',
-                'repairJob.acceptedBid',
-                'repairJob.shop',
-            ])->findOrFail($requestId);
-
             if (in_array(strtoupper((string) $req->status), [
                 RepairRequest::STATUS_BIDDING,
                 RepairRequest::STATUS_CANCELLED,
@@ -1162,8 +1222,39 @@ class PaymentGatewayController extends Controller
             ]);
 
             if ($req) {
-                $req->update(['payment_method' => $dbMethod]);
-                Order::syncFromRepairRequest($req, ['payment_method' => $dbMethod]);
+                $stalePending = PaymentTransaction::where('repair_request_id', $req->id)
+                    ->where('id', '!=', $payment->id)
+                    ->where('status', 'PENDING')
+                    ->get();
+
+                foreach ($stalePending as $staleTxn) {
+                    $staleMeta = json_decode((string) $staleTxn->gateway_response, true);
+                    if (!is_array($staleMeta)) {
+                        $staleMeta = $staleTxn->gateway_response ? ['raw_gateway_response' => (string) $staleTxn->gateway_response] : [];
+                    }
+                    $staleMeta['void_reason'] = 'Superseded by completed online payment';
+                    $staleMeta['superseded_by_payment_id'] = (int) $payment->id;
+                    $staleMeta['superseded_at'] = $now->toIso8601String();
+                    $staleTxn->update([
+                        'status' => 'FAILED',
+                        'gateway_response' => json_encode($staleMeta),
+                    ]);
+                }
+
+                $reqUpdates = ['payment_method' => $dbMethod];
+                if (is_string($req->description) && preg_match('/Payment:\s*(BKASH|NAGAD|CARD|CASH|SSLCOMMERZ)\b/i', $req->description)) {
+                    $syncedDescription = preg_replace(
+                        '/Payment:\s*(BKASH|NAGAD|CARD|CASH|SSLCOMMERZ)\b/i',
+                        'Payment: ' . $dbMethod,
+                        $req->description
+                    );
+                    if (is_string($syncedDescription) && $syncedDescription !== $req->description) {
+                        $reqUpdates['description'] = $syncedDescription;
+                    }
+                }
+
+                $req->update($reqUpdates);
+                Order::syncFromRepairRequest($req->fresh(), ['payment_method' => $dbMethod]);
             }
 
             $vendorNet = round((float) $invoice->subtotal_amount, 2);

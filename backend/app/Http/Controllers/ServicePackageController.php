@@ -1620,6 +1620,7 @@ class ServicePackageController extends Controller
             'wholesale_savings' => (float) $breakdown['wholesale_savings'],
             'spec_code' => $selectedSpec['code'] ?? null,
             'spec_name' => $selectedSpec['name'] ?? null,
+            'brand' => trim((string) ($listing->brand ?? '')) ?: null,
             'image_url' => $listing->image_url,
             'part_category' => $listing->part_category,
             'category' => 'Spare Parts • ' . $listing->part_category,
@@ -2595,6 +2596,9 @@ class ServicePackageController extends Controller
             if (!$firstListingBrand && !empty($firstItem['spare_part_id'])) {
                 $firstListingBrand = trim((string) (SparePartListing::where('id', (int) $firstItem['spare_part_id'])->value('brand') ?? '')) ?: null;
             }
+            if ($firstListingBrand !== null && strcasecmp($firstListingBrand, (string) $shop->name) === 0) {
+                $firstListingBrand = null;
+            }
         }
 
         $title = count($cart) === 1
@@ -2671,7 +2675,7 @@ class ServicePackageController extends Controller
                     . "{$itemsHeading}:\n{$serviceLines}",
                 'problem' => $problemBody,
                 'device_type' => $firstItem['category'] ?? ($isPureSparePartOrder ? 'Spare Part' : 'Service Order'),
-                'brand' => $isPureSparePartOrder ? ($firstListingBrand ?: $shop->name) : $shop->name,
+                'brand' => $isPureSparePartOrder ? ($firstListingBrand ?: 'Spare Parts') : $shop->name,
                 'model_name' => $isPureSparePartOrder ? 'Spare Parts Order' : 'Direct Service Booking',
                 'issue_category' => $isPureSparePartOrder ? 'Spare Parts Order' : 'Direct Order',
                 'mode' => 'DIRECT_REPAIR',

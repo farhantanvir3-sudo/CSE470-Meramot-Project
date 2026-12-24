@@ -61,7 +61,7 @@
             <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/70 p-3 sm:p-4">
                 <div class="text-[10px] sm:text-xs font-bold uppercase text-[var(--muted-foreground)]">Active in Marketplace</div>
                 <div class="text-xl sm:text-2xl font-bold text-emerald-800 mt-0.5">{{ number_format($spStats['active_count']) }}</div>
-                <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Live on /spare-parts</div>
+                <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Listed on /spare-parts</div>
             </div>
             <div class="rounded-lg border border-red-200 bg-red-50/60 p-3 sm:p-4">
                 <div class="text-[10px] sm:text-xs font-bold uppercase text-red-800">Active "Sale!" Offers</div>
@@ -490,7 +490,7 @@
                         </div>
                     </div>
 
-                    {{-- Live Visual Preview of Circular Red "Sale!" Banner & Strikethrough Price --}}
+                    {{-- Visual Preview of Circular Red "Sale!" Banner & Strikethrough Price --}}
                     <div class="lg:col-span-4 rounded-lg bg-white border border-red-200 p-3 flex items-center gap-3 shadow-xs">
                         <div class="relative w-20 h-20 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden">
                             <span class="absolute top-1.5 left-1.5 w-9 h-9 rounded-full bg-red-600 text-white text-[9px] font-semibold flex items-center justify-center shadow">
@@ -499,7 +499,7 @@
                             <span class="text-2xl opacity-40">🔩</span>
                         </div>
                         <div class="min-w-0">
-                            <div class="text-[10px] font-semibold uppercase text-red-700">Live Card Preview</div>
+                            <div class="text-[10px] font-semibold uppercase text-red-700">Card Preview</div>
                             <div class="flex items-baseline gap-1.5 flex-wrap mt-0.5">
                                 <span id="vspPrevNormal" class="text-xs text-slate-400 line-through font-semibold">৳3,000</span>
                                 <span id="vspPrevOffer" class="text-base font-semibold text-red-600">৳2,850</span>
@@ -736,7 +736,7 @@
                             <div class="min-w-0 flex-1 space-y-1">
                                 <div class="flex items-center gap-1.5 flex-wrap text-[10px]">
                                     <span class="px-2 py-0.5 rounded font-bold {{ $vItem->is_active ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700' }}">
-                                        {{ $vItem->is_active ? '● Live' : '⏸ Paused' }}
+                                        {{ $vItem->is_active ? 'Active' : 'Paused' }}
                                     </span>
                                     <span class="font-bold text-emerald-800 truncate">{{ $vItem->part_category }}</span>
                                     @if($vShop?->display_branch_tag)
@@ -1035,7 +1035,7 @@
         const t1 = `${minQ}–${minQ + stepQ - 1} pcs: -${baseP}%`;
         const t2 = `${minQ + stepQ}–${minQ + 2 * stepQ - 1} pcs: -${Math.min(maxP, baseP + stepP)}%`;
         const t3 = `≥${minQ + 2 * stepQ} pcs: -${Math.min(maxP, baseP + 2 * stepP)}% (cap ${maxP}%)`;
-        prev.textContent = `Live Tier Preview: ${t1}  |  ${t2}  |  ${t3}`;
+        prev.textContent = `Tier Preview: ${t1}  |  ${t2}  |  ${t3}`;
     };
 
     window.vspOpenCreateForm = function () {

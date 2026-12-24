@@ -10,7 +10,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
 --}}
 @extends('layouts.app')
 
-@section('title', 'Multi-Channel Alert & SMS Settings | Meramot')
+@section('title', 'Alert & SMS Settings | Meramot')
 
 @section('content')
 @php
@@ -27,8 +27,8 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
     <!-- Top Header -->
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-bold text-[var(--foreground)]">Multi-Channel Alert &amp; BulkSMS Engine</h1>
-            <p class="text-xs text-[var(--muted-foreground)] mt-1">Configure real-time BulkSMS BD, Transactional Email, and In-App Bell notifications for workshop leads, bids, and payouts.</p>
+            <h1 class="text-2xl font-bold text-[var(--foreground)]">Alert &amp; SMS Settings</h1>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">Configure BulkSMS BD, email, and in-app notifications for workshop leads, bids, and payouts.</p>
         </div>
         <div class="flex items-center gap-2">
             <a href="/notifications" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[var(--foreground)] transition">
@@ -76,7 +76,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
         <form method="POST" action="{{ route('vendor.alert-settings.test') }}">
             @csrf
             <button type="submit" class="rounded-md border border-[var(--accent-dark)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-xs font-bold text-[var(--accent-dark)] transition">
-                <i class="fa-solid fa-paper-plane mr-1"></i> Send Diagnostic Alert
+                <i class="fa-solid fa-paper-plane mr-1"></i> Send Test Alert
             </button>
         </form>
     </div>
@@ -102,7 +102,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                     @endif
                 </div>
                 <p class="text-[var(--muted-foreground)]">
-                    Email &amp; In-App lead notifications are free. Real-time SMS alerts for matching repair requests require the Monthly SMS Pro plan (৳{{ number_format($planFee, 0) }}/30 days).
+                    Email &amp; In-App lead notifications are free. SMS alerts for matching repair requests require the Monthly SMS Pro plan (৳{{ number_format($planFee, 0) }}/30 days).
                 </p>
             </div>
         </div>
@@ -128,15 +128,15 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                     </div>
                 @endif
 
-                <!-- Instant bKash Tokenized Checkout Gateway -->
+                <!-- bKash Tokenized Checkout Gateway -->
                 <div class="rounded-lg border p-4 flex flex-wrap items-center justify-between gap-4" style="border-color: rgba(226, 19, 110, 0.35); background-color: rgba(226, 19, 110, 0.06);">
                     <div class="flex items-center gap-3 min-w-0">
                         <span data-keep-light class="inline-flex items-center justify-center rounded-md bg-white border border-pink-200 px-2.5 py-1.5 shrink-0">
                             <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto object-contain">
                         </span>
                         <div class="min-w-0">
-                            <p class="text-sm font-bold text-[var(--foreground)]">Instant bKash Activation</p>
-                            <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Pay ৳{{ number_format($planFee, 0) }} for 30 days of SMS repair lead alerts — activates immediately after payment.</p>
+                            <p class="text-sm font-bold text-[var(--foreground)]">Activate via bKash</p>
+                            <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Pay ৳{{ number_format($planFee, 0) }} for 30 days of SMS repair lead alerts.</p>
                         </div>
                     </div>
 
@@ -150,7 +150,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                             <span data-keep-light class="inline-flex items-center rounded bg-white px-1.5 py-0.5 shrink-0">
                                 <img src="/images/bkash-logo.svg" alt="bKash" class="h-4 w-auto object-contain">
                             </span>
-                            <span>Pay ৳{{ number_format($planFee, 0) }} Instantly via bKash Gateway</span>
+                            <span>Submit bKash Payment (৳{{ number_format($planFee, 0) }})</span>
                         </button>
                     </form>
                 </div>
@@ -261,7 +261,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                         >
                         <div class="flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-bold text-[var(--foreground)]">Instant BulkSMS Mobile Alerts</span>
+                                <span class="font-bold text-[var(--foreground)]">BulkSMS Mobile Alerts</span>
                                 @if(!$smsProActive)
                                     <span class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-300">Pro Required</span>
                                 @endif
@@ -269,7 +269,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                             <span class="text-[var(--muted-foreground)] text-[11px] block">
                                 {{ $smsProActive
                                     ? 'SMS push when matching repair leads appear or when a customer accepts your bid.'
-                                    : 'Locked on Free Plan. Subscribe to SMS Pro above to unlock instant mobile SMS lead alerts.' }}
+                                    : 'Locked on Free Plan. Subscribe to SMS Pro above to enable mobile SMS lead alerts.' }}
                             </span>
                         </div>
                     </label>
@@ -285,8 +285,8 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                     <label class="flex items-start gap-3 p-3.5 bg-[var(--mint-100)] rounded-lg border border-[var(--border)] cursor-pointer">
                         <input type="checkbox" name="notify_in_app_enabled" value="1" @checked($vp?->notify_in_app_enabled ?? true) class="mt-0.5 rounded text-[var(--accent-dark)]">
                         <div>
-                            <span class="font-bold text-[var(--foreground)] block">In-App Real-Time Bell Alerts</span>
-                            <span class="text-[var(--muted-foreground)] text-[11px]">Instant unread badge alerts inside the Meramot top navigation bar.</span>
+                            <span class="font-bold text-[var(--foreground)] block">In-App Bell Notifications</span>
+                            <span class="text-[var(--muted-foreground)] text-[11px]">Unread badge alerts inside the Meramot top navigation bar.</span>
                         </div>
                     </label>
                 </div>
@@ -343,7 +343,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                     </div>
                 @empty
                     <div class="rounded-lg border border-dashed border-[var(--border)] bg-white/60 p-6 text-center text-[var(--muted-foreground)]">
-                        Click <strong>Send Live Diagnostic Alert</strong> above to verify SMS, Email, and In-App dispatch logging!
+                        Click <strong>Send Test Alert</strong> above to verify SMS, Email, and In-App dispatch logging.
                     </div>
                 @endforelse
             </div>

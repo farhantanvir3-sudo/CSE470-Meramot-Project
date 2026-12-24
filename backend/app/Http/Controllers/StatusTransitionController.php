@@ -59,6 +59,9 @@ class StatusTransitionController extends Controller
         if (!$user) {
             abort(401, 'Authentication required.');
         }
+        if ($user->isBanned()) {
+            abort(403, 'Account restricted: banned accounts cannot modify orders.');
+        }
 
         $validated = $request->validate([
             'status' => 'required|string|in:PENDING,BIDDING,ASSIGNED,PICKUP_SCHEDULED,PICKED_UP,AT_SHOP,DIAGNOSING,WAITING_APPROVAL,REPAIRING,READY_FOR_DISPATCH,READY_FOR_PICKUP,RETURN_SCHEDULED,OUT_FOR_DELIVERY,RETURNING,RETURNED_TO_CUSTOMER,COMPLETED,CANCELLED,REJECTED',
@@ -117,7 +120,7 @@ class StatusTransitionController extends Controller
                     ->whereNotIn('status', ['DELIVERED', 'CANCELLED'])
                     ->update(['status' => 'CANCELLED', 'cancellation_reason' => $validated['notes'] ?? 'Cancelled']);
 
-                $this->refundOrderPayments(
+                self::refundOrderPayments(
                     $repairRequest,
                     $validated['notes'] ?? 'Order cancelled',
                     $user->id
@@ -167,9 +170,41 @@ class StatusTransitionController extends Controller
      * Get available transitions for current status.
      * Route: GET /requests/{id}/available-transitions
      */
-    public function getAvailableTransitions($id)
+    public function getAvailableTransitions(Request $request, $id)
     {
-        $repairRequest = RepairRequest::findOrFail($id);
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['message' => 'Authentication required.'], 401);
+        }
+
+        $repairRequest = RepairRequest::with([
+            'repairJob.shop',
+            'requestedShop',
+            'deliveryJobs.deliveryAgent',
+            'bids.shop',
+        ])->findOrFail($id);
+
+        $isAdmin = $user->role === 'admin';
+        $isCustomerOwner = (int) $repairRequest->customer_id === (int) $user->id;
+        $isVendorOwner = false;
+        if ($user->role === 'vendor') {
+            $vpId = (int) (VendorProfile::where('user_id', $user->id)->value('id') ?? 0);
+            if ($vpId > 0) {
+                $isAssignedVendor = $vpId === (int) ($repairRequest->repairJob?->shop?->vendor_profile_id ?? 0)
+                    || $vpId === (int) ($repairRequest->requestedShop?->vendor_profile_id ?? 0);
+                $isBiddingVendor = in_array(strtoupper((string) $repairRequest->status), ['PENDING', 'BIDDING'], true)
+                    && $repairRequest->bids->contains(fn ($b) => (int) ($b->shop?->vendor_profile_id ?? 0) === $vpId);
+                $isVendorOwner = $isAssignedVendor || $isBiddingVendor;
+            }
+        }
+        $isAssignedRider = $repairRequest->deliveryJobs->contains(
+            fn ($dj) => (int) ($dj->deliveryAgent?->user_id ?? 0) === (int) $user->id
+        );
+
+        if (!$isAdmin && !$isCustomerOwner && !$isVendorOwner && !$isAssignedRider) {
+            return response()->json(['message' => 'You are not authorized to view transitions for this order.'], 403);
+        }
+
         $currentStatus = strtoupper($repairRequest->status ?? 'PENDING');
 
         return response()->json([
@@ -184,18 +219,24 @@ class StatusTransitionController extends Controller
      */
     public function acceptBid(Request $request, $id)
     {
+        $user = $request->user();
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Authentication required.'], 401)
+                : redirect()->guest(route('login'))->with('warning', 'Please sign in to accept a quote.');
+        }
+        if ($user->isBanned()) {
+            abort(403, 'Account restricted: banned accounts cannot accept repair quotes.');
+        }
+
         $validated = $request->validate([
             'bid_id' => 'required|integer|exists:bids,id',
         ]);
 
         $repairRequest = RepairRequest::findOrFail($id);
 
-        if (
-            $request->user()
-            && $request->user()->role === 'customer'
-            && (int) $repairRequest->customer_id !== (int) $request->user()->id
-        ) {
-            abort(403, 'You are not authorized to accept bids on another customer\'s repair request.');
+        if ($user->role !== 'customer' || (int) $repairRequest->customer_id !== (int) $user->id) {
+            abort(403, 'You are not authorized to accept bids on this repair request.');
         }
 
         if (!in_array(strtoupper((string) $repairRequest->status), ['PENDING', 'BIDDING'], true)) {
@@ -416,7 +457,7 @@ class StatusTransitionController extends Controller
         if ($repairRequest->repairJob) {
             $repairRequest->repairJob->update(['status' => 'CANCELLED']);
         }
-        $this->refundOrderPayments($repairRequest, $validated['reason'] ?? 'Declined by workshop', $user?->id);
+        self::refundOrderPayments($repairRequest, $validated['reason'] ?? 'Declined by workshop', $user?->id);
         DeliveryJob::where('repair_request_id', $repairRequest->id)
             ->whereNotIn('status', ['DELIVERED', 'CANCELLED'])
             ->update(['status' => 'CANCELLED', 'cancellation_reason' => 'Declined by workshop']);
@@ -645,18 +686,24 @@ class StatusTransitionController extends Controller
      */
     public function respondToFinalQuote(Request $request, $id)
     {
+        $user = $request->user();
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Authentication required.'], 401)
+                : redirect()->guest(route('login'))->with('warning', 'Please sign in to respond to this quote.');
+        }
+        if ($user->isBanned()) {
+            abort(403, 'Account restricted: banned accounts cannot respond to quotes.');
+        }
+
         $validated = $request->validate([
             'decision' => 'required|in:approve,accept,decline',
         ]);
 
         $repairRequest = RepairRequest::with('repairJob.shop.vendorProfile.user')->findOrFail($id);
 
-        if (
-            $request->user()
-            && $request->user()->role === 'customer'
-            && (int) $repairRequest->customer_id !== (int) $request->user()->id
-        ) {
-            abort(403, 'You are not authorized to respond to quotes on another customer\'s repair request.');
+        if ($user->role !== 'customer' || (int) $repairRequest->customer_id !== (int) $user->id) {
+            abort(403, 'You are not authorized to respond to quotes on this repair request.');
         }
 
         if (in_array($validated['decision'], ['approve', 'accept'], true)) {
@@ -751,6 +798,16 @@ class StatusTransitionController extends Controller
      */
     public function respondToInstallationQuote(Request $request, $id)
     {
+        $user = $request->user();
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Authentication required.'], 401)
+                : redirect()->guest(route('login'))->with('warning', 'Please sign in to respond to this order update.');
+        }
+        if ($user->isBanned()) {
+            abort(403, 'Account restricted: banned accounts cannot modify orders.');
+        }
+
         $validated = $request->validate([
             'decision' => 'required|in:with_quote,without_quote',
             'part_only_return_method' => 'nullable|in:COURIER,IN_SHOP',
@@ -764,12 +821,8 @@ class StatusTransitionController extends Controller
             'customer',
         ])->findOrFail($id);
 
-        if (
-            $request->user()
-            && $request->user()->role !== 'admin'
-            && (int) $repairRequest->customer_id !== (int) $request->user()->id
-        ) {
-            abort(403, 'You are not authorized to respond to updates on another customer\'s order.');
+        if ($user->role !== 'customer' || (int) $repairRequest->customer_id !== (int) $user->id) {
+            abort(403, 'You are not authorized to respond to updates on this order.');
         }
 
         $job = $repairRequest->repairJob;
@@ -957,11 +1010,23 @@ class StatusTransitionController extends Controller
                 'quoted_final_amount' => $newTotalPayable,
             ];
 
-            if ($decision === 'without_quote') {
+                if ($decision === 'without_quote') {
                 $reqUpdates['order_archetype'] = OrderWorkflowResolver::ARCHETYPE_SPARE_PART_RETAIL;
                 $reqUpdates['preferred_service_type'] = $returnMethod === 'COURIER' ? 'courier_delivery' : 'store_pickup';
                 $reqUpdates['model_name'] = 'Spare Parts Order';
                 $reqUpdates['issue_category'] = 'Spare Parts Order';
+                $shopName = trim((string) ($repairRequest->requestedShop?->name ?? ''));
+                $currentBrand = trim((string) ($repairRequest->brand ?? ''));
+                if ($currentBrand === '' || ($shopName !== '' && strcasecmp($currentBrand, $shopName) === 0)) {
+                    $firstPartId = collect($items)->pluck('spare_part_id')->filter()->first();
+                    $listingBrand = $firstPartId
+                        ? trim((string) (\App\Models\SparePartListing::where('id', (int) $firstPartId)->value('brand') ?? ''))
+                        : '';
+                    if ($listingBrand !== '' && $shopName !== '' && strcasecmp($listingBrand, $shopName) === 0) {
+                        $listingBrand = '';
+                    }
+                    $reqUpdates['brand'] = $listingBrand !== '' ? $listingBrand : 'Spare Parts';
+                }
                 if ($returnMethod === 'COURIER' && $effectiveCustomerAddress !== '') {
                     $reqUpdates['pickup_address'] = $effectiveCustomerAddress;
                     $reqUpdates['pickup_code'] = null;
@@ -976,7 +1041,8 @@ class StatusTransitionController extends Controller
                     if (is_string($repairRequest->{$textCol}) && $repairRequest->{$textCol} !== '') {
                         $cleanedText = preg_replace('/\s*\+\s*Workshop Installation/i', '', $repairRequest->{$textCol});
                         $cleanedText = preg_replace('/Courier\s+pickup\s*&\s*(?:return\s+)?delivery/i', $newHandoverText, (string) $cleanedText);
-                        $cleanedText = preg_replace('/Direct Service Booking/i', 'Spare Parts Order', (string) $cleanedText);
+                        $cleanedText = preg_replace('/Direct\s+Service\s+Booking/i', 'Spare Parts Order', (string) $cleanedText);
+                        $cleanedText = preg_replace('/(?:Selected\s+Services|Booked\s+Direct\s+Services|Booked\s+Services|Ordered\s+Parts)\s*:/i', 'Ordered Spare Parts:', (string) $cleanedText);
                         $reqUpdates[$textCol] = $cleanedText;
                     }
                 }
@@ -1092,18 +1158,27 @@ class StatusTransitionController extends Controller
      */
     public function cancel(Request $request, $id)
     {
+        $user = $request->user();
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Authentication required.'], 401)
+                : redirect()->guest(route('login'))->with('warning', 'Please sign in to cancel an order.');
+        }
+        if ($user->isBanned()) {
+            abort(403, 'Account restricted: banned accounts cannot cancel orders.');
+        }
+
         $validated = $request->validate([
             'reason' => 'nullable|string|max:500',
         ]);
 
         $repairRequest = RepairRequest::with(['repairJob', 'payments'])->findOrFail($id);
 
-        if (
-            $request->user()
-            && $request->user()->role === 'customer'
-            && (int) $repairRequest->customer_id !== (int) $request->user()->id
-        ) {
-            abort(403, 'You are not authorized to cancel another customer\'s repair request.');
+        $isAdmin = $user->role === 'admin';
+        $isOwnerBuyer = (int) $repairRequest->customer_id === (int) $user->id
+            && ($user->role === 'customer' || ($user->role === 'vendor' && $repairRequest->isPureSparePartOrder()));
+        if (!$isAdmin && !$isOwnerBuyer) {
+            abort(403, 'You are not authorized to cancel this order.');
         }
 
         $previousStatus = $repairRequest->status;
@@ -1121,10 +1196,10 @@ class StatusTransitionController extends Controller
                 ->whereIn('status', ['ACTIVE', 'ACCEPTED'])
                 ->update(['status' => 'WITHDRAWN']);
 
-            $this->refundOrderPayments(
+            self::refundOrderPayments(
                 $repairRequest,
                 $validated['reason'] ?? 'Cancelled by customer',
-                $request->user()?->id
+                $user->id
             );
 
             DeliveryJob::where('repair_request_id', $repairRequest->id)
@@ -1175,17 +1250,22 @@ class StatusTransitionController extends Controller
         $repairRequest = RepairRequest::with(['repairJob', 'payments', 'requestedShop.vendorProfile'])->findOrFail($id);
         $user = $request->user();
 
-        $isCustomerOwner = $user && (int) $repairRequest->customer_id === (int) $user->id;
-        $isVendorOwner = $user && $user->role === 'vendor'
-            && $repairRequest->requestedShop
-            && (int) $repairRequest->requestedShop->vendor_profile_id === (int) VendorProfile::where('user_id', $user->id)->value('id');
-        $isAdmin = $user && $user->role === 'admin';
-
         if (!$user) {
             return $request->expectsJson()
                 ? response()->json(['success' => false, 'message' => 'Authentication required.'], 401)
-                : redirect('/login');
+                : redirect()->guest(route('login'));
         }
+        if ($user->isBanned()) {
+            abort(403, 'Account restricted: banned accounts cannot process returns.');
+        }
+
+        $isCustomerOwner = (int) $repairRequest->customer_id === (int) $user->id
+            && in_array($user->role, ['customer', 'vendor'], true);
+        $isVendorOwner = $user->role === 'vendor'
+            && $repairRequest->requestedShop
+            && (int) $repairRequest->requestedShop->vendor_profile_id === (int) VendorProfile::where('user_id', $user->id)->value('id');
+        $isAdmin = $user->role === 'admin';
+
         if (!$isCustomerOwner && !$isVendorOwner && !$isAdmin) {
             abort(403, 'You are not authorized to return items for this order.');
         }
@@ -1232,7 +1312,7 @@ class StatusTransitionController extends Controller
                     $repairRequest->repairJob->update(['status' => 'RETURNED']);
                 }
 
-                $this->refundOrderPayments(
+                self::refundOrderPayments(
                     $repairRequest,
                     $validated['reason'] ?? 'Customer spare part return',
                     $user->id
@@ -1240,7 +1320,11 @@ class StatusTransitionController extends Controller
 
                 if (Schema::hasTable('invoices')) {
                     Invoice::where('repair_request_id', $repairRequest->id)
+                        ->whereIn('status', ['PAID', 'PARTIALLY_PAID'])
                         ->update(['status' => 'REFUNDED']);
+                    Invoice::where('repair_request_id', $repairRequest->id)
+                        ->whereIn('status', ['DRAFT', 'ISSUED'])
+                        ->update(['status' => 'VOID']);
                 }
 
                 if (Schema::hasTable('issued_warranties')) {
@@ -1277,35 +1361,85 @@ class StatusTransitionController extends Controller
     }
 
     /**
-     * Refund PENDING, AUTHORIZED, and PAID payments idempotently, updating Invoice,
-     * FinancialLedger (REFUND/DEBIT), and EscrowLedger (REFUND) for paid online transactions.
+     * Refund PAID/AUTHORIZED payments and void unpaid PENDING payments idempotently.
+     *
+     * - PAID / AUTHORIZED rows -> 'REFUNDED' + idempotent REFUND ledger/escrow + Invoice 'REFUNDED'
+     * - Unpaid PENDING rows (`paid_at === null`) -> 'FAILED' with void_reason in gateway_response JSON + unpaid Invoice 'VOID'
      */
-    private function refundOrderPayments(RepairRequest $repairRequest, string $reason, ?int $actorUserId = null): void
+    public static function refundOrderPayments(RepairRequest $repairRequest, string $reason, ?int $actorUserId = null): void
     {
         $repairRequest->loadMissing(['repairJob.shop.vendorProfile', 'requestedShop.vendorProfile']);
         $refundablePayments = $repairRequest->payments()
             ->whereIn('status', ['PENDING', 'AUTHORIZED', 'PAID'])
             ->get();
 
-        if ($refundablePayments->isEmpty()) {
-            return;
-        }
-
         $shopId = $repairRequest->repairJob?->shop_id ?? $repairRequest->requested_shop_id;
         $vendorUserId = $repairRequest->repairJob?->shop?->vendorProfile?->user_id
             ?? $repairRequest->requestedShop?->vendorProfile?->user_id;
 
+        $hasPaidTransaction = $repairRequest->payments()
+            ->where('status', 'PAID')
+            ->exists();
+
         foreach ($refundablePayments as $payment) {
-            $wasPaid = strtoupper((string) $payment->status) === 'PAID';
+            $statusUpper = strtoupper((string) $payment->status);
+            $isPaidOrAuthorized = in_array($statusUpper, ['PAID', 'AUTHORIZED'], true) || $payment->paid_at !== null;
+
+            if (!$isPaidOrAuthorized) {
+                $existingMeta = json_decode((string) $payment->gateway_response, true);
+                if (!is_array($existingMeta)) {
+                    $existingMeta = $payment->gateway_response ? ['raw_gateway_response' => (string) $payment->gateway_response] : [];
+                }
+                $existingMeta['void_reason'] = 'Voided on order cancellation/rejection before payment';
+                $existingMeta['voided_reason_detail'] = $reason;
+                $existingMeta['voided_at'] = now()->toIso8601String();
+                if ($actorUserId !== null) {
+                    $existingMeta['voided_by_user_id'] = $actorUserId;
+                }
+
+                $payment->update([
+                    'status' => 'FAILED',
+                    'gateway_response' => json_encode($existingMeta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                ]);
+
+                if (Schema::hasTable('invoices')) {
+                    $unpaidInvQuery = Invoice::whereIn('status', ['DRAFT', 'ISSUED'])
+                        ->where(function ($q) use ($repairRequest, $payment) {
+                            $q->where('repair_request_id', $repairRequest->id);
+                            if ($payment->invoice_id) {
+                                $q->orWhere('id', $payment->invoice_id);
+                            }
+                        });
+                    $unpaidInvQuery->update(['status' => 'VOID']);
+                }
+
+                continue;
+            }
+
+            $wasPaid = ($statusUpper === 'PAID');
             $isOnline = strtoupper((string) ($payment->payment_method ?? '')) !== 'CASH';
             $payment->update(['status' => 'REFUNDED']);
 
             if ($wasPaid && $isOnline) {
-                $invoiceQuery = Invoice::where('repair_request_id', $repairRequest->id);
-                if ($payment->invoice_id) {
-                    $invoiceQuery->orWhere('id', $payment->invoice_id);
+                if (Schema::hasTable('invoices')) {
+                    Invoice::whereIn('status', ['PAID', 'PARTIALLY_PAID'])
+                        ->where(function ($q) use ($repairRequest, $payment) {
+                            $q->where('repair_request_id', $repairRequest->id);
+                            if ($payment->invoice_id) {
+                                $q->orWhere('id', $payment->invoice_id);
+                            }
+                        })
+                        ->update(['status' => 'REFUNDED']);
+
+                    Invoice::whereIn('status', ['DRAFT', 'ISSUED'])
+                        ->where(function ($q) use ($repairRequest, $payment) {
+                            $q->where('repair_request_id', $repairRequest->id);
+                            if ($payment->invoice_id) {
+                                $q->orWhere('id', $payment->invoice_id);
+                            }
+                        })
+                        ->update(['status' => 'VOID']);
                 }
-                $invoiceQuery->update(['status' => 'REFUNDED']);
 
                 $amount = round((float) $payment->amount, 2);
                 if ($amount > 0) {
@@ -1348,6 +1482,12 @@ class StatusTransitionController extends Controller
                     }
                 }
             }
+        }
+
+        if (!$hasPaidTransaction && Schema::hasTable('invoices')) {
+            Invoice::where('repair_request_id', $repairRequest->id)
+                ->whereIn('status', ['DRAFT', 'ISSUED'])
+                ->update(['status' => 'VOID']);
         }
     }
 

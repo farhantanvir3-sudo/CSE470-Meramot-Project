@@ -80,7 +80,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
         </div>
     </div>
 
-    <!-- Eligible Unsettled Workshops (1-Click Direct Net Settlement) -->
+    <!-- Eligible Unsettled Workshops (Direct Net Settlement) -->
     @if(isset($shopsWithEscrow) && $shopsWithEscrow->count() > 0)
         <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">

@@ -188,6 +188,14 @@ class TrackingController extends Controller
      */
     public function pingLocation(Request $request)
     {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Authentication required.',
+            ], 401);
+        }
+
         $validated = $request->validate([
             'delivery_job_id' => 'required|exists:delivery_jobs,id',
             'latitude' => 'required|numeric|between:-90,90',
@@ -197,9 +205,20 @@ class TrackingController extends Controller
         $job = DeliveryJob::with(['deliveryAgent', 'repairRequest', 'repairJob.shop'])
             ->findOrFail($validated['delivery_job_id']);
 
-        $agentId = $request->user()?->deliveryAgent?->id
-            ?? $job->delivery_agent_id
-            ?? DeliveryAgent::value('id');
+        $isAdmin = strtolower((string) $user->role) === 'admin';
+        $callerAgentId = $user->deliveryAgent?->id;
+        $isAssignedRider = $callerAgentId
+            && $job->delivery_agent_id
+            && (int) $callerAgentId === (int) $job->delivery_agent_id;
+
+        if (!$isAdmin && !$isAssignedRider) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Only the assigned delivery rider or an administrator can post GPS pings for this job.',
+            ], 403);
+        }
+
+        $agentId = $isAssignedRider ? $callerAgentId : $job->delivery_agent_id;
 
         $lat = round((float) $validated['latitude'], 6);
         $lng = round((float) $validated['longitude'], 6);

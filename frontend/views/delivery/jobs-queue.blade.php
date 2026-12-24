@@ -40,7 +40,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                 </a>
                 <a href="/delivery/map" class="inline-flex items-center gap-1.5 rounded-md bg-[#163625] px-4 py-2 text-xs font-bold text-[#E4FCD5] hover:opacity-90 transition">
                     <i class="fa-solid fa-map-location-dot"></i>
-                    <span>Live Map</span>
+                    <span>Delivery Map</span>
                 </a>
             </div>
         </div>
@@ -403,7 +403,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                     Trip Timeline &amp; Chat &rarr;
                                 </a>
                                 <a href="/tracking/{{ $active->id }}" class="font-semibold text-[#163625]/75 hover:text-[#163625] hover:underline">
-                                    <i class="fa-solid fa-location-dot mr-1"></i>Live Map
+                                    <i class="fa-solid fa-location-dot mr-1"></i>Route Map
                                 </a>
                             </div>
                         </article>

@@ -712,13 +712,28 @@ class VendorBranchController extends Controller
      */
     public function updateBranchAddresses(Request $request, $shopId)
     {
+        $user = $request->user();
+        if (!$user) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required.',
+                ], 401);
+            }
+
+            return redirect()->route('login')
+                ->with('warning', 'Please sign in with your vendor partner account to update branch addresses.');
+        }
+
         $shop = RepairShop::with('vendorProfile')->findOrFail($shopId);
 
-        if ($request->user() && $request->user()->role === 'vendor') {
-            $ownedProfile = VendorProfile::where('user_id', $request->user()->id)->first();
-            if ($ownedProfile && (int) $shop->vendor_profile_id !== (int) $ownedProfile->id) {
+        if ($user->role === 'vendor') {
+            $ownedProfile = VendorProfile::where('user_id', $user->id)->first();
+            if (!$ownedProfile || (int) $shop->vendor_profile_id !== (int) $ownedProfile->id) {
                 abort(403, 'You can only update locations for your own repair workshops.');
             }
+        } elseif ($user->role !== 'admin') {
+            abort(403, 'You are not authorized to update workshop branch addresses.');
         }
 
         $validated = $request->validate([
@@ -840,13 +855,20 @@ class VendorBranchController extends Controller
         $vendorProfile = $this->resolveVendorProfile($request);
         $shop = !empty($validated['shop_id'])
             ? RepairShop::findOrFail($validated['shop_id'])
-            : ($vendorProfile->shops()->orderBy('id')->first() ?? RepairShop::orderBy('id')->firstOrFail());
+            : $vendorProfile->shops()->orderBy('id')->first();
 
-        if ($request->user() && $request->user()->role === 'vendor') {
-            $ownedProfile = VendorProfile::where('user_id', $request->user()->id)->first();
-            if ($ownedProfile && (int) $shop->vendor_profile_id !== (int) $ownedProfile->id) {
+        if (!$shop) {
+            abort(403, 'No active workshop branch found for your vendor profile.');
+        }
+
+        $user = $request->user();
+        if ($user->role === 'vendor') {
+            $ownedProfile = VendorProfile::where('user_id', $user->id)->first();
+            if (!$ownedProfile || (int) $shop->vendor_profile_id !== (int) $ownedProfile->id) {
                 abort(403, 'You can only submit bids on behalf of your own verified workshop.');
             }
+        } elseif ($user->role !== 'admin') {
+            abort(403, 'Only approved workshops can submit bids.');
         }
 
         if (
@@ -1017,11 +1039,14 @@ class VendorBranchController extends Controller
 
         $job = RepairJob::with(['repairRequest.payments', 'repairRequest.deliveryJobs', 'shop.vendorProfile'])->findOrFail($jobId);
 
-        if ($request->user() && $request->user()->role === 'vendor') {
-            $ownedProfile = VendorProfile::where('user_id', $request->user()->id)->first();
-            if ($ownedProfile && (int) ($job->shop?->vendor_profile_id) !== (int) $ownedProfile->id) {
+        $user = $request->user();
+        if ($user->role === 'vendor') {
+            $ownedProfile = VendorProfile::where('user_id', $user->id)->first();
+            if (!$ownedProfile || (int) ($job->shop?->vendor_profile_id) !== (int) $ownedProfile->id) {
                 abort(403, 'You can only update bench milestones for repair jobs assigned to your own workshop.');
             }
+        } elseif ($user->role !== 'admin') {
+            abort(403, 'You are not authorized to update repair job status.');
         }
 
         $validated = $request->validate([
@@ -1801,15 +1826,14 @@ class VendorBranchController extends Controller
      */
     private function guardUnapprovedAuthenticatedVendor(Request $request)
     {
-        if ($request->filled('vendor_profile_id')) {
-            return null;
-        }
-
         $user = $request->user();
 
         if (!$user) {
             if ($request->expectsJson() || $request->is('api/*')) {
-                return null;
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required.',
+                ], 401);
             }
 
             return redirect()->route('login')
@@ -1828,22 +1852,23 @@ class VendorBranchController extends Controller
         }
 
         if ($user->role === 'customer') {
-            $ownedCustomerVendor = VendorProfile::where('user_id', $user->id)->first();
-            if (!$ownedCustomerVendor) {
-                if ($request->expectsJson() || $request->is('api/*')) {
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => 'Vendor partner account required.',
-                    ], 403);
-                }
-
-                return redirect()->route('vendor.apply')
-                    ->with('warning', 'Apply as a partner repair shop below (or sign in to your vendor account) to access the Vendor Dashboard.');
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Vendor partner account required.',
+                ], 403);
             }
+
+            return redirect()->route('vendor.apply')
+                ->with('warning', 'Apply as a partner repair shop below (or sign in to your vendor account) to access the Vendor Dashboard.');
+        }
+
+        if ($user->role === 'admin') {
+            return null;
         }
 
         if ($user->role !== 'vendor') {
-            return null;
+            abort(403, 'Only approved vendor partner accounts or administrators can perform this action.');
         }
 
         $owned = VendorProfile::with('shops')->where('user_id', $user->id)->first();
@@ -1856,6 +1881,10 @@ class VendorBranchController extends Controller
             }
 
             return redirect()->route('vendor.apply');
+        }
+
+        if ($request->filled('vendor_profile_id') && (int) $request->input('vendor_profile_id') !== (int) $owned->id) {
+            abort(403, 'You are not authorized to access or modify another vendor\'s profile.');
         }
 
         if ($owned->verification_status !== 'approved') {
@@ -1890,52 +1919,48 @@ class VendorBranchController extends Controller
     }
 
     /**
-     * Resolve active vendor profile for authenticated vendor or demo preview (`ProTech Solutions`).
+     * Resolve active vendor profile for authenticated approved vendor (or Admin preview/override).
      */
     private function resolveVendorProfile(Request $request): VendorProfile
     {
-        if ($request->filled('vendor_profile_id')) {
-            $explicit = VendorProfile::find($request->input('vendor_profile_id'));
-            if ($explicit) {
-                return $explicit;
+        $user = $request->user();
+        if (!$user) {
+            abort(401, 'Authentication required.');
+        }
+
+        if ($user->role === 'admin') {
+            if ($request->filled('vendor_profile_id')) {
+                return VendorProfile::findOrFail((int) $request->input('vendor_profile_id'));
             }
-        }
 
-        if ($request->user()) {
-            $owned = VendorProfile::where('user_id', $request->user()->id)->first();
-            if ($owned) {
-                return $owned;
+            $adminOwned = VendorProfile::where('user_id', $user->id)->first();
+            if ($adminOwned) {
+                return $adminOwned;
             }
+
+            $previewProfile = VendorProfile::where('shop_name', 'ProTech Solutions')->first()
+                ?? VendorProfile::where('verification_status', 'approved')->orderBy('id')->first()
+                ?? VendorProfile::orderBy('id')->first();
+
+            abort_if(!$previewProfile, 404, 'No vendor profile is available to preview.');
+
+            return $previewProfile;
         }
 
-        $demoProtech = VendorProfile::where('shop_name', 'ProTech Solutions')->first()
-            ?? VendorProfile::orderBy('id')->first();
-
-        if ($demoProtech) {
-            return $demoProtech;
+        if ($user->role !== 'vendor') {
+            abort(403, 'Only approved vendor partner accounts or administrators can perform this action.');
         }
 
-        $fallbackUser = $request->user() ?? User::first() ?? User::factory()->create(['role' => 'vendor']);
+        $owned = VendorProfile::where('user_id', $user->id)->first();
+        if (!$owned) {
+            abort(403, 'Vendor profile not found.');
+        }
 
-        return VendorProfile::create([
-            'user_id' => $fallbackUser->id,
-            'shop_name' => 'ProTech Solutions',
-            'brand_name' => 'ProTech Solutions',
-            'is_branched' => false,
-            'business_license_no' => 'TRAD/BD/000001',
-            'nid_number' => '1990000000001',
-            'verification_status' => 'approved',
-            'shop_address' => 'Level 3, House 42, Banani DOHS, Dhaka',
-            'gps_address' => 'Road 9, Banani DOHS, Banani, Dhaka',
-            'same_as_gps_location' => false,
-            'city' => 'Dhaka',
-            'area' => 'Banani',
-            'shop_latitude' => 23.790428,
-            'shop_longitude' => 90.398003,
-            'categories' => ['Laptop repair', 'Smartphone repair'],
-            'commission_rate' => 10.00,
-            'rating' => 0.00,
-        ]);
+        if ($request->filled('vendor_profile_id') && (int) $request->input('vendor_profile_id') !== (int) $owned->id) {
+            abort(403, 'You are not authorized to act on behalf of another vendor profile.');
+        }
+
+        return $owned;
     }
 
     /**

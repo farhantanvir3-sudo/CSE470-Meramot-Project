@@ -206,7 +206,7 @@
                         <p id="vsdValidationMsg" class="hidden rounded-md bg-rose-100 border border-rose-300 px-3 py-2 text-[11px] font-bold text-rose-800"></p>
                     </div>
 
-                    {{-- Live Visual Preview --}}
+                    {{-- Card Preview --}}
                     <div class="lg:col-span-4 rounded-lg bg-white border border-red-200 p-3.5 flex items-center gap-3 shadow-xs">
                         <div class="relative w-16 h-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden">
                             <span id="vsdPrevCornerBadge" class="w-10 h-10 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow">

@@ -1,6 +1,6 @@
 @extends('delivery.layout')
 
-@section('title', 'Live Delivery Map | Meramot')
+@section('title', 'Delivery Map | Meramot')
 
 @section('content')
 <div
@@ -10,8 +10,8 @@
 >
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h1 class="text-xl font-semibold text-[#163625]">Live Map</h1>
-            <p class="text-xs text-[#163625]/70">Real-time route dispatch pins and turn-by-turn courier navigation</p>
+            <h1 class="text-xl font-semibold text-[#163625]">Delivery Map</h1>
+            <p class="text-xs text-[#163625]/70">Route dispatch pins and turn-by-turn courier navigation</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             @if($activeDeliveries->count() > 0)

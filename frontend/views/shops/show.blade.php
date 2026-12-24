@@ -153,7 +153,7 @@
                         </span>
                     @else
                         <span class="inline-flex items-center gap-1.5 rounded bg-[var(--mint-100)] border border-[var(--border)] px-3 py-0.5 text-xs font-bold text-[var(--accent-dark)]">
-                            <i class="fa-solid {{ $isOperational ? 'fa-sparkles' : 'fa-clock' }} text-[10px]"></i>
+                            <i class="fa-solid {{ $isOperational ? 'fa-circle-check' : 'fa-clock' }} text-[10px]"></i>
                             <span>{{ $isOperational ? ($isPureWholesaler ? 'New Parts Store · No reviews yet' : 'New Workshop · No reviews yet') : 'Pending Verification · 0 reviews' }}</span>
                         </span>
                     @endif
@@ -312,7 +312,7 @@
                         @endif
                         @if(!$isPureWholesaler)
                             <a href="/ai-consultant/chat" class="inline-flex w-full items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                                <i class="fa-solid fa-wand-magic-sparkles mr-1.5 text-amber-600"></i> AI Diagnose Device
+                                <i class="fa-solid fa-microchip mr-1.5 text-amber-600"></i> AI Diagnose Device
                             </a>
                         @endif
                     @endif

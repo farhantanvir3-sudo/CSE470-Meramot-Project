@@ -535,7 +535,7 @@
                 <!-- Suggestions derived from onboarding specialty tags -->
                 <div class="mt-4 rounded-lg border border-dashed border-[#b9d3b6] bg-white/70 p-4" x-show="suggestions.length > 0">
                     <p class="text-xs font-semibold uppercase tracking-wide text-[#58725f]">
-                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>
+                        <i class="fa-solid fa-list-check mr-1"></i>
                         Suggested for your specialties
                     </p>
                     @if(!empty($onboardingTags))
@@ -689,7 +689,7 @@
                     type="submit"
                     class="rounded-lg bg-[#244229] px-6 py-3 text-sm font-semibold text-white shadow transition hover:opacity-95"
                 >
-                    {{ $isEditMode ? 'Save vendor details' : 'Save shop setup & Go Live' }}
+                    {{ $isEditMode ? 'Save vendor details' : 'Save & Publish Shop' }}
                 </button>
             </div>
         </form>

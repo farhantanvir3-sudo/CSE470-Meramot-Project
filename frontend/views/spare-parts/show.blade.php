@@ -118,6 +118,7 @@
         'maxInstallQty' => $maxInstallQty,
         'commissionRatePct' => $commissionRatePct,
         'deliveryFee' => $deliveryFee,
+        'locLabel' => (string) ($locLabel ?? ''),
         'maxStock' => max(0, (int) $listing->stock_quantity),
     ];
 @endphp
@@ -127,7 +128,7 @@
     <div class="rounded-lg bg-[var(--card)] border border-[var(--border)] px-3 py-2 sm:px-4 sm:py-2.5 mb-3.5 sm:mb-5 flex flex-wrap items-center justify-between gap-2 shadow-xs">
         <div class="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-[var(--foreground)] min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-semibold text-emerald-800 shrink-0 inline-flex items-center gap-1"><i class="fa-solid fa-location-dot text-emerald-700"></i> Pickup &amp; Delivery To:</span>
+                <span class="font-semibold text-emerald-800 shrink-0 inline-flex items-center gap-1"><i class="fa-solid fa-location-dot text-emerald-700"></i> {{ $supportsInstallation ? 'Pickup &amp; Delivery To:' : 'Deliver To:' }}</span>
                 <strong class="px-2 py-0.5 rounded bg-[var(--mint-50)] border border-[var(--border)] font-semibold truncate max-w-[160px] sm:max-w-none">{{ $locLabel }}</strong>
             </div>
             <span class="text-[var(--muted-foreground)] shrink-0 tabular-nums inline-flex items-center gap-1">
@@ -615,7 +616,7 @@
                                 <span class="font-bold text-amber-800" id="spLivePlatformFee">৳{{ number_format($initialPlatformFee, 2) }}</span>
                             </div>
                             <div class="flex items-center justify-between">
-                                <span class="text-emerald-900/80">Doorstep Pickup &amp; Delivery ({{ $locLabel }}):</span>
+                                <span id="spLiveDeliveryLabel" class="text-emerald-900/80">Courier Delivery ({{ $locLabel }}):</span>
                                 <span class="font-bold text-emerald-950">৳{{ number_format($deliveryFee, 2) }}</span>
                             </div>
                             <div class="flex items-center justify-between pt-1.5 border-t border-emerald-900/10 text-sm">
@@ -1115,9 +1116,15 @@
         const qtyEl = document.getElementById('spLiveQtyLabel');
         const subEl = document.getElementById('spLiveSubtotal');
         const feeEl = document.getElementById('spLivePlatformFee');
+        const delivLabelEl = document.getElementById('spLiveDeliveryLabel');
         const savRow = document.getElementById('spLiveSavingsRow');
         const savEl = document.getElementById('spLiveSavingsAmount');
         const totEl = document.getElementById('spLiveLandedTotal');
+
+        if (delivLabelEl) {
+            const locText = cfg.locLabel || '';
+            delivLabelEl.textContent = (installChecked ? 'Pickup & Installation' : 'Courier Delivery') + (locText ? ` (${locText}):` : ':');
+        }
 
         if (unitEl) unitEl.textContent = formatBdt(effUnit, 2);
         if (qtyEl) qtyEl.textContent = qty.toLocaleString('en-BD');

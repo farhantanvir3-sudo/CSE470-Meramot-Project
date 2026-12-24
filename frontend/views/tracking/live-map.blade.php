@@ -10,7 +10,7 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
 --}}
 @extends('layouts.app')
 
-@section('title', 'Live Courier GPS Tracking | Meramot')
+@section('title', 'Courier GPS Tracking | Meramot')
 
 @section('content')
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -22,9 +22,9 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
             <div class="mx-auto h-14 w-14 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center text-[var(--accent-dark)]">
                 <i class="fa-solid fa-location-crosshairs text-xl"></i>
             </div>
-            <h1 class="text-2xl font-bold text-[var(--foreground)]">Live Courier GPS Radar</h1>
+            <h1 class="text-2xl font-bold text-[var(--foreground)]">Courier GPS Map</h1>
             <p class="text-xs text-[var(--muted-foreground)] max-w-md mx-auto">
-                Dispatch reference <span class="font-mono font-bold">#{{ $notFoundId }}</span> has no active courier trip yet. Once a rider accepts your pickup or return leg, live GPS coordinates and ETA appear here automatically.
+                Dispatch reference <span class="font-mono font-bold">#{{ $notFoundId }}</span> has no active courier trip yet. Once a rider accepts your pickup or return leg, courier GPS coordinates and ETA appear here automatically.
             </p>
             <div class="flex justify-center gap-3 pt-2">
                 <a href="/requests" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
@@ -56,7 +56,7 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
         @endphp
 
         <div x-data="meramotLiveTrackingMap(@js($t), @js($statusOrder))" x-init="boot()" class="space-y-5">
-            <!-- Header & Live Polling Badge -->
+            <!-- Header & Refresh Controls -->
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
@@ -68,9 +68,9 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                             </a>
                         @endif
                         <span>›</span>
-                        <span>Live GPS Telemetry</span>
+                        <span>Courier GPS Tracking</span>
                     </div>
-                    <h1 class="text-2xl font-bold text-[var(--foreground)]">Real-Time Courier Route &amp; ETA</h1>
+                    <h1 class="text-2xl font-bold text-[var(--foreground)]">Courier Route &amp; ETA</h1>
                     <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
                         Ref: <span class="font-mono font-bold text-[var(--foreground)]" x-text="state.tracking_code"></span>
                         • Leg: <span class="font-bold" x-text="state.direction === 'TO_CUSTOMER' ? @js($toCustomerLegLabel) : 'Customer → Workshop Pickup'"></span>
@@ -81,8 +81,8 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                     <button type="button" @click="toggleAutoRefresh()"
                             :class="autoRefresh ? 'bg-emerald-700 text-white' : 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)]'"
                             class="inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition shadow-sm">
-                        <span class="h-2 w-2 rounded-full" :class="autoRefresh ? 'bg-emerald-200 animate-ping' : 'bg-slate-400'"></span>
-                        <span x-text="autoRefresh ? 'Live 5s Radar ON' : 'Live Radar Paused'"></span>
+                        <span class="h-2 w-2 rounded-full" :class="autoRefresh ? 'bg-emerald-200' : 'bg-slate-400'"></span>
+                        <span x-text="autoRefresh ? 'Auto-refresh: 5s' : 'Auto-refresh Paused'"></span>
                     </button>
                     <button type="button" @click="pollNow()"
                             class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[var(--foreground)] transition">
@@ -126,7 +126,7 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                         <div class="flex flex-wrap items-center gap-3 font-semibold">
                             <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-blue-600"></span> Pickup Point</span>
                             <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-700"></span> Destination</span>
-                            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#163625]"></span> Live Courier</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#163625]"></span> Courier</span>
                         </div>
                         <span class="font-mono">Rider GPS: <span x-text="state.rider_lat.toFixed(5) + ', ' + state.rider_lng.toFixed(5)"></span></span>
                     </div>

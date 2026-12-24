@@ -22,7 +22,7 @@
     <!-- Header with Student & Feature Badge (Nawshad [23301622] — Commit 4742c9c) -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4 border-b border-[var(--border)] pb-4 sm:pb-5">
         <div>
-            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--muted-foreground)]">Analytics & Accounting</p>
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--muted-foreground)]">Financial Overview</p>
             <div class="dev-only-badge flex flex-wrap items-center gap-2 mt-1">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                     <i class="fa-solid fa-code-commit mr-1 text-[10px]"></i> Feature R16
@@ -39,18 +39,12 @@
                 <span>Financial Business Intelligence & Double-Entry Ledger</span>
             </h1>
             <p class="text-[11px] sm:text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
-                Real-time double-entry tracking of marketplace service fees, escrow reserves, courier settlements, and full workshop payouts.
+                Platform escrow, marketplace service fees, courier settlements, and workshop payouts.
             </p>
             <p class="dev-only-badge text-xs text-[var(--muted-foreground)] mt-1">
                 Assigned Developer: <strong class="text-[var(--foreground)] font-bold">Md. Nawshad Zaman Khan</strong>
                 (Student ID: <code class="bg-[var(--mint-200)] px-1.5 py-0.5 rounded text-[var(--accent-dark)] font-mono font-bold">23301622</code>)
             </p>
-        </div>
-
-        <div class="flex items-center gap-3">
-            <span class="inline-flex items-center text-[11px] sm:text-xs font-semibold text-[var(--foreground)] bg-[var(--card)] border border-[var(--border)] px-3 py-1.5 rounded-md shadow-sm">
-                <i class="fa-solid fa-shield-halved text-emerald-600 dark:text-emerald-400 mr-2"></i> Immutable Ledger Active
-            </span>
         </div>
     </div>
 
@@ -696,7 +690,7 @@
     </div>
 
     {{-- ======================================================================
-         RELOCATED BLOCK 4: Immutable Real-Time Double-Entry Ledger Journal
+         RELOCATED BLOCK 4: Double-Entry Ledger Journal
          Original Author: Md. Nawshad Zaman Khan [23301622] (Commit 4742c9c)
          ====================================================================== --}}
     <div
@@ -743,9 +737,9 @@
             <div>
                 <h2 class="text-sm font-bold text-[var(--foreground)] uppercase tracking-wider flex items-center gap-2">
                     <i class="fa-solid fa-book-bookmark text-emerald-600 dark:text-emerald-400"></i>
-                    Immutable Double-Entry Ledger Journal
+                    Ledger Journal
                 </h2>
-                <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Real-time chronologically audited ledger transactions and calculated running balance.</p>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Chronological ledger transactions and running balance.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <template x-if="selectedIds.length > 0">
@@ -865,7 +859,7 @@
                                         class="h-4 w-4 rounded accent-[#214c34] cursor-pointer"
                                     >
                                 @else
-                                    <span class="inline-flex items-center justify-center text-slate-300 dark:text-slate-600" title="Immutable system ledger entry (cannot be deleted)">
+                                    <span class="inline-flex items-center justify-center text-slate-300 dark:text-slate-600" title="System ledger entry (cannot be deleted)">
                                         <i class="fa-solid fa-lock text-[11px]"></i>
                                     </span>
                                 @endif
@@ -957,7 +951,7 @@
                                         <i class="fa-solid fa-trash-can text-[11px]"></i>
                                     </button>
                                 @else
-                                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 dark:border-[var(--border)] bg-slate-50 dark:bg-[var(--mint-100)] text-slate-400" title="Immutable system entry">
+                                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 dark:border-[var(--border)] bg-slate-50 dark:bg-[var(--mint-100)] text-slate-400" title="System ledger entry">
                                         <i class="fa-solid fa-shield-halved text-[11px]"></i>
                                     </span>
                                 @endif
@@ -971,7 +965,7 @@
                                         <i class="fa-solid fa-receipt text-xl"></i>
                                     </div>
                                     <p class="font-bold text-[var(--foreground)] text-sm">No ledger entries found</p>
-                                    <p class="text-xs text-[var(--muted-foreground)] mt-1">Once payments or payouts occur, immutable double-entry transactions will be logged here.</p>
+                                    <p class="text-xs text-[var(--muted-foreground)] mt-1">Once payments or payouts occur, ledger transactions will be logged here.</p>
                                 </div>
                             </td>
                         </tr>

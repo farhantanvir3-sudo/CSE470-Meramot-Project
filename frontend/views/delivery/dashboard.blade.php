@@ -19,7 +19,7 @@
             <div class="flex flex-wrap items-center gap-2">
                 <a href="/delivery/map" class="group inline-flex items-center gap-2 rounded-md bg-[#163625] px-4 py-2.5 text-xs font-bold text-[#E4FCD5] shadow-sm transition-all duration-200 hover:bg-[#1d4630] hover:shadow-md">
                     <i class="fa-solid fa-map-location-dot transition-transform duration-200 group-hover:scale-110"></i>
-                    <span>Open Live Map</span>
+                    <span>Delivery Map</span>
                 </a>
             </div>
         </div>
@@ -102,7 +102,7 @@
                     </div>
 
                     <a href="/delivery/map" class="text-xs sm:text-sm font-semibold text-[#163625] hover:underline ml-1">
-                        Open live map &rarr;
+                        Open delivery map &rarr;
                     </a>
                 </div>
             </div>

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\DeliveryAgent;
 use App\Models\DeliveryJob;
+use App\Models\FinancialLedger;
+use App\Models\Invoice;
 use App\Models\PaymentTransaction;
 use App\Models\RepairRequest;
 use App\Models\RepairShop;
@@ -882,6 +884,12 @@ class ServicePackageTest extends TestCase
         $createdReq = RepairRequest::where('source', 'DIRECT_SERVICE')->latest('id')->first();
         $this->assertNotNull($createdReq);
 
+        // Ensure an unpaid ISSUED invoice exists before decline so voiding is also verified end-to-end
+        $this->actingAs($customer)->get("/requests/{$createdReq->id}/invoice")->assertRedirect();
+        $unpaidInvoice = Invoice::where('repair_request_id', $createdReq->id)->latest('id')->first();
+        $this->assertNotNull($unpaidInvoice);
+        $this->assertSame('ISSUED', $unpaidInvoice->status);
+
         $this->actingAs($vendorUser)
             ->post("/vendor/direct-orders/{$createdReq->id}/respond", [
                 'decision' => 'decline',
@@ -890,9 +898,99 @@ class ServicePackageTest extends TestCase
             ->assertRedirect();
 
         $this->assertEquals('REJECTED', $createdReq->fresh()->status);
-        $this->assertDatabaseHas('payment_transactions', [
+        $voidedTxn = PaymentTransaction::where('repair_request_id', $createdReq->id)->latest('id')->firstOrFail();
+        $this->assertSame('FAILED', $voidedTxn->status);
+        $voidMeta = json_decode((string) $voidedTxn->gateway_response, true);
+        $this->assertIsArray($voidMeta);
+        $this->assertNotEmpty($voidMeta['void_reason'] ?? null);
+        $this->assertSame('VOID', $unpaidInvoice->fresh()->status);
+        $this->assertDatabaseMissing('financial_ledgers', [
+            'payment_id' => $voidedTxn->id,
+            'entry_type' => 'REFUND',
+        ]);
+        $this->assertDatabaseHas('user_notifications', [
+            'user_id' => $customer->id,
+            'type' => 'direct_order_declined',
+        ]);
+    }
+
+    /** @test */
+    public function it_refunds_prepaid_bkash_order_and_logs_refund_ledger_when_vendor_declines_direct_order()
+    {
+        $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        $vendorUser = User::factory()->create(['role' => 'vendor', 'is_active' => true]);
+        $vendorProfile = VendorProfile::create([
+            'user_id' => $vendorUser->id,
+            'shop_name' => 'Banani Micro Lab',
+            'business_license_no' => 'TRAD/DNCC/887767',
+            'nid_number' => '1993556677880',
+            'verification_status' => 'approved',
+            'shop_address' => 'Road 11, Banani',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'is_setup_completed' => true,
+        ]);
+        $shop = RepairShop::factory()->create([
+            'vendor_profile_id' => $vendorProfile->id,
+            'name' => 'Banani Micro Lab',
+            'is_active' => true,
+            'is_public' => true,
+            'setup_complete' => true,
+            'accepts_direct_orders' => true,
+        ]);
+        $package = ServicePackage::factory()->create(['fixed_price' => 2000]);
+
+        $this->actingAs($customer)->postJson('/cart/add', [
+            'package_id' => $package->id,
+            'shop_id' => $shop->id,
+        ])->assertOk();
+
+        $this->actingAs($customer)->post('/cart/checkout/place', [
+            'shop_id' => $shop->id,
+            'schedule_type' => 'NOW',
+            'delivery_type' => 'REGULAR',
+            'payment_method' => 'BKASH',
+            'address' => 'Road 4, Banani',
+            'phone' => '01733445567',
+        ])->assertRedirect();
+
+        $createdReq = RepairRequest::where('source', 'DIRECT_SERVICE')->latest('id')->firstOrFail();
+
+        $this->actingAs($customer)->post(route('payment.initiate'), [
             'repair_request_id' => $createdReq->id,
-            'status' => 'REFUNDED',
+            'payment_method' => 'BKASH',
+        ])->assertRedirect();
+
+        $onlineTxn = PaymentTransaction::where('repair_request_id', $createdReq->id)
+            ->where('payment_method', 'BKASH')
+            ->where('status', 'PENDING')
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->actingAs($customer)->post(route('payment.success'), [
+            'tran_id' => $onlineTxn->transaction_reference,
+            'mode' => 'sandbox_simulator',
+            'val_id' => 'SBX-VAL-DECLINE-1',
+            'bank_tran_id' => 'SBX-BNK-DECLINE-1',
+        ])->assertRedirect();
+
+        $paidTxn = $onlineTxn->fresh();
+        $this->assertSame('PAID', $paidTxn->status);
+
+        $this->actingAs($vendorUser)
+            ->post("/vendor/direct-orders/{$createdReq->id}/respond", [
+                'decision' => 'decline',
+                'reason' => 'Technician unavailable today',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('REJECTED', $createdReq->fresh()->status);
+        $this->assertSame('REFUNDED', $paidTxn->fresh()->status);
+        $this->assertSame('REFUNDED', Invoice::where('repair_request_id', $createdReq->id)->latest('id')->value('status'));
+        $this->assertDatabaseHas('financial_ledgers', [
+            'payment_id' => $paidTxn->id,
+            'entry_type' => 'REFUND',
+            'direction' => 'DEBIT',
         ]);
         $this->assertDatabaseHas('user_notifications', [
             'user_id' => $customer->id,

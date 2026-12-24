@@ -577,7 +577,7 @@ Models Touched: User, VendorProfile, RepairShop
                             <i class="fa-solid fa-cloud-arrow-up text-sm"></i>
                         </div>
                         <p class="text-[11px] font-bold text-[var(--foreground)]">Drop shop logo or <span class="underline text-[var(--accent-dark)]">browse</span></p>
-                        <p class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Instant thumbnail preview • Max 5 MB</p>
+                        <p class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Thumbnail preview • Max 5 MB</p>
                     </div>
 
                     <div x-show="!fileName && existingUrl" x-cloak class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 space-y-2">

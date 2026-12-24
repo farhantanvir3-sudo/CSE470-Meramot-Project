@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use Tests\TestCase;
+use App\Models\DeliveryAgent;
+use App\Models\DeliveryJob;
 use App\Models\RepairJob;
 use App\Models\RepairRequest;
 use App\Models\Bid;
 use App\Models\User;
 use App\Models\RepairShop;
+use App\Models\VendorProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\UploadedFile;
@@ -125,7 +128,7 @@ class RepairRequestTest extends TestCase
             'status' => 'BIDDING',
         ]);
 
-        $response = $this->get(route('requests.track', $repairRequest->id));
+        $response = $this->actingAs($this->customer)->get(route('requests.track', $repairRequest->id));
 
         $response->assertStatus(200);
         $response->assertViewIs('requests.track');
@@ -151,7 +154,7 @@ class RepairRequestTest extends TestCase
             'status' => 'ACTIVE',
         ]);
 
-        $response = $this->get(route('requests.track', $repairRequest->id));
+        $response = $this->actingAs($this->customer)->get(route('requests.track', $repairRequest->id));
 
         $response->assertSee('2500');
         $response->assertSee('3 days');
@@ -284,12 +287,100 @@ class RepairRequestTest extends TestCase
             'status' => 'BIDDING',
         ]);
 
-        $response = $this->getJson("/requests/{$repairRequest->id}/available-transitions");
+        $response = $this->actingAs($this->customer)->getJson("/requests/{$repairRequest->id}/available-transitions");
 
         $response->assertStatus(200)
                  ->assertJson([
                      'current_status' => 'BIDDING',
                      'available_transitions' => ['ASSIGNED', 'CANCELLED'],
                  ]);
+    }
+
+    /** @test */
+    public function track_and_available_transitions_enforce_participant_authorization_while_preserving_banned_owner_read()
+    {
+        $stranger = User::factory()->create(['role' => 'customer']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $assignedVendorUser = User::factory()->create(['role' => 'vendor']);
+        $assignedVp = VendorProfile::create([
+            'user_id' => $assignedVendorUser->id,
+            'shop_name' => 'Assigned Repair Lab',
+            'business_license_no' => 'TRAD/DNCC/112233',
+            'nid_number' => '1991112233445',
+            'verification_status' => 'approved',
+            'city' => 'Dhaka',
+            'area' => 'Banani',
+            'is_setup_completed' => true,
+        ]);
+        $assignedShop = RepairShop::factory()->create([
+            'vendor_profile_id' => $assignedVp->id,
+            'name' => 'Assigned Repair Lab',
+            'is_active' => true,
+            'is_public' => true,
+        ]);
+
+        $riderUser = User::factory()->create(['role' => 'delivery_agent']);
+        $riderAgent = DeliveryAgent::create([
+            'user_id' => $riderUser->id,
+            'applicant_name' => $riderUser->name,
+            'applicant_phone' => '01811223344',
+            'personal_email' => $riderUser->email,
+            'company_email' => 'rider-' . uniqid() . '@meramot.demo',
+            'nid_number' => '1992223344556',
+            'vehicle_type' => 'Motorcycle',
+            'license_number' => 'DH-889900',
+            'registration_status' => 'APPROVED',
+            'status' => 'AVAILABLE',
+            'is_active' => true,
+        ]);
+
+        $repairRequest = RepairRequest::factory()->create([
+            'customer_id' => $this->customer->id,
+            'status' => 'ASSIGNED',
+        ]);
+        $job = RepairJob::create([
+            'repair_request_id' => $repairRequest->id,
+            'shop_id' => $assignedShop->id,
+            'status' => 'ASSIGNED',
+            'final_quoted_amount' => 1500.00,
+        ]);
+        DeliveryJob::create([
+            'repair_request_id' => $repairRequest->id,
+            'repair_job_id' => $job->id,
+            'delivery_agent_id' => $riderAgent->id,
+            'direction' => 'TO_SHOP',
+            'type' => 'REGULAR',
+            'status' => 'ACCEPTED',
+            'pickup_address' => 'Banani, Dhaka',
+            'dropoff_address' => 'Dhanmondi, Dhaka',
+        ]);
+
+        // Guests are redirected to login (HTML) or receive 401 (JSON)
+        $this->get(route('requests.track', $repairRequest->id))
+            ->assertStatus(302)
+            ->assertRedirect(route('login'));
+        $this->getJson("/requests/{$repairRequest->id}/available-transitions")
+            ->assertStatus(401);
+
+        // Unrelated authenticated user gets 403
+        $this->actingAs($stranger)
+            ->get(route('requests.track', $repairRequest->id))
+            ->assertStatus(403);
+        $this->actingAs($stranger)
+            ->getJson("/requests/{$repairRequest->id}/available-transitions")
+            ->assertStatus(403);
+
+        // Authorized participants get 200
+        $this->actingAs($this->customer)->get(route('requests.track', $repairRequest->id))->assertStatus(200);
+        $this->actingAs($assignedVendorUser)->get(route('requests.track', $repairRequest->id))->assertStatus(200);
+        $this->actingAs($riderUser)->get(route('requests.track', $repairRequest->id))->assertStatus(200);
+        $this->actingAs($admin)->get(route('requests.track', $repairRequest->id))->assertStatus(200);
+
+        // Banned customer owner retains read-only 200 tracking access
+        $this->customer->update(['status' => 'banned']);
+        $this->actingAs($this->customer->fresh())
+            ->get(route('requests.track', $repairRequest->id))
+            ->assertStatus(200);
     }
 }

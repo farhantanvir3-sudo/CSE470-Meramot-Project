@@ -49,7 +49,7 @@
                 class="inline-flex items-center gap-2 rounded-xl border border-[#d9e5d5] bg-[#f3faf0] px-3.5 py-2 text-xs font-bold text-[#163625] hover:bg-[#e3f2dd] transition"
             >
                 <i class="fa-solid fa-location-crosshairs"></i>
-                <span>Live GPS Tracking View</span>
+                <span>Courier Tracking</span>
             </a>
 
             @if($delivery->delivery_agent_id && strtoupper((string) $delivery->status) !== 'DELIVERED')

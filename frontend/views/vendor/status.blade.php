@@ -73,7 +73,7 @@
                 <p class="mt-1 text-xs md:text-sm">
                     {{ $setupComplete
                         ? 'Your shop is ready. You can now use the vendor dashboard for bidding, direct orders, and final quote handling.'
-                        : 'Complete your shop profile, pricing, and available services before your shop goes live publicly.' }}
+                        : 'Complete your shop profile, pricing, and available services before publishing your shop.' }}
                 </p>
             </div>
         @endif

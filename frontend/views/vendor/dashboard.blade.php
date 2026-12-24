@@ -335,7 +335,7 @@
                 <span class="sm:hidden truncate">Market Bids</span>
                 <span class="hidden sm:inline">Marketplace Bids</span>
             </span>
-            <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ ($marketplaceRequests ?? collect())->count() }} Live</span>
+            <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ ($marketplaceRequests ?? collect())->count() }} Open</span>
         </button>
 
         <button
@@ -1207,7 +1207,7 @@
                         <span>Get AI Suggestions</span>
                     </button>
                 </form>
-                <span class="text-[11px] text-[var(--muted-foreground)]">Nothing goes live on your storefront until you click Add Service.</span>
+                <span class="text-[11px] text-[var(--muted-foreground)]">Services are not published to your storefront until you click Add Service.</span>
             </div>
 
             @if(($vendorAiSuggestions ?? collect())->isNotEmpty())
@@ -1264,7 +1264,7 @@
         @endif
     </div>
 
-    <!-- ── TAB 2: MARKETPLACE LIVE BIDDING (Real Database Tickets & Bid Persistence) ── -->
+    <!-- ── TAB 2: MARKETPLACE BIDDING (Real Database Tickets & Bid Persistence) ── -->
     <div x-show="activeTab === 'marketplace'" x-cloak class="space-y-4 sm:space-y-6">
         <div class="rounded-lg bg-[var(--mint-100)] border border-[var(--border)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div class="flex items-center gap-3">
@@ -1789,7 +1789,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                     <h3 class="font-bold text-base text-[var(--foreground)]">Repair &amp; Installation Jobs</h3>
-                    <p class="text-xs text-[var(--muted-foreground)]">Update live bench status, issue diagnostic quotes on custom repairs, or mark jobs completed to settle workshop escrow.</p>
+                    <p class="text-xs text-[var(--muted-foreground)]">Update bench status, issue diagnostic quotes on custom repairs, or mark jobs completed to settle workshop escrow.</p>
                 </div>
             </div>
             <div class="divide-y divide-[var(--border)] text-xs">
@@ -2158,7 +2158,7 @@
             <div class="lg:col-span-6 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
                 <div>
                     <h2 class="text-base font-bold text-[var(--foreground)]">Saved Settlement Destination</h2>
-                    <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Used for automated batch settlements and 1-click withdrawals.</p>
+                    <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Used for automated batch settlements and direct withdrawals.</p>
                 </div>
 
                 <form method="POST" action="{{ route('vendor.payouts.settings') }}" class="space-y-3">

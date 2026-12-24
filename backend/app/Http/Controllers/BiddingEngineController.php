@@ -44,6 +44,10 @@ class BiddingEngineController extends Controller
                 );
             }
 
+            if ($user->role !== 'vendor' && $user->role !== 'admin') {
+                abort(403, 'Only verified partner workshops or administrators can access the Bidding Board.');
+            }
+
             $ownedProfile = null;
             if ($user->role === 'vendor') {
                 $ownedProfile = VendorProfile::with('shops')->where('user_id', $user->id)->first();
@@ -66,8 +70,10 @@ class BiddingEngineController extends Controller
             }
 
             $vendorProfile = $ownedProfile
-                ?? VendorProfile::with('shops')->where('shop_name', 'ProTech Solutions')->first()
-                ?? VendorProfile::with('shops')->where('verification_status', 'approved')->first();
+                ?? ($user->role === 'admin'
+                    ? (VendorProfile::with('shops')->where('shop_name', 'ProTech Solutions')->first()
+                        ?? VendorProfile::with('shops')->where('verification_status', 'approved')->first())
+                    : null);
 
             $vendorShops = $vendorProfile
                 ? $vendorProfile->shops->where('is_active', true)->values()
@@ -167,11 +173,43 @@ class BiddingEngineController extends Controller
             ));
         }
 
-        $bids = Bid::with('shop')
-            ->where('repair_request_id', $requestId)
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Authentication required.',
+            ], 401);
+        }
+
+        $repairRequest = RepairRequest::with(['repairJob.shop', 'requestedShop'])->findOrFail($requestId);
+        $bidsQuery = Bid::with('shop')
+            ->where('repair_request_id', $repairRequest->id)
             ->where('status', '!=', 'WITHDRAWN')
-            ->orderBy('proposed_cost', 'asc')
-            ->get();
+            ->orderBy('proposed_cost', 'asc');
+
+        if ($user->role === 'admin' || (int) $repairRequest->customer_id === (int) $user->id) {
+            // Admin and the customer who owns the request can view all active bids.
+        } elseif ($user->role === 'vendor') {
+            $vp = VendorProfile::with('shops')->where('user_id', $user->id)->first();
+            if (!$vp || $vp->verification_status !== 'approved') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Approved vendor account required to view request bids.',
+                ], 403);
+            }
+            $myShopIds = $vp->shops->pluck('id')->map(fn ($id) => (int) $id)->all();
+            if (empty($myShopIds)) {
+                return response()->json(['status' => 'success', 'data' => []]);
+            }
+            $bidsQuery->whereIn('shop_id', $myShopIds);
+        } else {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'You are not authorized to view bids for this repair request.',
+            ], 403);
+        }
+
+        $bids = $bidsQuery->get();
 
         return response()->json([
             'status' => 'success',
@@ -184,6 +222,17 @@ class BiddingEngineController extends Controller
      */
     public function store(Request $request, $requestId)
     {
+        $user = $request->user();
+        if (!$user) {
+            return ($request->expectsJson() || $request->is('api/*'))
+                ? response()->json(['status' => 'error', 'message' => 'Authentication required.'], 401)
+                : redirect()->route('login');
+        }
+
+        if (!in_array($user->role, ['vendor', 'admin'], true)) {
+            abort(403, 'Only approved workshops can submit bids.');
+        }
+
         return app(VendorBranchController::class)->submitBid($request, $requestId);
     }
 
@@ -195,7 +244,9 @@ class BiddingEngineController extends Controller
     {
         $user = $request->user();
         if (!$user) {
-            return redirect()->route('login');
+            return ($request->expectsJson() || $request->is('api/*'))
+                ? response()->json(['status' => 'error', 'message' => 'Authentication required.'], 401)
+                : redirect()->route('login');
         }
 
         $bid = Bid::with(['shop', 'repairRequest'])->findOrFail($bidId);
@@ -215,6 +266,12 @@ class BiddingEngineController extends Controller
             || !in_array(strtoupper((string) $repairRequest->status), ['PENDING', 'BIDDING'], true)
             || (int) $repairRequest->selected_bid_id === (int) $bid->id
         ) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Accepted or closed estimates can no longer be withdrawn.',
+                ], 422);
+            }
             return back()->with('error', 'Accepted or closed estimates can no longer be withdrawn.');
         }
 
@@ -235,15 +292,45 @@ class BiddingEngineController extends Controller
      */
     public function acceptBid(Request $request, $bidId)
     {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Authentication required.',
+            ], 401);
+        }
+
         $bid = Bid::with('shop')->findOrFail($bidId);
         $repairRequest = RepairRequest::findOrFail($bid->repair_request_id);
+
+        if ($user->isBanned()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Banned accounts cannot accept repair bids.',
+            ], 403);
+        }
+
+        $isOwnerCustomer = $user->role === 'customer' && (int) $repairRequest->customer_id === (int) $user->id;
+        if (!$isOwnerCustomer && $user->role !== 'admin') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'You are not authorized to accept bids on this repair request.',
+            ], 403);
+        }
+
+        if (!in_array(strtoupper((string) $repairRequest->status), ['PENDING', 'BIDDING'], true)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'A bid has already been accepted or this request is no longer open for bidding.',
+            ], 422);
+        }
 
         $subRequest = Request::create(
             "/requests/{$repairRequest->id}/accept-bid",
             'POST',
             ['bid_id' => $bid->id]
         );
-        $subRequest->setUserResolver(fn () => $request->user());
+        $subRequest->setUserResolver(fn () => $user);
 
         app(StatusTransitionController::class)->acceptBid($subRequest, $repairRequest->id);
 

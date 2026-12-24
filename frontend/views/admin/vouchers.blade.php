@@ -72,12 +72,12 @@
                 <i class="fa-solid fa-layer-group text-emerald-700 text-sm mt-0.5 shrink-0"></i>
                 <div>
                     <p class="font-bold">
-                        Homepage Tile #2 Live Now:
+                        Homepage Tile #2 • Active:
                         <span class="font-mono">{{ $currentHomepageVoucher?->code }}</span> — {{ $currentHomepageVoucher?->title }}
                     </p>
                     <p class="text-[11px] text-emerald-900/85 mt-0.5">
                         @if($nextInLineVoucher)
-                            Next in stack when #1 is about to end: <strong>{{ $nextInLineVoucher->code }}</strong> ({{ $nextInLineVoucher->title }}) • Total live stack: {{ $stackHealth['live_stack']->count() }}
+                            Next in stack when #1 is about to end: <strong>{{ $nextInLineVoucher->code }}</strong> ({{ $nextInLineVoucher->title }}) • Total active stack: {{ $stackHealth['live_stack']->count() }}
                         @else
                             1 Featured Voucher active in stack.
                         @endif
@@ -581,7 +581,7 @@
                     <div class="space-y-1">
                         <div class="flex flex-wrap items-center gap-2">
                             @if($isTopLive)
-                                <span class="rounded bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">#1 Live on Homepage</span>
+                                <span class="rounded bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">Homepage Tile #1 • Active</span>
                             @elseif($fv->is_featured)
                                 <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">Stack #{{ $fv->featured_order }}</span>
                             @endif

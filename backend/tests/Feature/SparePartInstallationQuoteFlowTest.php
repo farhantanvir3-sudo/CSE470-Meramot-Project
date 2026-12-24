@@ -279,8 +279,8 @@ class SparePartInstallationQuoteFlowTest extends TestCase
         $orderReq = RepairRequest::latest('id')->firstOrFail();
         $placeResp->assertRedirect(route('requests.track', $orderReq->id));
 
-        // Premature payment URL bounces back to tracker
-        $this->get("/checkout/payment/{$orderReq->id}")
+        // Premature payment URL bounces back to tracker (and enforces customer auth)
+        $this->actingAs($customer)->get("/checkout/payment/{$orderReq->id}")
             ->assertRedirect(route('requests.track', $orderReq->id));
 
         // Vendor cannot accept before quoting

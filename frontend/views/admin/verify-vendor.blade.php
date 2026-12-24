@@ -635,7 +635,7 @@ Models Touched: VendorProfile, RepairShop, User
                                         <span class="rounded bg-[var(--mint-200)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">Multi-Branch</span>
                                     @endif
                                     @if($firstShop && $firstShop->is_public && $firstShop->is_active)
-                                        <span class="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Live</span>
+                                        <span class="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Active</span>
                                     @else
                                         <span class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Setup Pending</span>
                                     @endif
