@@ -487,7 +487,7 @@
                            @input="phone = phone.replace(/\D/g, '').slice(0, 11); errorMessage = ''"
                            @keydown.enter.prevent="submitCurrentStep()">
                     <p class="bk-helper">
-                        Confirm and proceed, <a href="{{ $returnUrl }}">terms &amp; conditions</a>
+                        Confirm and proceed, <a href="/terms" target="_blank" rel="noopener">terms &amp; conditions</a>
                     </p>
                     <div class="bk-error-pill" x-show="errorMessage" x-text="errorMessage" role="alert"></div>
                 </div>

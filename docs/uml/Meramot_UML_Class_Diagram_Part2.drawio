@@ -1,0 +1,254 @@
+<mxfile host="app.diagrams.net" version="24.7.17">
+  <diagram id="part2" name="Part 2 - Commerce, Ledger &amp; Governance">
+    <mxGraphModel dx="1320" dy="1084" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="1084" background="#FFFFFF" adaptiveColors="auto">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="p2_title" value="&lt;b style=&quot;color:#1e3a5f;&quot;&gt;Meramot — Domain Class Diagram (Part 2: Commerce, Ledger, Logistics &amp;amp; Governance)&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=left;verticalAlign=middle;fontSize=19;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1080" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_fig" value="&lt;b style=&quot;color:#1e3a5f;&quot;&gt;Figure 3.1b&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=right;verticalAlign=middle;fontSize=13;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="22" width="160" height="24" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_sub" value="&lt;i style=&quot;color:#475569;&quot;&gt;Figure 3.1b: Commerce, SSLCommerz &amp;amp; BkashGatewayController, Ledger &amp;amp; GPS · 38 Controllers · 49 Models · 26 Services · 39 Feature Tests&lt;/i&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=left;verticalAlign=middle;fontSize=11.5;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="48" width="1240" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_hdr_rule" value="" style="endArrow=none;html=1;strokeColor=#cbd5e1;strokeWidth=1.4;rounded=0;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="40" y="76" as="sourcePoint"/>
+            <mxPoint x="1280" y="76" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cls_pkg" value="&lt;div style=&quot;line-height:1.25;padding:2px 6px;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#ffffff;&quot;&gt;ServicePackage &amp;amp; Voucher&lt;/b&gt;&lt;/div&gt;" style="swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1e3a5f;strokeColor=#1e3a5f;strokeWidth=1.5;fontColor=#ffffff;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;rounded=0;arcSize=0;html=1;shadow=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="40" y="98" width="360" height="204" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_pkg_attrs" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;- id: bigint «PK»&lt;br&gt;+ title, deviceCategory: string&lt;br&gt;+ fixedPrice, discountPct: decimal&lt;br&gt;+ warrantyMonths, turnaroundHrs: int&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_pkg">
+          <mxGeometry y="40" width="360" height="96" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_pkg_div" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=2;spacingRight=2;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#cbd5e1;html=1;" vertex="1" parent="cls_pkg">
+          <mxGeometry y="136" width="360" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_pkg_meth" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ effectivePrice(): float&lt;br&gt;+ applyVoucher(code): decimal&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_pkg">
+          <mxGeometry y="144" width="360" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_cart" value="&lt;div style=&quot;line-height:1.25;padding:2px 6px;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#ffffff;&quot;&gt;Cart &amp;amp; CartItem&lt;/b&gt;&lt;/div&gt;" style="swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1e3a5f;strokeColor=#1e3a5f;strokeWidth=1.5;fontColor=#ffffff;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;rounded=0;arcSize=0;html=1;shadow=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="480" y="98" width="360" height="204" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_cart_attrs" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;- user_id, shop_id, cart_id: bigint «FK»&lt;br&gt;+ status: enum(ACTIVE, CHECKED_OUT)&lt;br&gt;+ serviceName, price, installFee: decimal&lt;br&gt;+ quantity: int&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_cart">
+          <mxGeometry y="40" width="360" height="96" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_cart_div" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=2;spacingRight=2;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#cbd5e1;html=1;" vertex="1" parent="cls_cart">
+          <mxGeometry y="136" width="360" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_cart_meth" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ items(): HasMany&amp;lt;CartItem&amp;gt;&lt;br&gt;+ placeDirectOrder(): Order&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_cart">
+          <mxGeometry y="144" width="360" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_order" value="&lt;div style=&quot;line-height:1.25;padding:2px 6px;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#ffffff;&quot;&gt;Order &amp;amp; Tracking&lt;/b&gt;&lt;/div&gt;" style="swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1e3a5f;strokeColor=#1e3a5f;strokeWidth=1.5;fontColor=#ffffff;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;rounded=0;arcSize=0;html=1;shadow=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="920" y="98" width="360" height="204" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_order_attrs" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;- repair_request_id, buyer_user_id «FK»&lt;br&gt;+ orderNumber, trackingCode: string&lt;br&gt;+ stage, statusLabel: string&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_order">
+          <mxGeometry y="40" width="360" height="96" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_order_div" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=2;spacingRight=2;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#cbd5e1;html=1;" vertex="1" parent="cls_order">
+          <mxGeometry y="136" width="360" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_order_meth" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ trackings(): HasMany&amp;lt;Tracking&amp;gt;&lt;br&gt;+ latestTracking(): HasOne&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_order">
+          <mxGeometry y="144" width="360" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_invoice" value="&lt;div style=&quot;line-height:1.25;padding:2px 6px;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#ffffff;&quot;&gt;Invoice &amp;amp; InvoiceLineItem&lt;/b&gt;&lt;/div&gt;" style="swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=48;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1e3a5f;strokeColor=#1e3a5f;strokeWidth=1.5;fontColor=#ffffff;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;rounded=0;arcSize=0;html=1;shadow=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="40" y="412" width="360" height="244" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_invoice_attrs" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;- repair_request_id, shop_id: bigint «FK»&lt;br&gt;+ invoiceNumber: string «unique»&lt;br&gt;+ type: enum(CHECKUP, REPAIR, DIRECT)&lt;br&gt;+ subtotal, fee, totalAmount: decimal&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_invoice">
+          <mxGeometry y="48" width="360" height="112" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_invoice_div" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=2;spacingRight=2;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#cbd5e1;html=1;" vertex="1" parent="cls_invoice">
+          <mxGeometry y="160" width="360" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_invoice_meth" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ lineItems(): HasMany&lt;br&gt;+ generatePdf(): PdfResponse&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_invoice">
+          <mxGeometry y="168" width="360" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_payment" value="&lt;div style=&quot;line-height:1.25;padding:2px 6px;&quot;&gt;&lt;span style=&quot;font-weight:normal;font-style:italic;font-size:10.5px;color:#dbeafe;&quot;&gt;«SSLCommerz · BkashGatewayController»&lt;/span&gt;&lt;br&gt;&lt;b style=&quot;font-size:13.5px;color:#ffffff;&quot;&gt;PaymentTransaction&lt;/b&gt;&lt;/div&gt;" style="swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=48;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1e3a5f;strokeColor=#1e3a5f;strokeWidth=1.5;fontColor=#ffffff;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;rounded=0;arcSize=0;html=1;shadow=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="480" y="412" width="360" height="244" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_payment_attrs" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;- user_id, invoice_id: bigint «FK»&lt;br&gt;+ gatewayTrxId: string «SSL/bKash»&lt;br&gt;+ paymentMethod, currency: string&lt;br&gt;+ payer_phone: string?&lt;br&gt;+ amount: decimal / status: enum&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_payment">
+          <mxGeometry y="48" width="360" height="112" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_payment_div" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=2;spacingRight=2;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#cbd5e1;html=1;" vertex="1" parent="cls_payment">
+          <mxGeometry y="160" width="360" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_payment_meth" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ initiatePayment(): Redirect&lt;br&gt;+ verifyIpn(): bool&lt;br&gt;+ verifyOtp() / executePin(): Json&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_payment">
+          <mxGeometry y="168" width="360" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_ledger" value="&lt;div style=&quot;line-height:1.25;padding:2px 6px;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#ffffff;&quot;&gt;FinancialLedger &amp;amp; EscrowLedger&lt;/b&gt;&lt;/div&gt;" style="swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=48;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1e3a5f;strokeColor=#1e3a5f;strokeWidth=1.5;fontColor=#ffffff;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;rounded=0;arcSize=0;html=1;shadow=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="920" y="412" width="360" height="244" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_ledger_attrs" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;- payment_id, shop_id, payout_id «FK»&lt;br&gt;+ entryType, direction: enum(CR, DR)&lt;br&gt;+ grossAmount, commissionPct: decimal&lt;br&gt;+ netAmount, reference: string&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_ledger">
+          <mxGeometry y="48" width="360" height="112" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_ledger_div" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=2;spacingRight=2;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#cbd5e1;html=1;" vertex="1" parent="cls_ledger">
+          <mxGeometry y="160" width="360" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_ledger_meth" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ recordDoubleEntry(): void&lt;br&gt;+ settleEscrow(): bool&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_ledger">
+          <mxGeometry y="168" width="360" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_delivery" value="&lt;div style=&quot;line-height:1.25;padding:2px 6px;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#ffffff;&quot;&gt;DeliveryJob &amp;amp; LocationLog&lt;/b&gt;&lt;/div&gt;" style="swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1e3a5f;strokeColor=#1e3a5f;strokeWidth=1.5;fontColor=#ffffff;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;rounded=0;arcSize=0;html=1;shadow=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="40" y="766" width="360" height="204" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_delivery_attrs" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;- repair_job_id, delivery_agent_id «FK»&lt;br&gt;+ direction: TO_SHOP | TO_CUSTOMER&lt;br&gt;+ status, milestoneLabel: string&lt;br&gt;+ latitude, longitude, recordedAt&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_delivery">
+          <mxGeometry y="40" width="360" height="96" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_delivery_div" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=2;spacingRight=2;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#cbd5e1;html=1;" vertex="1" parent="cls_delivery">
+          <mxGeometry y="136" width="360" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_delivery_meth" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ advanceMilestone(): bool&lt;br&gt;+ logLocation(): LocationLog&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_delivery">
+          <mxGeometry y="144" width="360" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_payout" value="&lt;div style=&quot;line-height:1.25;padding:2px 6px;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#ffffff;&quot;&gt;VendorPayout, Earnings &amp;amp; Refund&lt;/b&gt;&lt;/div&gt;" style="swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1e3a5f;strokeColor=#1e3a5f;strokeWidth=1.5;fontColor=#ffffff;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;rounded=0;arcSize=0;html=1;shadow=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="480" y="766" width="360" height="204" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_payout_attrs" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;- shop_id, delivery_agent_id: bigint «FK»&lt;br&gt;+ grossAmount, commissionDeducted&lt;br&gt;+ netAmount, payoutMethod: string&lt;br&gt;+ status: PENDING | PAID | REFUNDED&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_payout">
+          <mxGeometry y="40" width="360" height="96" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_payout_div" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=2;spacingRight=2;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#cbd5e1;html=1;" vertex="1" parent="cls_payout">
+          <mxGeometry y="136" width="360" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_payout_meth" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ requestPayout(): bool&lt;br&gt;+ disburse(): void&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_payout">
+          <mxGeometry y="144" width="360" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_gov" value="&lt;div style=&quot;line-height:1.25;padding:2px 6px;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#ffffff;&quot;&gt;ShopReview, Alerts &amp;amp; Governance&lt;/b&gt;&lt;/div&gt;" style="swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1e3a5f;strokeColor=#1e3a5f;strokeWidth=1.5;fontColor=#ffffff;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;rounded=0;arcSize=0;html=1;shadow=0;swimlaneFillColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="920" y="766" width="360" height="204" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_gov_attrs" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ ShopReview (rating 1..5, verified)&lt;br&gt;+ Alerts (Pusher / BulkSMS / Gmail)&lt;br&gt;+ DisputeCase &amp;amp; SupportTicket&lt;br&gt;+ ModerationLog &amp;amp; AuditLog&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_gov">
+          <mxGeometry y="40" width="360" height="96" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_gov_div" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=2;spacingRight=2;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#cbd5e1;html=1;" vertex="1" parent="cls_gov">
+          <mxGeometry y="136" width="360" height="8" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_gov_meth" value="&lt;div style=&quot;line-height:1.58;&quot;&gt;+ postReview() / broadcastAlert()&lt;br&gt;+ resolveDispute() / recordAudit()&lt;/div&gt;" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;spacingTop=4;spacingBottom=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=11.5;fontColor=#1e293b;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;html=1;whiteSpace=wrap;" vertex="1" parent="cls_gov">
+          <mxGeometry y="144" width="360" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_cart_pkg" value="" style="rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#334155;strokeWidth=1.5;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" source="cls_cart" target="cls_pkg" parent="1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_cp_m" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;0..*&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="408" y="175" width="28" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_cp_1" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="453" y="175" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_cp_t" value="&lt;i style=&quot;color:#475569;&quot;&gt;includes&lt;/i&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="411" y="207" width="58" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_cart_order" value="" style="rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#334155;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" source="cls_cart" target="cls_order" parent="1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_co_1" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="849" y="175" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_co_2" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="891" y="175" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_co_t" value="&lt;i style=&quot;color:#475569;&quot;&gt;creates&lt;/i&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="854" y="207" width="52" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_order_invoice" value="" style="rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#334155;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" source="cls_order" target="cls_invoice" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1100" y="356"/>
+              <mxPoint x="220" y="356"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_oi_1" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="1073" y="317" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_oi_2" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="193" y="383" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_oi_t" value="&lt;i style=&quot;color:#475569;&quot;&gt;billed via invoice&lt;/i&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="604" y="347" width="112" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_inv_pay" value="" style="rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#334155;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" source="cls_invoice" target="cls_payment" parent="1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_ip_1" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="409" y="509" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_ip_m" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;0..*&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="444" y="509" width="28" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_pay_led" value="" style="rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#334155;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" source="cls_payment" target="cls_ledger" parent="1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_pl_1" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="849" y="509" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_pl_m" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;2..*&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="884" y="509" width="28" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_inv_del" value="" style="rounded=0;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;endSize=9;strokeColor=#475569;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" source="cls_invoice" target="cls_delivery" parent="1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_id_t" value="&lt;i style=&quot;color:#475569;&quot;&gt;triggers dispatch&lt;/i&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="231" y="701" width="106" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_led_payout" value="" style="rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#334155;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" source="cls_ledger" target="cls_payout" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1100" y="710"/>
+              <mxPoint x="660" y="710"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_lp_m1" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1..*&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="1062" y="669" width="28" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_lp_m2" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;0..*&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="622" y="737" width="28" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_lp_t" value="&lt;i style=&quot;color:#475569;&quot;&gt;settles net payout&lt;/i&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="824" y="701" width="112" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_del_payout" value="" style="rounded=0;html=1;endArrow=open;endFill=0;endSize=9;strokeColor=#334155;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" source="cls_delivery" target="cls_payout" parent="1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_dp_1" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="409" y="843" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl_dp_2" value="&lt;b style=&quot;color:#0f172a;&quot;&gt;1&lt;/b&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="451" y="843" width="18" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_payout_gov" value="" style="rounded=0;html=1;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;endSize=9;strokeColor=#475569;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" source="cls_payout" target="cls_gov" parent="1">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_pg_t" value="&lt;i style=&quot;color:#475569;&quot;&gt;notifies&lt;/i&gt;" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=center;verticalAlign=middle;fontSize=11;fillColor=#ffffff;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="853" y="875" width="54" height="18" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_leg_rule" value="" style="endArrow=none;html=1;strokeColor=#e2e8f0;strokeWidth=1.2;rounded=0;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="40" y="1022" as="sourcePoint"/>
+            <mxPoint x="1280" y="1022" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_lg1_ln" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.5;rounded=0;endArrow=open;endFill=0;endSize=8;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="46" y="1048" as="sourcePoint"/>
+            <mxPoint x="84" y="1048" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_lg1_tx" value="Association &amp;amp; Multiplicity (1, 0..*)" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=left;verticalAlign=middle;fontSize=11.5;fontColor=#475569;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="92" y="1038" width="225" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_lg2_ln" value="" style="endArrow=none;html=1;strokeColor=#475569;strokeWidth=1.5;rounded=0;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;endSize=8;" edge="1" parent="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="330" y="1048" as="sourcePoint"/>
+            <mxPoint x="368" y="1048" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="p2_lg2_tx" value="Event / Dispatch / Notification Dependency" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontFamily=Segoe UI,Helvetica,Arial,sans-serif;align=left;verticalAlign=middle;fontSize=11.5;fontColor=#475569;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="376" y="1038" width="260" height="20" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

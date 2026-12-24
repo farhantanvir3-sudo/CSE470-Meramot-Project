@@ -161,7 +161,10 @@ class PdfInvoiceService
             : 'Warranty Protection: Activated automatically upon workshop completion and customer handover verification.';
 
         $contentOps[] = $this->pdfText(48, $y + 2, 'F2', 9.5, 'PAYMENT & PROTECTION RECORD', [0.129, 0.298, 0.204]);
-        $contentOps[] = $this->pdfText(48, $y - 13, 'F1', 8.5, 'Payment Channel: ' . $payMethod . '   |   Transaction Reference: ' . $txnRef, [0.15, 0.22, 0.18]);
+        $payerPhoneSegment = !empty($paidTxn?->payer_phone)
+            ? '   |   bKash: ' . $this->cleanText((string) $paidTxn->payer_phone)
+            : '';
+        $contentOps[] = $this->pdfText(48, $y - 13, 'F1', 8.5, 'Payment Channel: ' . $payMethod . '   |   Transaction Reference: ' . $txnRef . $payerPhoneSegment, [0.15, 0.22, 0.18]);
         $contentOps[] = $this->pdfText(48, $y - 27, 'F1', 8.5, $commissionNote, [0.22, 0.30, 0.25]);
         $contentOps[] = $this->pdfText(48, $y - 41, 'F1', 8.5, $warrantyNote, [0.22, 0.30, 0.25]);
 

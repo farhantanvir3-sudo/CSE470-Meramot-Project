@@ -80,9 +80,7 @@
                     <select name="required_payment_method" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
                         <option value="">Any Payment Method</option>
                         <option value="BKASH">bKash Only</option>
-                        <option value="NAGAD">Nagad Only</option>
                         <option value="CARD">Card Only</option>
-                        <option value="SSLCOMMERZ">SSLCommerz Only</option>
                         <option value="CASH">Cash Only</option>
                     </select>
                 </div>
@@ -278,7 +276,7 @@
                                 <label class="block font-bold mb-1">Payment Rule</label>
                                 <select name="required_payment_method" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
                                     <option value="">Any Method</option>
-                                    @foreach(['BKASH' => 'bKash Only', 'NAGAD' => 'Nagad Only', 'CARD' => 'Card Only', 'SSLCOMMERZ' => 'SSLCommerz Only', 'CASH' => 'Cash Only'] as $pmKey => $pmLbl)
+                                    @foreach(['BKASH' => 'bKash Only', 'CARD' => 'Card Only', 'CASH' => 'Cash Only'] as $pmKey => $pmLbl)
                                         <option value="{{ $pmKey }}" {{ $vv->required_payment_method === $pmKey ? 'selected' : '' }}>{{ $pmLbl }}</option>
                                     @endforeach
                                 </select>

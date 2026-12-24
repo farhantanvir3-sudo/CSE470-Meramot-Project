@@ -444,9 +444,7 @@
                     >
                         <option value="" {{ old('required_payment_method') === '' ? 'selected' : '' }}>Any Payment Method</option>
                         <option value="BKASH" {{ old('required_payment_method') === 'BKASH' ? 'selected' : '' }}>bKash Only</option>
-                        <option value="NAGAD" {{ old('required_payment_method') === 'NAGAD' ? 'selected' : '' }}>Nagad Only</option>
                         <option value="CARD" {{ old('required_payment_method') === 'CARD' ? 'selected' : '' }}>Card Only</option>
-                        <option value="SSLCOMMERZ" {{ old('required_payment_method') === 'SSLCOMMERZ' ? 'selected' : '' }}>SSLCommerz Only</option>
                         <option value="CASH" {{ old('required_payment_method') === 'CASH' ? 'selected' : '' }}>Cash Only</option>
                     </select>
                     <p x-show="submitErrors.required_payment_method" x-text="submitErrors.required_payment_method ? submitErrors.required_payment_method[0] : ''" class="mt-1 text-[11px] font-bold text-rose-600"></p>
@@ -709,7 +707,7 @@
                                 <label class="block font-bold mb-1">Payment Rule</label>
                                 <select name="required_payment_method" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
                                     <option value="">Any Method</option>
-                                    @foreach(['BKASH' => 'bKash Only', 'NAGAD' => 'Nagad Only', 'CARD' => 'Card Only', 'SSLCOMMERZ' => 'SSLCommerz Only', 'CASH' => 'Cash Only'] as $pmKey => $pmLbl)
+                                    @foreach(['BKASH' => 'bKash Only', 'CARD' => 'Card Only', 'CASH' => 'Cash Only'] as $pmKey => $pmLbl)
                                         <option value="{{ $pmKey }}" {{ $fv->required_payment_method === $pmKey ? 'selected' : '' }}>{{ $pmLbl }}</option>
                                     @endforeach
                                 </select>

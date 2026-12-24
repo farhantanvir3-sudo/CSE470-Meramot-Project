@@ -454,6 +454,13 @@ class BkashTokenizedGatewayTest extends TestCase
             ->where('entry_type', 'DELIVERY_FEE')
             ->firstOrFail();
         $this->assertStringContainsString('01712345678', (string) $deliveryLedger->description);
+
+        $pdfResponse = $this->actingAs($customer)
+            ->get(route('invoices.pdf', $invoice->id));
+        $pdfResponse->assertOk();
+        $pdfBody = (string) $pdfResponse->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', $pdfBody);
+        $this->assertStringContainsString('bKash: 01712345678', $pdfBody);
     }
 
     /** @test */

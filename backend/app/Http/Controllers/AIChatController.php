@@ -210,7 +210,7 @@ class AIChatController extends Controller
     }
 
     /**
-     * Send message to Python FastAPI AI microservice with direct Gemini 4 Hydrogen HTTPS fallback.
+     * Send message to Python FastAPI AI microservice with direct Gemini 4 Helium HTTPS fallback.
      * Route: POST /api/ai-consultant/message
      */
     public function sendMessage(Request $request)
@@ -614,7 +614,7 @@ class AIChatController extends Controller
             }
         }
 
-        // Direct Gemini 4 Hydrogen HTTPS call when FastAPI is unavailable/unconfigured or images are attached
+        // Direct Gemini 4 Helium HTTPS call when FastAPI is unavailable/unconfigured or images are attached
         if (!is_array($payload) && !$quotaExceeded && $this->gemini->isConfigured()) {
             $direct = $this->gemini->chat(
                 $effectiveCategory,

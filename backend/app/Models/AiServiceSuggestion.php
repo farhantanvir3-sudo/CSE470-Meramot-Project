@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Stores AI-generated workshop service suggestions powered by Gemini 4 Hydrogen.
+ * Stores AI-generated workshop service suggestions powered by Gemini 4 Helium.
  */
 class AiServiceSuggestion extends Model
 {
