@@ -182,6 +182,31 @@ class BkashGatewayController extends Controller
             return redirect($this->resolveSuccessUrl($payment));
         }
 
+        $cacheKey = self::OTP_CACHE_PREFIX . $transactionRef;
+        $state = Cache::get($cacheKey);
+        $meta = json_decode((string) $payment->gateway_response, true) ?: [];
+
+        $invalidPageAccess = $payment->status === 'FAILED'
+            || !empty($meta['invalid_page_access'])
+            || (is_array($state) && (!empty($state['otp_verified']) || (int) ($state['attempts'] ?? 0) > 0 || !empty($state['otp_entered'])));
+
+        if ($invalidPageAccess) {
+            Cache::forget($cacheKey);
+            if ($payment->status !== 'PAID') {
+                $payment->update([
+                    'status' => 'FAILED',
+                    'gateway_response' => json_encode(array_merge($meta, [
+                        'mode' => 'bkash_tokenized_checkout',
+                        'channel' => 'BKASH',
+                        'invalid_page_access' => true,
+                        'statusCode' => '2056',
+                        'statusMessage' => 'Invalid page access request',
+                        'failed_at' => $meta['failed_at'] ?? now()->toIso8601String(),
+                    ])),
+                ]);
+            }
+        }
+
         $purpose = $this->resolvePurpose($payment);
         $invoiceNumber = $payment->invoice?->invoice_number ?? $payment->transaction_reference;
         $merchantLabel = self::MERCHANT_LABEL;
@@ -194,7 +219,8 @@ class BkashGatewayController extends Controller
             'invoiceNumber',
             'merchantLabel',
             'returnUrl',
-            'cancelUrl'
+            'cancelUrl',
+            'invalidPageAccess'
         ));
     }
 
@@ -377,7 +403,7 @@ class BkashGatewayController extends Controller
             return response()->json([
                 'ok' => false,
                 'statusCode' => '2005',
-                'statusMessage' => 'Invalid verification code. Please check the 6-digit OTP sent to your mobile.',
+                'statusMessage' => 'Wrong verification code',
                 'attempts_remaining' => self::MAX_OTP_ATTEMPTS - $state['attempts'],
                 'locked' => false,
             ], 422);
@@ -695,5 +721,37 @@ class BkashGatewayController extends Controller
 
         return redirect($this->resolveReturnUrl($payment))
             ->with('warning', 'bKash payment session cancelled. No funds were deducted.');
+    }
+
+    /**
+     * Invalidate an active bKash checkout session when refreshed after OTP entry.
+     * Route: POST /payment/bkash/{transactionRef}/invalidate
+     */
+    public function invalidateSession(Request $request, string $transactionRef): JsonResponse
+    {
+        $payment = PaymentTransaction::where('transaction_reference', $transactionRef)->firstOrFail();
+        $this->authorizePayment($request, $payment);
+
+        Cache::forget(self::OTP_CACHE_PREFIX . $transactionRef);
+
+        if ($payment->status !== 'PAID') {
+            $meta = json_decode((string) $payment->gateway_response, true) ?: [];
+            $payment->update([
+                'status' => 'FAILED',
+                'gateway_response' => json_encode(array_merge($meta, [
+                    'mode' => 'bkash_tokenized_checkout',
+                    'channel' => 'BKASH',
+                    'invalid_page_access' => true,
+                    'statusCode' => '2056',
+                    'statusMessage' => 'Invalid page access request',
+                    'failed_at' => $meta['failed_at'] ?? now()->toIso8601String(),
+                ])),
+            ]);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'invalid_page_access' => true,
+        ]);
     }
 }

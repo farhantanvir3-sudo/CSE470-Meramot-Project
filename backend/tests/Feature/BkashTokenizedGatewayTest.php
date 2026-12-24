@@ -629,6 +629,96 @@ class BkashTokenizedGatewayTest extends TestCase
     }
 
     /** @test */
+    public function refreshing_gateway_after_entering_otp_shows_invalid_page_access_request_and_invalidates_session(): void
+    {
+        [$customer, , , , , , $payment] = $this->createRepairOrderFixture();
+
+        // 1. First load renders normal bKash checkout without invalid access flag
+        $initial = $this->actingAs($customer)
+            ->get(route('payment.bkash', $payment->transaction_reference))
+            ->assertOk()
+            ->assertSee('Your bKash Account Number')
+            ->assertSee('blockClipboardShortcuts');
+        $this->assertFalse((bool) $initial->viewData('invalidPageAccess'));
+
+        // 2. Seed OTP and submit valid OTP -> reaches PIN step
+        Cache::put("bkash_otp:{$payment->transaction_reference}", [
+            'otp_hash' => Hash::make('654321'),
+            'phone' => '01903514278',
+            'masked' => '019 ** *** 278',
+            'attempts' => 0,
+            'otp_verified' => false,
+            'sent_at' => now()->timestamp,
+            'expires_at' => now()->addSeconds(120)->timestamp,
+        ], now()->addMinutes(3));
+
+        $this->actingAs($customer)
+            ->postJson(route('payment.bkash.verify-otp', $payment->transaction_reference), [
+                'otp' => '654321',
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        // 3. Refreshing the gateway URL after entering OTP must invalidate session and show Invalid page access request
+        $refreshed = $this->actingAs($customer)
+            ->get(route('payment.bkash', $payment->transaction_reference))
+            ->assertOk()
+            ->assertSee('Invalid page access request')
+            ->assertSee('Please try again');
+        $this->assertTrue((bool) $refreshed->viewData('invalidPageAccess'));
+
+        $this->assertSame('FAILED', $payment->fresh()->status);
+        $this->assertNull(Cache::get("bkash_otp:{$payment->transaction_reference}"));
+
+        // 4. Subsequent executePin attempt on the invalidated session must be rejected
+        $this->actingAs($customer)
+            ->postJson(route('payment.bkash.execute', $payment->transaction_reference), [
+                'pin' => '12121',
+                'demo_scenario' => 'success',
+            ])
+            ->assertStatus(422)
+            ->assertJson(['ok' => false, 'statusCode' => '2056']);
+
+        // 5. Explicit client-side invalidate endpoint also locks a fresh session cleanly
+        $payment2 = PaymentTransaction::create([
+            'user_id' => $customer->id,
+            'repair_request_id' => $payment->repair_request_id,
+            'invoice_id' => $payment->invoice_id,
+            'amount' => $payment->amount,
+            'currency' => 'BDT',
+            'payment_method' => 'BKASH',
+            'status' => 'PENDING',
+            'transaction_reference' => 'MRM-BK-' . strtoupper(Str::random(8)),
+            'gateway_response' => json_encode([
+                'purpose' => 'repair_order',
+                'mode' => 'bkash_tokenized_init',
+            ]),
+        ]);
+        Cache::put("bkash_otp:{$payment2->transaction_reference}", [
+            'otp_hash' => Hash::make('123456'),
+            'phone' => '01903514278',
+            'masked' => '019 ** *** 278',
+            'attempts' => 0,
+            'otp_verified' => false,
+            'sent_at' => now()->timestamp,
+            'expires_at' => now()->addSeconds(120)->timestamp,
+        ], now()->addMinutes(3));
+
+        $this->actingAs($customer)
+            ->postJson(route('payment.bkash.invalidate', $payment2->transaction_reference))
+            ->assertOk()
+            ->assertJson(['ok' => true, 'invalid_page_access' => true]);
+
+        $this->assertSame('FAILED', $payment2->fresh()->status);
+        $this->assertNull(Cache::get("bkash_otp:{$payment2->transaction_reference}"));
+        $reloaded2 = $this->actingAs($customer)
+            ->get(route('payment.bkash', $payment2->transaction_reference))
+            ->assertOk()
+            ->assertSee('Invalid page access request');
+        $this->assertTrue((bool) $reloaded2->viewData('invalidPageAccess'));
+    }
+
+    /** @test */
     public function other_users_cannot_access_another_customers_bkash_session(): void
     {
         [, $otherUser, , , , , $payment] = $this->createRepairOrderFixture();

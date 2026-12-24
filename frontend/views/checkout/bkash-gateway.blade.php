@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#E2136E">
-    <title>bKash Checkout — {{ $merchantLabel }}</title>
+    <title>bKash Payment — {{ $merchantLabel }}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,11 +15,11 @@
         :root {
             --bkash-pink: #E2136E;
             --bkash-pink-dark: #c50f60;
-            --bkash-bg: #f4f5f7;
+            --bkash-backdrop: #8f8f8f;
             --bkash-border: #e5e7eb;
             --bkash-muted: #6b7280;
             --bkash-ink: #1f2937;
-            --bkash-disabled: #d8dadd;
+            --bkash-disabled: #dcdcdc;
         }
         *, *::before, *::after {
             box-sizing: border-box;
@@ -28,7 +28,7 @@
         body {
             margin: 0;
             min-height: 100svh;
-            background: var(--bkash-bg);
+            background: var(--bkash-backdrop);
             color: var(--bkash-ink);
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             display: flex;
@@ -38,21 +38,22 @@
             -webkit-font-smoothing: antialiased;
         }
         .bk-shell {
+            position: relative;
             width: 100%;
-            max-width: 440px;
+            max-width: 450px;
             background: #ffffff;
-            border-radius: 4px;
+            border-radius: 2px;
             overflow: hidden;
-            box-shadow: 0 18px 45px rgba(17, 24, 39, 0.14), 0 2px 8px rgba(17, 24, 39, 0.06);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.14);
         }
         .bk-header {
             background: #ffffff;
-            padding: 18px 20px 14px;
+            padding: 20px 24px 16px;
             text-align: center;
-            border-bottom: 1px solid #f1f3f5;
+            border-bottom: 1px solid #e8e8e8;
         }
         .bk-header img {
-            height: 44px;
+            height: 48px;
             width: auto;
             display: block;
             margin: 0 auto;
@@ -62,10 +63,9 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 14px 20px;
+            padding: 14px 24px;
             background: #ffffff;
-            border-top: 3px solid var(--bkash-pink);
-            border-bottom: 1px solid #f1f3f5;
+            border-bottom: 1px solid #ebebeb;
         }
         .bk-merchant-left {
             display: flex;
@@ -93,9 +93,9 @@
         }
         .bk-merchant-name {
             margin: 0;
-            font-size: 14px;
-            font-weight: 700;
-            color: #111827;
+            font-size: 15px;
+            font-weight: 500;
+            color: #374151;
             letter-spacing: 0.01em;
             line-height: 1.3;
         }
@@ -106,19 +106,19 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 220px;
+            max-width: 225px;
         }
         .bk-amount {
-            font-size: 20px;
-            font-weight: 700;
-            color: #111827;
+            font-size: 23px;
+            font-weight: 500;
+            color: #2d3748;
             white-space: nowrap;
             font-variant-numeric: tabular-nums;
         }
         .bk-body {
             background: var(--bkash-pink);
-            min-height: 256px;
-            padding: 36px 28px;
+            min-height: 276px;
+            padding: 46px 32px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -126,50 +126,70 @@
             text-align: center;
             color: #ffffff;
             position: relative;
+            box-shadow: inset 0 5px 9px -4px rgba(0, 0, 0, 0.25);
+        }
+        .bk-body.is-tall {
+            min-height: 410px;
+            padding: 56px 32px;
         }
         .bk-body-title {
-            margin: 0 0 18px;
-            font-size: 15px;
+            margin: 0 0 20px;
+            font-size: 15.5px;
             font-weight: 500;
-            line-height: 1.45;
+            line-height: 1.48;
             color: #ffffff;
         }
         .bk-input {
             width: 100%;
-            max-width: 310px;
-            height: 46px;
+            max-width: 376px;
+            height: 48px;
             background: #ffffff;
             color: #1f2937;
             border: 0;
-            border-radius: 3px;
-            padding: 0 14px;
+            border-radius: 5px;
+            padding: 0 16px;
             font-size: 16px;
             font-weight: 500;
             text-align: center;
             outline: none;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+            box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 0.28), 0 2px 6px rgba(0, 0, 0, 0.10);
             transition: box-shadow 0.15s ease;
         }
         .bk-input::placeholder {
             color: #9ca3af;
+            font-size: 16px;
             font-weight: 400;
             letter-spacing: normal;
         }
         .bk-input:focus {
-            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.16);
+            box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.42), 0 4px 12px rgba(0, 0, 0, 0.14);
         }
-        .bk-input-otp {
-            letter-spacing: 0.25em;
-            font-variant-numeric: tabular-nums;
+        /* Large charcoal password dots matching payment.bkash.com when non-empty */
+        .bk-input-masked:not(:placeholder-shown) {
+            font-size: 26px;
+            letter-spacing: 0.24em;
+            color: #3c3c3c;
+            padding-left: 22px;
         }
-        .bk-input-pin {
-            letter-spacing: 0.32em;
-            font-variant-numeric: tabular-nums;
+        .bk-inline-warn {
+            margin-top: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #ffffff;
+            line-height: 1.35;
+        }
+        .bk-inline-warn svg {
+            flex-shrink: 0;
         }
         .bk-helper {
             margin: 14px 0 0;
-            font-size: 12.5px;
-            color: rgba(255, 255, 255, 0.94);
+            font-size: 13px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.96);
             line-height: 1.45;
         }
         .bk-helper a,
@@ -188,37 +208,26 @@
             opacity: 0.65;
             cursor: not-allowed;
         }
-        .bk-error-pill {
-            margin-top: 14px;
-            width: 100%;
-            max-width: 320px;
-            background: rgba(255, 255, 255, 0.18);
-            border: 1px solid rgba(255, 255, 255, 0.45);
-            border-radius: 4px;
-            padding: 8px 12px;
-            font-size: 12.5px;
-            font-weight: 500;
+        .bk-invalid-icon {
+            margin-bottom: 14px;
             color: #ffffff;
-            line-height: 1.4;
-        }
-        .bk-demo-otp-pill {
-            margin-top: 12px;
-            display: inline-flex;
+            display: flex;
             align-items: center;
-            gap: 6px;
-            background: rgba(255, 255, 255, 0.95);
-            color: var(--bkash-pink-dark);
-            border-radius: 9999px;
-            padding: 5px 12px;
-            font-size: 11.5px;
-            font-weight: 600;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+            justify-content: center;
         }
-        .bk-demo-otp-pill code {
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            font-size: 12.5px;
-            letter-spacing: 0.12em;
-            font-weight: 700;
+        .bk-invalid-heading {
+            margin: 0 0 8px;
+            font-size: 20px;
+            font-weight: 600;
+            color: #ffffff;
+            line-height: 1.35;
+        }
+        .bk-invalid-sub {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.96);
+            line-height: 1.4;
         }
         .bk-result-circle {
             width: 68px;
@@ -265,21 +274,7 @@
         }
         .bk-lower {
             background: #ffffff;
-            padding: 16px 20px 12px;
-        }
-        .bk-shield-row {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 10px 12px;
-            margin-bottom: 14px;
-            border-radius: 4px;
-            border: 1px solid #d1fae5;
-            background: #f0fdf4;
-            color: #166534;
-            font-size: 12.5px;
-            font-weight: 600;
+            padding: 18px 24px 12px;
         }
         .bk-scenario-box {
             border: 1px solid #e5e7eb;
@@ -356,71 +351,62 @@
         .bk-actions {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
+            gap: 12px;
         }
         .bk-btn {
-            height: 46px;
-            border: 0;
-            border-radius: 3px;
+            height: 44px;
+            border-radius: 4px;
             font-size: 14px;
-            font-weight: 600;
+            font-weight: 500;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
             text-decoration: none;
             width: 100%;
         }
         .bk-btn-cancel {
-            background: #e5e7eb;
-            color: #374151;
+            background: #f7f7f7;
+            border: 1px solid #dcdcdc;
+            color: #222222;
         }
         .bk-btn-cancel:hover:not(:disabled) {
-            background: #d1d5db;
+            background: #eeeeee;
         }
         .bk-btn-confirm {
-            background: var(--bkash-pink);
+            background: #d81b60;
+            border: 1px solid #c2185b;
             color: #ffffff;
+            font-weight: 600;
         }
         .bk-btn-confirm:hover:not(:disabled) {
             background: var(--bkash-pink-dark);
         }
         .bk-btn-confirm:disabled {
             background: var(--bkash-disabled);
-            color: #6b7280;
+            border-color: #d0d0d0;
+            color: #848484;
             cursor: not-allowed;
-        }
-        .bk-spinner {
-            width: 16px;
-            height: 16px;
-            border-radius: 9999px;
-            border: 2px solid rgba(255, 255, 255, 0.45);
-            border-top-color: #ffffff;
-            animation: bk-spin 0.7s linear infinite;
-        }
-        @keyframes bk-spin {
-            to { transform: rotate(360deg); }
         }
         .bk-footer {
             background: #ffffff;
-            padding: 12px 20px 18px;
+            padding: 12px 24px 18px;
             text-align: center;
-            border-top: 1px solid #f3f4f6;
         }
         .bk-helpline {
             display: inline-flex;
             align-items: center;
             gap: 7px;
-            font-size: 14px;
-            font-weight: 700;
+            font-size: 13.5px;
+            font-weight: 600;
             color: var(--bkash-pink);
             margin-bottom: 4px;
         }
         .bk-phone-circle {
-            width: 24px;
-            height: 24px;
+            width: 22px;
+            height: 22px;
             border-radius: 9999px;
             background: var(--bkash-pink);
             color: #ffffff;
@@ -433,11 +419,55 @@
             font-size: 11px;
             color: #6b7280;
         }
-        @media (max-width: 420px) {
+        /* Authentic payment.bkash.com loading overlay */
+        .bk-loader-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 40;
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(1px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+        }
+        .bk-wave-bars {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            height: 36px;
+        }
+        .bk-wave-bars span {
+            display: block;
+            width: 5px;
+            height: 14px;
+            border-radius: 9999px;
+            background: var(--bkash-pink);
+            animation: bk-wave 0.9s ease-in-out infinite;
+        }
+        .bk-wave-bars span:nth-child(2) { animation-delay: 0.12s; }
+        .bk-wave-bars span:nth-child(3) { animation-delay: 0.24s; }
+        .bk-wave-bars span:nth-child(4) { animation-delay: 0.36s; }
+        .bk-wave-bars span:nth-child(5) { animation-delay: 0.48s; }
+        @keyframes bk-wave {
+            0%, 100% { height: 12px; opacity: 0.45; }
+            50% { height: 34px; opacity: 1; }
+        }
+        .bk-loader-label {
+            margin: 0;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #4b5563;
+            letter-spacing: 0.01em;
+        }
+        @media (max-width: 440px) {
             body { padding: 10px; }
-            .bk-body { padding: 30px 20px; min-height: 240px; }
-            .bk-merchant { padding: 12px 14px; }
-            .bk-lower { padding: 14px 14px 10px; }
+            .bk-body { padding: 34px 20px; min-height: 250px; }
+            .bk-body.is-tall { min-height: 360px; }
+            .bk-merchant { padding: 12px 16px; }
+            .bk-lower { padding: 14px 16px 10px; }
             .bk-merchant-inv { max-width: 155px; }
         }
     </style>
@@ -445,20 +475,32 @@
 <body>
     <main class="bk-shell"
           x-data="bkashGateway({
+              transactionRef: @js($payment->transaction_reference),
+              initialInvalidAccess: @js((bool) ($invalidPageAccess ?? false)),
               sendOtpUrl: @js(route('payment.bkash.send-otp', $payment->transaction_reference)),
               verifyOtpUrl: @js(route('payment.bkash.verify-otp', $payment->transaction_reference)),
               executeUrl: @js(route('payment.bkash.execute', $payment->transaction_reference)),
+              invalidateUrl: @js(route('payment.bkash.invalidate', $payment->transaction_reference)),
               returnUrl: @js($returnUrl),
               csrfToken: @js(csrf_token()),
-          })">
+          })"
+          x-init="initGateway()">
+
+        <!-- Authentic bKash Wave Loading Overlay -->
+        <div class="bk-loader-overlay" x-show="loading" x-cloak aria-live="polite" role="status">
+            <div class="bk-wave-bars" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <p class="bk-loader-label" x-text="loadingLabel"></p>
+        </div>
 
         <!-- White Top Header -->
         <header class="bk-header">
             <img src="/images/bkash-logo.svg" alt="bKash">
         </header>
 
-        <!-- Merchant Info Bar (hidden on result screen) -->
-        <section class="bk-merchant" x-show="step !== 'result'">
+        <!-- Merchant Info Bar (hidden on result & invalid access screens) -->
+        <section class="bk-merchant" x-show="step !== 'result' && step !== 'invalid_access'">
             <div class="bk-merchant-left">
                 <div class="bk-merchant-icon">
                     <img src="/images/meramot.svg" alt="Meramot">
@@ -472,8 +514,37 @@
         </section>
 
         <!-- Signature bKash Magenta Body -->
-        <section class="bk-body">
-            <!-- Step 1: Account Number -->
+        <section class="bk-body" :class="(step === 'result' || step === 'invalid_access') ? 'is-tall' : ''">
+            <!-- Step 0: Invalid Page Access Request (server-rendered & reactive) -->
+            @if(!empty($invalidPageAccess))
+                <div x-show="step === 'invalid_access'" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+                    <div class="bk-invalid-icon" aria-hidden="true">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                    </div>
+                    <h1 class="bk-invalid-heading">Invalid page access request</h1>
+                    <p class="bk-invalid-sub">Please try again</p>
+                </div>
+            @else
+                <template x-if="step === 'invalid_access'">
+                    <div style="width:100%;display:flex;flex-direction:column;align-items:center;">
+                        <div class="bk-invalid-icon" aria-hidden="true">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                <line x1="12" y1="9" x2="12" y2="13"></line>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                        </div>
+                        <h1 class="bk-invalid-heading">Invalid page access request</h1>
+                        <p class="bk-invalid-sub">Please try again</p>
+                    </div>
+                </template>
+            @endif
+
+            <!-- Step 1: Account Number (paste disabled like payment.bkash.com) -->
             <template x-if="step === 'phone'">
                 <div style="width:100%;display:flex;flex-direction:column;align-items:center;">
                     <h1 class="bk-body-title">Your bKash Account Number</h1>
@@ -482,33 +553,64 @@
                            placeholder="e.g 01XXXXXXXXX"
                            inputmode="numeric"
                            maxlength="11"
-                           autocomplete="tel-national"
+                           autocomplete="off"
                            x-model="phone"
+                           @paste.prevent
+                           @drop.prevent
+                           @copy.prevent
+                           @cut.prevent
+                           @contextmenu.prevent
+                           @keydown="blockClipboardShortcuts($event)"
                            @input="phone = phone.replace(/\D/g, '').slice(0, 11); errorMessage = ''"
                            @keydown.enter.prevent="submitCurrentStep()">
+                    <div class="bk-inline-warn" x-show="errorMessage" role="alert">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        <span x-text="errorMessage"></span>
+                    </div>
                     <p class="bk-helper">
                         Confirm and proceed, <a href="/terms" target="_blank" rel="noopener">terms &amp; conditions</a>
                     </p>
-                    <div class="bk-error-pill" x-show="errorMessage" x-text="errorMessage" role="alert"></div>
                 </div>
             </template>
 
-            <!-- Step 2: OTP Verification -->
+            <!-- Step 2: OTP Verification (masked dots & paste disabled) -->
             <template x-if="step === 'otp'">
                 <div style="width:100%;display:flex;flex-direction:column;align-items:center;">
                     <h1 class="bk-body-title">
-                        Enter Verification Code Sent To<br>
-                        <strong x-text="maskedPhone"></strong>
+                        Enter Verification Code Sent To <strong x-text="maskedPhone"></strong>
                     </h1>
-                    <input type="text"
-                           class="bk-input bk-input-otp"
+                    <input type="password"
+                           class="bk-input bk-input-masked"
                            placeholder="Enter 6 digit code"
                            inputmode="numeric"
                            maxlength="6"
-                           autocomplete="one-time-code"
+                           autocomplete="off"
                            x-model="otp"
-                           @input="otp = otp.replace(/\D/g, '').slice(0, 6); errorMessage = ''"
+                           @paste.prevent
+                           @drop.prevent
+                           @copy.prevent
+                           @cut.prevent
+                           @contextmenu.prevent
+                           @keydown="blockClipboardShortcuts($event)"
+                           @input="otp = otp.replace(/\D/g, '').slice(0, 6); errorMessage = ''; if (otp.length > 0) markOtpEntered();"
                            @keydown.enter.prevent="submitCurrentStep()">
+                    <div class="bk-inline-warn" x-show="errorMessage" role="alert">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        <span>
+                            <span x-text="errorMessage"></span>
+                            <template x-if="attemptsRemaining !== null">
+                                <span x-text="' (' + attemptsRemaining + ' left)'"></span>
+                            </template>
+                        </span>
+                    </div>
                     <p class="bk-helper">
                         <template x-if="resendSec > 0">
                             <span>Resend Code in <strong x-text="resendSec"></strong>s</span>
@@ -520,16 +622,10 @@
                                     @click="sendOtp(true)">Resend Code</button>
                         </template>
                     </p>
-                    <div class="bk-error-pill" x-show="errorMessage" role="alert">
-                        <span x-text="errorMessage"></span>
-                        <template x-if="attemptsRemaining !== null">
-                            <span x-text="' (' + attemptsRemaining + ' attempt' + (attemptsRemaining === 1 ? '' : 's') + ' left)'"></span>
-                        </template>
-                    </div>
                 </div>
             </template>
 
-            <!-- Step 3: PIN -->
+            <!-- Step 3: PIN (large masked dots & paste disabled) -->
             <template x-if="step === 'pin'">
                 <div style="width:100%;display:flex;flex-direction:column;align-items:center;">
                     <h1 class="bk-body-title">
@@ -537,19 +633,32 @@
                         (<span x-text="maskedPhone"></span>)
                     </h1>
                     <input type="password"
-                           class="bk-input bk-input-pin"
+                           class="bk-input bk-input-masked"
                            placeholder="Enter PIN"
                            inputmode="numeric"
                            maxlength="5"
                            autocomplete="off"
                            x-model="pin"
+                           @paste.prevent
+                           @drop.prevent
+                           @copy.prevent
+                           @cut.prevent
+                           @contextmenu.prevent
+                           @keydown="blockClipboardShortcuts($event)"
                            @input="pin = pin.replace(/\D/g, '').slice(0, 5); errorMessage = ''"
                            @keydown.enter.prevent="submitCurrentStep()">
-                    <div class="bk-error-pill" x-show="errorMessage" role="alert">
-                        <span x-text="errorMessage"></span>
-                        <template x-if="attemptsRemaining !== null">
-                            <span x-text="' (' + attemptsRemaining + ' attempt' + (attemptsRemaining === 1 ? '' : 's') + ' left)'"></span>
-                        </template>
+                    <div class="bk-inline-warn" x-show="errorMessage" role="alert">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        <span>
+                            <span x-text="errorMessage"></span>
+                            <template x-if="attemptsRemaining !== null">
+                                <span x-text="' (' + attemptsRemaining + ' attempt' + (attemptsRemaining === 1 ? '' : 's') + ' left)'"></span>
+                            </template>
+                        </span>
                     </div>
                 </div>
             </template>
@@ -569,17 +678,8 @@
             </template>
         </section>
 
-        <!-- White Lower Action Panel (hidden on result screen) -->
-        <section class="bk-lower" x-show="step !== 'result'">
-            <!-- Security Verification Row on Phone Step -->
-            <div class="bk-shield-row" x-show="step === 'phone'">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                    <path d="m9 12 2 2 4-4"></path>
-                </svg>
-                <span>Gateway Security Verified</span>
-            </div>
-
+        <!-- White Lower Action Panel (hidden on result & invalid_access screens) -->
+        <section class="bk-lower" x-show="step !== 'result' && step !== 'invalid_access'">
             <!-- Demo Scenario Selector on PIN Step -->
             <div class="bk-scenario-box" x-show="step === 'pin'" x-cloak>
                 <p class="bk-scenario-heading">Demo Scenario (Tick One)</p>
@@ -626,7 +726,7 @@
 
             <!-- Equal-Width Cancel / Confirm Controls -->
             <div class="bk-actions">
-                <form method="POST" action="{{ $cancelUrl }}" style="margin:0;">
+                <form method="POST" action="{{ $cancelUrl }}" style="margin:0;" @submit="clearOtpSessionFlag()">
                     @csrf
                     <button type="submit" class="bk-btn bk-btn-cancel" :disabled="loading">Cancel</button>
                 </form>
@@ -634,8 +734,7 @@
                         class="bk-btn bk-btn-confirm"
                         :disabled="!canConfirm() || loading"
                         @click="submitCurrentStep()">
-                    <span class="bk-spinner" x-show="loading" aria-hidden="true"></span>
-                    <span x-text="loading ? 'Processing...' : 'Confirm'"></span>
+                    <span>Confirm</span>
                 </button>
             </div>
         </section>
@@ -644,7 +743,7 @@
         <footer class="bk-footer">
             <div class="bk-helpline">
                 <span class="bk-phone-circle" aria-hidden="true">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/>
                     </svg>
                 </span>
@@ -656,14 +755,17 @@
 
     <script>
         function bkashGateway(config) {
+            const storageKey = 'bkash_otp_entered_' + config.transactionRef;
+
             return {
-                step: 'phone',
+                step: config.initialInvalidAccess ? 'invalid_access' : 'phone',
                 phone: '',
                 maskedPhone: '',
                 otp: '',
                 pin: '',
                 demoScenario: 'success',
                 loading: false,
+                loadingLabel: 'Please wait...',
                 errorMessage: '',
                 attemptsRemaining: null,
                 resendSec: 0,
@@ -674,6 +776,48 @@
                 resultRedirectUrl: config.returnUrl,
                 redirectSec: 4,
                 redirectTimer: null,
+
+                initGateway() {
+                    if (config.initialInvalidAccess) {
+                        this.step = 'invalid_access';
+                        return;
+                    }
+                    try {
+                        if (window.sessionStorage && window.sessionStorage.getItem(storageKey) === '1') {
+                            this.step = 'invalid_access';
+                            this.postJson(config.invalidateUrl, {}).catch(() => {});
+                        }
+                    } catch (e) {}
+                },
+
+                markOtpEntered() {
+                    try {
+                        if (window.sessionStorage) {
+                            window.sessionStorage.setItem(storageKey, '1');
+                        }
+                    } catch (e) {}
+                },
+
+                clearOtpSessionFlag() {
+                    try {
+                        if (window.sessionStorage) {
+                            window.sessionStorage.removeItem(storageKey);
+                        }
+                    } catch (e) {}
+                },
+
+                blockClipboardShortcuts(event) {
+                    const key = (event.key || '').toLowerCase();
+                    if ((event.ctrlKey || event.metaKey) && (key === 'v' || key === 'c' || key === 'x')) {
+                        event.preventDefault();
+                        return false;
+                    }
+                    if (event.shiftKey && key === 'insert') {
+                        event.preventDefault();
+                        return false;
+                    }
+                    return true;
+                },
 
                 canConfirm() {
                     if (this.step === 'phone') {
@@ -714,6 +858,7 @@
 
                 showResult(success, title, message, redirectUrl) {
                     if (this.resendTimer) clearInterval(this.resendTimer);
+                    this.clearOtpSessionFlag();
                     this.resultSuccess = !!success;
                     this.resultTitle = title;
                     this.resultMessage = message;
@@ -746,14 +891,23 @@
                     return { ok: res.ok, status: res.status, data };
                 },
 
+                async withMinDelay(promise, ms = 420) {
+                    const [result] = await Promise.all([
+                        promise,
+                        new Promise((resolve) => setTimeout(resolve, ms)),
+                    ]);
+                    return result;
+                },
+
                 async sendOtp(isResend) {
                     this.loading = true;
+                    this.loadingLabel = isResend ? 'Resending verification code...' : 'Sending verification code...';
                     this.errorMessage = '';
                     this.attemptsRemaining = null;
                     try {
-                        const { ok, data } = await this.postJson(config.sendOtpUrl, {
-                            phone: this.phone,
-                        });
+                        const { ok, data } = await this.withMinDelay(
+                            this.postJson(config.sendOtpUrl, { phone: this.phone })
+                        );
                         if (!ok || !data.ok) {
                             if (data.redirect_url) {
                                 this.showResult(false, 'Payment Unavailable', data.statusMessage || 'Unable to continue.', data.redirect_url);
@@ -781,11 +935,13 @@
 
                 async verifyOtp() {
                     this.loading = true;
+                    this.loadingLabel = 'Verifying code...';
                     this.errorMessage = '';
+                    this.markOtpEntered();
                     try {
-                        const { ok, data } = await this.postJson(config.verifyOtpUrl, {
-                            otp: this.otp,
-                        });
+                        const { ok, data } = await this.withMinDelay(
+                            this.postJson(config.verifyOtpUrl, { otp: this.otp })
+                        );
                         if (!ok || !data.ok) {
                             if (data.locked) {
                                 this.showResult(
@@ -796,10 +952,11 @@
                                 );
                                 return;
                             }
+                            this.otp = '';
                             this.attemptsRemaining = (typeof data.attempts_remaining === 'number')
                                 ? data.attempts_remaining
                                 : null;
-                            this.errorMessage = data.statusMessage || 'Invalid verification code.';
+                            this.errorMessage = data.statusMessage || 'Wrong verification code';
                             return;
                         }
                         if (this.resendTimer) clearInterval(this.resendTimer);
@@ -816,13 +973,17 @@
 
                 async executePin() {
                     this.loading = true;
+                    this.loadingLabel = 'Authorizing payment...';
                     this.errorMessage = '';
                     this.attemptsRemaining = null;
                     try {
-                        const { data } = await this.postJson(config.executeUrl, {
-                            pin: this.pin,
-                            demo_scenario: this.demoScenario,
-                        });
+                        const { data } = await this.withMinDelay(
+                            this.postJson(config.executeUrl, {
+                                pin: this.pin,
+                                demo_scenario: this.demoScenario,
+                            }),
+                            520
+                        );
                         if (data.outcome === 'success' && data.ok) {
                             this.showResult(
                                 true,

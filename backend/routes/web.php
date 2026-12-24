@@ -351,6 +351,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/payment/bkash/{transactionRef}/verify-otp', [BkashGatewayController::class, 'verifyOtp'])->name('payment.bkash.verify-otp');
     Route::post('/payment/bkash/{transactionRef}/execute', [BkashGatewayController::class, 'executePin'])->name('payment.bkash.execute');
     Route::post('/payment/bkash/{transactionRef}/cancel', [BkashGatewayController::class, 'cancelGateway'])->name('payment.bkash.cancel');
+    Route::post('/payment/bkash/{transactionRef}/invalidate', [BkashGatewayController::class, 'invalidateSession'])->name('payment.bkash.invalidate');
     Route::get('/invoices/{invoice}', [PaymentGatewayController::class, 'showInvoice'])->name('invoices.show');               // R17
     Route::get('/invoices/{invoice}/pdf', [PaymentGatewayController::class, 'downloadPdf'])->name('invoices.pdf');            // R17
 });
