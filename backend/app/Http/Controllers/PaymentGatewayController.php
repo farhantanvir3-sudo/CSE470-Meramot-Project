@@ -80,10 +80,12 @@ class PaymentGatewayController extends Controller
 
         $requiredPayMethod = $repairRequest->voucher?->required_payment_method;
         $preselected = session('preselected_payment_method');
-        $preferredChannel = strtoupper((string) $request->query('method', $requiredPayMethod ?: ($preselected ?: 'BKASH')));
-        if (!in_array($preferredChannel, ['BKASH', 'NAGAD', 'ROCKET', 'CARD', 'SSLCOMMERZ'], true)) {
-            $preferredChannel = 'BKASH';
-        }
+        $rawPreferred = strtoupper((string) $request->query('method', $requiredPayMethod ?: ($preselected ?: 'BKASH')));
+        $preferredChannel = match ($rawPreferred) {
+            'SSLCOMMERZ' => 'CARD',
+            'CASH', 'CARD', 'BKASH' => $rawPreferred,
+            default => 'BKASH',
+        };
 
         $availableCheckoutVouchers = !$paidTransaction
             ? app(\App\Services\VoucherService::class)->buildCheckoutVoucherCatalog(
@@ -267,7 +269,7 @@ class PaymentGatewayController extends Controller
 
         $validated = $request->validate([
             'repair_request_id' => 'required|integer|exists:repair_requests,id',
-            'payment_method' => 'nullable|string|in:SSLCOMMERZ,BKASH,NAGAD,CARD,ROCKET',
+            'payment_method' => 'nullable|string|in:CASH,SSLCOMMERZ,BKASH,NAGAD,CARD,ROCKET',
         ]);
 
         $repairRequest = RepairRequest::with([
@@ -297,6 +299,12 @@ class PaymentGatewayController extends Controller
             return back()->with('error', $err);
         }
 
+        if ($rawChannel === 'CASH') {
+            return redirect()
+                ->route('requests.track', $repairRequest->id)
+                ->with('success', "Cash on Delivery confirmed for Order #{$repairRequest->id}. Pay when your device is returned or service is completed.");
+        }
+
         $breakdown = self::computeCheckoutBreakdown($repairRequest);
         if (!empty($breakdown['has_pending_installation_quote'])) {
             return redirect()
@@ -305,6 +313,12 @@ class PaymentGatewayController extends Controller
         }
 
         [$invoice, $payment] = $this->createPendingInvoiceAndTransaction($repairRequest, $user, $breakdown, $rawChannel);
+
+        if ($rawChannel === 'BKASH') {
+            return redirect()->route('payment.bkash', [
+                'transactionRef' => $payment->transaction_reference,
+            ]);
+        }
 
         if ($this->shouldCallLiveSslCommerzGateway()) {
             $postData = $this->buildSslCommerzPayload($repairRequest, $invoice, $payment, $rawChannel);
@@ -865,6 +879,17 @@ class PaymentGatewayController extends Controller
     }
 
     /**
+     * Public settlement bridge used by BkashGatewayController after verified PIN execution.
+     */
+    public function settleSuccessfulPayment(
+        PaymentTransaction $payment,
+        array $payload,
+        MultiChannelNotificationService $notifier
+    ): Invoice {
+        return $this->finalizeSuccessfulPayment($payment, $payload, $notifier);
+    }
+
+    /**
      * Atomically settle a successful online payment into PaymentTransaction, Invoice, EscrowLedger & FinancialLedger.
      */
     protected function finalizeSuccessfulPayment(
@@ -937,16 +962,20 @@ class PaymentGatewayController extends Controller
 
             $bankTxnId = (string) ($payload['bank_tran_id'] ?? ('SBX-BNK-' . strtoupper(Str::random(8))));
             $valId = (string) ($payload['val_id'] ?? ('SBX-VAL-' . strtoupper(Str::random(8))));
+            $payerPhone = !empty($payload['payer_phone']) ? trim((string) $payload['payer_phone']) : null;
+            $payerSuffix = $payerPhone ? " • bKash {$payerPhone}" : '';
 
             $payment->update([
                 'invoice_id' => $invoice->id,
                 'payment_method' => $dbMethod,
                 'status' => 'PAID',
+                'payer_phone' => $payerPhone ?: $payment->payer_phone,
                 'paid_at' => $payment->paid_at ?? $now,
                 'gateway_response' => json_encode([
                     'mode' => $payload['gateway_mode'] ?? 'meramot_sandbox_escrow',
                     'channel' => $selectedChannel,
                     'wallet_masked' => $payload['wallet_masked'] ?? '017****0000',
+                    'payer_phone' => $payerPhone,
                     'val_id' => $valId,
                     'bank_tran_id' => $bankTxnId,
                     'authorized_at' => $now->toIso8601String(),
@@ -1001,14 +1030,14 @@ class PaymentGatewayController extends Controller
                         (int) $payment->id,
                         (int) $invoice->id,
                         $effectiveRateDecimal,
-                        "Online {$selectedChannel} settlement ({$payment->transaction_reference})"
+                        "Online {$selectedChannel} settlement ({$payment->transaction_reference}){$payerSuffix}"
                     );
                 } else {
                     AdminLedgerController::logEntry(
                         'CUSTOMER_PAYMENT',
                         'CREDIT',
                         $subtotalGross,
-                        "Online {$selectedChannel} escrow inflow received (Vendor ৳{$vendorNet} + Fee ৳{$commission}) ({$payment->transaction_reference})",
+                        "Online {$selectedChannel} escrow inflow received (Vendor ৳{$vendorNet} + Fee ৳{$commission}) ({$payment->transaction_reference}){$payerSuffix}",
                         [
                             'shop_id' => $shopId ? (int) $shopId : null,
                             'payment_id' => (int) $payment->id,
@@ -1035,7 +1064,7 @@ class PaymentGatewayController extends Controller
                         'DELIVERY_FEE',
                         'CREDIT',
                         $netLogisticsInflow,
-                        "Platform pickup & delivery logistics fee collected via {$selectedChannel} ({$payment->transaction_reference})",
+                        "Platform pickup & delivery logistics fee collected via {$selectedChannel} ({$payment->transaction_reference}){$payerSuffix}",
                         [
                             'shop_id' => $shopId ? (int) $shopId : null,
                             'payment_id' => (int) $payment->id,
@@ -1069,17 +1098,22 @@ class PaymentGatewayController extends Controller
                 }
             }
 
+            $auditPayloadAfter = [
+                'status' => 'PAID',
+                'channel' => $selectedChannel,
+                'amount' => (float) $payment->amount,
+                'invoice_number' => $invoice->invoice_number,
+            ];
+            if ($payerPhone !== null) {
+                $auditPayloadAfter['payer_phone'] = $payerPhone;
+            }
+
             AuditLog::create([
                 'actor_id' => auth()->id() ?? $payment->user_id,
                 'action' => 'online_escrow_payment_authorized',
                 'target_resource' => "payment_transactions:{$payment->id}",
                 'payload_before' => ['status' => 'PENDING'],
-                'payload_after' => [
-                    'status' => 'PAID',
-                    'channel' => $selectedChannel,
-                    'amount' => (float) $payment->amount,
-                    'invoice_number' => $invoice->invoice_number,
-                ],
+                'payload_after' => $auditPayloadAfter,
                 'ip_address' => request()->ip() ?? '127.0.0.1',
             ]);
 

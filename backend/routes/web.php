@@ -33,6 +33,7 @@ use App\Http\Controllers\VendorNotificationController; // R14 - Farhan
 use App\Http\Controllers\VendorAnalyticsController;    // R15 - Farhan
 
 use App\Http\Controllers\AdminLedgerController;        // R16 - Nawshad
+use App\Http\Controllers\BkashGatewayController;       // R17 - Authentic bKash Tokenized Checkout
 use App\Http\Controllers\PaymentGatewayController;     // R17 - Nawshad
 use App\Http\Controllers\VendorPayoutController;       // R18 - Nawshad
 use App\Http\Controllers\AdminModerationController;    // R19 - Nawshad
@@ -231,6 +232,7 @@ Route::prefix('vendor')->group(function () {
     Route::post('/alert-settings', [VendorNotificationController::class, 'updateSettings'])->name('vendor.alert-settings.update'); // R14
     Route::post('/alert-settings/test', [VendorNotificationController::class, 'sendTestAlert'])->name('vendor.alert-settings.test'); // R14
     Route::post('/alert-settings/subscribe', [VendorNotificationController::class, 'submitSmsSubscription'])->name('vendor.sms-subscription.submit');
+    Route::post('/alert-settings/subscribe/bkash', [BkashGatewayController::class, 'initiateVendorSmsPro'])->name('vendor.sms-subscription.bkash');
 
     Route::get('/dashboard', [VendorBranchController::class, 'dashboard'])->name('vendor.dashboard');              // R15 + Multi-Branch + R18 Payouts Tab
     Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching'])->name('vendor.branches.toggle');
@@ -339,6 +341,11 @@ Route::post('/checkout/payment/{requestId}/voucher', [PaymentGatewayController::
 Route::match(['post', 'delete'], '/checkout/payment/{requestId}/voucher/remove', [PaymentGatewayController::class, 'removeRequestVoucher'])->name('payment.voucher.remove');
 Route::post('/payment/initiate', [PaymentGatewayController::class, 'initiatePayment'])->name('payment.initiate');         // R17 Hosted Checkout
 Route::post('/payment/pay-via-ajax', [PaymentGatewayController::class, 'payViaAjax'])->name('payment.pay-via-ajax'); // R17 EasyCheckout Popup
+Route::get('/payment/bkash/{transactionRef}', [BkashGatewayController::class, 'showGateway'])->name('payment.bkash'); // R17 bKash Gateway
+Route::post('/payment/bkash/{transactionRef}/send-otp', [BkashGatewayController::class, 'sendOtp'])->name('payment.bkash.send-otp');
+Route::post('/payment/bkash/{transactionRef}/verify-otp', [BkashGatewayController::class, 'verifyOtp'])->name('payment.bkash.verify-otp');
+Route::post('/payment/bkash/{transactionRef}/execute', [BkashGatewayController::class, 'executePin'])->name('payment.bkash.execute');
+Route::post('/payment/bkash/{transactionRef}/cancel', [BkashGatewayController::class, 'cancelGateway'])->name('payment.bkash.cancel');
 Route::get('/payment/sandbox/{transactionRef}', [PaymentGatewayController::class, 'showSandbox'])->name('payment.sandbox'); // R17
 Route::match(['get', 'post'], '/payment/success', [PaymentGatewayController::class, 'handleSuccess'])->name('payment.success'); // R17
 Route::match(['get', 'post'], '/payment/fail', [PaymentGatewayController::class, 'handleFail'])->name('payment.fail');    // R17

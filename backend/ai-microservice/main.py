@@ -1,7 +1,7 @@
 """
 Meramot AI Diagnostic, Suggestion & Summary Microservice
 CSE 470: Software Engineering (Section 06) — Group 6
-Unified Model: Google Gemini 4 Hydrogen (`gemini-4-hydrogen`)
+Unified Model: Google Gemini 4 Helium (`gemini-4-helium`)
 Features: R10 (AI Diagnostic Chat), R13 (Fault Summarizer), AI Model Match,
           Banglish/Bengali/English Auto Issue Classifier & Vendor AI Service Suggestions
 Assigned Lead: Farhan Tanvir [22299179]
@@ -27,7 +27,7 @@ load_dotenv()
 
 app = FastAPI(
     title="Meramot AI Diagnostic Microservice",
-    description="Dedicated FastAPI microservice powered by Google Gemini 4 Hydrogen providing diagnostic chat, hardware fault summarization, model matching, issue classification, and vendor service suggestions.",
+    description="Dedicated FastAPI microservice powered by Google Gemini 4 Helium providing diagnostic chat, hardware fault summarization, model matching, issue classification, and vendor service suggestions.",
     version="3.0.0",
 )
 
@@ -244,7 +244,7 @@ def _call_gemini_with_quota(
     max_output_tokens: Optional[int] = None,
 ) -> Tuple[Optional[Tuple[str, str]], bool, Optional[Dict[str, Any]]]:
     """
-    Call Google Gemini REST API (`gemini-4-hydrogen` primary with `thinkingLevel`,
+    Call Google Gemini REST API (`gemini-4-helium` primary with `thinkingLevel`,
     never sending `thinking_budget`, falling back to `gemini-3.5-flash-lite`)
     with per-feature `maxOutputTokens` and a cooldown circuit breaker.
     Returns ((text, model_name), quota_exceeded, reset_meta).
@@ -255,11 +255,11 @@ def _call_gemini_with_quota(
     if not _is_real_key(api_key):
         return None, False, None
 
-    primary_model = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen"
+    primary_model = os.getenv("GEMINI_MODEL", "gemini-4-helium").strip() or "gemini-4-helium"
     fallback_model = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
     api_version = os.getenv("GEMINI_API_VERSION", "v1beta").strip() or "v1beta"
     thinking_level = os.getenv("GEMINI_THINKING_LEVEL", "low").strip().lower() or "low"
-    if thinking_level not in {"low", "medium", "high", "xhigh"}:
+    if thinking_level not in {"minimal", "low", "medium", "high", "xhigh"}:
         thinking_level = "low"
 
     now = time.time()
@@ -276,7 +276,7 @@ def _call_gemini_with_quota(
     last_reset_meta: Optional[Dict[str, Any]] = None
 
     for model_name in candidates:
-        is_gen4 = model_name.startswith("gemini-4")
+        is_gen4 = model_name.startswith("gemini-4") or "helium" in model_name.lower()
         attempt_configs: List[Dict[str, Any]] = []
 
         gen_cfg: Dict[str, Any] = {}
@@ -518,7 +518,7 @@ def health_check():
         "status": "operational",
         "course": "CSE 470 Software Engineering",
         "lead_developer": "Farhan Tanvir [22299179]",
-        "primary_model": os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+        "primary_model": os.getenv("GEMINI_MODEL", "gemini-4-helium"),
         "fallback_model": os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"),
         "thinking_level": os.getenv("GEMINI_THINKING_LEVEL", "low"),
         "gemini_configured": _is_real_key(os.getenv("GEMINI_API_KEY")),
@@ -535,7 +535,7 @@ def health_check():
 @app.post("/api/ai/summarize-request", response_model=SummarizeResponse)
 def summarize_repair_request(payload: SummarizeRequest):
     """
-    Feature R13: Gemini 4 Hydrogen AI Request Summary & Hardware Triage
+    Feature R13: Gemini 4 Helium AI Request Summary & Hardware Triage
     Translates Banglish / Bengali / English descriptions into technician-ready English summary + JSON triage.
     """
     system_prompt = (
@@ -574,7 +574,7 @@ def summarize_repair_request(payload: SummarizeRequest):
             fallback = _heuristic_triage(payload)
             return SummarizeResponse(
                 status="success",
-                provider="gemini-hydrogen",
+                provider="gemini-helium",
                 model_name=used_model,
                 summary=str(data.get("summary", "")).strip() or fallback.summary,
                 suspected_faults=list(data.get("suspected_faults") or fallback.suspected_faults),
@@ -658,7 +658,7 @@ def diagnostic_chat(payload: DiagnosticChatRequest):
         reply_text, used_model = gem
         return DiagnosticChatResponse(
             status="success",
-            provider="gemini-hydrogen",
+            provider="gemini-helium",
             model_name=used_model,
             reply=reply_text,
             is_repair_booking_recommended=True,
@@ -793,7 +793,7 @@ def suggest_device_model(payload: SuggestModelRequest):
             parsed = json.loads(_strip_json_fences(raw_text))
             return {
                 "ok": True,
-                "provider": "gemini-hydrogen",
+                "provider": "gemini-helium",
                 "model_name": used_model,
                 "suggestions": parsed.get("suggestions") or [],
                 "isAppliance": bool(parsed.get("isAppliance")),
@@ -849,7 +849,7 @@ def classify_issue_category(payload: ClassifyIssueRequest):
             parsed = json.loads(_strip_json_fences(raw_text))
             return {
                 "ok": True,
-                "provider": "gemini-hydrogen",
+                "provider": "gemini-helium",
                 "model_name": used_model,
                 "issueCategory": parsed.get("issueCategory"),
                 "isNew": bool(parsed.get("isNew")),
@@ -897,7 +897,7 @@ def suggest_vendor_services(payload: SuggestVendorServicesRequest):
             parsed = json.loads(_strip_json_fences(raw_text))
             return {
                 "ok": True,
-                "provider": "gemini-hydrogen",
+                "provider": "gemini-helium",
                 "model_name": used_model,
                 "suggestions": parsed.get("suggestions") or [],
                 "quota_exceeded": False,

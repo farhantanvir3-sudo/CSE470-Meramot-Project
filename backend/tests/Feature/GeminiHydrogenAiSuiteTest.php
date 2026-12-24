@@ -21,10 +21,10 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * End-to-End Integration Suite for Unified Google Gemini 4 Hydrogen AI Architecture:
- *   1. REST payload compliance (v1beta/models/gemini-4-hydrogen:generateContent, x-goog-api-key,
+ * End-to-End Integration Suite for Unified Google Gemini 4 Helium AI Architecture:
+ *   1. REST payload compliance (v1beta/models/gemini-4-helium:generateContent, x-goog-api-key,
  *      generationConfig.thinkingConfig.thinkingLevel=low, NEVER sending thinking_budget)
- *   2. 429 rate-limit failover from gemini-4-hydrogen -> gemini-3.5-flash-lite
+ *   2. 429 rate-limit failover from gemini-4-helium -> gemini-3.5-flash-lite
  *   3. Multi-Turn AI Chat & Session History CRUD (with direct Hydrogen HTTPS fallback)
  *   4. Live Device Model Match (deeperSearch, isAppliance, isRubbish, dynamic deviceType)
  *   5. Banglish / Bengali / English Auto Issue Classification (+ offline Banglish fallback)
@@ -38,7 +38,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
     private function enableHydrogenKey(): void
     {
         Config::set('services.gemini.api_key', 'AIzaSyTestHydrogenKey1234567890');
-        Config::set('services.gemini.model', 'gemini-4-hydrogen');
+        Config::set('services.gemini.model', 'gemini-4-helium');
         Config::set('services.gemini.fallback_model', 'gemini-3.5-flash-lite');
         Config::set('services.gemini.api_version', 'v1beta');
         Config::set('services.gemini.thinking_level', 'low');
@@ -52,7 +52,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response([], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [
                     [
                         'content' => [
@@ -77,7 +77,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $createRes->assertStatus(201);
         $sessionId = $createRes->json('id');
 
-        // 2. Send multi-turn message (FastAPI fails -> falls back to direct Gemini 4 Hydrogen HTTPS)
+        // 2. Send multi-turn message (FastAPI fails -> falls back to direct Gemini 4 Helium HTTPS)
         $msgRes = $this->actingAs($user)->postJson('/api/ai-consultant/message', [
             'device_category' => 'Laptop',
             'user_message' => 'My MacBook powers on but the display stays completely black',
@@ -91,14 +91,14 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $msgRes->assertStatus(200)
             ->assertJson([
                 'status' => 'success',
-                'provider' => 'gemini-hydrogen',
-                'model_name' => 'gemini-4-hydrogen',
+                'provider' => 'gemini-helium',
+                'model_name' => 'gemini-4-helium',
                 'session_id' => $sessionId,
             ]);
 
-        // Verify strict Gemini 4 Hydrogen request format (no thinking_budget!)
+        // Verify strict Gemini 4 Helium request format (no thinking_budget!)
         Http::assertSent(function ($request) {
-            if (!str_contains($request->url(), 'gemini-4-hydrogen:generateContent')) {
+            if (!str_contains($request->url(), 'gemini-4-helium:generateContent')) {
                 return false;
             }
             $body = $request->data();
@@ -132,7 +132,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response([], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'error' => ['code' => 429, 'message' => 'Resource exhausted'],
             ], 429),
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response([
@@ -160,7 +160,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->enableHydrogenKey();
 
         Http::fake([
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::sequence()
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::sequence()
                 ->push([
                     'candidates' => [[
                         'content' => ['parts' => [[
@@ -243,10 +243,10 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                 'isNew' => false,
             ]);
 
-        // Live Gemini Hydrogen classification including dynamic category creation
+        // Live Gemini Helium classification including dynamic category creation
         $this->enableHydrogenKey();
         Http::fake([
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => json_encode([
@@ -275,7 +275,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->enableHydrogenKey();
 
         Http::fake([
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => json_encode([
@@ -314,7 +314,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
             ->assertJson([
                 'ok' => true,
                 'cached' => false,
-                'provider' => 'gemini-hydrogen',
+                'provider' => 'gemini-helium',
             ]);
 
         $req->refresh();
@@ -364,7 +364,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         ]);
 
         Http::fake([
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => json_encode([
@@ -447,7 +447,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response(['detail' => 'offline'], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response($quotaBody, 429),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response($quotaBody, 429),
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response($quotaBody, 429),
         ]);
 
@@ -562,7 +562,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         \Illuminate\Support\Facades\Cache::flush();
 
         Http::fake([
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => json_encode([
@@ -597,7 +597,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $first = $this->postJson('/api/ai/suggest-model', [
             'brand' => 'Aple',
             'model' => 'mbp m3',
-        ])->assertStatus(200)->assertJson(['ok' => true, 'provider' => 'gemini-hydrogen']);
+        ])->assertStatus(200)->assertJson(['ok' => true, 'provider' => 'gemini-helium']);
         $first->assertJsonMissing(['cached' => true]);
 
         $second = $this->postJson('/api/ai/suggest-model', [
@@ -679,7 +679,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response([], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::sequence()
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::sequence()
                 ->push([
                     'candidates' => [[
                         'content' => ['parts' => [[
@@ -803,7 +803,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response(['detail' => 'offline'], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response($retryBody, 429),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response($retryBody, 429),
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response($retryBody, 429),
         ]);
 
@@ -870,7 +870,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response(['detail' => 'offline'], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response($dailyBody, 429),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response($dailyBody, 429),
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response($dailyBody, 429),
         ]);
 
@@ -897,7 +897,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response([], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => "1. **Likely issue:** Cracked smartphone display assembly.\n2. **What you can try now:**\n- Avoid pressing on damaged glass.\n3. **Recommended next step:** Post a Repair Request on Meramot.\n<MISTRI_DRAFT>{\"ready\":true,\"device_type\":\"Mobile Phone\",\"brand\":\"\",\"model_name\":\"\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Screen or display\",\"issue_title\":\"Cracked display\",\"issue_description\":\"Phone screen is broken.\"}</MISTRI_DRAFT>",
@@ -939,7 +939,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response([], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'error' => ['code' => 503, 'message' => 'This model is currently experiencing high demand.'],
             ], 503),
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response([
@@ -989,7 +989,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response([], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => "1. **Likely issue:** Shattered OLED display with visible frame warp.\n2. **What you can try now:**\n- Do not bend the frame back; if the motherboard beneath is hairline-cracked, repair may be uneconomical.\n3. **Recommended next step:** Get a bench inspection or data recovery quote.\n<MISTRI_DRAFT>{\"ready\":true,\"device_type\":\"Mobile Phone\",\"brand\":\"Samsung\",\"model_name\":\"Galaxy S22\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Screen or display\",\"issue_title\":\"Shattered OLED & bent frame\",\"issue_description\":\"Deep impact shatter with warped chassis.\",\"repairability_status\":\"possibly_unfixable\",\"repairability_note\":\"A bent logic board or damaged SoC under the shattered OLED may make repair uneconomical.\",\"safety_warning\":false}</MISTRI_DRAFT>",
@@ -1024,7 +1024,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->assertStringStartsWith('data:image/', (string) $attachments[0]);
 
         Http::assertSent(function ($request) {
-            if (!str_contains($request->url(), 'gemini-4-hydrogen:generateContent')) {
+            if (!str_contains($request->url(), 'gemini-4-helium:generateContent')) {
                 return false;
             }
             $data = $request->data();
@@ -1051,7 +1051,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->enableHydrogenKey();
 
         Http::fake([
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => "1. **Likely issue:** Cracked laptop hinge.\n2. **What you can try now:**\n- Avoid forcing the lid shut.\n3. **Recommended next step:** Request hinge chassis repair.\n<MISTRI_DRAFT>{\"ready\":true,\"device_type\":\"Laptop\",\"brand\":\"HP\",\"model_name\":\"Pavilion\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Other\",\"issue_title\":\"Broken hinge\",\"issue_description\":\"Visible cracked laptop hinge.\",\"repairability_status\":\"repairable\",\"repairability_note\":\"\",\"safety_warning\":false}</MISTRI_DRAFT>",
@@ -1102,7 +1102,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->enableHydrogenKey();
 
         Http::fake([
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => "1. **Likely issue:** Catastrophic snapped motherboard and swollen punctured lithium battery.\n2. **What you can try now:**\n- Do NOT power on or plug in a charger due to fire risk. This device is likely beyond economical repair if the mainboard layers and SoC are severed.\n3. **Recommended next step:** Bring to a workshop only to check whether storage/data recovery is possible.",
@@ -1147,7 +1147,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response([], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => "That sounds serious — if your phone is completely split into two halves, the mainboard and display stack may be severed, which often makes it beyond economical repair.\n\nBefore I suggest next steps, could you clarify:\n- What brand and model is the phone?\n- Did only the outer screen/shell separate, or did the middle frame snap too?\n- Can you attach a photo of the damage?\n<MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":true,\"device_type\":\"Mobile Phone\",\"brand\":\"\",\"model_name\":\"\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Other\",\"issue_title\":\"Phone split into two halves\",\"issue_description\":\"Phone broken into two halves from the middle.\",\"repairability_status\":\"beyond_repair\",\"repairability_note\":\"A phone split into two halves likely has a severed mainboard and display stack.\",\"safety_warning\":true}</MISTRI_DRAFT>",
@@ -1177,7 +1177,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
             ]);
 
         Http::assertSent(function ($request) {
-            if (!str_contains($request->url(), 'gemini-4-hydrogen:generateContent')) {
+            if (!str_contains($request->url(), 'gemini-4-helium:generateContent')) {
                 return false;
             }
             $prompt = (string) ($request->data()['contents'][0]['parts'][0]['text'] ?? '');
@@ -1192,7 +1192,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         Http::fake([
             'http://127.0.0.1:5000/*' => Http::response([], 503),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::sequence()
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::sequence()
                 ->push([
                     'candidates' => [[
                         'content' => ['parts' => [[
@@ -1333,7 +1333,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
                     ],
                 ],
             ], 200),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => "১. **সম্ভাব্য সমস্যা:** আপনার OnePlus 8 ফোনে সফটওয়্যার আপডেটের পর সবুজ দাগ আসা অত্যন্ত পরিচিত একটি AMOLED ডিসপ্লে ফ্লেক্স-বন্ডিং ত্রুটি — এটি কাঁচ ফাটার সমস্যা নয়।\n২. **এখন করণীয়:**\n- রিসেট করলে এটি ঠিক হবে না; অফিসিয়াল ফ্রি রিপ্লেসমেন্ট বা ভাউচার প্রোগ্রাম প্রযোজ্য কি না আগে যাচাই করুন।\n৩. **পরবর্তী ধাপ:** Meramot-এ কোটেশন নিন।\n<MISTRI_DRAFT>{\"ready\":true,\"needs_more_info\":false,\"device_type\":\"Mobile Phone\",\"brand\":\"OnePlus\",\"model_name\":\"OnePlus 8\",\"year\":\"\",\"specs\":\"\",\"issue_category\":\"Screen or display\",\"issue_title\":\"OnePlus 8 green line after update\",\"issue_description\":\"AMOLED green vertical line after software update without physical crack.\",\"repairability_status\":\"repairable\",\"repairability_note\":\"\",\"safety_warning\":false}</MISTRI_DRAFT>",
@@ -1359,7 +1359,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $this->assertStringNotContainsString('reddit', strtolower((string) $res->getContent()));
 
         Http::assertSent(function ($request) {
-            if (!str_contains($request->url(), 'gemini-4-hydrogen:generateContent')) {
+            if (!str_contains($request->url(), 'gemini-4-helium:generateContent')) {
                 return false;
             }
             $sysPrompt = (string) ($request->data()['systemInstruction']['parts'][0]['text'] ?? '');
@@ -2068,7 +2068,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         \Illuminate\Support\Facades\Cache::flush();
 
         Http::fake([
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' => Http::response([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
                 'candidates' => [[
                     'content' => ['parts' => [[
                         'text' => "পূর্ণ উত্তর এখানে দেওয়া হলো।\n<MISTRI_DRAFT>{\"ready\":true,\"needs_more_info\":false,\"model_uncertain\":false,\"device_type\":\"Mobile Phone\",\"brand\":\"SAMSUNG\",\"model_name\":\"GALAXY S21 FE\",\"year\":\"2022\",\"specs\":\"6.4\\\" Dynamic AMOLED 2X 120Hz, Snapdragon 888\",\"issue_category\":\"Screen or display\",\"issue_title\":\"SAMSUNG GALAXY S21 FE green line\",\"issue_description\":\"AMOLED green vertical line.\",\"repairability_status\":\"repairable\",\"repairability_note\":\"\",\"safety_warning\":false}</MISTRI_DRAFT>",
@@ -2337,8 +2337,8 @@ class GeminiHydrogenAiSuiteTest extends TestCase
             'http://127.0.0.1:5000/*' => Http::sequence()
                 ->push([
                     'status' => 'success',
-                    'provider' => 'gemini-hydrogen',
-                    'model_name' => 'gemini-4-hydrogen',
+                    'provider' => 'gemini-helium',
+                    'model_name' => 'gemini-4-helium',
                     'reply' => 'The iPhone 18 Pro Max has not been officially released yet as of my knowledge cutoff. <MISTRI_DRAFT>{"ready":false,"needs_more_info":false,"brand":"APPLE","model_name":"IPHONE 18 PRO MAX","year":"2026"}</MISTRI_DRAFT>',
                 ], 200)
                 ->push([], 503)

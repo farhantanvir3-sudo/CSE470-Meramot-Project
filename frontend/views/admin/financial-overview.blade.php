@@ -875,8 +875,13 @@
                             </td>
 
                             <!-- Description -->
-                            <td class="px-5 py-3.5 text-[var(--muted-foreground)] max-w-xs truncate text-[11px]" title="{{ $entry->description }}">
-                                {{ $entry->description ?: '—' }}
+                            <td class="px-5 py-3.5 text-[var(--muted-foreground)] max-w-xs text-[11px]">
+                                <div class="truncate" title="{{ $entry->description }}">{{ $entry->description ?: '—' }}</div>
+                                @if(!empty($entry->payment?->payer_phone))
+                                    <span class="mt-1 inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-mono font-bold text-rose-800 dark:border-rose-800 dark:bg-rose-950/80 dark:text-rose-300 whitespace-nowrap">
+                                        bKash: {{ $entry->payment->payer_phone }}
+                                    </span>
+                                @endif
                             </td>
 
                             <!-- Single Delete Trigger (Only Manual Adjusted Settlement Audits) -->

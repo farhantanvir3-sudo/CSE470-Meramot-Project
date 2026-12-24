@@ -23,6 +23,7 @@ class PaymentTransaction extends Model
         'payment_method', // 'BKASH', 'NAGAD', 'CARD', 'CASH', 'SSLCOMMERZ'
         'status',         // 'PENDING', 'AUTHORIZED', 'PAID', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED'
         'transaction_reference',
+        'payer_phone',
         'gateway_response',
         'paid_at',
         // Legacy compatibility aliases

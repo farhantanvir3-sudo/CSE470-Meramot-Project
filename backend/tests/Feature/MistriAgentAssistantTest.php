@@ -28,7 +28,7 @@ class MistriAgentAssistantTest extends TestCase
         // Simulate Render EU production fallback mode (Gemini HTTP 400 location blocked)
         // so every single test proves dual-engine PHP resilience.
         Config::set('services.gemini.api_key', 'AIzaSyTestHydrogenKey1234567890');
-        Config::set('services.gemini.model', 'gemini-4-hydrogen');
+        Config::set('services.gemini.model', 'gemini-4-helium');
         Config::set('services.gemini.enable_ai_chat', true);
     }
 

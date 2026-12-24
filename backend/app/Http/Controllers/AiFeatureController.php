@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 
 /**
  * ============================================================================
- * Gemini 4 Hydrogen AI Feature Endpoints (CSE 471 -> CSE 470 Integration)
+ * Gemini 4 Helium AI Feature Endpoints (CSE 471 -> CSE 470 Integration)
  * ============================================================================
  * Handles:
  *   1. Live Device Model Match & Distinguishing Spec Auto-Fill (`POST /api/ai/suggest-model`)
@@ -156,7 +156,7 @@ class AiFeatureController extends Controller
             'ok' => true,
             'cached' => (bool) ($result['cached'] ?? false),
             'provider' => $result['provider'] ?? 'meramot-triage-engine',
-            'model_name' => $result['model_name'] ?? 'gemini-4-hydrogen',
+            'model_name' => $result['model_name'] ?? 'gemini-4-helium',
             'summary' => $result['summary'] ?? '',
             'suspected_faults' => $result['suspected_faults'] ?? [],
             'suggested_parts' => $result['suggested_parts'] ?? [],

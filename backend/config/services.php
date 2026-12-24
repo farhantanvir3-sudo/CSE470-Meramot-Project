@@ -40,7 +40,7 @@ return [
 
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY', ''),
-        'model' => env('GEMINI_MODEL', 'gemini-4-hydrogen'),
+        'model' => env('GEMINI_MODEL', 'gemini-4-helium'),
         'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash-lite'),
         'api_version' => env('GEMINI_API_VERSION', 'v1beta'),
         'thinking_level' => env('GEMINI_THINKING_LEVEL', 'low'),

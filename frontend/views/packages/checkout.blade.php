@@ -284,7 +284,10 @@ window.meramotCheckoutState = function(cfg) {
                         if (draft.checkoutArea) this.checkoutArea = draft.checkoutArea;
                         if (draft.scheduleType) this.scheduleType = draft.scheduleType;
                         if (draft.deliveryType) this.deliveryType = draft.deliveryType;
-                        if (draft.paymentMethod) this.paymentMethod = draft.paymentMethod;
+                        if (draft.paymentMethod) {
+                            const pm = String(draft.paymentMethod).toUpperCase();
+                            this.paymentMethod = pm === 'SSLCOMMERZ' ? 'CARD' : (['CASH', 'CARD', 'BKASH'].includes(pm) ? pm : 'BKASH');
+                        }
                     }
                 }
             } catch {}
@@ -292,6 +295,121 @@ window.meramotCheckoutState = function(cfg) {
     };
 };
 </script>
+@php
+    $rawInitPay = strtoupper((string) old('payment_method', $appliedVoucherMeta['required_payment_method'] ?? 'BKASH'));
+    if ($rawInitPay === 'SSLCOMMERZ') {
+        $rawInitPay = 'CARD';
+    }
+    $initPaymentMethod = in_array($rawInitPay, ['CASH', 'CARD', 'BKASH'], true) ? $rawInitPay : 'BKASH';
+@endphp
+<style>
+    .meramot-co-pay-card {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        width: 100%;
+        padding: 0.7rem 0.8rem;
+        border-radius: 0.75rem;
+        border: 1.5px solid var(--border);
+        background-color: #ffffff;
+        text-align: left;
+        cursor: pointer;
+        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+    }
+    .meramot-co-pay-card:hover {
+        background-color: var(--mint-100);
+    }
+    .meramot-co-pay-card.is-selected {
+        border-color: var(--accent-dark);
+        background-color: var(--mint-100);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-dark) 18%, transparent);
+    }
+    .dark .meramot-co-pay-card {
+        background-color: #18221c;
+        border-color: var(--border);
+    }
+    .dark .meramot-co-pay-card:hover {
+        background-color: var(--mint-200);
+    }
+    .dark .meramot-co-pay-card.is-selected {
+        border-color: var(--accent-dark);
+        background-color: var(--mint-200);
+        box-shadow: 0 0 0 2px rgba(181, 228, 168, 0.22);
+    }
+    .meramot-co-pay-radio {
+        width: 1.05rem;
+        height: 1.05rem;
+        border-radius: 9999px;
+        border: 2px solid var(--muted-foreground);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background-color: transparent;
+    }
+    .meramot-co-pay-card.is-selected .meramot-co-pay-radio {
+        border-color: var(--accent-dark);
+    }
+    .meramot-co-pay-radio-dot {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 9999px;
+        background-color: var(--accent-dark);
+    }
+    .meramot-co-pay-tile {
+        width: 2.125rem;
+        height: 2.125rem;
+        border-radius: 0.5rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .meramot-co-pay-tile--cash {
+        background-color: #fef3c7;
+        color: #b45309;
+    }
+    .dark .meramot-co-pay-tile--cash {
+        background-color: rgba(245, 158, 11, 0.18);
+        color: #fcd34d;
+    }
+    .meramot-co-pay-tile--card {
+        background-color: #dbeafe;
+        color: #1d4ed8;
+    }
+    .dark .meramot-co-pay-tile--card {
+        background-color: rgba(59, 130, 246, 0.2);
+        color: #93c5fd;
+    }
+    .meramot-co-pay-tile--bkash {
+        background-color: #fdf2f8;
+        color: #e2136e;
+    }
+    .dark .meramot-co-pay-tile--bkash {
+        background-color: rgba(226, 19, 110, 0.18);
+        color: #f9a8d4;
+    }
+    .meramot-co-badge--popular {
+        background-color: #fef3c7;
+        color: #92400e;
+        border: 1px solid #fcd34d;
+    }
+    .dark .meramot-co-badge--popular {
+        background-color: rgba(245, 158, 11, 0.18);
+        color: #fde68a;
+        border-color: rgba(251, 191, 36, 0.4);
+    }
+    .meramot-co-badge--secure {
+        background-color: #d1fae5;
+        color: #065f46;
+        border: 1px solid #6ee7b7;
+    }
+    .dark .meramot-co-badge--secure {
+        background-color: rgba(16, 185, 129, 0.18);
+        color: #6ee7b7;
+        border-color: rgba(52, 211, 153, 0.4);
+    }
+</style>
 <div class="mx-auto max-w-5xl px-3 py-3 sm:px-4 sm:py-5 md:px-6" x-data="window.meramotCheckoutState({
     isRepairCart: @js($isRepairMode),
     isSparePartCart: @js(!empty($isSparePartCart)),
@@ -302,7 +420,7 @@ window.meramotCheckoutState = function(cfg) {
     initReturn: @js($initReturn),
     scheduleType: @js(old('schedule_type', 'NOW')),
     deliveryType: @js(old('delivery_type', 'REGULAR')),
-    paymentMethod: @js(old('payment_method', $appliedVoucherMeta['required_payment_method'] ?? 'SSLCOMMERZ')),
+    paymentMethod: @js($initPaymentMethod),
     checkoutAddress: @js(old('address', auth()->user()->address ?? ($customerLocation['address'] ?? ''))),
     checkoutArea: @js(old('area', auth()->user()->area ?? ($customerLocation['area'] ?? 'Banani'))),
     subtotal: {{ (float) ($total ?? 0) }},
@@ -641,15 +759,89 @@ window.meramotCheckoutState = function(cfg) {
 
             <input type="hidden" name="voucher_code" value="{{ $appliedVoucher ?? '' }}">
 
-            <div>
+            <div class="space-y-2" role="radiogroup" aria-label="Payment method">
                 <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="payment_method">Payment Method</label>
-                <select name="payment_method" x-model="paymentMethod" class="w-full min-w-0 max-w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2.5 font-semibold text-[var(--foreground)] outline-none">
-                    <option value="SSLCOMMERZ" data-i18n="ssl_online_payment">SSLCommerz Online Payment (All Channels)</option>
-                    <option value="BKASH" data-i18n="bkash_online_payment">bKash Online Payment</option>
-                    <option value="NAGAD" data-i18n="nagad_online_payment">Nagad Online Payment</option>
-                    <option value="CARD">Visa / Mastercard</option>
-                    <option value="CASH" x-text="isCourierMode ? 'Cash on Device Return (COD)' : 'Cash at Workshop (On Completion)'">Cash on Device Return (COD)</option>
-                </select>
+                <input type="hidden" name="payment_method" :value="paymentMethod">
+
+                <!-- Cash on Delivery -->
+                <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="(paymentMethod === 'CASH').toString()"
+                    @click="paymentMethod = 'CASH'"
+                    :class="paymentMethod === 'CASH' ? 'is-selected' : ''"
+                    class="meramot-co-pay-card"
+                >
+                    <span class="meramot-co-pay-radio" aria-hidden="true">
+                        <span x-show="paymentMethod === 'CASH'" class="meramot-co-pay-radio-dot"></span>
+                    </span>
+                    <span class="meramot-co-pay-tile meramot-co-pay-tile--cash" aria-hidden="true">
+                        <i class="fa-solid fa-money-bill-wave text-sm"></i>
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-xs font-bold text-[var(--foreground)]">Cash on Delivery</span>
+                            <span class="meramot-co-badge--popular rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide leading-none">Popular</span>
+                        </div>
+                        <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5" x-text="isCourierMode ? 'Pay when you receive your order' : 'Pay at workshop on completion'">Pay when you receive your order</p>
+                    </div>
+                </button>
+
+                <!-- Card Payment (SSLCommerz) -->
+                <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="(paymentMethod === 'CARD').toString()"
+                    @click="paymentMethod = 'CARD'"
+                    :class="paymentMethod === 'CARD' ? 'is-selected' : ''"
+                    class="meramot-co-pay-card"
+                >
+                    <span class="meramot-co-pay-radio" aria-hidden="true">
+                        <span x-show="paymentMethod === 'CARD'" class="meramot-co-pay-radio-dot"></span>
+                    </span>
+                    <span class="meramot-co-pay-tile meramot-co-pay-tile--card" aria-hidden="true">
+                        <i class="fa-solid fa-credit-card text-sm"></i>
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-xs font-bold text-[var(--foreground)]">Card Payment</span>
+                            <span class="meramot-co-badge--secure rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide leading-none">Secure</span>
+                        </div>
+                        <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Visa, Mastercard, Amex</p>
+                    </div>
+                    <img src="/images/sslcommerz-logo.svg" alt="SSLCommerz" class="h-4 w-auto shrink-0">
+                </button>
+
+                <!-- bKash -->
+                <button
+                    type="button"
+                    role="radio"
+                    :aria-checked="(paymentMethod === 'BKASH').toString()"
+                    @click="paymentMethod = 'BKASH'"
+                    :class="paymentMethod === 'BKASH' ? 'is-selected' : ''"
+                    class="meramot-co-pay-card"
+                >
+                    <span class="meramot-co-pay-radio" aria-hidden="true">
+                        <span x-show="paymentMethod === 'BKASH'" class="meramot-co-pay-radio-dot"></span>
+                    </span>
+                    <span class="meramot-co-pay-tile meramot-co-pay-tile--bkash bg-pink-50 dark:bg-pink-950/30" aria-hidden="true">
+                        <svg viewBox="240 8 235 215" class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <path d="M327.99 110.75l12.99 58.4 85.01-43.04z" fill="#d12053"/>
+                            <path d="M352.16 23.48L328 110.76l98.01 15.35z" fill="#e2136e"/>
+                            <path d="M248.31 10.7l101.38 12.11-23.97 86.76z" fill="#d12053"/>
+                            <path d="M247.52 27.76h11.29l31.67 40.5z" fill="#9e1638"/>
+                            <path d="M428.69 125.55l-29.46-40.77 47.66-8.53z" fill="#d12053"/>
+                            <path d="M423.77 137.5l3.04-9.07-74.39 37.74z" fill="#e2136e"/>
+                            <path d="M325.91 113.05l15.52 69.77-46.06 37.46z" fill="#9e1638"/>
+                            <path d="M442.25 96.97l27.05-.46-19.55-19.89z" fill="#e2136e"/>
+                        </svg>
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <span class="text-xs font-bold text-[var(--foreground)] block">bKash</span>
+                        <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Pay with bKash mobile wallet</p>
+                    </div>
+                    <img src="/images/bkash-logo.svg" alt="bKash" class="h-5 w-auto shrink-0 bg-white rounded px-1 py-0.5">
+                </button>
             </div>
 
             <button

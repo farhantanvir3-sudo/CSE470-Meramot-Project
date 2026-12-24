@@ -128,66 +128,104 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                     </div>
                 @endif
 
-                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4">
-                    <div class="md:col-span-5 space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <p class="font-bold text-[var(--foreground)]">Step 1: Send Money via bKash</p>
-                            <span class="inline-flex items-center rounded-md border border-pink-200 bg-white px-2.5 py-1 shadow-2xs">
-                                <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto object-contain">
-                            </span>
+                <!-- Instant bKash Tokenized Checkout Gateway -->
+                <div class="rounded-lg border p-4 flex flex-wrap items-center justify-between gap-4" style="border-color: rgba(226, 19, 110, 0.35); background-color: rgba(226, 19, 110, 0.06);">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="inline-flex items-center justify-center rounded-md bg-white border border-pink-200 px-2.5 py-1.5 shrink-0">
+                            <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto object-contain">
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-[var(--foreground)]">Instant bKash Activation</p>
+                            <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Pay ৳{{ number_format($planFee, 0) }} for 30 days of SMS repair lead alerts — activates immediately after payment.</p>
                         </div>
-                        <div class="flex items-center justify-between gap-2 rounded-md border border-pink-200 bg-white px-3 py-2.5">
-                            <div class="flex items-center gap-2.5">
-                                <img src="/images/bkash-logo.svg" alt="bKash" class="h-5 w-auto object-contain shrink-0">
-                                <div>
-                                    <span class="block text-[10px] uppercase font-bold text-[var(--muted-foreground)]">Merchant bKash Number</span>
-                                    <span class="font-mono text-sm font-bold text-[var(--foreground)]">{{ $bkashNo }}</span>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onclick="navigator.clipboard?.writeText('{{ $bkashNo }}'); this.textContent='Copied'; setTimeout(() => this.textContent='Copy', 1500);"
-                                class="rounded border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)]"
-                            >
-                                Copy
-                            </button>
-                        </div>
-                        <p class="text-[11px] text-[var(--muted-foreground)] leading-relaxed">
-                            Use bKash <strong>Send Money</strong> to <strong>{{ $bkashNo }}</strong> for <strong>৳{{ number_format($planFee, 0) }}</strong> (including send-money / bank charge), then paste your TrxID.
-                        </p>
                     </div>
 
-                    <form method="POST" action="{{ route('vendor.sms-subscription.submit') }}" class="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <form method="POST" action="{{ route('vendor.sms-subscription.bkash') }}" class="w-full sm:w-auto shrink-0">
                         @csrf
-                        <div>
-                            <label class="block font-bold text-[var(--foreground)] mb-1">Your bKash Number *</label>
-                            <input
-                                type="text"
-                                name="sender_phone"
-                                value="{{ old('sender_phone', $vp?->alert_phone ?? $vp?->phone ?? auth()->user()?->phone ?? '') }}"
-                                placeholder="01XXXXXXXXX"
-                                required
-                                class="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 font-mono font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
-                            >
-                        </div>
-                        <div>
-                            <label class="block font-bold text-[var(--foreground)] mb-1">bKash Transaction ID (TrxID) *</label>
-                            <input
-                                type="text"
-                                name="transaction_id"
-                                value="{{ old('transaction_id') }}"
-                                placeholder="e.g. BK9X72LM4Q"
-                                required
-                                class="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 font-mono uppercase font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
-                            >
-                        </div>
-                        <div class="sm:col-span-2">
-                            <button type="submit" class="w-full sm:w-auto rounded-full bg-[var(--accent-dark)] hover:opacity-90 px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] transition">
-                                Submit TrxID for Verification (৳{{ number_format($planFee, 0) }}/mo)
-                            </button>
-                        </div>
+                        <button
+                            type="submit"
+                            class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-lg px-5 py-2.5 text-xs font-bold shadow-sm hover:opacity-90 transition cursor-pointer"
+                            style="background-color: #E2136E; color: #FFFFFF;"
+                        >
+                            <span class="inline-flex items-center rounded bg-white px-1.5 py-0.5 shrink-0">
+                                <img src="/images/bkash-logo.svg" alt="bKash" class="h-4 w-auto object-contain">
+                            </span>
+                            <span>Pay ৳{{ number_format($planFee, 0) }} Instantly via bKash Gateway</span>
+                        </button>
                     </form>
                 </div>
+
+                <!-- Manual Send Money TrxID Fallback -->
+                <details class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 group">
+                    <summary class="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer select-none text-xs font-bold text-[var(--foreground)] list-none">
+                        <span class="inline-flex items-center gap-2">
+                            <i class="fa-solid fa-receipt text-[var(--muted-foreground)]"></i>
+                            <span>Or pay manually via bKash Send Money (TrxID verification)</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-down text-[11px] text-[var(--muted-foreground)] transition-transform group-open:rotate-180"></i>
+                    </summary>
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start border-t border-[var(--border)] p-4">
+                        <div class="md:col-span-5 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="font-bold text-[var(--foreground)]">Step 1: Send Money via bKash</p>
+                                <span class="inline-flex items-center rounded-md border border-pink-200 bg-white px-2.5 py-1 shadow-2xs">
+                                    <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto object-contain">
+                                </span>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 rounded-md border border-pink-200 bg-white px-3 py-2.5">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <img src="/images/bkash-logo.svg" alt="bKash" class="h-5 w-auto object-contain shrink-0">
+                                    <div class="min-w-0">
+                                        <span class="block text-[10px] uppercase font-bold text-slate-500">Merchant bKash Number</span>
+                                        <span class="font-mono text-sm font-bold text-slate-900">{{ $bkashNo }}</span>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onclick="navigator.clipboard?.writeText('{{ $bkashNo }}'); this.textContent='Copied'; setTimeout(() => this.textContent='Copy', 1500);"
+                                    class="rounded border border-slate-300 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-900 hover:bg-slate-200 shrink-0"
+                                >
+                                    Copy
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-[var(--muted-foreground)] leading-relaxed">
+                                Use bKash <strong>Send Money</strong> to <strong>{{ $bkashNo }}</strong> for <strong>৳{{ number_format($planFee, 0) }}</strong> (including send-money / bank charge), then paste your TrxID.
+                            </p>
+                        </div>
+
+                        <form method="POST" action="{{ route('vendor.sms-subscription.submit') }}" class="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            @csrf
+                            <div>
+                                <label class="block font-bold text-[var(--foreground)] mb-1">Your bKash Number *</label>
+                                <input
+                                    type="text"
+                                    name="sender_phone"
+                                    value="{{ old('sender_phone', $vp?->alert_phone ?? $vp?->phone ?? auth()->user()?->phone ?? '') }}"
+                                    placeholder="01XXXXXXXXX"
+                                    required
+                                    class="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
+                                >
+                            </div>
+                            <div>
+                                <label class="block font-bold text-[var(--foreground)] mb-1">bKash Transaction ID (TrxID) *</label>
+                                <input
+                                    type="text"
+                                    name="transaction_id"
+                                    value="{{ old('transaction_id') }}"
+                                    placeholder="e.g. BK9X72LM4Q"
+                                    required
+                                    class="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 font-mono uppercase font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
+                                >
+                            </div>
+                            <div class="sm:col-span-2">
+                                <button type="submit" class="w-full sm:w-auto rounded-full bg-[var(--accent-dark)] hover:opacity-90 px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] transition">
+                                    Submit TrxID for Verification (৳{{ number_format($planFee, 0) }}/mo)
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </details>
             @endif
         @endif
     </div>

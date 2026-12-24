@@ -26,10 +26,121 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
     $acceptedBidCost = $servicesSubtotal;
     $paidTxn = $paidTransaction ?? null;
     $invoiceDoc = $latestInvoice ?? null;
-    $defaultMethod = $preferredChannel ?? 'BKASH';
+    $rawDefaultMethod = strtoupper((string) ($preferredChannel ?? 'BKASH'));
+    $defaultMethod = in_array($rawDefaultMethod, ['CASH', 'CARD', 'BKASH'], true) ? $rawDefaultMethod : 'BKASH';
 @endphp
 
-<div class="mx-auto max-w-3xl px-4 py-6 md:px-6 space-y-5" x-data="{ selectedChannel: '{{ $defaultMethod }}' }">
+<style>
+    .meramot-pay-card {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        width: 100%;
+        padding: 0.9rem 1rem;
+        border-radius: 0.75rem;
+        border: 1.5px solid var(--border);
+        background-color: #ffffff;
+        text-align: left;
+        cursor: pointer;
+        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+    }
+    .meramot-pay-card:hover {
+        background-color: var(--mint-100);
+    }
+    .meramot-pay-card.is-selected {
+        border-color: var(--accent-dark);
+        background-color: var(--mint-100);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-dark) 18%, transparent);
+    }
+    .dark .meramot-pay-card {
+        background-color: #18221c;
+        border-color: var(--border);
+    }
+    .dark .meramot-pay-card:hover {
+        background-color: var(--mint-200);
+    }
+    .dark .meramot-pay-card.is-selected {
+        border-color: var(--accent-dark);
+        background-color: var(--mint-200);
+        box-shadow: 0 0 0 2px rgba(181, 228, 168, 0.22);
+    }
+    .meramot-pay-radio {
+        width: 1.15rem;
+        height: 1.15rem;
+        border-radius: 9999px;
+        border: 2px solid var(--muted-foreground);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background-color: transparent;
+        transition: border-color 150ms ease;
+    }
+    .meramot-pay-card.is-selected .meramot-pay-radio {
+        border-color: var(--accent-dark);
+    }
+    .meramot-pay-radio-dot {
+        width: 0.55rem;
+        height: 0.55rem;
+        border-radius: 9999px;
+        background-color: var(--accent-dark);
+    }
+    .meramot-pay-tile {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 0.625rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .meramot-pay-tile--cash {
+        background-color: #fef3c7;
+        color: #b45309;
+    }
+    .dark .meramot-pay-tile--cash {
+        background-color: rgba(245, 158, 11, 0.18);
+        color: #fcd34d;
+    }
+    .meramot-pay-tile--card {
+        background-color: #dbeafe;
+        color: #1d4ed8;
+    }
+    .dark .meramot-pay-tile--card {
+        background-color: rgba(59, 130, 246, 0.2);
+        color: #93c5fd;
+    }
+    .meramot-pay-tile--bkash {
+        background-color: #fdf2f8;
+        color: #e2136e;
+    }
+    .dark .meramot-pay-tile--bkash {
+        background-color: rgba(226, 19, 110, 0.18);
+        color: #f9a8d4;
+    }
+    .meramot-pay-badge--popular {
+        background-color: #fef3c7;
+        color: #92400e;
+        border: 1px solid #fcd34d;
+    }
+    .dark .meramot-pay-badge--popular {
+        background-color: rgba(245, 158, 11, 0.18);
+        color: #fde68a;
+        border-color: rgba(251, 191, 36, 0.4);
+    }
+    .meramot-pay-badge--secure {
+        background-color: #d1fae5;
+        color: #065f46;
+        border: 1px solid #6ee7b7;
+    }
+    .dark .meramot-pay-badge--secure {
+        background-color: rgba(16, 185, 129, 0.18);
+        color: #6ee7b7;
+        border-color: rgba(52, 211, 153, 0.4);
+    }
+</style>
+
+<div class="mx-auto max-w-3xl px-4 py-6 md:px-6 space-y-5" x-data="{ selectedChannel: '{{ $defaultMethod }}', agreedTerms: true }">
     <!-- Breadcrumb -->
     <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
         <a href="/" class="hover:underline">Home</a>
@@ -182,103 +293,125 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                 <input type="hidden" name="amount" value="{{ $totalPayable }}">
                 <input type="hidden" name="payment_method" :value="selectedChannel">
 
-                <div>
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-2.5">
+                <div class="space-y-2.5" role="radiogroup" aria-label="Payment method">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-1">
                         Select Payment Method
                     </p>
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-                        @php
-                            $channels = [
-                                ['code' => 'BKASH', 'label' => 'bKash', 'sub' => 'Mobile Wallet', 'icon' => 'fa-mobile-screen-button', 'accent' => 'text-pink-700'],
-                                ['code' => 'NAGAD', 'label' => 'Nagad', 'sub' => 'Mobile Wallet', 'icon' => 'fa-wallet', 'accent' => 'text-orange-700'],
-                                ['code' => 'ROCKET', 'label' => 'Rocket', 'sub' => 'Mobile Banking', 'icon' => 'fa-bolt', 'accent' => 'text-purple-700'],
-                                ['code' => 'CARD', 'label' => 'Card', 'sub' => 'Debit & Credit Card', 'icon' => 'fa-credit-card', 'accent' => 'text-sky-700'],
-                                ['code' => 'SSLCOMMERZ', 'label' => 'SSLCommerz', 'sub' => 'Full Gateway', 'icon' => 'fa-building-columns', 'accent' => 'text-emerald-800'],
-                            ];
-                        @endphp
-                        @foreach($channels as $ch)
-                            <button
-                                type="button"
-                                @click="selectedChannel = '{{ $ch['code'] }}'"
-                                :class="selectedChannel === '{{ $ch['code'] }}'
-                                    ? 'border-[var(--accent-dark)] bg-[var(--mint-100)] ring-2 ring-[var(--accent-dark)]/20'
-                                    : 'border-[var(--border)] bg-white/80 hover:bg-[var(--mint-100)]/60'"
-                                class="rounded-lg border p-3 text-left transition flex flex-col justify-between gap-1"
-                            >
-                                <div class="flex items-center justify-between">
-                                    <i class="fa-solid {{ $ch['icon'] }} {{ $ch['accent'] }} text-sm"></i>
-                                    <span x-show="selectedChannel === '{{ $ch['code'] }}'" class="h-2 w-2 rounded-full bg-[var(--accent-dark)]"></span>
-                                </div>
-                                <div>
-                                    <p class="font-bold text-[var(--foreground)]">{{ $ch['label'] }}</p>
-                                    <p class="text-[10px] text-[var(--muted-foreground)]">{{ $ch['sub'] }}</p>
-                                </div>
-                            </button>
-                        @endforeach
-                    </div>
+
+                    <!-- Card 1: Cash on Delivery -->
+                    <button
+                        type="button"
+                        role="radio"
+                        :aria-checked="(selectedChannel === 'CASH').toString()"
+                        @click="selectedChannel = 'CASH'"
+                        :class="selectedChannel === 'CASH' ? 'is-selected' : ''"
+                        class="meramot-pay-card"
+                    >
+                        <span class="meramot-pay-radio" aria-hidden="true">
+                            <span x-show="selectedChannel === 'CASH'" class="meramot-pay-radio-dot"></span>
+                        </span>
+                        <span class="meramot-pay-tile meramot-pay-tile--cash" aria-hidden="true">
+                            <i class="fa-solid fa-money-bill-wave text-base"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-bold text-[var(--foreground)]">Cash on Delivery</span>
+                                <span class="meramot-pay-badge--popular rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide leading-none">Popular</span>
+                            </div>
+                            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Pay when you receive your order</p>
+                        </div>
+                    </button>
+
+                    <!-- Card 2: Card Payment (SSLCommerz) -->
+                    <button
+                        type="button"
+                        role="radio"
+                        :aria-checked="(selectedChannel === 'CARD').toString()"
+                        @click="selectedChannel = 'CARD'"
+                        :class="selectedChannel === 'CARD' ? 'is-selected' : ''"
+                        class="meramot-pay-card"
+                    >
+                        <span class="meramot-pay-radio" aria-hidden="true">
+                            <span x-show="selectedChannel === 'CARD'" class="meramot-pay-radio-dot"></span>
+                        </span>
+                        <span class="meramot-pay-tile meramot-pay-tile--card" aria-hidden="true">
+                            <i class="fa-solid fa-credit-card text-base"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-bold text-[var(--foreground)]">Card Payment</span>
+                                <span class="meramot-pay-badge--secure rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide leading-none">Secure</span>
+                            </div>
+                            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Visa, Mastercard, Amex</p>
+                        </div>
+                        <img src="/images/sslcommerz-logo.svg" alt="SSLCommerz" class="h-5 w-auto shrink-0">
+                    </button>
+
+                    <!-- Card 3: bKash -->
+                    <button
+                        type="button"
+                        role="radio"
+                        :aria-checked="(selectedChannel === 'BKASH').toString()"
+                        @click="selectedChannel = 'BKASH'"
+                        :class="selectedChannel === 'BKASH' ? 'is-selected' : ''"
+                        class="meramot-pay-card"
+                    >
+                        <span class="meramot-pay-radio" aria-hidden="true">
+                            <span x-show="selectedChannel === 'BKASH'" class="meramot-pay-radio-dot"></span>
+                        </span>
+                        <span class="meramot-pay-tile meramot-pay-tile--bkash bg-pink-50 dark:bg-pink-950/30" aria-hidden="true">
+                            <svg viewBox="240 8 235 215" class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <path d="M327.99 110.75l12.99 58.4 85.01-43.04z" fill="#d12053"/>
+                                <path d="M352.16 23.48L328 110.76l98.01 15.35z" fill="#e2136e"/>
+                                <path d="M248.31 10.7l101.38 12.11-23.97 86.76z" fill="#d12053"/>
+                                <path d="M247.52 27.76h11.29l31.67 40.5z" fill="#9e1638"/>
+                                <path d="M428.69 125.55l-29.46-40.77 47.66-8.53z" fill="#d12053"/>
+                                <path d="M423.77 137.5l3.04-9.07-74.39 37.74z" fill="#e2136e"/>
+                                <path d="M325.91 113.05l15.52 69.77-46.06 37.46z" fill="#9e1638"/>
+                                <path d="M442.25 96.97l27.05-.46-19.55-19.89z" fill="#e2136e"/>
+                            </svg>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <span class="text-sm font-bold text-[var(--foreground)] block">bKash</span>
+                            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Pay with bKash mobile wallet</p>
+                        </div>
+                        <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto shrink-0 bg-white rounded px-1.5 py-0.5">
+                    </button>
                 </div>
 
-                <div class="rounded-lg border border-[var(--border)] bg-white/70 px-4 py-3 text-[11px] text-[var(--muted-foreground)] flex items-start gap-2.5">
-                    <i class="fa-solid fa-lock text-[var(--accent-dark)] mt-0.5"></i>
-                    <span>Your payment is held <strong>safely by Meramot</strong> and only released to the workshop after repair verification and device return.</span>
-                </div>
-
-                <button type="submit" class="w-full bg-[var(--accent-dark)] hover:opacity-90 text-[var(--accent-foreground)] font-bold py-3.5 px-5 rounded-md text-xs transition flex items-center justify-center gap-2 shadow">
-                    <i class="fa-solid fa-lock"></i>
-                    <span>Pay ৳{{ number_format($totalPayable, 0) }} via SSLCommerz</span>
-                </button>
+                <!-- Terms Agreement Checkbox -->
+                <label class="flex items-start gap-2.5 pt-1 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        x-model="agreedTerms"
+                        class="mt-0.5 h-4 w-4 shrink-0 rounded border-[var(--border)] accent-[var(--accent-dark)] cursor-pointer"
+                    >
+                    <span class="leading-relaxed">
+                        I agree to the
+                        <a href="/terms" class="font-semibold text-[var(--foreground)] underline hover:opacity-80">Terms &amp; Conditions</a>,
+                        <a href="/terms#refund" class="font-semibold text-[var(--foreground)] underline hover:opacity-80">Refund Policy</a>
+                        and
+                        <a href="/privacy" class="font-semibold text-[var(--foreground)] underline hover:opacity-80">Privacy Policy</a>
+                    </span>
+                </label>
 
                 <button
-                    type="button"
-                    id="sslczPayBtn"
-                    token="{{ csrf_token() }}"
-                    postdata=""
-                    order="{{ $repairRequest->id }}"
-                    endpoint="{{ route('payment.pay-via-ajax') }}"
-                    class="w-full rounded-md border border-[var(--accent-dark)]/40 bg-white hover:bg-[var(--mint-100)] text-[var(--accent-dark)] font-bold py-3 px-4 text-xs transition flex items-center justify-center gap-2"
+                    type="submit"
+                    :disabled="!agreedTerms"
+                    class="w-full bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[var(--accent-foreground)] font-bold py-3.5 px-5 rounded-lg text-xs transition flex items-center justify-center gap-2 shadow cursor-pointer"
                 >
-                    <i class="fa-solid fa-window-restore"></i>
-                    <span>Quick Pay Popup (SSLCommerz EasyCheckout)</span>
+                    <i class="fa-solid fa-lock"></i>
+                    <span x-text="selectedChannel === 'CASH'
+                        ? 'Confirm Cash on Delivery ৳{{ number_format($totalPayable, 0) }}'
+                        : 'Proceed to Payment ৳{{ number_format($totalPayable, 0) }}'">
+                        {{ $defaultMethod === 'CASH' ? 'Confirm Cash on Delivery' : 'Proceed to Payment' }} ৳{{ number_format($totalPayable, 0) }}
+                    </span>
                 </button>
 
-                <a href="{{ route('requests.track', $repairRequest->id) }}" class="block w-full text-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] py-3 px-4 text-xs font-bold text-[var(--foreground)] transition">
-                    &larr; Return to Order Tracker &middot; Pay on Delivery
+                <a href="{{ route('requests.track', $repairRequest->id) }}" class="block w-full text-center py-2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:underline transition">
+                    &larr; Return to Order Tracker
                 </a>
             </form>
-
-            <script>
-                (function (window, document) {
-                    const btn = document.getElementById('sslczPayBtn');
-                    if (btn) {
-                        const syncPostData = () => {
-                            const methodInput = document.querySelector('input[name="payment_method"]');
-                            btn.postdata = {
-                                repair_request_id: {{ (int) $repairRequest->id }},
-                                order: {{ (int) $repairRequest->id }},
-                                amount: {{ json_encode((float) $totalPayable) }},
-                                payment_method: methodInput ? methodInput.value : 'SSLCOMMERZ',
-                                cus_name: @js($repairRequest->customer?->name ?? 'Meramot Customer'),
-                                cus_email: @js($repairRequest->customer?->email ?? 'customer@meramot.demo'),
-                                cus_phone: @js($repairRequest->contact_phone ?: ($repairRequest->customer?->phone ?? '01700000000')),
-                                cus_addr1: @js($repairRequest->pickup_address ?: 'Dhaka, Bangladesh')
-                            };
-                        };
-                        syncPostData();
-                        btn.addEventListener('click', syncPostData, true);
-                    }
-                    const loader = function () {
-                        const script = document.createElement('script');
-                        const tag = document.getElementsByTagName('script')[0];
-                        script.src = @js(config('sslcommerz.testmode', true)
-                            ? 'https://sandbox.sslcommerz.com/embed.min.js?'
-                            : 'https://seamless-epay.sslcommerz.com/embed.min.js?') + Math.random().toString(36).substring(7);
-                        script.async = true;
-                        tag.parentNode.insertBefore(script, tag);
-                    };
-                    if (document.readyState === 'complete') loader();
-                    else window.addEventListener('load', loader, false);
-                })(window, document);
-            </script>
         @endif
     </div>
 </div>

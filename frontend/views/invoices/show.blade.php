@@ -92,7 +92,7 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                     <p class="text-[var(--muted-foreground)]">Order Reference: <span class="font-mono font-bold">#{{ $invoice->repair_request_id }}</span> — {{ $req?->title ?? 'Device Repair' }}</p>
                     <p class="text-[var(--muted-foreground)]">Device: {{ trim(($req?->brand ?? '') . ' ' . ($req?->model_name ?? $req?->device_type ?? 'Electronics')) }}</p>
                     @if($txn)
-                        <p class="text-[var(--muted-foreground)]">Gateway Ref: <span class="font-mono font-bold">{{ $txn->transaction_reference }}</span> ({{ $txn->payment_method }})</p>
+                        <p class="text-[var(--muted-foreground)]">Gateway Ref: <span class="font-mono font-bold">{{ $txn->transaction_reference }}</span> ({{ $txn->payment_method }})@if(!empty($txn->payer_phone)) • bKash: <span class="font-mono font-bold">{{ $txn->payer_phone }}</span>@endif</p>
                     @endif
                 </div>
             </div>

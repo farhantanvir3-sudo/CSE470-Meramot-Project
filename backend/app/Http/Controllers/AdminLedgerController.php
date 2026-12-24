@@ -186,21 +186,35 @@ class AdminLedgerController extends Controller
             });
         }
 
+        $hasPayerPhone = Schema::hasColumn('payment_transactions', 'payer_phone');
+
         if ($colDescription !== '') {
             $descNeedle = '%' . strtolower($colDescription) . '%';
-            $query->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$descNeedle]);
+            $query->where(function ($q) use ($descNeedle, $hasPayerPhone) {
+                $q->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$descNeedle]);
+                if ($hasPayerPhone) {
+                    $q->orWhereHas('payment', function ($pq) use ($descNeedle) {
+                        $pq->whereRaw("LOWER(COALESCE(payer_phone, '')) LIKE ?", [$descNeedle]);
+                    });
+                }
+            });
         }
 
         if ($request->filled('search')) {
             $search = trim($request->search);
             $needle = '%' . strtolower($search) . '%';
-            $query->where(function ($q) use ($needle) {
+            $query->where(function ($q) use ($needle, $hasPayerPhone) {
                 $q->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", [$needle])
                   ->orWhereRaw("LOWER(COALESCE(entry_type, '')) LIKE ?", [$needle])
                   ->orWhereRaw('CAST(id AS TEXT) LIKE ?', [$needle])
                   ->orWhereHas('shop', function ($sq) use ($needle) {
                       $sq->whereRaw("LOWER(COALESCE(name, '')) LIKE ?", [$needle]);
                   });
+                if ($hasPayerPhone) {
+                    $q->orWhereHas('payment', function ($pq) use ($needle) {
+                        $pq->whereRaw("LOWER(COALESCE(payer_phone, '')) LIKE ?", [$needle]);
+                    });
+                }
             });
         }
 

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * ============================================================================
- * Unified In-Platform AI Gateway: Google Gemini 4 Hydrogen (`gemini-4-hydrogen`)
+ * Unified In-Platform AI Gateway: Google Gemini 4 Helium (`gemini-4-helium`)
  * ============================================================================
  * Powers all 5 Meramot AI capabilities:
  *   1. Multi-Turn AI Diagnostic Chat (R10)
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Resolution Strategy:
  *   - Tries FastAPI Microservice when reachable
- *   - Falls back directly to Google Gemini 4 Hydrogen REST API over HTTPS
+ *   - Falls back directly to Google Gemini 4 Helium REST API over HTTPS
  *     (`thinkingConfig.thinkingLevel = low`, never passing `thinking_budget`)
  *   - Degrades cleanly to deterministic local heuristics when unconfigured
  * ============================================================================
@@ -170,7 +170,7 @@ class GeminiHydrogenService
 
     public function modelName(): string
     {
-        return $this->normalizeModelName(trim((string) config('services.gemini.model', 'gemini-4-hydrogen')) ?: 'gemini-4-hydrogen');
+        return $this->normalizeModelName(trim((string) config('services.gemini.model', 'gemini-4-helium')) ?: 'gemini-4-helium');
     }
 
     /**
@@ -181,7 +181,7 @@ class GeminiHydrogenService
         $clean = trim($model);
         $lower = strtolower($clean);
         if ($clean === '') {
-            return 'gemini-4-hydrogen';
+            return 'gemini-4-helium';
         }
         if (in_array($lower, ['gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro'], true)) {
             return 'gemini-3.5-flash-lite';
@@ -389,7 +389,7 @@ class GeminiHydrogenService
     }
 
     /**
-     * Call Google Gemini REST API (`gemini-4-hydrogen` primary, `gemini-3.5-flash-lite` fallback)
+     * Call Google Gemini REST API (`gemini-4-helium` primary, `gemini-3.5-flash-lite` fallback)
      * with `thinkingLevel=low`, per-feature `maxOutputTokens`, and a cooldown circuit breaker.
      *
      * @return array{text: string, model: string, provider: string}|null
@@ -442,7 +442,7 @@ class GeminiHydrogenService
             $apiVersion = 'v1beta';
         }
         $thinkingLevel = strtolower(trim((string) config('services.gemini.thinking_level', 'low')));
-        if (!in_array($thinkingLevel, ['low', 'medium', 'high', 'xhigh'], true)) {
+        if (!in_array($thinkingLevel, ['minimal', 'low', 'medium', 'high', 'xhigh'], true)) {
             $thinkingLevel = 'low';
         }
         $timeout = max(3.0, (float) config('services.gemini.timeout', 7.0));
@@ -471,11 +471,11 @@ class GeminiHydrogenService
         $lastParsedReset = null;
 
         foreach ($candidates as $modelName) {
-            $isGen4 = str_starts_with(strtolower($modelName), 'gemini-4');
+            $supportsThinkingLevel = str_starts_with(strtolower($modelName), 'gemini-4') || str_contains(strtolower($modelName), 'helium');
 
             $genConfig = [];
-            if ($isGen4) {
-                // Gemini 4 Hydrogen supports thinkingConfig.thinkingLevel (never send thinking_budget!)
+            if ($supportsThinkingLevel) {
+                // Gemini 4 Helium supports thinkingConfig.thinkingLevel (never send thinking_budget!)
                 $genConfig['thinkingConfig'] = ['thinkingLevel' => $thinkingLevel];
             } elseif ($temperature !== null) {
                 $genConfig['temperature'] = $temperature;
@@ -500,7 +500,7 @@ class GeminiHydrogenService
             $url = "https://generativelanguage.googleapis.com/{$apiVersion}/models/{$modelName}:generateContent";
             $attemptTimeout = $timeoutOverride !== null
                 ? max(3.0, $timeoutOverride)
-                : ($isGen4 ? min(max($timeout, 9.0), 11.0) : max($timeout, 10.0));
+                : ($supportsThinkingLevel ? min(max($timeout, 9.0), 11.0) : max($timeout, 10.0));
 
             try {
                 $response = Http::timeout($attemptTimeout)
@@ -531,7 +531,7 @@ class GeminiHydrogenService
                         return [
                             'text' => $text,
                             'model' => $modelName,
-                            'provider' => 'gemini-hydrogen',
+                            'provider' => 'gemini-helium',
                         ];
                     }
                     $this->lastUpstreamErrorCode = 'AI_EMPTY_RESPONSE';
@@ -1640,7 +1640,7 @@ PROMPT;
             return $out;
         }
 
-        // 2. Direct Gemini 4 Hydrogen HTTPS call (Google-style tech-device autocomplete)
+        // 2. Direct Gemini 4 Helium HTTPS call (Google-style tech-device autocomplete)
         if ($this->isConfigured()) {
             $maxItems = $deeperSearch ? 6 : 5;
             $todayDate = Carbon::now()->format('F j, Y');
@@ -1829,7 +1829,7 @@ PROMPT;
             return $out;
         }
 
-        // 2. Direct Gemini 4 Hydrogen HTTPS call
+        // 2. Direct Gemini 4 Helium HTTPS call
         if ($this->isConfigured()) {
             $systemPrompt = <<<PROMPT
 You are an AI assistant for an electronics repair platform in Bangladesh.
@@ -1911,7 +1911,7 @@ PROMPT;
             ];
         }
 
-        // 2. Direct Gemini 4 Hydrogen HTTPS call
+        // 2. Direct Gemini 4 Helium HTTPS call
         if ($this->isConfigured()) {
             $systemPrompt = <<<PROMPT
 You are a business advisor for verified electronics repair workshops in Bangladesh.
@@ -2033,7 +2033,7 @@ PROMPT;
                 return $resp->json();
             }
         } catch (\Throwable $e) {
-            // Fall through quietly to direct Gemini Hydrogen HTTPS API
+            // Fall through quietly to direct Gemini Helium HTTPS API
         }
 
         return null;
