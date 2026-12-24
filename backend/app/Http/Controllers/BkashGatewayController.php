@@ -246,10 +246,17 @@ class BkashGatewayController extends Controller
             $localPhone,
             $msg,
             'BKASH_PAYMENT_OTP',
-            $payment->repair_request_id
+            $payment->repair_request_id,
+            null,
+            false,
+            true
         );
 
-        if (!($smsRes['sent'] ?? false)) {
+        $isSimulated = !empty($smsRes['simulated']);
+        $normalizedDigits = $smsService->normalizeBangladeshiPhone($localPhone);
+        $isDemoAllowed = app()->environment('testing') || $smsService->isDemoOrPlaceholderPhone($normalizedDigits);
+
+        if (!($smsRes['sent'] ?? false) || ($isSimulated && !$isDemoAllowed)) {
             $errCode = (string) ($smsRes['code'] ?? '5002');
             $errReason = (string) ($smsRes['reason'] ?? 'SMS gateway error');
             return response()->json([
@@ -272,8 +279,6 @@ class BkashGatewayController extends Controller
             'expires_at' => $nowTs + self::OTP_EXPIRY_SECONDS,
         ], now()->addMinutes(3));
 
-        $isSimulated = !empty($smsRes['simulated']);
-
         return response()->json([
             'ok' => true,
             'masked_phone' => $masked,
@@ -281,7 +286,7 @@ class BkashGatewayController extends Controller
             'expires_in' => self::OTP_EXPIRY_SECONDS,
             'sms_simulated' => $isSimulated,
             'sms_sent' => (bool) ($smsRes['sent'] ?? false),
-            'demo_otp' => $isSimulated ? $otp : null,
+            'demo_otp' => null,
         ]);
     }
 

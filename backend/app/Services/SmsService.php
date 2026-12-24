@@ -125,7 +125,8 @@ class SmsService
         string $eventKey = 'SMS_NOTIFICATION',
         ?int $repairRequestId = null,
         ?int $deliveryJobId = null,
-        bool $forceSimulate = false
+        bool $forceSimulate = false,
+        bool $strictLive = false
     ): array {
         $digits = $this->normalizeBangladeshiPhone($toPhone);
         if ($digits === '') {
@@ -201,7 +202,8 @@ class SmsService
             }
 
             // Graceful fallback to simulated sandbox delivery when account lacks IP whitelist (1032) or credits (1007)
-            if (in_array($code, [1006, 1007, 1031, 1032], true)) {
+            // — skipped when $strictLive is enabled (e.g. real OTP flows must fail loudly instead of simulating).
+            if (!$strictLive && in_array($code, [1006, 1007, 1031, 1032], true)) {
                 $fallbackReason = self::ERROR_CODE_MAP[$code] ?? ('Code ' . $code);
                 $simRef = 'SIM-SMS-' . $code . '-' . strtoupper(substr(md5($digits . microtime(true)), 0, 8));
                 Log::info("[SmsService] BulkSMS BD returned {$code} ({$fallbackReason}); recorded simulated fallback {$simRef}.");
@@ -248,6 +250,27 @@ class SmsService
                 'response' => $json ?? $response->body(),
             ];
         } catch (\Throwable $e) {
+            if ($strictLive) {
+                Log::warning('[SmsService] Strict live SMS connection failed: ' . $e->getMessage());
+                $this->recordLog(
+                    $digits,
+                    $eventKey,
+                    $wireMessage,
+                    'FAILED',
+                    'ERR-NETWORK',
+                    'BulkSMSBD',
+                    $repairRequestId,
+                    $deliveryJobId
+                );
+
+                return [
+                    'sent' => false,
+                    'simulated' => false,
+                    'code' => 502,
+                    'reason' => 'SMS gateway connection failed',
+                ];
+            }
+
             Log::warning('[SmsService] Live SMS connection failed, falling back to simulated log: ' . $e->getMessage());
             $simRef = 'SIM-SMS-OFFLINE-' . strtoupper(substr(md5($digits . microtime(true)), 0, 8));
             $this->recordLog(

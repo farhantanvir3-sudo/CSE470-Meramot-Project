@@ -242,4 +242,33 @@ class BulkSmsServiceTest extends TestCase
             DB::table('notification_logs')->where('channel', 'SMS')->where('status', 'FAILED')->count()
         );
     }
+
+    /** @test */
+    public function strict_live_mode_fails_loudly_on_1032_ip_not_whitelisted(): void
+    {
+        $this->enableLiveBulkSmsMocking();
+
+        Http::fake([
+            'http://bulksmsbd.net/api/smsapi' => Http::response([
+                'response_code' => 1032,
+                'error_message' => 'IP Not whitelisted',
+            ], 200),
+        ]);
+
+        $service = app(SmsService::class);
+        $result = $service->sendSms('01751577562', 'Strict live OTP test', 'BKASH_PAYMENT_OTP', null, null, false, true);
+
+        $this->assertFalse($result['sent']);
+        $this->assertFalse($result['simulated']);
+        $this->assertSame(1032, $result['code']);
+        $this->assertStringContainsString('IP Not whitelisted', $result['reason']);
+
+        $this->assertDatabaseHas('notification_logs', [
+            'channel' => 'SMS',
+            'recipient' => '8801751577562',
+            'subject' => 'BKASH_PAYMENT_OTP',
+            'status' => 'FAILED',
+            'provider_ref' => 'ERR-1032',
+        ]);
+    }
 }

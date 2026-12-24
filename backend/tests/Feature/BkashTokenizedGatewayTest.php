@@ -550,6 +550,40 @@ class BkashTokenizedGatewayTest extends TestCase
     }
 
     /** @test */
+    public function send_otp_fails_loudly_with_502_on_1032_and_never_leaks_demo_otp(): void
+    {
+        [$customer, , , , , , $payment] = $this->createRepairOrderFixture();
+
+        $mockSms = Mockery::mock(SmsService::class)->makePartial();
+        $mockSms->shouldReceive('sendSms')
+            ->once()
+            ->withArgs(function (string $to, string $msg, string $eventKey, $reqId, $jobId, bool $forceSim, bool $strictLive) {
+                return $eventKey === 'BKASH_PAYMENT_OTP' && $forceSim === false && $strictLive === true;
+            })
+            ->andReturn([
+                'sent' => false,
+                'simulated' => false,
+                'code' => 1032,
+                'reason' => 'IP Not whitelisted',
+            ]);
+        $this->app->instance(SmsService::class, $mockSms);
+
+        $resp = $this->actingAs($customer)
+            ->postJson(route('payment.bkash.send-otp', $payment->transaction_reference), [
+                'phone' => '01751577562',
+            ])
+            ->assertStatus(502)
+            ->assertJson([
+                'ok' => false,
+                'statusCode' => '1032',
+            ]);
+
+        $this->assertStringContainsString('IP Not whitelisted', (string) $resp->json('statusMessage'));
+        $this->assertArrayNotHasKey('demo_otp', $resp->json());
+        $this->assertNull(Cache::get('bkash_otp:' . $payment->transaction_reference));
+    }
+
+    /** @test */
     public function other_users_cannot_access_another_customers_bkash_session(): void
     {
         [, $otherUser, , , , , $payment] = $this->createRepairOrderFixture();

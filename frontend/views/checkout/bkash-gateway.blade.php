@@ -520,10 +520,6 @@
                                     @click="sendOtp(true)">Resend Code</button>
                         </template>
                     </p>
-                    <div class="bk-demo-otp-pill" x-show="smsSimulated && demoOtp">
-                        <span>Sandbox OTP:</span>
-                        <code x-text="demoOtp"></code>
-                    </div>
                     <div class="bk-error-pill" x-show="errorMessage" role="alert">
                         <span x-text="errorMessage"></span>
                         <template x-if="attemptsRemaining !== null">
@@ -665,8 +661,6 @@
                 loading: false,
                 errorMessage: '',
                 attemptsRemaining: null,
-                smsSimulated: false,
-                demoOtp: null,
                 resendSec: 0,
                 resendTimer: null,
                 resultSuccess: false,
@@ -767,8 +761,6 @@
                             return;
                         }
                         this.maskedPhone = data.masked_phone || this.phone;
-                        this.smsSimulated = !!data.sms_simulated;
-                        this.demoOtp = data.sms_simulated ? (data.demo_otp || null) : null;
                         this.otp = '';
                         this.step = 'otp';
                         this.startResendCountdown(data.resend_in || 30);
