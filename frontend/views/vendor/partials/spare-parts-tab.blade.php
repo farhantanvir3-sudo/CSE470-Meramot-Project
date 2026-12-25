@@ -106,7 +106,7 @@
                                 step="1"
                                 placeholder="Quote"
                                 value="{{ isset($savedInstallRates[$rateCat]) && (float) $savedInstallRates[$rateCat] > 0 ? (float) $savedInstallRates[$rateCat] : '' }}"
-                                class="w-24 rounded border border-[var(--border)] bg-white px-2 py-1 text-right font-semibold text-[var(--foreground)] outline-none"
+                                class="w-24 rounded border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-2 py-1 text-right font-semibold text-[var(--foreground)] outline-none"
                             >
                         </label>
                     @endforeach
@@ -120,7 +120,7 @@
                     @else
                         <span></span>
                     @endif
-                    <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                    <button type="submit" class="meramot-btn-primary px-4 py-2 text-xs">
                         Save Installation Rates
                     </button>
                 </div>
@@ -645,7 +645,7 @@
                     'paused' => '⏸️ Paused',
                 ] as $fKey => $fLabel)
                     <a href="{{ route('vendor.dashboard', array_filter(['tab' => 'spare_parts', 'shop_id' => $selectedShopId, 'sp_q' => $spSearchVal ?: null, 'sp_filter' => $fKey === 'all' ? null : $fKey])) }}"
-                       class="min-h-[36px] inline-flex items-center shrink-0 px-3 py-1.5 rounded-md font-bold border transition {{ $spFilterVal === $fKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
+                       class="{{ $spFilterVal === $fKey ? 'meramot-btn-primary px-3.5 py-1.5' : 'meramot-btn-secondary px-3.5 py-1.5' }} min-h-[36px] shrink-0">
                         {{ $fLabel }}
                     </a>
                 @endforeach
@@ -659,7 +659,7 @@
                 <p class="font-bold text-[var(--foreground)]">No spare part listings found in this filter.</p>
                 <button type="button"
                         onclick="window.vspOpenCreateForm()"
-                        class="mt-3 px-4 py-2 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold">
+                        class="mt-3 meramot-btn-primary px-4 py-2">
                     + Create Your First Spare Part Listing
                 </button>
             </div>
@@ -717,7 +717,7 @@
                         ];
                     @endphp
 
-                    <div class="rounded-lg border {{ $vItem->is_active ? 'border-[var(--border)] bg-[var(--mint-100)]/35' : 'border-slate-300 bg-[var(--mint-100)]/20 opacity-80' }} p-3.5 flex flex-col justify-between gap-3 shadow-xs">
+                    <div class="meramot-console-tile {{ $vItem->is_active ? '' : 'opacity-80' }} p-3.5 flex flex-col justify-between gap-3">
                         <div class="flex items-start gap-3">
                             {{-- Thumbnail with Circular Red "Sale!" Badge --}}
                             <div class="relative w-20 h-20 rounded-lg border border-[var(--border)] bg-white p-1.5 shrink-0 overflow-hidden" data-keep-light>
@@ -735,12 +735,12 @@
 
                             <div class="min-w-0 flex-1 space-y-1">
                                 <div class="flex items-center gap-1.5 flex-wrap text-[10px]">
-                                    <span class="px-2 py-0.5 rounded font-bold {{ $vItem->is_active ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700' }}">
+                                    <span class="px-2 py-0.5 rounded-full font-bold {{ $vItem->is_active ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200' }}">
                                         {{ $vItem->is_active ? 'Active' : 'Paused' }}
                                     </span>
-                                    <span class="font-bold text-emerald-700 truncate">{{ $vItem->part_category }}</span>
+                                    <span class="font-bold text-emerald-700 dark:text-emerald-400 truncate">{{ $vItem->part_category }}</span>
                                     @if($vShop?->display_branch_tag)
-                                        <span class="px-1.5 py-0.5 rounded bg-emerald-900 text-white font-bold">
+                                        <span class="px-1.5 py-0.5 rounded-full bg-emerald-900 text-white font-bold">
                                             {{ $vShop->display_branch_tag }}
                                         </span>
                                     @endif
@@ -755,7 +755,7 @@
                                     @if($vOfferActive && $vNormBase > $vEffBase)
                                         <span class="text-[11px] text-[var(--muted-foreground)] line-through font-semibold">৳{{ number_format($vNormBase, 0) }}</span>
                                     @endif
-                                    <span class="text-sm font-bold {{ $vOfferActive ? 'text-red-600' : 'text-[var(--foreground)]' }}">
+                                    <span class="text-sm font-bold {{ $vOfferActive ? 'text-red-600 dark:text-rose-400' : 'text-[var(--foreground)]' }}">
                                         ৳{{ number_format($vEffBase, 0) }}{{ ($vItem->has_specs && $vEffMax && $vEffMax > $vEffBase) ? (' – ৳' . number_format($vEffMax, 0)) : '' }}
                                     </span>
                                 </div>
@@ -768,20 +768,20 @@
                                         @php
                                             $vCardRemedies = $vWarrantyCov ? $vWarrantyCov->remedyBadges() : ['Replacement', 'Free Repair', 'Refund'];
                                         @endphp
-                                        <span class="text-emerald-800 font-bold">• 🛡️ {{ $vWarrantyDaysVal }}d Vendor Warranty ({{ implode(' / ', $vCardRemedies) }})</span>
+                                        <span class="text-emerald-800 dark:text-emerald-300 font-bold">• 🛡️ {{ $vWarrantyDaysVal }}d Vendor Warranty ({{ implode(' / ', $vCardRemedies) }})</span>
                                     @else
-                                        <span class="text-amber-800 font-bold">• 🛡️ 7d Platform Protection</span>
+                                        <span class="text-amber-800 dark:text-amber-300 font-bold">• 🛡️ 7d Platform Protection</span>
                                     @endif
                                     @if($vItem->has_specs)
-                                        <span class="text-emerald-800 font-bold">• {{ count($vItem->spec_options ?? []) }} Specs</span>
+                                        <span class="text-emerald-800 dark:text-emerald-300 font-bold">• {{ count($vItem->spec_options ?? []) }} Specs</span>
                                     @endif
                                     @if($vItem->wholesale_enabled)
-                                        <span class="text-amber-900 font-bold">• -{{ number_format((float) $vItem->wholesale_base_discount_pct, 0) }}% @ {{ (int) $vItem->wholesale_min_qty }}+</span>
+                                        <span class="text-amber-900 dark:text-amber-300 font-bold">• -{{ number_format((float) $vItem->wholesale_base_discount_pct, 0) }}% @ {{ (int) $vItem->wholesale_min_qty }}+</span>
                                     @endif
                                 </div>
 
                                 @if($vItem->offer_enabled)
-                                    <div class="text-[10px] font-bold {{ $vOfferActive ? 'text-red-700' : 'text-amber-700' }}">
+                                    <div class="text-[10px] font-bold {{ $vOfferActive ? 'text-red-700 dark:text-rose-400' : 'text-amber-700 dark:text-amber-300' }}">
                                         @if($vOfferActive)
                                             🔴 {{ $vItem->offerWindowLabel() }}
                                         @elseif($vItem->offer_starts_at && now()->lt($vItem->offer_starts_at))
@@ -799,7 +799,7 @@
                             <div class="flex items-center gap-1.5">
                                 <button type="button"
                                         onclick='window.vspOpenEditForm(@json($editPayload))'
-                                        class="px-3 py-1 rounded-md bg-[var(--mint-100)] hover:bg-[var(--mint-200)] text-[var(--accent-dark)] font-semibold transition">
+                                        class="meramot-btn-secondary px-3 py-1 text-[11px] text-[var(--accent-dark)]">
                                     ✏️ Edit / Offer
                                 </button>
 
@@ -807,7 +807,7 @@
                                     @csrf
                                     <input type="hidden" name="return_shop_id" value="{{ $selectedShopId }}">
                                     <button type="submit"
-                                            class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] font-bold text-[var(--foreground)] transition">
+                                            class="meramot-btn-secondary px-2.5 py-1 text-[11px]">
                                         {{ $vItem->is_active ? 'Pause' : 'Activate' }}
                                     </button>
                                 </form>
@@ -816,20 +816,24 @@
                             <div class="flex items-center gap-1.5">
                                 @if($vItem->is_active)
                                     <a href="{{ route('spare-parts.show', ['slug' => $vItem->slug]) }}"
-                                       class="px-2.5 py-1 rounded-md text-[var(--accent-dark)] font-bold hover:underline">
+                                       class="px-2.5 py-1 rounded-full text-[var(--accent-dark)] font-bold hover:underline">
                                         View ↗
                                     </a>
                                 @endif
 
                                 <form action="{{ route('vendor.spare-parts.destroy', ['id' => $vItem->id]) }}"
                                       method="POST"
-                                      onsubmit="return confirm('Delete spare part listing \'{{ addslashes($vItem->title) }}\'?');"
+                                      data-confirm-delete
+                                      data-confirm-title="Delete Spare Part Listing?"
+                                      data-confirm-item="{{ $vItem->title }}"
+                                      data-confirm-message="This permanently removes the spare part listing and its pricing tiers from your shop inventory."
+                                      data-confirm-cta="Delete Listing"
                                       class="inline">
                                     @csrf
                                     @method('DELETE')
                                     <input type="hidden" name="return_shop_id" value="{{ $selectedShopId }}">
                                     <button type="submit"
-                                            class="px-2.5 py-1 rounded-md text-rose-700 hover:bg-rose-50 font-bold transition">
+                                            class="rounded-full border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-1 text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50 font-bold transition">
                                         Delete
                                     </button>
                                 </form>

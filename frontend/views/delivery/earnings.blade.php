@@ -30,10 +30,16 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
             <h1 class="mt-0.5 text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">Rider Earnings &amp; Payout Ledger</h1>
             <p class="text-xs text-[var(--muted-foreground)] mt-1">Trip commissions, courier bonuses, and wallet withdrawals</p>
         </div>
-        <a href="/delivery" class="meramot-btn-primary self-start sm:self-auto min-h-[40px]">
-            <i class="fa-solid fa-arrow-left"></i>
-            <span>Delivery Dashboard</span>
-        </a>
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+            <a href="/delivery/jobs-queue" class="meramot-btn-secondary min-h-[40px]">
+                <i class="fa-solid fa-boxes-packing"></i>
+                <span>Job Queue</span>
+            </a>
+            <a href="/delivery" class="meramot-btn-primary min-h-[40px]">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span>Delivery Dashboard</span>
+            </a>
+        </div>
     </div>
 
     @if(session('success'))
@@ -263,7 +269,7 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
                             ? 'bg-emerald-100 border-emerald-300 text-emerald-900'
                             : ($pStatus === 'requested' ? 'bg-sky-100 border-sky-300 text-sky-900' : 'bg-amber-100 border-amber-300 text-amber-900');
                     @endphp
-                    <div class="meramot-inset flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 text-xs">
+                    <div class="meramot-console-tile flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 text-xs">
                         <div class="min-w-0">
                             <span class="font-bold text-[var(--foreground)]">Delivery Trip #{{ $row->delivery_job_id }}</span>
                             @if($row->deliveryJob?->direction)

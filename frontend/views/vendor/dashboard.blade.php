@@ -29,6 +29,16 @@
         activeTab: @js($initialTab),
         mapTarget: 'new',
         editingBranchId: null,
+        init() {
+            this.$watch('activeTab', (val) => {
+                if (!val) return;
+                try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('tab', val);
+                    window.history.replaceState({}, '', url.toString());
+                } catch (e) {}
+            });
+        },
         phoneVerified: @js($isPhoneVerified),
         vendorPhone: @js($vendorPhone),
         phoneModalOpen: false,
@@ -163,9 +173,11 @@
                 @endif
             </h1>
             <p class="text-[11px] sm:text-xs text-[var(--muted-foreground)] mt-0.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-[10px] border border-emerald-300">
-                    Feature R11 &amp; R15 • Assigned: Farhan Tanvir [22299179] (Lead)
-                </span>
+                @if($isDevMode ?? \App\Services\SandboxDemoService::isDevModeEnabled())
+                    <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-mono text-[10px] border border-emerald-300 dark:border-emerald-700/60">
+                        Feature R11 &amp; R15 • Assigned: Farhan Tanvir [22299179] (Lead)
+                    </span>
+                @endif
                 <span>
                     Viewing:
                     <strong class="text-[var(--foreground)]">
@@ -173,14 +185,14 @@
                     </strong>
                 </span>
                 <template x-if="phoneVerified">
-                    <span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                    <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/60">
                         <i class="fa-solid fa-circle-check"></i> Phone Verified
                     </span>
                 </template>
-                <a href="/vendor/alert-settings" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--mint-200)] transition">
+                <a href="/vendor/alert-settings" class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--mint-200)] transition">
                     <i class="fa-solid fa-tower-broadcast"></i> SMS &amp; Alerts
                 </a>
-                <a href="{{ $activeBranch ? '/vendor/reviews?shop_id=' . $activeBranch->id : '/vendor/reviews' }}" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold bg-amber-100/90 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300/70 hover:opacity-90 transition">
+                <a href="{{ $activeBranch ? '/vendor/reviews?shop_id=' . $activeBranch->id : '/vendor/reviews' }}" class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-amber-100/90 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300/70 dark:border-amber-700/60 hover:opacity-90 transition">
                     <i class="fa-solid fa-star text-amber-500"></i> Reviews
                 </a>
             </p>
@@ -190,19 +202,19 @@
             <button
                 type="button"
                 @click="activeTab = 'branches'"
-                class="min-h-[40px] sm:min-h-0 justify-center rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-[11px] sm:text-xs font-bold px-2.5 py-2 sm:px-4 flex items-center gap-1 sm:gap-1.5 shadow-sm hover:opacity-90 transition whitespace-nowrap"
+                class="meramot-btn-primary min-h-[40px] sm:min-h-0 px-3 sm:px-4 py-2 text-[11px] sm:text-xs whitespace-nowrap"
             >
                 <i class="fa-solid fa-code-branch"></i>
                 <span class="sm:hidden">Branches</span>
                 <span class="hidden sm:inline">Manage Branches</span>
             </button>
-            <a href="{{ $activeBranch ? '/vendor/setup-shop?shop_id=' . $activeBranch->id : '/vendor/setup-shop' }}" class="min-h-[40px] sm:min-h-0 justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition flex items-center gap-1 whitespace-nowrap">
+            <a href="{{ $activeBranch ? '/vendor/setup-shop?shop_id=' . $activeBranch->id : '/vendor/setup-shop' }}" class="meramot-btn-secondary min-h-[40px] sm:min-h-0 px-3 sm:px-4 py-2 text-[11px] sm:text-xs text-[var(--accent-dark)] whitespace-nowrap">
                 <i class="fa-solid fa-sliders"></i>
                 <span class="sm:hidden">Pricing</span>
                 <span class="hidden sm:inline">Pricing &amp; Services</span>
             </a>
             @if($publicPreviewShop)
-                <a href="/shops/{{ $publicPreviewShop->slug }}" class="min-h-[40px] sm:min-h-0 justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 sm:px-4 text-[11px] sm:text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)] transition flex items-center whitespace-nowrap">
+                <a href="/shops/{{ $publicPreviewShop->slug }}" class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0 px-3 sm:px-4 py-2 text-[11px] sm:text-xs whitespace-nowrap">
                     <span class="sm:hidden">Public Shop &rarr;</span>
                     <span class="hidden sm:inline">View Public Shop &rarr;</span>
                 </a>
@@ -212,16 +224,16 @@
 
     <!-- Flash & Error Messages -->
     @if(session('success'))
-        <div class="mb-2.5 sm:mb-5 rounded-xl sm:rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-2 sm:px-4 sm:py-3 text-[11px] sm:text-xs font-bold text-emerald-900 flex items-center justify-between gap-2 shadow-sm">
+        <div class="mb-2.5 sm:mb-5 rounded-xl border border-emerald-400 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 sm:px-4 sm:py-3 text-[11px] sm:text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2 shadow-sm">
             <div class="flex items-center gap-2 min-w-0">
-                <i class="fa-solid fa-circle-check text-emerald-700 shrink-0"></i>
+                <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400 shrink-0"></i>
                 <span class="truncate sm:whitespace-normal">{{ session('success') }}</span>
             </div>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="mb-2.5 sm:mb-5 rounded-xl sm:rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 sm:px-4 sm:py-3 text-[11px] sm:text-xs text-rose-800 space-y-1">
+        <div class="mb-2.5 sm:mb-5 rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 sm:px-4 sm:py-3 text-[11px] sm:text-xs text-rose-800 dark:text-rose-200 space-y-1">
             @foreach($errors->all() as $err)
                 <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $err }}</div>
             @endforeach
@@ -232,13 +244,13 @@
     <div
         x-show="!phoneVerified"
         x-cloak
-        class="mb-3 sm:mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-3"
+        class="mb-3 sm:mb-5 rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-3"
     >
         <div class="flex items-center gap-2.5">
-            <i class="fa-solid fa-mobile-screen-button text-amber-700 text-base"></i>
+            <i class="fa-solid fa-mobile-screen-button text-amber-700 dark:text-amber-400 text-base"></i>
             <div>
                 <span class="font-bold">Phone number not verified</span>
-                <span class="text-amber-900/90 ml-1 tabular-nums" x-text="vendorPhone ? '(' + vendorPhone + ')' : '(No number saved)'"></span>
+                <span class="text-amber-900/90 dark:text-amber-200/85 ml-1 tabular-nums" x-text="vendorPhone ? '(' + vendorPhone + ')' : '(No number saved)'"></span>
             </div>
         </div>
         <button
@@ -1124,7 +1136,7 @@
                                     ★ {{ number_format((float) $bRow['avg_rating'], 2) }} ({{ $bRow['review_count'] }})
                                 </td>
                                 <td class="text-right whitespace-nowrap">
-                                    <a href="/vendor/dashboard?shop_id={{ $bRow['shop_id'] }}" class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                                    <a href="/vendor/dashboard?shop_id={{ $bRow['shop_id'] }}" class="meramot-btn-secondary px-2.5 py-1 text-[10px] text-[var(--accent-dark)]">
                                         Open Branch
                                     </a>
                                 </td>
@@ -1525,7 +1537,7 @@
                 <button
                     type="button"
                     @click="activeTab = 'branches'"
-                    class="block w-full text-center rounded-xl bg-[var(--accent-dark)] py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+                    class="meramot-btn-primary w-full py-2.5 text-xs"
                 >
                     Manage Branches &amp; Locations
                 </button>
@@ -1632,13 +1644,13 @@
                             </div>
 
                             <div class="flex items-center gap-2 shrink-0">
-                                <a href="/shops/{{ $branch->slug }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                                <a href="/shops/{{ $branch->slug }}" class="meramot-btn-secondary px-3 py-1 text-[11px] text-[var(--accent-dark)]">
                                     View Tile
                                 </a>
                                 <button
                                     type="button"
                                     @click="editing = !editing"
-                                    class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+                                    class="meramot-btn-primary px-3.5 py-1 text-[11px]"
                                 >
                                     <span x-text="editing ? 'Cancel' : 'Edit Locations'">Edit Locations</span>
                                 </button>
@@ -1702,7 +1714,7 @@
                                     <button
                                         type="button"
                                         @click="openMapFor({{ $branch->id }})"
-                                        class="rounded-md bg-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-foreground)]"
+                                        class="meramot-btn-primary !px-3 !py-1 text-[10px]"
                                     >
                                         <i class="fa-solid fa-map-location-dot mr-1"></i>Pick on Map
                                     </button>
@@ -1967,7 +1979,7 @@
                     <button
                         type="submit"
                         @disabled(!$aiShop->ai_suggestions_enabled)
-                        class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow transition inline-flex items-center gap-2"
+                        class="meramot-btn-primary px-5 py-2.5 text-xs"
                     >
                         <i class="fa-solid fa-lightbulb text-[var(--accent-foreground)]"></i>
                         <span>Get AI Suggestions</span>
@@ -1979,14 +1991,14 @@
             @if(($vendorAiSuggestions ?? collect())->isNotEmpty())
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
                     @foreach($vendorAiSuggestions as $sug)
-                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/65 p-4 flex flex-col justify-between gap-3">
+                        <div class="meramot-console-tile p-4 flex flex-col justify-between gap-3">
                             <div>
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
                                     @if($sug->device_type)
-                                        <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">{{ $sug->device_type }}</span>
+                                        <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">{{ $sug->device_type }}</span>
                                     @endif
                                     @if($sug->issue_category)
-                                        <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)]">{{ $sug->issue_category }}</span>
+                                        <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)]">{{ $sug->issue_category }}</span>
                                     @endif
                                 </div>
                                 <h3 class="text-sm font-bold text-[var(--foreground)]">{{ $sug->suggested_name }}</h3>
@@ -1999,7 +2011,7 @@
                                 <form method="POST" action="{{ route('vendor.ai-suggestions.accept', $sug->id) }}" class="flex items-center gap-2 flex-1">
                                     @csrf
                                     <input type="hidden" name="shop_id" value="{{ $aiShop->id }}">
-                                    <div class="flex items-center rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs">
+                                    <div class="flex items-center rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-xs">
                                         <span class="text-[var(--muted-foreground)] mr-1 font-bold">৳</span>
                                         <input
                                             type="number"
@@ -2007,17 +2019,17 @@
                                             min="50"
                                             step="1"
                                             value="{{ (int) ($sug->suggested_price ?? 1500) }}"
-                                            class="w-20 bg-transparent font-bold text-[var(--foreground)] outline-none"
+                                            class="w-20 bg-transparent font-bold text-[var(--foreground)] outline-none tabular-nums"
                                         >
                                     </div>
-                                    <button type="submit" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3 py-1.5 text-[11px] font-bold text-white transition">
-                                        <i class="fa-solid fa-plus mr-1"></i>Add Service
+                                    <button type="submit" class="meramot-btn-primary px-3 py-1.5 text-[11px]">
+                                        <i class="fa-solid fa-plus"></i> Add Service
                                     </button>
                                 </form>
                                 <form method="POST" action="{{ route('vendor.ai-suggestions.reject', $sug->id) }}">
                                     @csrf
                                     <input type="hidden" name="shop_id" value="{{ $aiShop->id }}">
-                                    <button type="submit" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-rose-50 hover:text-rose-800 px-3 py-1.5 text-[11px] font-bold text-[var(--muted-foreground)] transition">
+                                    <button type="submit" class="meramot-btn-secondary px-3 py-1.5 text-[11px] text-[var(--muted-foreground)] hover:text-rose-700">
                                         Dismiss
                                     </button>
                                 </form>
@@ -2032,16 +2044,16 @@
 
     <!-- ── TAB 2: MARKETPLACE BIDDING (Real Database Tickets & Bid Persistence) ── -->
     <div x-show="activeTab === 'marketplace'" x-cloak class="space-y-4 sm:space-y-6">
-        <div class="rounded-lg bg-[var(--mint-100)] border border-[var(--border)] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div class="meramot-panel p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div class="flex items-center gap-3">
-                <i class="fa-solid fa-bullhorn text-amber-700 text-lg"></i>
+                <i class="fa-solid fa-bullhorn text-amber-700 dark:text-amber-400 text-lg"></i>
                 <span>Marketplace Estimating: Submit itemized parts cost, labor fees, and turnaround days directly to customer repair tickets.</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-                <a href="/vendor/alert-settings" class="rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] px-3.5 py-1.5 font-bold hover:bg-[var(--mint-50)] transition">
+                <a href="/vendor/alert-settings" class="meramot-btn-secondary px-3.5 py-1.5 text-xs">
                     SMS Alerts
                 </a>
-                <a href="/vendor/bidding-board" class="rounded-md bg-[var(--accent-dark)] text-white px-4 py-1.5 font-bold hover:opacity-90 transition">
+                <a href="/vendor/bidding-board" class="meramot-btn-primary px-4 py-1.5 text-xs">
                     Full Board View
                 </a>
             </div>
@@ -2049,10 +2061,10 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
             @forelse($marketplaceRequests ?? [] as $mReq)
-                <div class="meramot-card p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+                <div class="meramot-console-tile p-4 sm:p-6 flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between mb-2 gap-2">
-                            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-800 text-white px-2.5 py-0.5 rounded">
+                            <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-800 text-white px-2.5 py-0.5 rounded-full">
                                 Bidding Open • #{{ $mReq->id }} ({{ $mReq->bids->count() }} {{ Str::plural('bid', $mReq->bids->count()) }})
                             </span>
                             <a href="{{ route('requests.track', $mReq->id) }}" class="text-[11px] font-bold text-[var(--accent-dark)] hover:underline shrink-0">
@@ -2079,7 +2091,7 @@
                     </div>
                 </div>
             @empty
-                <div class="lg:col-span-2 meramot-card p-8 text-center text-xs text-[var(--muted-foreground)]">
+                <div class="lg:col-span-2 meramot-panel p-8 text-center text-xs text-[var(--muted-foreground)]">
                     No open marketplace tickets awaiting estimates at this time.
                 </div>
             @endforelse
@@ -2089,7 +2101,7 @@
     <!-- ── TAB 3: DIRECT ORDERS (Direct-Order Cart Queue) ── -->
     <div x-show="activeTab === 'direct_orders'" x-cloak class="space-y-4">
         @include('vendor.partials.quote-builder-script')
-        <div x-data="window.meramotVendorBatchQueue()" class="meramot-card p-4 sm:p-5 shadow-sm space-y-3">
+        <div x-data="window.meramotVendorBatchQueue()" class="meramot-panel p-4 sm:p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="font-bold text-sm text-[var(--foreground)]">AI Pending Queue</h3>
@@ -2100,13 +2112,13 @@
                         type="text"
                         x-model="instruction"
                         placeholder="Optional pricing/turnaround note..."
-                        class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none"
+                        class="meramot-input w-auto px-3 py-1.5 text-xs"
                     >
                     <button
                         type="button"
                         @click="prepareBatch()"
                         :disabled="loading"
-                        class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-1.5 text-xs font-bold text-white transition"
+                        class="meramot-btn-primary px-4 py-1.5 text-xs"
                         x-text="loading ? 'Preparing...' : 'Prepare Pending Orders with AI'"
                     ></button>
                 </div>
@@ -2221,7 +2233,7 @@
                             ?? ($quotedInstallQty > 0 ? round(((float) ($orderPricing['quoted_installation_subtotal'] ?? 0)) / $quotedInstallQty, 2) : null);
                     @endphp
                     <div x-show="(!orderQ.trim() || @js(strtolower('#' . $order->id . ' ' . $order->title . ' ' . ($order->customer->name ?? ''))).includes(orderQ.trim().toLowerCase())) && (orderMode === 'all' || (orderMode === 'courier' && {{ $orderNeedsCourier ? 'true' : 'false' }}) || (orderMode === 'inshop' && {{ $orderNeedsCourier ? 'false' : 'true' }}))"
-                         class="p-3.5 sm:p-4 rounded-lg bg-[var(--mint-100)] border-2 border-emerald-600 flex flex-col gap-3 shadow-sm">
+                         class="meramot-console-tile p-3.5 sm:p-4 flex flex-col gap-3">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -2297,11 +2309,21 @@
                                 </div>
                             </div>
                             <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
+                                @php
+                                    $directCourierTrip = ($order->deliveryJobs ?? collect())->first(fn ($d) => !empty($d->delivery_agent_id));
+                                @endphp
+                                @if($directCourierTrip)
+                                    <a href="{{ route('support.rider-chat.show', ['riderId' => $directCourierTrip->delivery_agent_id, 'delivery_job_id' => $directCourierTrip->id]) }}"
+                                       class="meramot-btn-secondary px-3 py-2 text-[11px] sm:text-xs whitespace-nowrap">
+                                        <i class="fa-solid fa-comments"></i>
+                                        <span>Courier Chat</span>
+                                    </a>
+                                @endif
                                 @if(!in_array($installQuoteStatus, ['REQUESTED', 'QUOTED', 'UNAVAILABLE'], true))
                                     <form method="POST" action="{{ route('vendor.direct-orders.respond', $order->id) }}" class="w-full sm:w-auto">
                                         @csrf
                                         <input type="hidden" name="decision" value="accept">
-                                        <button type="submit" class="w-full sm:w-auto rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold px-3 sm:px-4 py-2 hover:opacity-90 shadow-sm transition whitespace-nowrap text-[11px] sm:text-xs">
+                                        <button type="submit" class="meramot-btn-primary w-full sm:w-auto px-3.5 sm:px-4 py-2 whitespace-nowrap text-[11px] sm:text-xs">
                                             @if($isPurePart && $hasReturnCourier)
                                                 Confirm Spare Parts Order
                                             @elseif($isPurePart)
@@ -2319,7 +2341,7 @@
                                 <form method="POST" action="{{ route('vendor.direct-orders.respond', $order->id) }}" class="w-full sm:w-auto">
                                     @csrf
                                     <input type="hidden" name="decision" value="decline">
-                                    <button type="submit" class="w-full sm:w-auto rounded-md border border-rose-300 bg-white text-rose-700 font-bold px-3 sm:px-4 py-2 hover:bg-rose-50 transition whitespace-nowrap text-[11px] sm:text-xs">
+                                    <button type="submit" class="w-full sm:w-auto rounded-full border border-rose-300 dark:border-rose-800/60 bg-[var(--card)] text-rose-700 dark:text-rose-200 font-bold px-3.5 sm:px-4 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition whitespace-nowrap text-[11px] sm:text-xs">
                                         Decline Order
                                     </button>
                                 </form>
@@ -2545,21 +2567,21 @@
                                     <form method="POST" action="{{ route('vendor.jobs.status', $spOrder->id) }}" class="w-full">
                                         @csrf
                                         <input type="hidden" name="status" value="{{ $spHasReturnCourier ? 'READY_FOR_DISPATCH' : 'READY_FOR_PICKUP' }}">
-                                        <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                        <button type="submit" class="meramot-btn-primary w-full px-4 py-2 text-xs whitespace-nowrap">
                                             {{ $spHasReturnCourier ? 'Packed & Ready for Courier' : 'Ready for Store Pickup' }}
                                         </button>
                                     </form>
                                 @elseif($spActiveDelivery)
-                                    <span class="inline-flex items-center justify-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-3.5 py-2 text-[11px] font-bold text-sky-900">
+                                    <span class="inline-flex items-center justify-center gap-1.5 rounded-full border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 px-3.5 py-2 text-[11px] font-bold text-sky-900 dark:text-sky-200">
                                         <i class="fa-solid fa-truck-fast"></i> With Courier ({{ $spActiveDelivery->milestone_label }})
                                     </span>
                                 @elseif($spCanComplete)
-                                    <form method="POST" action="{{ route('vendor.jobs.status', $spOrder->id) }}" class="w-full space-y-2 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
+                                    <form method="POST" action="{{ route('vendor.jobs.status', $spOrder->id) }}" class="w-full space-y-2 rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
                                         @csrf
                                         <input type="hidden" name="status" value="COMPLETED">
                                         @if($spRequiresCounterCash)
                                             <input type="hidden" name="enforce_cod_gate" value="1">
-                                            <label class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-950 cursor-pointer">
+                                            <label class="flex items-start gap-2 rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/35 px-2.5 py-2 text-[11px] font-semibold text-amber-950 dark:text-amber-200 cursor-pointer">
                                                 <input type="checkbox" name="cod_cash_collected" value="1" required class="mt-0.5 h-4 w-4 rounded accent-amber-700 shrink-0">
                                                 <span>Cash collected at counter (৳{{ number_format((float) ($spPayCtx['total_payable'] ?? 0), 2) }})</span>
                                             </label>
@@ -2568,10 +2590,10 @@
                                                 name="pickup_code"
                                                 maxlength="12"
                                                 placeholder="Pickup code (optional)"
-                                                class="w-full rounded-lg border border-[var(--border)] bg-white dark:bg-[var(--card)] px-2.5 py-1.5 text-[11px] font-mono text-[var(--foreground)] outline-none"
+                                                class="meramot-input w-full px-2.5 py-1.5 text-[11px] font-mono"
                                             >
                                         @endif
-                                        <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                        <button type="submit" class="meramot-btn-primary w-full px-4 py-2 text-xs whitespace-nowrap">
                                             Complete &amp; Hand Over
                                         </button>
                                     </form>
@@ -2587,7 +2609,7 @@
                             @endphp
                             <div class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/55 p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                 <div class="flex flex-wrap items-center gap-2 min-w-0">
-                                    <span class="rounded bg-white dark:bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 font-bold text-[var(--accent-dark)]">Parts Courier</span>
+                                    <span class="rounded-full bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 font-bold text-[var(--accent-dark)]">Parts Courier</span>
                                     <span class="font-bold text-[var(--foreground)]">{{ $spOutboundTrip->milestone_label }}</span>
                                     @if($spOutboundTrip->rider_name || $spOutboundTrip->deliveryAgent?->user?->name)
                                         <span class="text-[var(--muted-foreground)]">&bull; {{ $spOutboundTrip->rider_name ?? $spOutboundTrip->deliveryAgent?->user?->name }}</span>
@@ -2595,13 +2617,13 @@
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     @if($spReleaseCode)
-                                        <span class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono font-bold text-amber-950">
+                                        <span class="rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/35 px-2.5 py-0.5 font-mono font-bold text-amber-950 dark:text-amber-200">
                                             Store Release Code: {{ $spReleaseCode }}
                                         </span>
                                     @endif
                                     @if($spOutboundTrip->delivery_agent_id && $spTripIsActive)
-                                        <a href="/support/rider-chat/{{ $spOutboundTrip->delivery_agent_id }}?delivery_job_id={{ $spOutboundTrip->id }}"
-                                           class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                        <a href="{{ route('support.rider-chat.show', ['riderId' => $spOutboundTrip->delivery_agent_id, 'delivery_job_id' => $spOutboundTrip->id]) }}"
+                                           class="meramot-btn-primary px-3 py-1 text-[11px] whitespace-nowrap">
                                             <i class="fa-solid fa-comments"></i>
                                             <span>Chat with Courier</span>
                                         </a>
@@ -2611,14 +2633,14 @@
                         @elseif($spActiveDelivery && $spActiveDelivery->delivery_agent_id)
                             <div class="rounded-xl border border-[var(--border)] p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]" style="background-color: color-mix(in srgb, var(--mint-100) 55%, transparent);">
                                 <div class="flex flex-wrap items-center gap-2 min-w-0">
-                                    <span class="rounded bg-white dark:bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 font-bold text-[var(--accent-dark)]">Parts Courier</span>
+                                    <span class="rounded-full bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 font-bold text-[var(--accent-dark)]">Parts Courier</span>
                                     <span class="font-bold text-[var(--foreground)]">{{ $spActiveDelivery->milestone_label }}</span>
                                     @if($spActiveDelivery->rider_name || $spActiveDelivery->deliveryAgent?->user?->name)
                                         <span class="text-[var(--muted-foreground)]">&bull; {{ $spActiveDelivery->rider_name ?? $spActiveDelivery->deliveryAgent?->user?->name }}</span>
                                     @endif
                                 </div>
-                                <a href="/support/rider-chat/{{ $spActiveDelivery->delivery_agent_id }}?delivery_job_id={{ $spActiveDelivery->id }}"
-                                   class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                <a href="{{ route('support.rider-chat.show', ['riderId' => $spActiveDelivery->delivery_agent_id, 'delivery_job_id' => $spActiveDelivery->id]) }}"
+                                   class="meramot-btn-primary px-3 py-1 text-[11px] whitespace-nowrap">
                                     <i class="fa-solid fa-comments"></i>
                                     <span>Chat with Courier</span>
                                 </a>
@@ -2936,7 +2958,7 @@
                                     @endphp
                                     <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                         <div class="flex flex-wrap items-center gap-2 min-w-0">
-                                            <span class="rounded bg-white border border-[var(--border)] px-2 py-0.5 font-bold text-[var(--accent-dark)]">
+                                            <span class="rounded-full bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 font-bold text-[var(--accent-dark)]">
                                                 {{ $isReturn ? 'Return Courier' : 'Inbound Courier' }}
                                             </span>
                                             <span class="font-bold text-[var(--foreground)]">{{ $trip->milestone_label }}</span>
@@ -2946,13 +2968,13 @@
                                         </div>
                                         <div class="flex flex-wrap items-center gap-2">
                                             @if($shopHandoverCode)
-                                                <span class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono font-bold text-amber-950">
+                                                <span class="rounded-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/35 px-2.5 py-0.5 font-mono font-bold text-amber-950 dark:text-amber-200">
                                                     {{ $isReturn ? 'Workshop Release Code:' : 'Workshop Check-In Code:' }} {{ $shopHandoverCode }}
                                                 </span>
                                             @endif
                                             @if($trip->delivery_agent_id && $tripIsActive)
-                                                <a href="/support/rider-chat/{{ $trip->delivery_agent_id }}?delivery_job_id={{ $trip->id }}"
-                                                   class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                                <a href="{{ route('support.rider-chat.show', ['riderId' => $trip->delivery_agent_id, 'delivery_job_id' => $trip->id]) }}"
+                                                   class="meramot-btn-primary px-3 py-1 text-[11px] whitespace-nowrap">
                                                     <i class="fa-solid fa-comments"></i>
                                                     <span>Chat with Courier</span>
                                                 </a>
@@ -2980,24 +3002,35 @@
 
     <!-- ── TAB 6: EARNINGS & PAYOUTS (Feature R18) ── -->
     <div x-show="activeTab === 'payouts'" x-cloak class="space-y-4 sm:space-y-6">
+        <div class="meramot-panel p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div>
+                <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Earnings, Escrow &amp; Payout Settlements</h2>
+                <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Monitor settled workshop inflow, configure your payout destination, and manage SMS Pro lead alert billing.</p>
+            </div>
+            <a href="/vendor/alert-settings" class="meramot-btn-secondary min-h-[40px] sm:min-h-0 px-4 py-2 text-xs text-[var(--accent-dark)]">
+                <i class="fa-solid fa-tower-broadcast"></i>
+                <span>SMS Pro &amp; Alert Settings</span>
+            </a>
+        </div>
+
         <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4 text-xs tabular-nums">
-            <div class="meramot-panel p-3 sm:p-4 min-w-0">
+            <div class="meramot-console-tile p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-tight">Gross Customer Inflow</p>
                 <p class="text-base sm:text-xl font-bold text-[var(--foreground)] mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['gross_inflow'] ?? 0, 2) }}</p>
             </div>
-            <div class="meramot-panel p-3 sm:p-4 min-w-0">
+            <div class="meramot-console-tile p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-tight">Platform Service Fee</p>
                 <p class="text-base sm:text-xl font-bold text-amber-800 dark:text-amber-300 mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['commission_deducted'] ?? 0, 2) }}</p>
             </div>
-            <div class="meramot-panel p-3 sm:p-4 min-w-0">
+            <div class="meramot-console-tile p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-tight">100% Vendor Escrow Allocated</p>
                 <p class="text-base sm:text-xl font-bold text-[var(--accent-dark)] mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['net_allocated'] ?? 0, 2) }}</p>
             </div>
-            <div class="meramot-panel p-3 sm:p-4 min-w-0">
+            <div class="meramot-console-tile p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-tight">Already Disbursed</p>
                 <p class="text-base sm:text-xl font-bold text-[var(--foreground)] mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['paid_out'] ?? 0, 2) }}</p>
             </div>
-            <div class="col-span-2 lg:col-span-1 rounded-lg border border-emerald-400/70 bg-emerald-50 dark:bg-emerald-950/30 p-3 sm:p-4 shadow-sm min-w-0">
+            <div class="meramot-console-tile col-span-2 lg:col-span-1 border-emerald-400/70 bg-emerald-50 dark:bg-emerald-950/30 p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-900 dark:text-emerald-200 leading-tight">Available to Withdraw</p>
                 <p class="text-lg sm:text-xl font-bold text-emerald-800 dark:text-emerald-300 mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['available_to_request'] ?? 0, 2) }}</p>
             </div>
@@ -3161,12 +3194,12 @@
     <div
         x-show="phoneModalOpen"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        class="fixed inset-0 z-[140] flex items-center justify-center bg-black/55 p-4"
         @keydown.escape.window="phoneModalOpen = false"
     >
         <div
             @click.away="phoneModalOpen = false"
-            class="meramot-panel w-full max-w-md p-6 shadow-2xl space-y-4"
+            class="meramot-panel relative z-[141] w-full max-w-md p-6 shadow-2xl space-y-4"
         >
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-bold text-[var(--foreground)]">Verify Phone Number</h3>

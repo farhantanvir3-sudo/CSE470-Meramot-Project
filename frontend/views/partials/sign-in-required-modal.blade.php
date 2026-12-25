@@ -2,7 +2,7 @@
     x-show="signInModalOpen"
     x-cloak
     @keydown.escape.window="if (signInModalOpen) closeSignInPrompt()"
-    class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    class="fixed inset-0 z-[120] flex items-center justify-center p-4"
     role="dialog"
     aria-modal="true"
     aria-labelledby="meramot-signin-modal-title"
@@ -30,12 +30,13 @@
         x-transition:leave="transition ease-in duration-150"
         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
         x-transition:leave-end="opacity-0 scale-95 translate-y-1"
-        class="relative z-10 w-full max-w-[400px] overflow-hidden rounded-lg border border-[var(--border)] bg-white dark:bg-[var(--card)] p-6 sm:p-7 shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
+        class="relative z-[121] w-full max-w-[400px] overflow-hidden rounded-[24px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[#f7fef4] dark:bg-[#141e18] p-6 sm:p-7 shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
     >
         <button
             type="button"
             @click="closeSignInPrompt()"
             aria-label="Close dialog"
+            data-console-plain
             class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-[var(--muted-foreground)] hover:bg-slate-100 dark:hover:bg-white/10 hover:text-[var(--foreground)] transition cursor-pointer"
         >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -44,7 +45,7 @@
             </svg>
         </button>
 
-        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-[var(--mint-100)] ring-1 ring-[var(--border)] text-[var(--accent-dark)]">
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--mint-100)] ring-1 ring-[var(--border)] text-[var(--accent-dark)]">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
                 <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -67,7 +68,7 @@
         <div class="mt-6 space-y-2.5">
             <a
                 :href="signInUrl"
-                class="flex w-full items-center justify-center gap-2 rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-95 transition"
+                class="meramot-btn-primary w-full py-2.5 text-sm"
             >
                 <span>Sign In</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -77,13 +78,14 @@
             </a>
             <a
                 :href="registerUrl"
-                class="block w-full rounded-md border border-[var(--border)] bg-transparent hover:bg-[var(--mint-100)]/60 dark:hover:bg-white/5 px-4 py-2.5 text-center text-sm font-semibold text-[var(--foreground)] transition"
+                class="meramot-btn-secondary w-full py-2.5 text-sm"
             >
                 Create Account
             </a>
             <button
                 type="button"
                 @click="closeSignInPrompt()"
+                data-console-plain
                 class="w-full py-1.5 text-center text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer"
             >
                 Cancel

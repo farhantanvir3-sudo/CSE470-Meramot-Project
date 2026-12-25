@@ -2,7 +2,7 @@
     x-show="activeField === '{{ $field }}' && dropdownOpen && (modelSuggestions.length > 0 || isAppliance || isRubbish)"
     x-cloak
     @click.away="if (activeField === '{{ $field }}') closeDropdown()"
-    class="absolute left-0 right-0 top-full mt-1 z-40 rounded-lg border border-[var(--border)] bg-white dark:bg-[var(--card)] shadow-xl overflow-hidden"
+    class="absolute left-0 right-0 top-full mt-1 z-40 rounded-[18px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-white dark:bg-[var(--card)] shadow-xl overflow-hidden"
 >
     <div x-show="isAppliance" class="px-3.5 py-2.5 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 text-[11px] font-medium flex items-center gap-2">
         <i class="fa-solid fa-circle-info shrink-0"></i>

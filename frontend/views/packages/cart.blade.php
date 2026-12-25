@@ -313,31 +313,35 @@ window.meramotCartState = function(cfg) {
         width: 100%;
         padding: 0.75rem 0.9rem;
         border-radius: 18px;
-        border: 1.5px solid var(--border);
-        background-color: #ffffff;
+        border: 1.5px solid var(--tile-border-idle, var(--border));
+        background-color: var(--card);
         text-align: left;
         cursor: pointer;
-        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+        transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
     }
     .meramot-co-pay-card:hover {
+        border-color: var(--tile-border-hover, #14532d);
         background-color: var(--mint-100);
+        box-shadow: 0 0 0 1px var(--tile-border-hover, #14532d), 0 8px 18px -8px var(--console-glow, rgba(20, 83, 45, 0.22));
     }
     .meramot-co-pay-card.is-selected {
-        border-color: var(--accent-dark);
+        border-color: var(--tile-border-hover, #14532d);
         background-color: var(--mint-100);
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-dark) 18%, transparent);
+        box-shadow: 0 0 0 2px var(--tile-border-hover, #14532d), 0 10px 22px -10px var(--console-glow, rgba(20, 83, 45, 0.25));
     }
     .dark .meramot-co-pay-card {
         background-color: #18221c;
-        border-color: var(--border);
+        border-color: rgba(74, 222, 128, 0.28);
     }
     .dark .meramot-co-pay-card:hover {
+        border-color: #39ff7a;
         background-color: var(--mint-200);
+        box-shadow: 0 0 0 1px #39ff7a, 0 0 16px -4px rgba(57, 255, 122, 0.38);
     }
     .dark .meramot-co-pay-card.is-selected {
-        border-color: var(--accent-dark);
+        border-color: #39ff7a;
         background-color: var(--mint-200);
-        box-shadow: 0 0 0 2px rgba(181, 228, 168, 0.22);
+        box-shadow: 0 0 0 2px #39ff7a, 0 0 20px -2px rgba(57, 255, 122, 0.42);
     }
     .meramot-co-pay-radio {
         width: 1.05rem;
@@ -490,17 +494,35 @@ window.meramotCartState = function(cfg) {
     @endif
 
     @if(session('error'))
-        <div class="mb-5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 flex items-center gap-2 shadow-sm">
-            <i class="fa-solid fa-circle-exclamation text-rose-700 shrink-0"></i>
-            <span>{{ session('error') }}</span>
+        <div class="mb-5 rounded-[18px] border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-circle-exclamation text-rose-700 shrink-0"></i>
+                <span>{{ session('error') }}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a href="{{ route('packages.catalog') }}" class="underline font-bold">Fixed Packages</a>
+                <span>&middot;</span>
+                <a href="{{ route('spare-parts.index') }}" class="underline font-bold">Spare Parts</a>
+                <span>&middot;</span>
+                <a href="/requests" class="underline font-bold">My Orders</a>
+            </div>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="mb-5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 space-y-1 shadow-sm">
-            @foreach($errors->all() as $err)
-                <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $err }}</div>
-            @endforeach
+        <div class="mb-5 rounded-[18px] border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 space-y-2 shadow-sm">
+            <div class="space-y-1">
+                @foreach($errors->all() as $err)
+                    <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $err }}</div>
+                @endforeach
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-bold">
+                <a href="{{ route('packages.catalog') }}" class="underline">Browse Packages</a>
+                <span>&middot;</span>
+                <a href="{{ route('spare-parts.index') }}" class="underline">Browse Spare Parts</a>
+                <span>&middot;</span>
+                <a href="/requests" class="underline">My Orders</a>
+            </div>
         </div>
     @endif
 
@@ -515,14 +537,17 @@ window.meramotCartState = function(cfg) {
                 Browse genuine spare parts, flat-rate service packages, or verified workshops to get started.
             </p>
             <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <a href="{{ route('spare-parts.index') }}" class="meramot-btn-primary px-6 py-3 text-xs font-bold">
+                <a href="{{ route('spare-parts.index') }}" class="meramot-btn-primary min-h-[44px] px-6 py-3 text-xs font-bold">
                     Browse Spare Parts Marketplace
                 </a>
                 @if(!$isVendorViewer)
-                    <a href="{{ route('packages.catalog') }}" class="meramot-btn-secondary px-6 py-3 text-xs font-bold">
+                    <a href="{{ route('packages.catalog') }}" class="meramot-btn-secondary min-h-[44px] px-6 py-3 text-xs font-bold">
                         Browse Fixed Packages
                     </a>
                 @endif
+                <a href="/requests" class="meramot-btn-secondary min-h-[44px] px-5 py-3 text-xs font-bold">
+                    My Orders
+                </a>
             </div>
         </div>
     @else
@@ -635,11 +660,11 @@ window.meramotCartState = function(cfg) {
                             <button
                                 type="button"
                                 @click="$dispatch('meramot-open-location-modal')"
-                                class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+                                class="meramot-btn-primary px-4 py-2 text-xs font-bold"
                             >
                                 Update Location
                             </button>
-                            <a href="/shops" class="rounded-md border border-amber-300 bg-white px-4 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 transition">
+                            <a href="/shops" class="meramot-btn-secondary px-4 py-2 text-xs font-bold">
                                 Browse Workshops
                             </a>
                         </div>
@@ -766,6 +791,7 @@ window.meramotCartState = function(cfg) {
                                     <div class="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--card)] p-1">
                                         <button
                                             type="button"
+                                            data-console-plain
                                             @disabled($qty <= 1)
                                             aria-label="Decrease quantity of {{ $item['title'] }}"
                                             onclick="updateQuantity(@js((string) $id), {{ $qty - 1 }})"
@@ -784,6 +810,7 @@ window.meramotCartState = function(cfg) {
                                         @endif
                                         <button
                                             type="button"
+                                            data-console-plain
                                             @disabled($qty >= $maxStock)
                                             aria-label="Increase quantity of {{ $item['title'] }}"
                                             onclick="updateQuantity(@js((string) $id), {{ $qty + 1 }})"
@@ -793,6 +820,7 @@ window.meramotCartState = function(cfg) {
 
                                     <button
                                         type="button"
+                                        data-console-plain
                                         aria-label="Remove {{ $item['title'] }}"
                                         onclick="removeFromCart(@js((string) $id))"
                                         class="flex h-8 w-8 items-center justify-center rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 transition"
@@ -959,7 +987,7 @@ window.meramotCartState = function(cfg) {
                                 <button
                                     type="button"
                                     @click="$dispatch('meramot-open-location-modal')"
-                                    class="inline-flex items-center gap-1 rounded-md bg-[var(--accent-dark)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition whitespace-nowrap"
+                                    class="meramot-btn-primary !px-3.5 !py-1.5 text-[11px] font-bold whitespace-nowrap"
                                 >
                                     <i class="fa-solid fa-map-location-dot"></i> <span data-i18n="pin_on_map">Pin on Map</span>
                                 </button>
@@ -967,7 +995,7 @@ window.meramotCartState = function(cfg) {
                                     type="button"
                                     @click="fillGpsLocation()"
                                     :disabled="locatingGps"
-                                    class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-50)] disabled:opacity-60 transition whitespace-nowrap"
+                                    class="meramot-btn-secondary !px-3.5 !py-1.5 bg-[var(--card)] text-[11px] font-semibold text-[var(--accent-dark)] whitespace-nowrap"
                                 >
                                     <i class="fa-solid" :class="locatingGps ? 'fa-spinner fa-spin' : 'fa-location-crosshairs'"></i>
                                     <span x-text="locatingGps ? 'Detecting...' : 'Use GPS'">Use GPS</span>
@@ -1058,7 +1086,7 @@ window.meramotCartState = function(cfg) {
             </div>
 
             <!-- ── Right Column: Sticky Direct-Order & Payment Summary ── -->
-            <div class="min-w-0 meramot-panel p-5 md:p-6 lg:sticky lg:top-6 space-y-5">
+            <div class="min-w-0 meramot-panel p-5 md:p-6 lg:sticky lg:top-24 space-y-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:pb-6">
                 <div>
                     <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]" data-i18n="order_summary">Order Summary</p>
                     <h2 class="text-xl font-bold text-[var(--foreground)] mt-0.5" data-i18n="checkout_payment">Checkout &amp; Payment</h2>
@@ -1229,7 +1257,7 @@ window.meramotCartState = function(cfg) {
                     type="button"
                     x-show="!confirmCountdownActive && !isSubmitting"
                     @click="handleConfirmClick()"
-                    class="meramot-btn-primary w-full px-6 py-3.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
+                    class="meramot-btn-primary w-full min-h-[44px] px-6 py-3.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
                 >
                     <span data-i18n="confirm_booking">Confirm</span>
                     <i class="fa-solid fa-arrow-right"></i>
@@ -1238,7 +1266,7 @@ window.meramotCartState = function(cfg) {
                 <div
                     x-show="confirmCountdownActive"
                     x-cloak
-                    class="w-full rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-lg overflow-hidden"
+                    class="w-full rounded-[18px] bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-lg overflow-hidden"
                     role="status"
                     aria-live="polite"
                 >
@@ -1253,7 +1281,7 @@ window.meramotCartState = function(cfg) {
                         <button
                             type="button"
                             @click="cancelConfirmCountdown()"
-                            class="rounded-md bg-white/15 hover:bg-white/25 dark:bg-[#0f1c12]/15 dark:hover:bg-[#0f1c12]/25 border border-white/30 dark:border-[#0f1c12]/30 px-3 py-1.5 text-xs font-bold text-white dark:text-[#0f1c12] transition whitespace-nowrap inline-flex items-center gap-1.5"
+                            class="rounded-full bg-white/15 hover:bg-white/25 dark:bg-[#0f1c12]/15 dark:hover:bg-[#0f1c12]/25 border border-white/30 dark:border-[#0f1c12]/30 px-3.5 py-1.5 text-xs font-bold text-white dark:text-[#0f1c12] transition whitespace-nowrap inline-flex items-center gap-1.5"
                         >
                             <i class="fa-solid fa-rotate-left"></i>
                             <span>Undo</span>
@@ -1272,7 +1300,7 @@ window.meramotCartState = function(cfg) {
                     disabled
                     x-show="isSubmitting"
                     x-cloak
-                    class="w-full rounded-md bg-[var(--accent-dark)] opacity-80 px-6 py-3.5 text-xs sm:text-sm font-bold text-[var(--accent-foreground)] shadow-lg flex items-center justify-center gap-2 cursor-wait"
+                    class="w-full min-h-[44px] rounded-full bg-[var(--accent-dark)] opacity-80 px-6 py-3.5 text-xs sm:text-sm font-bold text-[var(--accent-foreground)] shadow-lg flex items-center justify-center gap-2 cursor-wait"
                 >
                     <i class="fa-solid fa-spinner fa-spin"></i>
                     <span>Confirming...</span>

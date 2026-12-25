@@ -1437,17 +1437,17 @@
             <button
                 type="button"
                 @click="historyOpen = !historyOpen"
-                class="lg:hidden rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition tabular-nums"
+                class="meramot-btn-secondary lg:hidden !px-3.5 !py-1.5 text-xs font-bold tabular-nums"
             >
-                <i class="fa-solid fa-clock-rotate-left mr-1"></i>
-                History (<span x-text="sessions.length"></span>)
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>History (<span x-text="sessions.length"></span>)</span>
             </button>
             <span
-                :class="aiOnline ? 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--accent-dark)]' : 'bg-rose-50 border-rose-200 text-rose-800'"
+                :class="aiOnline ? 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--accent-dark)]' : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-700/60 text-rose-800 dark:text-rose-200'"
                 :title="aiOnline ? 'Mistri AI is ready' : (aiLocalResetTime ? 'Estimated return around ' + aiLocalResetTime : 'Token limit reached')"
-                class="rounded-md border px-3 py-1.5 text-xs font-bold flex items-center gap-2 transition-colors whitespace-nowrap"
+                class="rounded-full border px-3 py-1.5 text-xs font-bold flex items-center gap-2 transition-colors whitespace-nowrap"
             >
-                <span :class="aiOnline ? 'bg-emerald-600' : 'bg-rose-500'" class="h-2 w-2 rounded-full shrink-0"></span>
+                <span :class="aiOnline ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-500'" class="h-2 w-2 rounded-full shrink-0"></span>
                 <span x-text="aiOnline ? 'Mistri AI Online' : (aiEtaText ? 'Mistri AI Offline • Back in ' + aiEtaText : 'Mistri AI Offline')">Mistri AI Online</span>
             </span>
         </div>
@@ -1466,7 +1466,7 @@
         <!-- Column 1: Persistent Multi-Session History Sidebar (Slide-over drawer on mobile, sticky column on lg+) -->
         <aside
             :class="historyOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-            class="fixed inset-y-0 left-0 z-[140] w-72 max-w-[82vw] overflow-y-auto bg-[var(--card)] border-r border-[var(--border)] p-4 shadow-2xl transition-transform duration-200 ease-out lg:static lg:z-auto lg:w-auto lg:max-w-none lg:rounded-lg lg:border lg:p-3.5 lg:shadow-sm lg:sticky lg:top-24 space-y-3"
+            class="fixed inset-y-0 left-0 z-[140] w-72 max-w-[82vw] overflow-y-auto bg-[var(--card)] border-r border-[var(--border)] p-4 shadow-2xl transition-transform duration-200 ease-out lg:static lg:z-auto lg:w-auto lg:max-w-none lg:rounded-[22px] lg:border lg:p-3.5 lg:shadow-sm lg:sticky lg:top-24 space-y-3"
         >
             <div class="flex items-center justify-between gap-2 lg:hidden pb-2 border-b border-[var(--border)]">
                 <span class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Chat Sessions</span>
@@ -1480,13 +1480,13 @@
             <button
                 type="button"
                 @click="createNewChat()"
-                class="w-full rounded-md bg-[var(--accent-dark)] hover:opacity-90 text-[var(--accent-foreground)] px-3.5 py-2 text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm"
+                class="meramot-btn-primary w-full !py-2 text-xs font-bold"
             >
                 <i class="fa-solid fa-plus text-[10px]"></i>
                 <span>New Chat</span>
             </button>
 
-            <p x-show="historyError" x-cloak x-text="historyError" class="text-[11px] text-rose-700 font-semibold"></p>
+            <p x-show="historyError" x-cloak x-text="historyError" class="text-[11px] text-rose-700 dark:text-rose-400 font-semibold"></p>
 
             <div class="space-y-1.5 max-h-[65vh] lg:max-h-[480px] overflow-y-auto pr-0.5">
                 <template x-for="sess in sessions" :key="sess.id">
@@ -1551,7 +1551,7 @@
                     <button
                         type="button"
                         @click="detectLocation()"
-                        class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5 transition"
+                        class="meramot-btn-secondary !px-3 !py-1.5 text-[11px] font-semibold"
                         title="Share location to rank nearby workshops accurately"
                     >
                         <i class="fa-solid fa-location-dot text-[var(--accent-dark)]"></i>
@@ -1564,7 +1564,7 @@
                         x-show="latestDraft()"
                         x-cloak
                         @click="viewingDraft = latestDraft()"
-                        class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)] inline-flex items-center gap-1.5 transition"
+                        class="meramot-btn-secondary !px-3 !py-1.5 text-[11px] font-bold"
                     >
                         <i class="fa-regular fa-eye text-[var(--accent-dark)]"></i>
                         <span>View Draft</span>
@@ -1575,7 +1575,7 @@
                         x-cloak
                         @click="requestDraftNow()"
                         :disabled="loading"
-                        class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] transition disabled:opacity-50"
+                        class="meramot-btn-secondary !px-3 !py-1.5 text-[11px] font-bold text-[var(--accent-dark)]"
                         x-text="latestDraft() ? 'Refresh Draft' : 'Prepare Draft'"
                     >
                         Prepare Draft
@@ -1583,7 +1583,7 @@
                     <a
                         :href="buildDraftUrl(latestDraft(), null)"
                         @click.prevent="openDraftForm(latestDraft(), null)"
-                        class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition cursor-pointer"
+                        class="meramot-btn-primary !px-3.5 !py-1.5 text-[11px] font-bold cursor-pointer"
                         data-i18n="post_repair_request_arrow"
                     >
                         Post Repair Request &rarr;
@@ -1603,9 +1603,9 @@
                             </template>
                             <div
                                 :class="m.role === 'assistant'
-                                    ? 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] rounded-lg rounded-tl-none shadow-sm'
-                                    : 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] rounded-lg rounded-tr-none shadow-sm'"
-                                class="max-w-lg px-4 py-3 leading-relaxed"
+                                    ? 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl rounded-tl-none shadow-sm'
+                                    : 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] rounded-2xl rounded-tr-none shadow-sm'"
+                                class="max-w-[85%] sm:max-w-lg px-4 py-3 leading-relaxed break-words min-w-0"
                             >
                                 <div class="text-[10px] font-bold opacity-75 mb-1 flex items-center gap-1.5">
                                     <template x-if="m.role !== 'assistant'">
@@ -1640,7 +1640,7 @@
 
                         <!-- Matching Spare Parts & Pre-Filled Store Search Card -->
                         <template x-if="m.role === 'assistant' && ((m.matched_parts && m.matched_parts.length > 0) || m.store_search)">
-                            <div class="max-w-xl sm:ml-10 rounded-xl border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] p-3.5 shadow-sm space-y-2.5">
+                            <div class="w-full max-w-full sm:max-w-xl sm:ml-10 meramot-console-tile p-3.5 space-y-2.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-[11px] font-bold text-[var(--accent-dark)] flex items-center gap-1.5">
                                         <i class="fa-solid fa-microchip"></i>
@@ -1649,7 +1649,7 @@
                                     <template x-if="m.store_search && m.store_search.url">
                                         <a
                                             :href="safeUrl(m.store_search.url, '/spare-parts')"
-                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] transition"
+                                            class="meramot-btn-primary !px-3.5 !py-1.5 text-[11px] font-bold"
                                         >
                                             <span>Browse Store Listings</span>
                                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -1659,7 +1659,7 @@
                                 <template x-if="m.matched_parts && m.matched_parts.length > 0">
                                     <div class="space-y-1.5">
                                         <template x-for="part in m.matched_parts" :key="part.id">
-                                            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/45 dark:bg-[var(--card)] px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]">
+                                            <div class="meramot-inset px-2.5 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-[11px]">
                                                 <div class="min-w-0">
                                                     <div class="font-bold text-[var(--foreground)] truncate" x-text="part.title"></div>
                                                     <div class="text-[10px] text-[var(--muted-foreground)]">
@@ -1669,8 +1669,8 @@
                                                     </div>
                                                 </div>
                                                 <div class="flex items-center gap-2 shrink-0">
-                                                    <span class="font-bold text-[var(--accent-dark)]" x-text="'৳' + Number(part.price || part.effective_price || 0).toLocaleString()"></span>
-                                                    <a :href="safeUrl(part.url, '/spare-parts')" class="rounded border border-[var(--border)] bg-white dark:bg-[var(--mint-200)] px-2.5 py-1 text-[10px] font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)]">View</a>
+                                                    <span class="font-bold text-[var(--accent-dark)] tabular-nums" x-text="'৳' + Number(part.price || part.effective_price || 0).toLocaleString()"></span>
+                                                    <a :href="safeUrl(part.url, '/spare-parts')" class="meramot-btn-secondary !px-2.5 !py-1 text-[10px] font-bold">View</a>
                                                 </div>
                                             </div>
                                         </template>
@@ -1681,14 +1681,14 @@
 
                         <!-- Human-in-the-Loop Interactive System Action Card -->
                         <template x-if="m.role === 'assistant' && m.assistant_action && m.assistant_action.type !== 'notice'">
-                            <div class="max-w-xl sm:ml-10 rounded-xl border border-emerald-600/35 bg-white dark:bg-[var(--mint-100)] p-3.5 shadow-sm space-y-3 text-xs">
+                            <div class="w-full max-w-full sm:max-w-xl sm:ml-10 meramot-console-tile p-3.5 space-y-3 text-xs">
                                 <!-- Guest Auth Required -->
                                 <template x-if="m.assistant_action.type === 'auth_required'">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="font-semibold text-[var(--foreground)]">Sign in required to proceed.</span>
                                         <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                                            <a :href="safeUrl(m.assistant_action.register_url, '/register')" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)]">Create Account</a>
-                                            <a :href="safeUrl(m.assistant_action.login_url, '/login')" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)]">Sign In</a>
+                                            <a :href="safeUrl(m.assistant_action.register_url, '/register')" class="meramot-btn-secondary !px-3 !py-1.5 text-[11px] font-bold">Create Account</a>
+                                            <a :href="safeUrl(m.assistant_action.login_url, '/login')" class="meramot-btn-primary !px-3.5 !py-1.5 text-[11px] font-bold">Sign In</a>
                                         </div>
                                     </div>
                                 </template>
@@ -1698,17 +1698,17 @@
                                     <div class="space-y-2">
                                         <div class="font-bold text-[var(--accent-dark)]">Your Orders</div>
                                         <template x-for="ord in (m.assistant_action.orders || [])" :key="ord.id">
-                                            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 dark:bg-[var(--card)] p-2.5 flex items-center justify-between gap-2 text-[11px]">
+                                            <div class="meramot-inset p-2.5 flex items-center justify-between gap-2 text-[11px]">
                                                 <div class="min-w-0">
                                                     <div class="font-bold text-[var(--foreground)] truncate" x-text="'#' + ord.id + ' • ' + ord.title"></div>
                                                     <div class="text-[10px] text-[var(--muted-foreground)]">
                                                         <span class="font-semibold" x-text="ord.status"></span>
                                                         <span x-text="' • ' + ord.shop_name"></span>
                                                         <span x-show="ord.total_payable > 0" x-text="' • ৳' + Number(ord.total_payable).toLocaleString()"></span>
-                                                        <span x-show="ord.active_bids_count > 0" class="text-emerald-700 font-bold" x-text="' • ' + ord.active_bids_count + ' bid(s)'"></span>
+                                                        <span x-show="ord.active_bids_count > 0" class="text-emerald-700 dark:text-emerald-400 font-bold" x-text="' • ' + ord.active_bids_count + ' bid(s)'"></span>
                                                     </div>
                                                 </div>
-                                                <a :href="safeUrl(ord.track_url, '/requests')" class="shrink-0 rounded-md border border-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)]">Track &rarr;</a>
+                                                <a :href="safeUrl(ord.track_url, '/requests')" class="meramot-btn-secondary shrink-0 !px-2.5 !py-1 text-[10px] font-bold text-[var(--accent-dark)]">Track &rarr;</a>
                                             </div>
                                         </template>
                                     </div>
@@ -1786,10 +1786,10 @@
                                         </template>
                                         <template x-if="!m.action_result">
                                             <div class="flex flex-wrap gap-2 pt-1">
-                                                <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)] transition">
+                                                <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="meramot-btn-primary !px-3.5 !py-2 text-[11px] font-bold">
                                                     <span x-text="m._actionBusy ? 'Placing...' : (m.assistant_action.confirm_label || 'Confirm & Place Order')"></span>
                                                 </button>
-                                                <button type="button" @click="executeAssistantAction(idx, m.assistant_action.secondary_action_type || 'customer_add_to_cart')" :disabled="Boolean(m._actionBusy)" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] disabled:opacity-50 px-3 py-2 text-[11px] font-bold text-[var(--foreground)] transition">
+                                                <button type="button" @click="executeAssistantAction(idx, m.assistant_action.secondary_action_type || 'customer_add_to_cart')" :disabled="Boolean(m._actionBusy)" class="meramot-btn-secondary !px-3 !py-2 text-[11px] font-bold">
                                                     Add to Cart &amp; Checkout
                                                 </button>
                                             </div>
@@ -1820,7 +1820,7 @@
                                             </div>
                                         </div>
                                         <template x-if="!m.action_result">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]">
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="meramot-btn-primary !px-3.5 !py-2 text-[11px] font-bold">
                                                 <span x-text="m._actionBusy ? 'Submitting...' : (m.assistant_action.confirm_label || 'Confirm & Post Repair Request')"></span>
                                             </button>
                                         </template>
@@ -1830,10 +1830,10 @@
                                 <!-- Confirm Cancel Order -->
                                 <template x-if="m.assistant_action.type === 'confirm_cancel_order'">
                                     <div class="space-y-2">
-                                        <div class="font-bold text-rose-700" x-text="'Cancel Order #' + (m.assistant_action.order?.id || '') + ' • ' + (m.assistant_action.order?.title || '')"></div>
-                                        <input type="text" x-model="m.assistant_action.reason" placeholder="Cancellation reason (optional)" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                        <div class="font-bold text-rose-700 dark:text-rose-400" x-text="'Cancel Order #' + (m.assistant_action.order?.id || '') + ' • ' + (m.assistant_action.order?.title || '')"></div>
+                                        <input type="text" x-model="m.assistant_action.reason" placeholder="Cancellation reason (optional)" :disabled="Boolean(m.action_result)" class="meramot-input !py-1.5 !text-xs">
                                         <template x-if="!m.action_result">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-rose-600 hover:bg-rose-700 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="meramot-btn-primary !bg-rose-600 hover:!bg-rose-700 !text-white !px-3.5 !py-2 text-[11px] font-bold">
                                                 <span x-text="m._actionBusy ? 'Cancelling...' : (m.assistant_action.confirm_label || 'Confirm Cancellation')"></span>
                                             </button>
                                         </template>
@@ -1845,12 +1845,12 @@
                                     <div class="space-y-2">
                                         <div class="font-bold text-[var(--accent-dark)]" x-text="'Update Order #' + (m.assistant_action.order?.id || '')"></div>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                                            <input type="text" x-model="m.assistant_action.updates.contact_phone" placeholder="Contact Phone" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
-                                            <input type="text" x-model="m.assistant_action.updates.pickup_address" placeholder="Pickup / Delivery Address" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
-                                            <input type="text" x-model="m.assistant_action.updates.notes" placeholder="Order Note / Instructions" :disabled="Boolean(m.action_result)" class="sm:col-span-2 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
+                                            <input type="text" x-model="m.assistant_action.updates.contact_phone" placeholder="Contact Phone" :disabled="Boolean(m.action_result)" class="meramot-input !py-1.5 !text-xs">
+                                            <input type="text" x-model="m.assistant_action.updates.pickup_address" placeholder="Pickup / Delivery Address" :disabled="Boolean(m.action_result)" class="meramot-input !py-1.5 !text-xs">
+                                            <input type="text" x-model="m.assistant_action.updates.notes" placeholder="Order Note / Instructions" :disabled="Boolean(m.action_result)" class="sm:col-span-2 meramot-input !py-1.5 !text-xs">
                                         </div>
                                         <template x-if="!m.action_result">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]">Save Order Update</button>
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="meramot-btn-primary !px-3.5 !py-2 text-[11px] font-bold">Save Order Update</button>
                                         </template>
                                     </div>
                                 </template>
@@ -1859,12 +1859,12 @@
                                 <template x-if="m.assistant_action.type === 'confirm_accept_bid'">
                                     <div class="space-y-2">
                                         <div class="font-bold text-[var(--accent-dark)]" x-text="'Accept Bid for #' + (m.assistant_action.order?.id || '')"></div>
-                                        <div class="rounded-lg bg-[var(--mint-100)]/60 border border-[var(--border)] p-2.5 text-[11px]">
+                                        <div class="meramot-inset p-2.5 text-[11px]">
                                             <div class="font-bold" x-text="m.assistant_action.selected_bid?.shop_name + ' • ৳' + Number(m.assistant_action.selected_bid?.proposed_cost || 0).toLocaleString()"></div>
                                             <div class="text-[var(--muted-foreground)]" x-text="(m.assistant_action.selected_bid?.warranty_summary || '') + ' • ' + (m.assistant_action.selected_bid?.estimated_days || 2) + 'd'"></div>
                                         </div>
                                         <template x-if="!m.action_result">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]">Confirm &amp; Accept Bid</button>
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="meramot-btn-primary !px-3.5 !py-2 text-[11px] font-bold">Confirm &amp; Accept Bid</button>
                                         </template>
                                     </div>
                                 </template>
@@ -1875,8 +1875,8 @@
                                         <div class="font-bold text-[var(--accent-dark)]" x-text="'Order #' + (m.assistant_action.order?.id || '') + ' • ' + (m.assistant_action.order?.shop_name || '')"></div>
                                         <template x-if="!m.action_result">
                                             <div class="flex flex-wrap gap-2">
-                                                <button x-show="m.assistant_action.primary_label" type="button" @click="executeAssistantAction(idx, null, { decision: m.assistant_action.primary_decision })" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]" x-text="m.assistant_action.primary_label"></button>
-                                                <button type="button" @click="executeAssistantAction(idx, null, { decision: m.assistant_action.secondary_decision })" :disabled="Boolean(m._actionBusy)" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] disabled:opacity-50 px-3 py-2 text-[11px] font-bold text-[var(--foreground)]" x-text="m.assistant_action.secondary_label"></button>
+                                                <button x-show="m.assistant_action.primary_label" type="button" @click="executeAssistantAction(idx, null, { decision: m.assistant_action.primary_decision })" :disabled="Boolean(m._actionBusy)" class="meramot-btn-primary !px-3.5 !py-2 text-[11px] font-bold" x-text="m.assistant_action.primary_label"></button>
+                                                <button type="button" @click="executeAssistantAction(idx, null, { decision: m.assistant_action.secondary_decision })" :disabled="Boolean(m._actionBusy)" class="meramot-btn-secondary !px-3 !py-2 text-[11px] font-bold" x-text="m.assistant_action.secondary_label"></button>
                                             </div>
                                         </template>
                                     </div>
@@ -1886,11 +1886,11 @@
                                 <template x-if="m.assistant_action.type === 'confirm_vendor_message'">
                                     <div class="space-y-2">
                                         <div class="font-bold text-[var(--accent-dark)]" x-text="'Message ' + (m.assistant_action.shop?.name || 'Workshop')"></div>
-                                        <input type="text" x-model="m.assistant_action.subject" placeholder="Subject" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
-                                        <textarea rows="2" x-model="m.assistant_action.message" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none"></textarea>
-                                        <div x-show="m.assistant_action.offline_catalog_brief" class="rounded bg-[var(--mint-100)]/60 border border-[var(--border)] px-2.5 py-1.5 text-[10px] text-[var(--muted-foreground)]" x-text="m.assistant_action.offline_catalog_brief"></div>
+                                        <input type="text" x-model="m.assistant_action.subject" placeholder="Subject" :disabled="Boolean(m.action_result)" class="meramot-input !py-1.5 !text-xs">
+                                        <textarea rows="2" x-model="m.assistant_action.message" :disabled="Boolean(m.action_result)" class="meramot-input !py-1.5 !text-xs"></textarea>
+                                        <div x-show="m.assistant_action.offline_catalog_brief" class="meramot-inset px-2.5 py-1.5 text-[10px] text-[var(--muted-foreground)]" x-text="m.assistant_action.offline_catalog_brief"></div>
                                         <template x-if="!m.action_result">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]">Send Message to Vendor</button>
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="meramot-btn-primary !px-3.5 !py-2 text-[11px] font-bold">Send Message to Vendor</button>
                                         </template>
                                     </div>
                                 </template>
@@ -1920,7 +1920,7 @@
                                         </div>
                                         <div class="text-[11px] text-[var(--muted-foreground)]" x-text="m.assistant_action.quote?.clean_customer_summary"></div>
                                         <template x-if="!m.action_result && m.assistant_action.requires_manual_click">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white" x-text="m.assistant_action.confirm_label || 'Send Quote to Customer'"></button>
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="meramot-btn-primary !px-3.5 !py-2 text-[11px] font-bold" x-text="m.assistant_action.confirm_label || 'Send Quote to Customer'"></button>
                                         </template>
                                     </div>
                                 </template>
@@ -1933,7 +1933,7 @@
                                             <a href="/vendor/dashboard" class="text-[11px] font-bold text-[var(--accent-dark)] hover:underline">Open Dashboard &rarr;</a>
                                         </div>
                                         <template x-for="(bItem, bIdx) in (m.assistant_action.items || [])" :key="bItem.id">
-                                            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/45 p-2.5 space-y-1.5 text-[11px]">
+                                            <div class="meramot-inset p-2.5 space-y-1.5 text-[11px]">
                                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                                     <span class="rounded bg-emerald-800 text-white px-2 py-0.5 text-[10px] font-bold uppercase" x-text="bItem.category_label"></span>
                                                     <span class="text-[10px] text-[var(--muted-foreground)]" x-text="bItem.shop_name + ' • ' + bItem.customer_name"></span>
@@ -1941,14 +1941,14 @@
                                                 <div class="font-bold text-[var(--foreground)]" x-text="bItem.title"></div>
                                                 <div class="text-[var(--muted-foreground)]" x-text="bItem.summary"></div>
                                                 <template x-if="bItem.category === 'customer_inquiry'">
-                                                    <textarea rows="2" x-model="bItem.draft_reply" :disabled="Boolean(bItem._result)" class="w-full rounded border border-[var(--border)] bg-[var(--card)] p-1.5 text-[11px] outline-none"></textarea>
+                                                    <textarea rows="2" x-model="bItem.draft_reply" :disabled="Boolean(bItem._result)" class="meramot-input !p-1.5 !text-[11px]"></textarea>
                                                 </template>
-                                                <div x-show="bItem._error" class="text-rose-700 font-semibold" x-text="bItem._error"></div>
-                                                <div x-show="bItem._result" class="text-emerald-800 font-bold" x-text="bItem._result?.message"></div>
+                                                <div x-show="bItem._error" class="text-rose-700 dark:text-rose-400 font-semibold" x-text="bItem._error"></div>
+                                                <div x-show="bItem._result" class="text-emerald-800 dark:text-emerald-300 font-bold" x-text="bItem._result?.message"></div>
                                                 <template x-if="!bItem._result">
                                                     <div class="flex flex-wrap gap-2">
-                                                        <button type="button" @click="executeAssistantAction(idx, bItem.execute_action_type, {}, bIdx)" :disabled="Boolean(bItem._busy)" class="rounded bg-[var(--accent-dark)] px-3 py-1.5 text-[10px] font-bold text-white" x-text="bItem._busy ? 'Sending...' : bItem.confirm_label"></button>
-                                                        <button x-show="bItem.secondary_label" type="button" @click="executeAssistantAction(idx, bItem.secondary_action_type, bItem.secondary_payload || {}, bIdx)" :disabled="Boolean(bItem._busy)" class="rounded border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--foreground)]" x-text="bItem.secondary_label"></button>
+                                                        <button type="button" @click="executeAssistantAction(idx, bItem.execute_action_type, {}, bIdx)" :disabled="Boolean(bItem._busy)" class="meramot-btn-primary !px-3 !py-1.5 text-[10px] font-bold" x-text="bItem._busy ? 'Sending...' : bItem.confirm_label"></button>
+                                                        <button x-show="bItem.secondary_label" type="button" @click="executeAssistantAction(idx, bItem.secondary_action_type, bItem.secondary_payload || {}, bIdx)" :disabled="Boolean(bItem._busy)" class="meramot-btn-secondary !px-2.5 !py-1.5 text-[10px] font-bold" x-text="bItem.secondary_label"></button>
                                                     </div>
                                                 </template>
                                             </div>
@@ -1957,9 +1957,9 @@
                                 </template>
 
                                 <!-- Shared Card Error / Execution Receipt -->
-                                <div x-show="m._actionError" class="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800" x-text="m._actionError"></div>
+                                <div x-show="m._actionError" class="rounded-lg border border-rose-300 dark:border-rose-700/60 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800 dark:text-rose-200" x-text="m._actionError"></div>
                                 <template x-if="m.action_result">
-                                    <div class="rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                                    <div class="rounded-lg border border-emerald-400 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-[11px] text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
                                         <span class="font-bold" x-text="m.action_result.message"></span>
                                         <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                                             <a x-show="m.action_result.track_url" :href="safeUrl(m.action_result.track_url, '/requests')" class="font-bold text-[var(--accent-dark)] hover:underline">Track Order &rarr;</a>
@@ -2003,12 +2003,12 @@
 
                         <!-- Model-Number Gate Action Pills -->
                         <template x-if="m.role === 'assistant' && m.model_gate === 'ask_model'">
-                            <div class="max-w-xl sm:ml-10 flex flex-wrap items-center gap-2">
+                            <div class="w-full max-w-full sm:max-w-xl sm:ml-10 flex flex-wrap items-center gap-2">
                                 <button
                                     type="button"
                                     @click="sendQuickReply(hasBengaliScript(m.text) ? 'মডেল নম্বর জানি না।' : 'I don\'t know the exact model number.')"
                                     :disabled="loading"
-                                    class="rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)] transition disabled:opacity-50"
+                                    class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] font-bold"
                                 >
                                     <span x-text="hasBengaliScript(m.text) ? 'মডেল নম্বর জানি না' : 'I don\'t know the model number'"></span>
                                 </button>
@@ -2016,7 +2016,7 @@
                                     type="button"
                                     @click="$refs.imageInput.click()"
                                     :disabled="loading"
-                                    class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                                    class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] font-bold text-[var(--accent-dark)]"
                                 >
                                     <i class="fa-regular fa-image"></i>
                                     <span x-text="hasBengaliScript(m.text) ? 'ডিভাইসের ছবি আপলোড করুন' : 'Attach Device Photo'"></span>
@@ -2025,12 +2025,12 @@
                         </template>
 
                         <template x-if="m.role === 'assistant' && m.model_gate === 'ask_photo_for_model'">
-                            <div class="max-w-xl sm:ml-10 flex flex-wrap items-center gap-2">
+                            <div class="w-full max-w-full sm:max-w-xl sm:ml-10 flex flex-wrap items-center gap-2">
                                 <button
                                     type="button"
                                     @click="$refs.imageInput.click()"
                                     :disabled="loading"
-                                    class="rounded-lg bg-[var(--accent-dark)] hover:opacity-90 px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] inline-flex items-center gap-1.5 transition disabled:opacity-50"
+                                    class="meramot-btn-primary !px-3.5 !py-1.5 text-[11px] font-bold"
                                 >
                                     <i class="fa-solid fa-camera"></i>
                                     <span x-text="hasBengaliScript(m.text) ? 'ডিভাইসের ছবি আপলোড করুন' : 'Upload Device Photo'"></span>
@@ -2039,7 +2039,7 @@
                                     type="button"
                                     @click="sendQuickReply(hasBengaliScript(m.text) ? 'ছবি ছাড়া নিকটবর্তী মডেল ম্যাচ করুন।' : 'I cannot upload a photo right now, please match it with a close sibling device.')"
                                     :disabled="loading"
-                                    class="rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)] transition disabled:opacity-50"
+                                    class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] font-bold"
                                 >
                                     <span x-text="hasBengaliScript(m.text) ? 'ছবি ছাড়া নিকটবর্তী মডেল ম্যাচ করুন' : 'Continue without photo (match sibling model)'"></span>
                                 </button>
@@ -2050,7 +2050,7 @@
                         <div
                             x-show="m.role === 'assistant' && (m.repair_draft || (m.needs_location_permission && locationStatus !== 'ready') || (m.recommended_shops && m.recommended_shops.length > 0))"
                             x-cloak
-                            class="max-w-xl sm:ml-10 rounded-xl border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] p-3.5 shadow-sm space-y-3"
+                            class="w-full max-w-full sm:max-w-xl sm:ml-10 meramot-panel p-3.5 space-y-3"
                         >
                             <template x-if="m.repair_draft">
                                 <div class="space-y-2.5">
@@ -2115,7 +2115,7 @@
                                         <button
                                             type="button"
                                             @click="viewingDraft = m.repair_draft"
-                                            class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-3 py-2 text-[11px] font-bold text-[var(--foreground)] transition"
+                                            class="meramot-btn-secondary !px-3.5 !py-2 text-[11px] font-bold"
                                         >
                                             <i class="fa-regular fa-eye text-[var(--accent-dark)]"></i>
                                             <span>View Draft Details</span>
@@ -2123,7 +2123,7 @@
                                         <a
                                             :href="buildDraftUrl(m.repair_draft, null)"
                                             @click.prevent="openDraftForm(m.repair_draft, null)"
-                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)] transition cursor-pointer"
+                                            class="meramot-btn-primary !px-3.5 !py-2 text-[11px] font-bold cursor-pointer"
                                         >
                                             <span>Open Pre-Filled Request Form</span>
                                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -2142,7 +2142,7 @@
                                         type="button"
                                         @click="allowLocationForMessage(idx)"
                                         :disabled="locationStatus === 'locating'"
-                                        class="shrink-0 rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] inline-flex items-center gap-1.5 transition cursor-pointer"
+                                        class="meramot-btn-primary shrink-0 !px-3.5 !py-1.5 text-[11px] font-bold cursor-pointer"
                                     >
                                         <i class="fa-solid" :class="locationStatus === 'locating' && locatingMessageIdx === idx ? 'fa-spinner fa-spin' : 'fa-location-dot'"></i>
                                         <span x-text="locationStatus === 'locating' && locatingMessageIdx === idx ? (hasBengaliScript(m.text) ? 'খোঁজা হচ্ছে...' : 'Locating...') : (hasBengaliScript(m.text) ? 'লোকেশন অনুমতি দিন' : 'Allow Location')"></span>
@@ -2289,7 +2289,7 @@
                                 @click="$refs.imageInput.click()"
                                 :disabled="loading || pendingImages.length >= maxImages"
                                 title="Attach device photos (up to 3)"
-                                class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] disabled:opacity-45 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--foreground)] transition"
+                                class="meramot-btn-secondary !px-3 !py-1.5 text-[11px] font-semibold"
                             >
                                 <i class="fa-regular fa-image text-[var(--accent-dark)]"></i>
                                 <span>Attach Photo</span>
@@ -2299,7 +2299,7 @@
                         <button
                             type="submit"
                             :disabled="loading || (!userInput.trim() && pendingImages.length === 0)"
-                            class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-45 text-[var(--accent-foreground)] px-4 py-1.5 text-xs font-bold transition shadow-sm flex items-center gap-1.5 shrink-0"
+                            class="meramot-btn-primary !px-4 !py-1.5 text-xs font-bold shrink-0"
                         >
                             <span x-text="loading ? 'Analyzing...' : 'Diagnose'">Diagnose</span>
                             <i class="fa-solid fa-paper-plane text-[10px]"></i>
@@ -2317,16 +2317,16 @@
                     <span data-i18n="quick_prompts">Common Symptom Prompts</span>
                 </h3>
                 <div class="space-y-2 text-xs">
-                    <button type="button" @click="quickPrompt('Phone', 'My iPhone screen is cracked and touch is unresponsive in the top corner')" class="w-full rounded-full border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-left font-medium text-[var(--foreground)] transition">
+                    <button type="button" @click="quickPrompt('Phone', 'My iPhone screen is cracked and touch is unresponsive in the top corner')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
                         "My iPhone screen is cracked &amp; unresponsive"
                     </button>
-                    <button type="button" @click="quickPrompt('Laptop', 'My MacBook Pro is overheating above 95°C and shutting down during heavy workloads')" class="w-full rounded-full border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-left font-medium text-[var(--foreground)] transition">
+                    <button type="button" @click="quickPrompt('Laptop', 'My MacBook Pro is overheating above 95°C and shutting down during heavy workloads')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
                         "MacBook Pro overheating and shutting down"
                     </button>
-                    <button type="button" @click="quickPrompt('Phone', 'My Galaxy S23 battery drains from 100% to 20% in two hours and feels warm')" class="w-full rounded-full border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-left font-medium text-[var(--foreground)] transition">
+                    <button type="button" @click="quickPrompt('Phone', 'My Galaxy S23 battery drains from 100% to 20% in two hours and feels warm')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
                         "Phone battery drains fast &amp; warms up"
                     </button>
-                    <button type="button" @click="quickPrompt('Laptop', 'Pani poreche laptop keyboard e, koyekta key kaj kore na')" class="w-full rounded-full border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-left font-medium text-[var(--foreground)] transition">
+                    <button type="button" @click="quickPrompt('Laptop', 'Pani poreche laptop keyboard e, koyekta key kaj kore na')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
                         "Pani poreche keyboard e (Banglish)"
                     </button>
                 </div>
@@ -2353,7 +2353,7 @@
         <div
             @keydown.escape.window="viewingDraft = null"
             @click="viewingDraft = null"
-            class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+            class="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div
                 @click.stop
@@ -2446,14 +2446,14 @@
                     <button
                         type="button"
                         @click="viewingDraft = null"
-                        class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-4 py-2 font-bold transition"
+                        class="meramot-btn-secondary px-4 py-2 font-bold"
                     >
                         Close
                     </button>
                     <button
                         type="button"
                         @click="openDraftForm(viewingDraft, null)"
-                        class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-4 py-2 font-bold text-[var(--accent-foreground)] inline-flex items-center gap-1.5 transition"
+                        class="meramot-btn-primary px-4 py-2 font-bold"
                     >
                         <span>Continue to Pre-Filled Request Form</span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -2469,7 +2469,7 @@
         x-cloak
         @keydown.escape.window="lightboxImage = null"
         @click="lightboxImage = null"
-        class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+        class="fixed inset-0 z-[140] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
     >
         <button
             type="button"

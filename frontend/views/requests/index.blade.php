@@ -53,7 +53,7 @@ Controller: RepairRequestController@index
 
     <div data-live-region="customer-requests-list" class="space-y-4">
     <!-- Filter Pills -->
-    <div class="flex flex-wrap items-center gap-2 text-xs">
+    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0 sm:flex-wrap text-xs">
         @foreach([
             'ALL' => 'All Tickets',
             'BIDDING' => 'Open for Estimates',
@@ -64,7 +64,7 @@ Controller: RepairRequestController@index
         ] as $filterKey => $filterLabel)
             <a
                 href="/requests?filter={{ $filterKey }}"
-                class="inline-flex items-center min-h-[40px] rounded-full px-4 py-2 font-bold tabular-nums transition {{ $statusFilter === $filterKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-100)]' }}"
+                class="shrink-0 whitespace-nowrap min-h-[40px] tabular-nums {{ $statusFilter === $filterKey ? 'meramot-btn-primary' : 'meramot-btn-secondary' }}"
             >
                 {{ $filterLabel }}
             </a>
@@ -72,13 +72,13 @@ Controller: RepairRequestController@index
     </div>
 
     @if(session('success'))
-        <div class="rounded-lg border border-emerald-400 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 flex items-center gap-2 shadow-sm">
-            <i class="fa-solid fa-circle-check text-emerald-700"></i>
+        <div class="rounded-lg border border-emerald-400 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400"></i>
             <span>{{ session('success') }}</span>
         </div>
     @endif
     @if($errors->any())
-        <div class="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 space-y-1 shadow-sm">
+        <div class="rounded-lg border border-rose-300 dark:border-rose-700/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs text-rose-800 dark:text-rose-200 space-y-1 shadow-sm">
             @foreach($errors->all() as $err)
                 <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $err }}</div>
             @endforeach
@@ -86,7 +86,7 @@ Controller: RepairRequestController@index
     @endif
 
     @if(in_array($statusFilter, ['COMPLETED', 'WARRANTY'], true))
-        <section id="warranty-period-section" class="rounded-lg border border-emerald-700/30 bg-[var(--mint-50)]/65 p-4 sm:p-5 space-y-4 shadow-sm">
+        <section id="warranty-period-section" class="meramot-panel p-4 sm:p-5 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div>
                     <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">
@@ -99,7 +99,7 @@ Controller: RepairRequestController@index
                         Claim warranty directly during an item's bounded coverage window. You can submit repeat claims with fault details &amp; photos; Meramot Admin assesses Refund, Replacement, or Free Repair.
                     </p>
                 </div>
-                <span class="rounded bg-emerald-100 border border-emerald-300 px-3 py-1 text-[11px] font-bold text-emerald-900 shrink-0">
+                <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700/50 px-3 py-1 text-[11px] font-bold text-emerald-900 dark:text-emerald-200 shrink-0 tabular-nums">
                     {{ $activeCustWarranties->count() }} Active Coverage
                 </span>
             </div>
@@ -159,17 +159,24 @@ Controller: RepairRequestController@index
                     ? $cleanTitle
                     : trim(($req->brand ? $req->brand . ' ' : '') . ($req->model_name ? $req->model_name . ' — ' : '') . $cleanTitle);
                 $payToneClasses = match ($payCtx['payment_badge_tone'] ?? 'slate') {
-                    'emerald' => 'bg-emerald-100 text-emerald-900 border-emerald-300',
-                    'amber' => 'bg-amber-100 text-amber-950 border-amber-300',
+                    'emerald' => 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700/50',
+                    'amber' => 'bg-amber-100 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 border-amber-300 dark:border-amber-700/50',
                     default => 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)]',
                 };
+                $isCancelledOrRejected = in_array($st, ['CANCELLED', 'REJECTED'], true);
+                $hasInvoiceShortcut = !$isCancelledOrRejected && (
+                    !empty($payCtx['is_paid'])
+                    || ($req->relationLoaded('invoices') && $req->invoices->isNotEmpty())
+                    || !empty($req->quoted_final_amount)
+                    || !empty($req->repairJob?->final_quoted_amount)
+                );
             @endphp
             <div class="meramot-console-tile p-4 sm:p-5 md:p-6 transition">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div class="space-y-1.5 flex-1 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-mono text-xs font-bold text-[var(--muted-foreground)] tabular-nums">#{{ $req->id }}</span>
-                            <span class="rounded px-3 py-0.5 text-[10px] font-semibold uppercase {{ $st === 'COMPLETED' ? 'bg-emerald-100 text-emerald-900' : ($st === 'WAITING_APPROVAL' ? 'bg-amber-200 text-amber-950' : ($st === 'BIDDING' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)]')) }}">
+                            <span class="rounded px-3 py-0.5 text-[10px] font-semibold uppercase {{ $st === 'COMPLETED' ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200' : ($st === 'WAITING_APPROVAL' ? 'bg-amber-200 dark:bg-amber-900/60 text-amber-950 dark:text-amber-200' : ($st === 'BIDDING' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)]')) }}">
                                 {{ str_replace('_', ' ', $st) }}
                             </span>
                             <span class="rounded border border-[var(--border)] bg-[var(--mint-100)]/70 px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">
@@ -182,7 +189,7 @@ Controller: RepairRequestController@index
                                 {{ $payCtx['payment_badge_text'] }}
                             </span>
                             @if($hasInstallQuoteAction)
-                                <span class="rounded border border-amber-400 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-950">
+                                <span class="rounded border border-amber-400 dark:border-amber-600/60 bg-amber-100 dark:bg-amber-950/60 px-2.5 py-0.5 text-[10px] font-bold text-amber-950 dark:text-amber-200">
                                     {{ $installQuoteStatus === 'QUOTED' ? 'Action Needed: Install Quote Ready' : 'Action Needed: Install Unavailable' }}
                                 </span>
                             @endif
@@ -233,9 +240,9 @@ Controller: RepairRequestController@index
                                 @if($req->review)
                                     <a
                                         href="{{ route('shops.show', $assignedShop->slug) }}?edit_review={{ $req->review->id }}#review-{{ $req->review->id }}"
-                                        class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-emerald-300 bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-900 shadow-sm hover:bg-emerald-200 dark:hover:bg-emerald-900/40 transition tabular-nums"
+                                        class="meramot-btn-secondary w-full sm:w-auto min-h-[40px] whitespace-nowrap !border-emerald-300 dark:!border-emerald-700/60 !bg-emerald-100 dark:!bg-emerald-950/50 !text-emerald-900 dark:!text-emerald-200 hover:!bg-emerald-200 dark:hover:!bg-emerald-900/50 tabular-nums"
                                     >
-                                        <i class="fa-solid fa-pen-to-square text-emerald-700 text-[11px]"></i>
+                                        <i class="fa-solid fa-pen-to-square text-emerald-700 dark:text-emerald-400 text-[11px]"></i>
                                         <span>Edit Review ({{ $req->review->rating }}★)</span>
                                     </a>
                                     <form
@@ -253,7 +260,7 @@ Controller: RepairRequestController@index
                                         <input type="hidden" name="redirect_back" value="1">
                                         <button
                                             type="submit"
-                                            class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition"
+                                            class="meramot-btn-secondary w-full sm:w-auto min-h-[40px] whitespace-nowrap !border-rose-500 !bg-rose-600 hover:!bg-rose-700 !text-white"
                                         >
                                             <i class="fa-solid fa-trash-can text-[11px]"></i>
                                             <span>Delete Review</span>
@@ -261,14 +268,14 @@ Controller: RepairRequestController@index
                                     </form>
                                 @else
                                     @if($isBannedViewer)
-                                        <span class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700">
+                                        <span class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-full border border-rose-300 dark:border-rose-700/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-2 text-xs font-bold text-rose-700 dark:text-rose-200">
                                             <i class="fa-solid fa-ban text-[11px]"></i>
                                             <span>Reviews Restricted (Banned)</span>
                                         </span>
                                     @else
                                         <a
                                             href="{{ route('reviews.create', ['shopId' => $assignedShop->id, 'order_id' => $req->id]) }}"
-                                            class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-emerald-600/40 bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition"
+                                            class="meramot-btn-primary w-full sm:w-auto min-h-[40px] whitespace-nowrap !bg-emerald-600 hover:!bg-emerald-700 !text-white"
                                         >
                                             <i class="fa-solid fa-certificate text-[11px]"></i>
                                             <span>{{ $wfMeta['review_cta_label'] }}</span>
@@ -285,10 +292,30 @@ Controller: RepairRequestController@index
                                 @endphp
                                 <a
                                     href="{{ route('requests.track', $req->id) }}#warranty-section"
-                                    class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border {{ $onlyPlatformActiveW ? 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100' : ($orderHasActiveW ? 'border-emerald-700/35 bg-[var(--mint-100)] text-[var(--accent-dark)] hover:bg-[var(--mint-200)]' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]') }} px-4 py-2 text-xs font-bold shadow-sm transition"
+                                    class="meramot-btn-secondary w-full sm:w-auto min-h-[40px] whitespace-nowrap {{ $onlyPlatformActiveW ? '!border-amber-400 dark:!border-amber-600/60 !bg-amber-50 dark:!bg-amber-950/40 !text-amber-950 dark:!text-amber-200 hover:!bg-amber-100' : ($orderHasActiveW ? '!text-[var(--accent-dark)]' : '!text-[var(--muted-foreground)]') }}"
                                 >
-                                    <i class="fa-solid fa-shield-halved text-[11px] {{ $onlyPlatformActiveW ? 'text-amber-600' : '' }}"></i>
+                                    <i class="fa-solid fa-shield-halved text-[11px] {{ $onlyPlatformActiveW ? 'text-amber-600 dark:text-amber-400' : '' }}"></i>
                                     <span>{{ $onlyPlatformActiveW ? '7-Day Platform Claim' : ($orderHasActiveW ? 'Claim Warranty' : 'Warranty History') }}</span>
+                                </a>
+                            @endif
+
+                            @if($hasInvoiceShortcut)
+                                <a
+                                    href="{{ route('requests.invoice', $req->id) }}"
+                                    class="meramot-btn-secondary w-full sm:w-auto min-h-[40px] whitespace-nowrap font-bold"
+                                >
+                                    <i class="fa-solid fa-file-invoice text-[11px] text-[var(--accent-dark)]"></i>
+                                    <span>Invoice</span>
+                                </a>
+                            @endif
+
+                            @if(!$isCancelledOrRejected)
+                                <a
+                                    href="/support?order_id={{ $req->id }}"
+                                    class="meramot-btn-secondary w-full sm:w-auto min-h-[40px] whitespace-nowrap font-bold"
+                                >
+                                    <i class="fa-solid fa-scale-balanced text-[11px] text-amber-700 dark:text-amber-400"></i>
+                                    <span>Dispute / Help</span>
                                 </a>
                             @endif
 

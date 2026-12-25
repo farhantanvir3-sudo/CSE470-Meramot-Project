@@ -51,32 +51,36 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
         gap: 0.75rem;
         width: 100%;
         padding: 0.95rem 1.05rem;
-        border-radius: 18px;
-        border: 1.5px solid var(--border);
-        background-color: #ffffff;
+        border-radius: 20px;
+        border: 1.5px solid var(--tile-border-idle, var(--border));
+        background-color: var(--card);
         text-align: left;
         cursor: pointer;
-        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+        transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
     }
     .meramot-pay-card:hover {
+        border-color: var(--tile-border-hover, #14532d);
         background-color: var(--mint-100);
+        box-shadow: 0 0 0 1px var(--tile-border-hover, #14532d), 0 8px 18px -8px var(--console-glow, rgba(20, 83, 45, 0.22));
     }
     .meramot-pay-card.is-selected {
-        border-color: var(--accent-dark);
+        border-color: var(--tile-border-hover, #14532d);
         background-color: var(--mint-100);
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-dark) 18%, transparent);
+        box-shadow: 0 0 0 2px var(--tile-border-hover, #14532d), 0 10px 22px -10px var(--console-glow, rgba(20, 83, 45, 0.25));
     }
     .dark .meramot-pay-card {
         background-color: #18221c;
-        border-color: var(--border);
+        border-color: rgba(74, 222, 128, 0.28);
     }
     .dark .meramot-pay-card:hover {
+        border-color: #39ff7a;
         background-color: var(--mint-200);
+        box-shadow: 0 0 0 1px #39ff7a, 0 0 16px -4px rgba(57, 255, 122, 0.38);
     }
     .dark .meramot-pay-card.is-selected {
-        border-color: var(--accent-dark);
+        border-color: #39ff7a;
         background-color: var(--mint-200);
-        box-shadow: 0 0 0 2px rgba(181, 228, 168, 0.22);
+        box-shadow: 0 0 0 2px #39ff7a, 0 0 20px -2px rgba(57, 255, 122, 0.42);
     }
     .meramot-pay-radio {
         width: 1.15rem;
@@ -155,18 +159,23 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
 </style>
 
 <div class="mx-auto max-w-3xl px-4 py-6 md:px-6 space-y-5" x-data="{ selectedChannel: @js($defaultMethod), agreedTerms: true, voucherCode: @js($voucherCode), requiredPaymentMethod: @js($normalizedVoucherMethod), requiredPaymentLabel: @js($voucherPaymentLabel) }">
-    <!-- Breadcrumb -->
-    <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
-        <a href="/" class="hover:underline">Home</a>
-        <span>›</span>
-        <a href="{{ route('requests.track', $repairRequest->id) }}" class="hover:underline">Order #{{ $repairRequest->id }}</a>
-        <span>›</span>
-        <span class="text-[var(--foreground)] font-semibold">Secure Payment Checkout</span>
+    <!-- Breadcrumb & Quick Return -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+        <div class="flex items-center gap-2 min-w-0">
+            <a href="/" class="hover:underline">Home</a>
+            <span>›</span>
+            <a href="{{ route('requests.track', $repairRequest->id) }}" class="hover:underline">Order #{{ $repairRequest->id }}</a>
+            <span>›</span>
+            <span class="text-[var(--foreground)] font-semibold">Secure Payment Checkout</span>
+        </div>
+        <a href="{{ route('requests.track', $repairRequest->id) }}" class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] font-semibold shrink-0">
+            <i class="fa-solid fa-arrow-left text-[10px]"></i> Back to Order Tracker
+        </a>
     </div>
 
     @if(session('error'))
-        <div class="rounded-lg border border-red-300 bg-red-50 p-4 text-xs text-red-900 flex items-start gap-3">
-            <i class="fa-solid fa-circle-xmark text-red-600 mt-0.5"></i>
+        <div class="rounded-[18px] border border-red-300 dark:border-rose-500/40 bg-red-50 dark:bg-rose-950/35 p-4 text-xs text-red-900 dark:text-rose-200 flex items-start gap-3">
+            <i class="fa-solid fa-circle-xmark text-red-600 dark:text-rose-400 mt-0.5"></i>
             <div>
                 <p class="font-semibold">Payment Authorization Failed</p>
                 <p class="mt-0.5">{{ session('error') }}</p>
@@ -175,8 +184,8 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
     @endif
 
     @if(session('warning'))
-        <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 flex items-start gap-3">
-            <i class="fa-solid fa-triangle-exclamation text-amber-700 mt-0.5"></i>
+        <div class="rounded-[18px] border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/35 p-4 text-xs text-amber-950 dark:text-amber-200 flex items-start gap-3">
+            <i class="fa-solid fa-triangle-exclamation text-amber-700 dark:text-amber-400 mt-0.5"></i>
             <div>
                 <p class="font-semibold">Payment Session Interrupted</p>
                 <p class="mt-0.5">{{ session('warning') }}</p>
@@ -209,7 +218,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                         <i class="fa-solid fa-file-pdf text-red-600 dark:text-rose-400"></i> Download PDF Receipt
                     </a>
                 @endif
-                <a href="{{ route('requests.track', $repairRequest->id) }}" class="inline-flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-100/70 dark:bg-emerald-900/45 px-5 py-2.5 text-xs font-bold text-emerald-950 hover:bg-emerald-200/70 dark:hover:bg-emerald-800/55 transition">
+                <a href="{{ route('requests.track', $repairRequest->id) }}" class="meramot-btn-secondary px-5 py-2.5 text-xs font-bold">
                     <i class="fa-solid fa-arrow-left"></i> Back to Order Tracker
                 </a>
             </div>
@@ -419,7 +428,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                 <button
                     type="submit"
                     :disabled="!agreedTerms"
-                    class="meramot-btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed font-bold py-3.5 px-5 text-xs flex items-center justify-center gap-2 cursor-pointer tabular-nums"
+                    class="meramot-btn-primary w-full min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed font-bold py-3.5 px-5 text-xs flex items-center justify-center gap-2 cursor-pointer tabular-nums"
                 >
                     <i class="fa-solid fa-lock"></i>
                     <span x-text="selectedChannel === 'CASH' ? @js($codConfirmCta) : @js($onlineConfirmCta)">
@@ -427,8 +436,8 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                     </span>
                 </button>
 
-                <a href="{{ route('requests.track', $repairRequest->id) }}" class="block w-full text-center py-2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:underline transition">
-                    &larr; Return to Order Tracker
+                <a href="{{ route('requests.track', $repairRequest->id) }}" class="meramot-btn-secondary w-full min-h-[42px] text-xs font-semibold">
+                    <i class="fa-solid fa-arrow-left text-[11px]"></i> Back to Order Tracker
                 </a>
             </form>
         @endif

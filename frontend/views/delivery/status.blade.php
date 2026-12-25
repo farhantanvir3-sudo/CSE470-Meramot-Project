@@ -8,9 +8,9 @@
 @endphp
 <div class="mx-auto max-w-2xl px-4 py-6 sm:py-8 md:px-6 space-y-6">
 
-    <div class="flex items-start justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div class="min-w-0">
-            <span class="inline-flex items-center gap-1.5 rounded bg-[var(--mint-100)] border border-[var(--border)] px-3 py-0.5 text-[11px] font-bold text-[var(--accent-dark)] mb-2 shadow-sm">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-3 py-0.5 text-[11px] font-bold text-[var(--accent-dark)] mb-2 shadow-sm">
                 <i class="fa-solid fa-shield-halved"></i> OTP-Verified Applicant Portal
             </span>
             <h1 class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-[var(--foreground)]">Check Application Status</h1>
@@ -18,14 +18,19 @@
                 Verify your personal email via OTP to view status, edit documents, or resend <code class="font-mono font-semibold text-[var(--foreground)]">@meramotbd.com</code> credentials.
             </p>
         </div>
-        <a
-            href="{{ $isSignedInRider ? '/delivery' : '/delivery/login' }}"
-            title="{{ $isSignedInRider ? 'Back to Rider Dashboard' : 'Back to Delivery Partner Login' }}"
-            aria-label="{{ $isSignedInRider ? 'Back to Rider Dashboard' : 'Back to Delivery Partner Login' }}"
-            class="group mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)]"
-        >
-            <i class="fa-solid fa-arrow-left text-sm transition-transform duration-200 group-hover:-translate-x-0.5"></i>
-        </a>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="/delivery-agent/register" class="meramot-btn-secondary min-h-[40px]">
+                <i class="fa-solid fa-id-card-clip text-[var(--accent-dark)]"></i>
+                <span>Apply</span>
+            </a>
+            <a
+                href="{{ $isSignedInRider ? '/delivery' : '/delivery/login' }}"
+                class="meramot-btn-secondary min-h-[40px]"
+            >
+                <i class="fa-solid {{ $isSignedInRider ? 'fa-motorcycle' : 'fa-right-to-bracket' }} text-[var(--accent-dark)]"></i>
+                <span>{{ $isSignedInRider ? 'Rider Dashboard' : 'Partner Login' }}</span>
+            </a>
+        </div>
     </div>
 
     @if($errors->any())
@@ -267,10 +272,10 @@
             <div class="border-t border-[var(--border)] pt-4">
                 <a
                     href="/delivery-agent/register"
-                    class="meramot-inset group flex items-center justify-between gap-4 p-4 shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]/60"
+                    class="meramot-console-tile group flex items-center justify-between gap-4 p-4"
                 >
                     <div class="flex items-center gap-3.5 min-w-0">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                             <i class="fa-solid fa-id-card-clip text-sm"></i>
                         </div>
                         <div class="min-w-0">
@@ -279,7 +284,7 @@
                             <span class="block text-[11px] text-[var(--muted-foreground)]">Submit your personal email, NID &amp; license to get verified</span>
                         </div>
                     </div>
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                         <i class="fa-solid fa-arrow-right text-xs"></i>
                     </span>
                 </a>

@@ -25,9 +25,6 @@ Models Touched: VendorProfile, RepairShop, User
             <p class="text-[11px] sm:text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
                 Review submitted trade licenses, owner NID verification documents, storefront addresses, location coordinates, and multi-branch records prior to marketplace publication.
             </p>
-            <span class="dev-only-badge text-[10px] font-mono px-2.5 py-0.5 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] inline-block mt-1.5">
-                Feature R11 • Assigned to: Farhan Tanvir [22299179] (Team Lead)
-            </span>
         </div>
         <a
             href="/admin/vendors/pending"
@@ -39,38 +36,38 @@ Models Touched: VendorProfile, RepairShop, User
         </a>
     </div>
 
-    <!-- KPI Cards (Balanced 2 + 3 Bento on Mobile) -->
-    <div class="grid grid-cols-6 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 tabular-nums">
-        <div class="col-span-3 sm:col-span-1 rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
-            <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">Pending Audits</span>
-            <span class="text-xl sm:text-2xl font-bold text-amber-700 mt-1 block">{{ $stats['pendingCount'] }}</span>
+    <!-- KPI Cards (Responsive 2-up Mobile, 3-up Tablet, 5-up Desktop) -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 tabular-nums">
+        <div class="meramot-console-tile p-3.5 sm:p-4 min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">Pending Audits</span>
+            <span class="text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1 block">{{ $stats['pendingCount'] }}</span>
         </div>
-        <div class="col-span-3 sm:col-span-1 rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
-            <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">Approved Brands</span>
-            <span class="text-xl sm:text-2xl font-bold text-emerald-700 mt-1 block">{{ number_format($stats['approvedCount']) }}</span>
+        <div class="meramot-console-tile p-3.5 sm:p-4 min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">Approved Brands</span>
+            <span class="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1 block">{{ number_format($stats['approvedCount']) }}</span>
         </div>
-        <div class="col-span-2 sm:col-span-1 rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
-            <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">
+        <div class="meramot-console-tile p-3.5 sm:p-4 min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">
                 <span class="sm:hidden">Storefronts</span>
                 <span class="hidden sm:inline">Public Storefronts</span>
             </span>
             <span class="text-xl sm:text-2xl font-bold text-[var(--foreground)] mt-1 block">{{ number_format($stats['publicStorefrontsCount']) }}</span>
         </div>
-        <div class="col-span-2 sm:col-span-1 rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
-            <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">
+        <div class="meramot-console-tile p-3.5 sm:p-4 min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">
                 <span class="sm:hidden">Branched</span>
                 <span class="hidden sm:inline">Multi-Branch Brands</span>
             </span>
             <span class="text-xl sm:text-2xl font-bold text-[var(--accent-dark)] mt-1 block">{{ $stats['branchedBrandsCount'] }}</span>
         </div>
-        <div class="col-span-2 sm:col-span-1 rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
-            <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">Rejected</span>
-            <span class="text-xl sm:text-2xl font-bold text-rose-700 mt-1 block">{{ $stats['rejectedCount'] }}</span>
+        <div class="meramot-console-tile col-span-2 sm:col-span-1 p-3.5 sm:p-4 min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">Rejected</span>
+            <span class="text-xl sm:text-2xl font-bold text-rose-700 dark:text-rose-400 mt-1 block">{{ $stats['rejectedCount'] }}</span>
         </div>
     </div>
 
     <!-- Pending Vendor Verification Queue -->
-    <div class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
+    <div class="meramot-panel p-4 sm:p-6 space-y-4 sm:space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
             <h2 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
                 <i class="fa-solid fa-clipboard-check text-amber-600"></i>
@@ -118,7 +115,7 @@ Models Touched: VendorProfile, RepairShop, User
                     'submitted_at' => optional($vendor->updated_at)->format('M d, Y h:i A'),
                 ];
             @endphp
-            <div class="rounded-lg border-2 {{ $isUnderReview ? 'border-sky-300 bg-sky-50/40 dark:bg-sky-950/35 dark:border-sky-700/50' : 'border-amber-300 bg-[var(--mint-100)]/50' }} p-4 sm:p-5 space-y-4" x-data="{ rejectOpen: false }">
+            <div class="meramot-console-tile {{ $isUnderReview ? 'border-sky-300 bg-sky-50/40 dark:bg-sky-950/35 dark:border-sky-700/50' : 'border-amber-300' }} p-4 sm:p-5 space-y-4" x-data="{ rejectOpen: false }">
                 <div class="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
                     <div class="space-y-2 flex-1 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
@@ -217,28 +214,28 @@ Models Touched: VendorProfile, RepairShop, User
                         @endif
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 shrink-0 xl:max-w-[300px] xl:justify-end">
+                    <div class="flex flex-wrap items-center gap-2 shrink-0 xl:max-w-[320px] xl:justify-end">
                         <button
                             type="button"
                             @click="inspectVendor = @js($dossierPayload)"
-                            class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition"
+                            class="meramot-btn-secondary px-3.5 py-2 text-xs"
                         >
-                            <i class="fa-solid fa-magnifying-glass mr-1 text-[var(--accent-dark)]"></i> Inspect Dossier
+                            <i class="fa-solid fa-magnifying-glass text-[var(--accent-dark)]"></i> Inspect Dossier
                         </button>
 
                         @if(!$isUnderReview)
                             <form method="POST" action="{{ route('admin.vendors.status', $vendor->id) }}">
                                 @csrf
                                 <input type="hidden" name="status" value="under_review">
-                                <button type="submit" class="rounded-md border border-sky-300 bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:border-sky-700/60 dark:text-sky-200 dark:hover:bg-sky-900/50 px-3.5 py-2 text-xs font-bold text-sky-800 transition">
-                                    <i class="fa-solid fa-eye mr-1"></i> Mark Under Review
+                                <button type="submit" class="meramot-btn-secondary border-sky-300 bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:border-sky-700/60 dark:text-sky-200 dark:hover:bg-sky-900/50 px-3.5 py-2 text-xs text-sky-800">
+                                    <i class="fa-solid fa-eye"></i> Mark Under Review
                                 </button>
                             </form>
                         @else
                             <form method="POST" action="{{ route('admin.vendors.status', $vendor->id) }}">
                                 @csrf
                                 <input type="hidden" name="status" value="pending">
-                                <button type="submit" class="rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3.5 py-2 text-xs font-bold text-amber-800 transition">
+                                <button type="submit" class="meramot-btn-secondary border-amber-300 bg-amber-50 hover:bg-amber-100 px-3.5 py-2 text-xs text-amber-800">
                                     Move to Pending
                                 </button>
                             </form>
@@ -246,29 +243,29 @@ Models Touched: VendorProfile, RepairShop, User
 
                         <form method="POST" action="{{ route('admin.vendors.approve', $vendor->id) }}">
                             @csrf
-                            <button type="submit" class="rounded-md bg-emerald-700 hover:bg-emerald-800 px-5 py-2 text-xs font-bold text-white shadow transition">
-                                <i class="fa-solid fa-check mr-1"></i> Approve &amp; Publish
+                            <button type="submit" class="meramot-btn-primary px-5 py-2 text-xs">
+                                <i class="fa-solid fa-check"></i> Approve &amp; Publish
                             </button>
                         </form>
 
                         <button
                             type="button"
                             @click="rejectOpen = !rejectOpen"
-                            class="rounded-md border border-rose-300 bg-rose-50 hover:bg-rose-100 px-4 py-2 text-xs font-bold text-rose-800 transition"
+                            class="meramot-btn-secondary border-rose-300 bg-rose-50 hover:bg-rose-100 px-4 py-2 text-xs text-rose-800"
                         >
-                            <i class="fa-solid fa-xmark mr-1"></i> Reject
+                            <i class="fa-solid fa-xmark"></i> Reject
                         </button>
 
                         <form method="POST"
                               action="{{ route('admin.vendors.destroy', $vendor->id) }}"
                               data-confirm-delete
                               data-confirm-title="Delete Vendor Application?"
-                              data-confirm-item="{{ $vendor->shop?->name ?? $vendor->name }} ({{ $vendor->personal_email ?? $vendor->email }})"
+                              data-confirm-item="{{ $vendor->shop_name ?? $vendor->shops?->first()?->name ?? $vendor->owner_name ?? 'Vendor' }} ({{ $vendor->business_email ?? $vendor->user?->email ?? '' }})"
                               data-confirm-message="This will permanently delete the vendor application and its draft storefront. This action cannot be undone."
                               data-confirm-cta="Delete Application">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" title="Delete Application" aria-label="Delete Application" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-rose-50 hover:text-rose-700 px-3 py-2 text-xs font-bold text-[var(--muted-foreground)] transition">
+                            <button type="submit" title="Delete Application" aria-label="Delete Application" class="meramot-btn-secondary px-3 py-2 text-xs text-[var(--muted-foreground)] hover:text-rose-700">
                                 <i class="fa-solid fa-trash-can"></i>
                             </button>
                         </form>
@@ -302,8 +299,8 @@ Models Touched: VendorProfile, RepairShop, User
 
     <!-- Rejected Applications History (if any) -->
     @if($rejectedVendors->count() > 0)
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-rose-800">Recently Rejected Applications ({{ $rejectedVendors->count() }})</h2>
+        <div class="meramot-panel p-6 space-y-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">Recently Rejected Applications ({{ $rejectedVendors->count() }})</h2>
             <div class="divide-y divide-[var(--border)] text-xs">
                 @foreach($rejectedVendors as $rej)
                     @php
@@ -350,7 +347,7 @@ Models Touched: VendorProfile, RepairShop, User
                                 <span class="text-[11px] text-[var(--muted-foreground)]">• {{ $rej->owner_name ?: ($rej->user->name ?? 'Applicant') }} ({{ $rej->business_email ?: ($rej->user->email ?? 'N/A') }})</span>
                             </div>
                             @if($rej->rejection_reason)
-                                <p class="text-[11px] font-semibold text-rose-700 mt-1">Reason: {{ $rej->rejection_reason }}</p>
+                                <p class="text-[11px] font-semibold text-rose-700 dark:text-rose-400 mt-1">Reason: {{ $rej->rejection_reason }}</p>
                             @endif
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -378,7 +375,7 @@ Models Touched: VendorProfile, RepairShop, User
                                   action="{{ route('admin.vendors.destroy', $rej->id) }}"
                                   data-confirm-delete
                                   data-confirm-title="Delete Rejected Application?"
-                                  data-confirm-item="{{ $rej->shop?->name ?? $rej->name }} ({{ $rej->personal_email ?? $rej->email }})"
+                                  data-confirm-item="{{ $rej->shop_name ?? $rej->shops?->first()?->name ?? $rej->owner_name ?? 'Vendor' }} ({{ $rej->business_email ?? $rej->user?->email ?? '' }})"
                                   data-confirm-message="This permanently removes the rejected vendor application and draft shop from the archive."
                                   data-confirm-cta="Delete Permanently">
                                 @csrf
@@ -395,7 +392,7 @@ Models Touched: VendorProfile, RepairShop, User
     @endif
 
     <!-- SMS Lead Pro Subscriptions Desk (Always Visible — bKash 01903514278) -->
-    <div id="sms-pro-subscriptions" data-live-region="admin-sms-pro" class="rounded-lg border border-emerald-300 bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
+    <div id="sms-pro-subscriptions" data-live-region="admin-sms-pro" class="meramot-panel border-emerald-300 p-4 sm:p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
             <h2 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
                 <i class="fa-solid fa-tower-broadcast text-emerald-700"></i>
@@ -410,7 +407,7 @@ Models Touched: VendorProfile, RepairShop, User
         @if(isset($pendingSmsSubscriptions) && $pendingSmsSubscriptions->count() > 0)
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 @foreach($pendingSmsSubscriptions as $subReq)
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-4 space-y-3">
+                    <div class="meramot-console-tile p-4 space-y-3">
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <p class="font-bold text-sm text-[var(--foreground)]">{{ $subReq->vendorProfile?->canonical_brand_name ?? 'Vendor Workshop' }}</p>
@@ -506,7 +503,7 @@ Models Touched: VendorProfile, RepairShop, User
     </div>
 
     <!-- Verified Partner Directory + Featured Curation -->
-    <div data-live-region="admin-vendors-directory" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+    <div data-live-region="admin-vendors-directory" class="meramot-panel p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h2 class="text-base font-bold text-[var(--foreground)]">Verified Partner Brands Directory</h2>

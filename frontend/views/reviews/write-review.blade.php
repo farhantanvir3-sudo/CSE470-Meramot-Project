@@ -22,15 +22,12 @@
     </div>
 
     <!-- Shop Summary Banner -->
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-4 meramot-panel p-5">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4 meramot-shop-tile p-5">
         <div class="flex items-center gap-3.5 min-w-0">
-            <div class="h-12 w-12 rounded-md bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center font-bold text-xl text-[var(--accent-dark)] shrink-0">
+            <div class="h-12 w-12 rounded-[14px] bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center font-bold text-xl text-[var(--accent-dark)] shrink-0">
                 {{ strtoupper(substr($shop->name, 0, 1)) }}
             </div>
             <div class="min-w-0">
-                <span class="dev-only-badge text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 inline-block mb-1">
-                    Feature R9 • Shanid Sajjatuz Islam [23201465]
-                </span>
                 <h2 class="text-lg font-bold text-[var(--foreground)] truncate">{{ $shop->name }}</h2>
                 <p class="text-xs text-[var(--muted-foreground)] truncate">{{ $shop->area }} • {{ $shop->address }}</p>
             </div>
@@ -83,7 +80,7 @@
                 <div class="rounded-lg border border-amber-300/70 bg-amber-50/80 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="space-y-1">
                         <div class="flex items-center gap-2">
-                            <span class="rounded bg-amber-200 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-amber-950">
+                            <span class="rounded bg-amber-200 dark:bg-amber-900/60 px-2.5 py-0.5 text-[10px] font-semibold uppercase text-amber-950 dark:text-amber-200">
                                 General Public Review
                             </span>
                         </div>
@@ -93,7 +90,7 @@
                     </div>
                     <a
                         href="/requests?filter=COMPLETED"
-                        class="meramot-btn-primary shrink-0"
+                        class="meramot-btn-primary min-h-[40px] shrink-0"
                     >
                         <i class="fa-solid fa-clock-rotate-left text-[10px]"></i>
                         <span>Review from Past Orders</span>
@@ -126,7 +123,7 @@
                             <button
                                 type="button"
                                 onclick="document.getElementById('service_provided').value = @js($srv->name)"
-                                class="rounded border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition"
+                                class="meramot-btn-secondary !px-3 !py-1 text-[10px] font-bold text-[var(--accent-dark)]"
                             >
                                 + {{ $srv->name }}
                             </button>
@@ -134,7 +131,7 @@
                     </div>
                 @endif
                 @error('service_provided')
-                    <p class="mt-1 text-xs font-bold text-rose-700">{{ $message }}</p>
+                    <p class="mt-1 text-xs font-bold text-rose-700 dark:text-rose-400">{{ $message }}</p>
                 @enderror
             </div>
 
@@ -154,7 +151,7 @@
                 <input type="hidden" name="rating" id="rating-input" value="{{ old('rating') }}" required>
                 <p class="mt-2 text-xs font-semibold text-[var(--muted-foreground)]" id="rating-text">Click a star to rate your experience (1–5)</p>
                 @error('rating')
-                    <p class="mt-1 text-xs font-bold text-rose-700">{{ $message }}</p>
+                    <p class="mt-1 text-xs font-bold text-rose-700 dark:text-rose-400">{{ $message }}</p>
                 @enderror
             </div>
 
@@ -173,16 +170,16 @@
                 >{{ old('review_comment') }}</textarea>
                 <p class="mt-1 text-[11px] text-[var(--muted-foreground)]">Minimum 10 characters • Verified repair review</p>
                 @error('review_comment')
-                    <p class="mt-1 text-xs font-bold text-rose-700">{{ $message }}</p>
+                    <p class="mt-1 text-xs font-bold text-rose-700 dark:text-rose-400">{{ $message }}</p>
                 @enderror
             </div>
 
             <!-- Action Buttons -->
-            <div class="flex items-center gap-3 pt-2 border-t border-[var(--border)]">
-                <a href="{{ route('shops.show', $shop->slug) }}" class="flex-1 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-5 py-3 text-center font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
+            <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-[var(--border)]">
+                <a href="{{ route('shops.show', $shop->slug) }}" class="meramot-btn-secondary flex-1 min-h-[44px] font-bold">
                     Cancel
                 </a>
-                <button type="submit" class="flex-1 rounded-md bg-[var(--accent-dark)] px-5 py-3 font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                <button type="submit" class="meramot-btn-primary flex-1 min-h-[44px] font-bold">
                     Submit Verified Review
                 </button>
             </div>
@@ -190,9 +187,9 @@
     </div>
 
     <!-- Mint Review Guidelines -->
-    <div class="mt-6 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-5 text-xs">
+    <div class="mt-6 meramot-panel p-5 text-xs">
         <h3 class="mb-2 font-bold text-[var(--foreground)] flex items-center gap-1.5">
-            <i class="fa-solid fa-shield-check text-emerald-700"></i>
+            <i class="fa-solid fa-shield-check text-emerald-700 dark:text-emerald-400"></i>
             <span>Verified Review Guidelines</span>
         </h3>
         <ul class="space-y-1 text-[var(--muted-foreground)]">

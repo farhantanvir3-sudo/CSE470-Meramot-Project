@@ -115,6 +115,16 @@
         }, { passive: true });
     }
 
+    function isHomePath(urlOverride) {
+        try {
+            if (urlOverride) {
+                const parsed = new URL(urlOverride, window.location.origin);
+                return parsed.pathname === '/';
+            }
+        } catch (e) {}
+        return window.location.pathname === '/';
+    }
+
     initSpecularPointerTracking();
     initKeyboardFocusScroll();
 
@@ -130,6 +140,78 @@
         const regionEl = ev && ev.detail && ev.detail.element ? ev.detail.element : document;
         applyEntrance(regionEl);
     });
+
+    window.addEventListener('meramot-softnav-complete', function (ev) {
+        const targetUrl = ev && ev.detail && ev.detail.url ? ev.detail.url : null;
+        if (isHomePath(targetUrl)) return;
+        const mainEl = document.getElementById('meramot-main-content');
+        if (mainEl) {
+            applyEntrance(mainEl);
+        }
+    });
+
+    window.addEventListener('meramot:tab-changed', function (ev) {
+        if (isHomePath()) return;
+        const scope = ev && ev.detail && ev.detail.element
+            ? ev.detail.element
+            : document.getElementById('meramot-main-content');
+        if (scope) {
+            applyEntrance(scope);
+        }
+    });
+
+    function initNonHomeDomSwapObserver() {
+        if (prefersReducedMotion() || typeof MutationObserver !== 'function') return;
+        const mainEl = document.getElementById('meramot-main-content');
+        if (!mainEl) return;
+
+        let pendingTimer = null;
+        const observer = new MutationObserver(function (mutations) {
+            if (isHomePath()) return;
+            let hasNewTiles = false;
+            for (const mutation of mutations) {
+                if (!mutation.addedNodes || !mutation.addedNodes.length) continue;
+                for (const node of mutation.addedNodes) {
+                    if (!(node instanceof Element)) continue;
+                    if (node.matches(TILE_SELECTOR) || node.querySelector(TILE_SELECTOR)) {
+                        hasNewTiles = true;
+                        break;
+                    }
+                }
+                if (hasNewTiles) break;
+            }
+            if (!hasNewTiles) return;
+            if (pendingTimer !== null) return;
+            pendingTimer = window.requestAnimationFrame(function () {
+                pendingTimer = null;
+                if (isHomePath()) return;
+                const freshTiles = Array.from(mainEl.querySelectorAll(TILE_SELECTOR))
+                    .filter((t) => t.dataset.consoleEntered !== '1')
+                    .slice(0, MAX_STAGGER_TILES);
+                if (!freshTiles.length) return;
+                freshTiles.forEach(function (tile, idx) {
+                    tile.dataset.consoleEntered = '1';
+                    tile.style.setProperty('--console-delay', (idx * STAGGER_STEP_MS) + 'ms');
+                    tile.classList.remove('meramot-console-enter');
+                    void tile.offsetWidth;
+                    tile.classList.add('meramot-console-enter');
+                    const cleanup = function () {
+                        tile.classList.remove('meramot-console-enter');
+                        tile.style.removeProperty('--console-delay');
+                    };
+                    tile.addEventListener('animationend', cleanup, { once: true });
+                    window.setTimeout(cleanup, 650 + idx * STAGGER_STEP_MS);
+                });
+            });
+        });
+        observer.observe(mainEl, { childList: true, subtree: true });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initNonHomeDomSwapObserver, { once: true });
+    } else {
+        initNonHomeDomSwapObserver();
+    }
 
     window.MeramotConsoleMotion = { applyEntrance };
 })();

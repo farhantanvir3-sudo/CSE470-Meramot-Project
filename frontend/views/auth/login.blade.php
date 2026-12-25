@@ -146,7 +146,7 @@
             </div>
 
             @if(session('success'))
-                <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-medium text-emerald-800">
+                <div class="mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 text-xs font-medium text-emerald-800 dark:text-emerald-200">
                     {{ session('success') }}
                 </div>
             @endif
@@ -334,7 +334,7 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="relative z-[111] w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
+            class="meramot-panel relative z-[111] w-full max-w-md overflow-hidden rounded-[26px] shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
         >
             <div class="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-[#214c34] to-emerald-400"></div>
 
@@ -342,7 +342,7 @@
             <div x-show="forgotStep === 'form'" class="p-7 sm:p-8">
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-[#214c34]">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/50 text-[#214c34] dark:text-emerald-300">
                             <i class="fa-solid fa-key text-base"></i>
                         </div>
                         <div>
@@ -350,13 +350,13 @@
                             <p class="text-xs text-[var(--muted-foreground)]">Enter your email or username for a 6-digit reset code.</p>
                         </div>
                     </div>
-                    <button type="button" @click="forgotModalOpen = false" class="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)] transition" aria-label="Close">✕</button>
+                    <button type="button" data-console-plain @click="forgotModalOpen = false" class="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)] transition" aria-label="Close">✕</button>
                 </div>
 
                 <form @submit.prevent="submitForgotPassword(false)" class="mt-5 space-y-4">
                     <template x-if="forgotError">
-                        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800 flex items-center gap-2">
-                            <i class="fa-solid fa-circle-exclamation text-red-600"></i>
+                        <div class="rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 px-4 py-2.5 text-xs font-medium text-red-800 dark:text-red-200 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-exclamation text-red-600 dark:text-red-400"></i>
                             <span x-text="forgotError"></span>
                         </div>
                     </template>
@@ -383,14 +383,14 @@
                             type="button"
                             @click="forgotModalOpen = false"
                             :disabled="forgotSending"
-                            class="rounded-md border border-[var(--border)] bg-[var(--background)] px-5 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-50)] transition"
+                            class="meramot-btn-secondary px-5 py-2.5 text-xs"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
                             :disabled="forgotSending"
-                            class="inline-flex items-center gap-2 rounded-md bg-[#163625] dark:bg-[var(--accent-dark)] px-6 py-2.5 text-xs font-bold text-white dark:text-[var(--accent-foreground)] shadow-md hover:bg-[#1d4630] dark:hover:opacity-90 transition disabled:opacity-60"
+                            class="meramot-btn-primary px-6 py-2.5 text-xs"
                         >
                             <i class="fa-solid" :class="forgotSending ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
                             <span x-text="forgotSending ? 'Sending...' : 'Send Code'"></span>
@@ -401,7 +401,7 @@
 
             <!-- Step 2: Enter 6-Digit OTP Inside Modal -->
             <div x-show="forgotStep === 'otp'" class="p-7 sm:p-8 text-center">
-                <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-[#214c34] shadow-inner">
+                <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/50 text-[#214c34] dark:text-emerald-300 shadow-inner">
                     <i class="fa-solid fa-envelope-circle-check text-2xl"></i>
                 </div>
 
@@ -409,7 +409,7 @@
                     Enter Verification Code
                 </h2>
 
-                <div class="mt-2.5 inline-flex max-w-full items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--background)] px-3.5 py-1.5 text-xs font-bold text-[var(--foreground)] shadow-sm">
+                <div class="mt-2.5 inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-1.5 text-xs font-bold text-[var(--foreground)] shadow-sm">
                     <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500"></span>
                     <span class="truncate" x-text="forgotTarget || forgotEmail"></span>
                 </div>
@@ -420,15 +420,15 @@
 
                 <form @submit.prevent="submitForgotOtp()" class="mt-4 space-y-3.5 text-left">
                     <template x-if="forgotError">
-                        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800 flex items-center gap-2">
-                            <i class="fa-solid fa-circle-exclamation text-red-600 shrink-0"></i>
+                        <div class="rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 px-4 py-2.5 text-xs font-medium text-red-800 dark:text-red-200 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-exclamation text-red-600 dark:text-red-400 shrink-0"></i>
                             <span x-text="forgotError"></span>
                         </div>
                     </template>
 
                     <template x-if="forgotNotice">
-                        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-900 flex items-center gap-2">
-                            <i class="fa-solid fa-circle-check text-emerald-600 shrink-0"></i>
+                        <div class="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-check text-emerald-600 dark:text-emerald-400 shrink-0"></i>
                             <span x-text="forgotNotice"></span>
                         </div>
                     </template>
@@ -447,7 +447,7 @@
                             autocomplete="one-time-code"
                             placeholder="000000"
                             data-forgot-otp-input
-                            class="w-full rounded-md border border-[#c8dac2] dark:border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-4 py-3 text-center font-mono text-2xl font-semibold tracking-[0.4em] text-[#163625] dark:text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition focus:border-[#214c34] dark:focus:border-[var(--accent-dark)] focus:ring-2 focus:ring-[#214c34]/20"
+                            class="meramot-input w-full px-4 py-3 text-center font-mono text-2xl font-semibold tracking-[0.4em]"
                         />
                     </div>
 
@@ -455,7 +455,7 @@
                         type="submit"
                         :disabled="forgotVerifying"
                         data-verify-forgot-otp-btn
-                        class="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#163625] dark:bg-[var(--accent-dark)] px-6 py-3 text-sm font-bold text-white dark:text-[var(--accent-foreground)] shadow-md hover:bg-[#1d4630] dark:hover:opacity-90 transition disabled:opacity-60"
+                        class="meramot-btn-primary w-full py-3 text-sm"
                     >
                         <i class="fa-solid" :class="forgotVerifying ? 'fa-spinner fa-spin' : 'fa-shield-halved'"></i>
                         <span x-text="forgotVerifying ? 'Verifying...' : 'Verify Code'"></span>
@@ -484,7 +484,7 @@
 
             <!-- Step 3: OTP Verified -> Set New Password CTA -->
             <div x-show="forgotStep === 'verified'" class="p-7 sm:p-8 text-center">
-                <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 shadow-inner">
+                <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-300 shadow-inner">
                     <i class="fa-solid fa-circle-check text-2xl"></i>
                 </div>
 
@@ -492,7 +492,7 @@
                     Code Verified
                 </h2>
 
-                <div class="mt-2.5 inline-flex max-w-full items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--background)] px-3.5 py-1.5 text-xs font-bold text-[var(--foreground)] shadow-sm">
+                <div class="mt-2.5 inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-1.5 text-xs font-bold text-[var(--foreground)] shadow-sm">
                     <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500"></span>
                     <span class="truncate" x-text="forgotTarget || forgotEmail"></span>
                 </div>
@@ -505,14 +505,14 @@
                     <a
                         :href="forgotResetUrl"
                         data-set-new-password-btn
-                        class="block w-full rounded-md bg-[#163625] dark:bg-[var(--accent-dark)] px-6 py-3 text-sm font-bold text-white dark:text-[var(--accent-foreground)] shadow-md hover:bg-[#1d4630] dark:hover:opacity-90 transition"
+                        class="meramot-btn-primary w-full py-3 text-sm"
                     >
                         Set New Password &rarr;
                     </a>
                     <button
                         type="button"
                         @click="forgotModalOpen = false"
-                        class="w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-6 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-50)] transition"
+                        class="meramot-btn-secondary w-full py-2.5 text-xs"
                     >
                         Cancel
                     </button>

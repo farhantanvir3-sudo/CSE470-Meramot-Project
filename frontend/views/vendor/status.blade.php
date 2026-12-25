@@ -27,7 +27,7 @@
         </div>
 
         @if(session('success'))
-            <div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+            <div class="mt-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
                 {{ session('success') }}
             </div>
         @endif
@@ -46,7 +46,7 @@
         </div>
 
         @if(in_array($statusUpper, ['PENDING', 'UNDER_REVIEW'], true))
-            <div class="mt-6 rounded-lg bg-amber-50 border border-amber-200 px-4 py-4 text-sm text-amber-900">
+            <div class="mt-6 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 px-4 py-4 text-sm text-amber-900 dark:text-amber-200">
                 <p class="font-semibold">
                     {{ $statusUpper === 'UNDER_REVIEW' ? 'Your application is actively being audited by our verification desk.' : 'Your application is under review.' }}
                 </p>
@@ -55,10 +55,10 @@
                 </p>
             </div>
         @elseif($statusUpper === 'REJECTED')
-            <div class="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-900">
+            <div class="mt-6 rounded-xl border border-red-200 dark:border-rose-800/60 bg-red-50 dark:bg-rose-950/35 px-4 py-4 text-sm text-red-900 dark:text-rose-200">
                 <p class="font-semibold text-base">Your application was rejected.</p>
-                <div class="mt-3 rounded-md border border-red-200 bg-white/90 dark:bg-[var(--card)]/90 px-4 py-3">
-                    <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-red-700">Rejection reason</p>
+                <div class="mt-3 rounded-xl border border-red-200 dark:border-rose-800/50 bg-white/90 dark:bg-[var(--card)]/90 px-4 py-3">
+                    <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-red-700 dark:text-rose-300">Rejection reason</p>
                     <p class="mt-1.5">{{ $profile->rejection_reason ?: 'No rejection reason was provided.' }}</p>
                 </div>
                 @if($profile->rejection_visible_until)
@@ -68,7 +68,7 @@
                 @endif
             </div>
         @elseif($statusUpper === 'APPROVED')
-            <div class="mt-6 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-4 text-sm text-emerald-900">
+            <div class="mt-6 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 px-4 py-4 text-sm text-emerald-900 dark:text-emerald-200">
                 <p class="font-semibold">Your application has been approved.</p>
                 <p class="mt-1 text-xs md:text-sm">
                     {{ $setupComplete

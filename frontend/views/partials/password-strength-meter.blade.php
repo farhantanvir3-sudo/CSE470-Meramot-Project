@@ -22,7 +22,7 @@
     x-cloak
     data-password-strength-meter
     :data-strength-tier="{{ $evalVar }}.label"
-    class="mt-2.5 rounded-lg border border-[var(--border)] bg-[var(--mint-50)] px-4 py-3 text-xs transition-all"
+    class="mt-2.5 rounded-[18px] border border-[var(--border)] bg-[var(--mint-50)] px-4 py-3 text-xs transition-all"
 >
     <div class="flex items-center justify-between gap-2 mb-2">
         <span class="font-bold text-[var(--muted-foreground)] uppercase tracking-wider text-[10px]">

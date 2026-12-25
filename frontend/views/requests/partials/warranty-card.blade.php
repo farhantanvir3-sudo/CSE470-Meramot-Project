@@ -26,7 +26,7 @@
             });
         }
     }"
-    class="rounded-lg border {{ $isActive ? ($isPlatform ? 'border-amber-400/75 bg-amber-50/25 dark:bg-amber-950/20' : 'border-emerald-600/35 bg-[var(--card)]') : 'border-[var(--border)] bg-[var(--card)]/85' }} p-4 sm:p-5 shadow-sm space-y-3.5"
+    class="meramot-console-tile {{ $isActive ? ($isPlatform ? '!border-amber-400/75 bg-amber-50/25 dark:bg-amber-950/20' : '') : 'opacity-90' }} p-4 sm:p-5 space-y-3.5"
     data-issued-warranty-id="{{ $w->id }}"
     data-warranty-tier="{{ $isPlatform ? 'platform' : 'vendor' }}"
 >
@@ -125,7 +125,7 @@
     {{-- Bounded Period Progress Bar --}}
     <div class="space-y-1">
         <div class="h-1.5 w-full overflow-hidden rounded-full bg-[var(--mint-100)] border border-[var(--border)]/60">
-            <div class="h-full rounded-full transition-all {{ $isActive ? 'bg-[var(--accent-dark)]' : 'bg-slate-400' }}"
+            <div class="h-full rounded-full transition-all {{ $isActive ? 'bg-[var(--accent-dark)]' : 'bg-slate-400 dark:bg-slate-600' }}"
                  style="width: {{ $pctElapsed }}%"></div>
         </div>
         @if($w->terms)
@@ -144,7 +144,7 @@
               enctype="multipart/form-data"
               data-no-softnav="true"
               data-warranty-claim-form="{{ $w->id }}"
-              class="rounded-lg border border-emerald-700/25 bg-[var(--mint-50)]/75 p-4 space-y-3 text-xs">
+              class="meramot-inset border-emerald-700/25 p-4 space-y-3 text-xs">
             @csrf
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
                 <h4 class="font-bold text-[var(--foreground)]">
@@ -255,7 +255,7 @@
                         default => 'bg-amber-100 text-amber-950 border-amber-300',
                     };
                 @endphp
-                <div class="rounded-md border border-[var(--border)] bg-[var(--mint-50)]/45 p-3 space-y-2 text-xs">
+                <div class="meramot-inset p-3 space-y-2 text-xs">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-bold text-[var(--foreground)] tabular-nums">Claim #{{ $cl->claim_number }} (ID #{{ $cl->id }})</span>
@@ -275,6 +275,7 @@
                         <div class="flex flex-wrap gap-2 pt-0.5">
                             @foreach($cl->customer_image_urls as $cImg)
                                 <button type="button"
+                                        data-console-plain
                                         @click="lightboxPhoto = @js($cImg)"
                                         aria-label="Preview customer warranty evidence photo"
                                         class="w-16 h-16 rounded-md border border-[var(--border)] overflow-hidden bg-[var(--card)] hover:opacity-90 transition cursor-pointer">
@@ -309,6 +310,7 @@
                                 <div class="flex flex-wrap gap-2 pt-1">
                                     @foreach($cl->admin_image_urls as $aImg)
                                         <button type="button"
+                                                data-console-plain
                                                 @click="lightboxPhoto = @js($aImg)"
                                                 aria-label="Preview admin assessment photo"
                                                 class="w-16 h-16 rounded-md border border-[var(--border)] overflow-hidden bg-[var(--card)] hover:opacity-90 transition cursor-pointer">

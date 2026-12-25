@@ -211,7 +211,8 @@
         <div>
             <a
                 href="/vendor/apply"
-                class="group flex w-full items-center justify-between gap-3 rounded-[22px] bg-gradient-to-r from-[#D4AF37] via-[#dfb93f] to-[#c9a32c] px-5 py-3.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:brightness-105 hover:shadow-[0_12px_26px_-6px_rgba(212,175,55,0.55)]"
+                data-keep-light
+                class="meramot-console-tile group flex w-full items-center justify-between gap-3 bg-gradient-to-r from-[#D4AF37] via-[#dfb93f] to-[#c9a32c] border-amber-400/70 px-5 py-3.5 text-sm font-bold text-[#1a2218] dark:!text-[#1a2218] shadow-md"
             >
                 <span class="flex items-center gap-2.5">
                     <i class="fa-solid fa-store"></i>

@@ -63,29 +63,29 @@
             const passed = Object.values(checks).filter(Boolean).length;
             let score = 0;
             let label = 'Weak';
-            let color = 'text-red-600';
+            let color = 'text-red-600 dark:text-rose-400';
             let barColor = 'bg-red-500';
             if (p.length > 0) {
                 if (!checks.length || passed <= 2) {
                     score = 1;
                     label = 'Weak';
-                    color = 'text-red-600';
+                    color = 'text-red-600 dark:text-rose-400';
                     barColor = 'bg-red-500';
                 } else if (passed === 3) {
                     score = 2;
                     label = 'Fair';
-                    color = 'text-amber-600';
+                    color = 'text-amber-600 dark:text-amber-400';
                     barColor = 'bg-amber-500';
                 } else if (passed === 4) {
                     score = 3;
                     label = 'Good';
-                    color = 'text-emerald-600';
+                    color = 'text-emerald-600 dark:text-emerald-400';
                     barColor = 'bg-emerald-500';
                 } else {
                     score = 4;
                     label = 'Strong';
-                    color = 'text-[#1b5e36]';
-                    barColor = 'bg-[#214c34]';
+                    color = 'text-[#1b5e36] dark:text-[#39ff7a]';
+                    barColor = 'bg-[#214c34] dark:bg-[#39ff7a]';
                 }
             }
             return { checks, passed, score, label, color, barColor };
@@ -1211,10 +1211,10 @@
                         </div>
                     </div>
 
-                    <!-- Financial Ledger (Feature R16 - Nawshad) -->
+                    <!-- Financial Ledger -->
                     @if($isDevMode)
-                    <a href="/admin/financial-overview" class="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition hover:bg-[var(--mint-300)] hover:scale-105" title="Financial Ledger & Overview (Feature R16 - Nawshad)">
-                        <i class="fa-solid fa-scale-balanced text-sm text-emerald-800"></i>
+                    <a href="/admin/financial-overview" class="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition hover:bg-[var(--mint-300)] hover:scale-105" title="Financial Ledger & Overview">
+                        <i class="fa-solid fa-scale-balanced text-sm text-emerald-800 dark:text-emerald-300"></i>
                     </a>
                     @endif
 
@@ -1232,6 +1232,8 @@
                             class="{{ $navCartCount > 0 ? '' : 'hidden' }} absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent-dark)] px-1 text-[9px] font-bold text-[var(--accent-foreground)] shadow"
                         >{{ $navCartCount }}</span>
                     </a>
+                    @else
+                    <div class="h-[43px] w-[43px] shrink-0 md:hidden" aria-hidden="true"></div>
                     @endif
 
                     <!-- Desktop: Full Action Bar -->
@@ -1315,6 +1317,12 @@
                                         <a href="/admin/moderation" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             Moderation &amp; Disputes
                                         </a>
+                                        <a href="/admin/warranties" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                            Warranties
+                                        </a>
+                                        <a href="/admin/vouchers" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                            Featured Vouchers
+                                        </a>
                                         <a href="/admin/audit-logs" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             Audit Logs
                                         </a>
@@ -1335,6 +1343,18 @@
                                         @if($navVendorReady)
                                             <a href="/vendor/bidding-board" class="mt-1 block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                                 Bidding Board
+                                            </a>
+                                            <a href="/vendor/dashboard?tab=services_deals" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                                Services &amp; Deals
+                                            </a>
+                                            <a href="/vendor/dashboard?tab=spare_parts" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                                Spare Parts
+                                            </a>
+                                            <a href="/vendor/dashboard?tab=vouchers" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                                Vouchers
+                                            </a>
+                                            <a href="/vendor/dashboard?tab=payouts" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                                Earnings &amp; Payouts
                                             </a>
                                             <a href="/vendor/reviews" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                                 Customer Reviews
@@ -1722,6 +1742,24 @@
                         <a href="/vendor/bidding-board" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                             Bidding Board
                         </a>
+                        <a href="/vendor/dashboard?tab=services_deals" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                            Services &amp; Deals
+                        </a>
+                        <a href="/vendor/dashboard?tab=spare_parts" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                            Spare Parts
+                        </a>
+                        <a href="/vendor/dashboard?tab=vouchers" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                            Vouchers
+                        </a>
+                        <a href="/vendor/dashboard?tab=payouts" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                            Earnings &amp; Payouts
+                        </a>
+                        <a href="/vendor/reviews" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                            Customer Reviews
+                        </a>
+                        <a href="/vendor/alert-settings" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                            Alert &amp; SMS Settings
+                        </a>
                     @endif
                     @if($navVendorApproved)
                         <a href="/vendor/setup-shop" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
@@ -1733,7 +1771,7 @@
                     </a>
                     <div class="my-2 border-t border-[var(--border)]"></div>
                     <a href="/spare-parts" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-50)]">
-                        🔩 Spare Parts Marketplace
+                        Spare Parts Marketplace
                     </a>
                     <a href="/orders" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                         My Spare Part Orders
@@ -1757,7 +1795,25 @@
                     <a href="/admin/financial-overview" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                         Financial Ledger
                     </a>
+                    <a href="/admin/payouts/manage" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                        Payout Settlements
+                    </a>
+                    <a href="/admin/moderation" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                        Moderation &amp; Disputes
+                    </a>
+                    <a href="/admin/warranties" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                        Warranties
+                    </a>
+                    <a href="/admin/vouchers" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                        Featured Vouchers
+                    </a>
+                    <a href="/admin/audit-logs" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                        Audit Logs
+                    </a>
                     <div class="my-2 border-t border-[var(--border)]"></div>
+                    <a href="/spare-parts" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                        Spare Parts Marketplace
+                    </a>
                     <a href="/shops" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                         Explore all shops
                     </a>
@@ -1771,6 +1827,17 @@
                     <a href="/requests" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                         {{ $isBannedCustomer ? 'Ongoing & Past Orders' : 'My Repair Requests' }}
                     </a>
+                    <a href="/requests?filter=WARRANTY" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                        Active Warranties
+                    </a>
+                    <a href="/support" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]" data-i18n="support_disputes">
+                        Support &amp; Disputes
+                    </a>
+                    @auth
+                        <a href="/notifications" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                            Notifications
+                        </a>
+                    @endauth
                     @if(!$isBannedCustomer)
                         <a href="/requests/create" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]" data-i18n="post_repair_request">
                             Make Repair Request
@@ -1817,7 +1884,7 @@
                         Log out
                     </button>
                 @else
-                    <a href="/login" @click="mobileMenuOpen = false" class="block rounded-md bg-[var(--accent-dark)] px-4 py-3 text-center text-sm font-semibold text-[var(--accent-foreground)]" data-i18n="sign_in_up">
+                    <a href="/login" @click="mobileMenuOpen = false" class="meramot-btn-primary w-full py-3 text-sm" data-i18n="sign_in_up">
                         Sign In / Sign Up
                     </a>
                 @endauth
@@ -2139,9 +2206,9 @@
     </div>
 
     <!-- ── Logout Confirmation Modal (Exact match to Navbar.tsx) ── -->
-    <div x-show="showLogoutConfirm" x-cloak class="fixed inset-0 z-[100] flex items-center justify-center p-4">
-        <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="showLogoutConfirm = false"></div>
-        <div class="relative z-[101] w-[90%] max-w-md rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl text-center">
+    <div x-show="showLogoutConfirm" x-cloak class="fixed inset-0 z-[110] flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/35 backdrop-blur-sm" @click="showLogoutConfirm = false"></div>
+        <div class="relative z-[111] w-[90%] max-w-md rounded-[22px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl text-center">
             <h2 class="text-xl font-bold text-[var(--accent-dark)]">
                 Are you sure?
             </h2>
@@ -2152,7 +2219,7 @@
                 <button
                     type="button"
                     @click="showLogoutConfirm = false"
-                    class="rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-5 py-2 text-sm font-semibold text-[var(--accent-dark)] transition hover:bg-[var(--mint-50)]"
+                    class="meramot-btn-secondary px-5 py-2 text-sm"
                 >
                     No
                 </button>
@@ -2160,7 +2227,7 @@
                     @csrf
                     <button
                         type="submit"
-                        class="rounded-md bg-[var(--accent-dark)] px-5 py-2 text-sm font-semibold text-[var(--accent-foreground)] transition hover:opacity-90"
+                        class="meramot-btn-primary px-5 py-2 text-sm"
                     >
                         Yes
                     </button>
@@ -2200,7 +2267,7 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="relative z-[111] w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-2xl text-xs"
+            class="relative z-[111] w-full max-w-md overflow-hidden rounded-[22px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)] shadow-2xl text-xs"
         >
             @include('partials.notification-panel', ['mode' => 'modal'])
         </div>
@@ -2237,19 +2304,19 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="relative z-[111] w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
+            class="relative z-[111] w-full max-w-md overflow-hidden rounded-[22px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)] shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
         >
             <div class="h-1.5 w-full bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500"></div>
 
             <div class="p-6 sm:p-7 text-center">
-                <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 shadow-inner">
+                <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 shadow-inner">
                     <i class="fa-solid fa-trash-can text-xl"></i>
                 </div>
 
                 <h2 id="meramot-delete-modal-title" class="text-lg sm:text-xl font-bold tracking-tight text-[var(--foreground)]" x-text="deleteConfirmTitle"></h2>
 
                 <template x-if="deleteConfirmItem">
-                    <div class="mt-3 inline-flex max-w-full items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] shadow-sm">
+                    <div class="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] shadow-sm">
                         <span class="h-2 w-2 shrink-0 rounded-full bg-rose-500"></span>
                         <span class="truncate" x-text="deleteConfirmItem"></span>
                     </div>
@@ -2262,7 +2329,7 @@
                         type="button"
                         @click="cancelDeleteConfirm()"
                         :disabled="deleteConfirmSubmitting"
-                        class="rounded-md border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] transition hover:bg-[var(--mint-50)] disabled:opacity-50"
+                        class="meramot-btn-secondary w-full py-2.5 text-sm"
                     >
                         Cancel
                     </button>
@@ -2270,7 +2337,7 @@
                         type="button"
                         @click="proceedDeleteConfirm()"
                         :disabled="deleteConfirmSubmitting"
-                        class="inline-flex items-center justify-center gap-2 rounded-md bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-rose-600/20 transition hover:bg-rose-700 disabled:opacity-60"
+                        class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-600/20 transition hover:bg-rose-700 disabled:opacity-60"
                     >
                         <i class="fa-solid" :class="deleteConfirmSubmitting ? 'fa-spinner fa-spin' : 'fa-trash-can'"></i>
                         <span x-text="deleteConfirmSubmitting ? 'Deleting...' : deleteConfirmCta"></span>
@@ -2342,7 +2409,7 @@
     <!-- Main Dynamic Content Slot -->
     <main id="meramot-main-content"
           data-recent-searches='@json($recentlyViewed ?? \App\Services\RecentSearchService::getRecent(request()))'
-          class="relative z-0 flex-grow w-full min-w-0">
+          class="relative flex-grow w-full min-w-0">
         @yield('content')
     </main>
 
@@ -2446,16 +2513,16 @@
                             <p class="text-[11px] text-[var(--muted-foreground)]">{{ count($miniCartItems) }} {{ count($miniCartItems) === 1 ? 'item' : 'items' }} in cart</p>
                         </div>
                     </div>
-                    <button type="button" @click="miniCartOpen = false" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)]" data-i18n="close_btn">
+                    <button type="button" @click="miniCartOpen = false" class="meramot-btn-secondary px-3.5 py-1.5" data-i18n="close_btn">
                         Close
                     </button>
                 </div>
 
                 <div class="flex-1 overflow-y-auto p-4 space-y-2.5">
                     @forelse($miniCartItems as $mKey => $mItem)
-                        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 flex items-start justify-between gap-3">
+                        <div class="meramot-console-tile p-3 flex items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">
+                                <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">
                                     {{ $mItem['category'] ?? 'Repair Service' }}
                                 </span>
                                 <p class="mt-1 text-xs font-semibold text-[var(--foreground)] break-words">{{ $mItem['title'] ?? 'Service' }}</p>
@@ -2468,7 +2535,7 @@
                             </span>
                         </div>
                     @empty
-                        <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--card)] p-8 text-center">
+                        <div class="rounded-[22px] border border-dashed border-[var(--border)] bg-[var(--card)] p-8 text-center">
                             <p class="text-xs font-medium text-[var(--muted-foreground)]" data-i18n="cart_currently_empty">Your cart is currently empty.</p>
                         </div>
                     @endforelse
@@ -2481,10 +2548,10 @@
                     </div>
                     <p class="text-[11px] text-[var(--muted-foreground)]" data-i18n="mini_cart_promo_note">Promo codes and delivery options can be applied in your cart.</p>
                     <div class="grid grid-cols-2 gap-2">
-                        <a href="{{ $isVendorAuth ? '/spare-parts' : '/packages/catalog' }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-center text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
+                        <a href="{{ $isVendorAuth ? '/spare-parts' : '/packages/catalog' }}" class="meramot-btn-secondary w-full text-center">
                             {{ $isVendorAuth ? '+ Add Spare Parts' : '+ Add Services' }}
                         </a>
-                        <a href="/cart" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-2 text-center text-xs font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition" data-i18n="open_cart_checkout">
+                        <a href="/cart" class="meramot-btn-primary w-full text-center" data-i18n="open_cart_checkout">
                             Open Cart &amp; Checkout &rarr;
                         </a>
                     </div>
@@ -4291,6 +4358,7 @@
         window.MeramotI18n.apply();
         document.addEventListener('DOMContentLoaded', function () { window.MeramotI18n.apply(); });
         window.addEventListener('meramot-softnav-complete', function () { window.MeramotI18n.apply(); });
+        window.addEventListener('meramot:region-updated', function () { window.MeramotI18n.apply(); });
     </script>
 
     @php
@@ -4609,7 +4677,7 @@
     >
         <div
             @click.away="close()"
-            class="w-full max-w-md rounded-lg border border-amber-300/40 bg-white dark:bg-[var(--card)] text-[var(--foreground)] shadow-2xl overflow-hidden"
+            class="w-full max-w-md rounded-[22px] border border-amber-300/40 bg-white dark:bg-[var(--card)] text-[var(--foreground)] shadow-2xl overflow-hidden"
         >
             <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-5 py-4 text-white flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3">
@@ -4656,7 +4724,7 @@
                         href="https://aistudio.google.com/rate-limit"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--border)] px-3.5 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition"
+                        class="meramot-btn-secondary py-2"
                     >
                         <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
                         View AI Studio Rate Limits
@@ -4664,7 +4732,7 @@
                     <button
                         type="button"
                         @click="close()"
-                        class="inline-flex items-center justify-center rounded-md bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition"
+                        class="inline-flex items-center justify-center rounded-full bg-amber-600 hover:bg-amber-700 px-5 py-2 text-xs font-bold text-white shadow-sm transition"
                     >
                         Got It, Continue
                     </button>

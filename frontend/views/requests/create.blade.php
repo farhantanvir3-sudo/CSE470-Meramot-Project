@@ -16,25 +16,13 @@
 
     <div class="meramot-panel p-4 sm:p-6 md:p-8">
         
-        <div class="mb-6 border-b border-[var(--border)] pb-4">
+        <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]" data-i18n="post_device_request_heading">
                 Post an Electronic Device Repair Request
             </h1>
-        </div>
-
-        <!-- Mistri AI Banner Hook -->
-        <div class="mb-6 meramot-console-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-            <div class="flex items-start sm:items-center gap-3 min-w-0">
-                <div class="h-11 w-11 rounded-[14px] bg-white dark:bg-[var(--card)] border border-[var(--border)] flex items-center justify-center p-1 shadow-sm shrink-0">
-                    <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
-                </div>
-                <div class="min-w-0">
-                    <h4 class="font-semibold text-xs text-[var(--foreground)]" data-i18n="unsure_device">Unsure what is wrong with your device?</h4>
-                    <p class="text-[11px] text-[var(--muted-foreground)]" data-i18n="unsure_device_sub">Describe your issue to Mistri AI to get a fault estimate and pre-fill this form.</p>
-                </div>
-            </div>
-            <a href="/ai-consultant/chat" class="meramot-btn-primary w-full sm:w-auto min-h-[40px] shrink-0" data-i18n="open_ai_consultant">
-                Ask Mistri AI
+            <a href="/ai-consultant/chat" class="meramot-btn-secondary w-full sm:w-auto min-h-[40px] shrink-0" data-i18n="open_ai_consultant">
+                <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-5 w-5 object-contain shrink-0">
+                <span>Ask Mistri AI</span>
             </a>
         </div>
 
@@ -52,7 +40,7 @@
         @endif
 
         @if($errors->any())
-            <div class="mb-6 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 space-y-1 shadow-sm">
+            <div class="mb-6 rounded-lg border border-rose-300 dark:border-rose-700/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs text-rose-800 dark:text-rose-200 space-y-1 shadow-sm">
                 @foreach($errors->all() as $err)
                     <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1.5"></i>{{ $err }}</div>
                 @endforeach
@@ -65,9 +53,9 @@
             <!-- Pre-selected Shop alert if came from shop profile or Mistri AI shop match -->
             @if(request('shop_id'))
                 <input type="hidden" name="preferred_shop_id" value="{{ request('shop_id') }}">
-                <div class="p-3.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-300 dark:border-emerald-700/50 text-emerald-900 dark:text-emerald-100 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-circle-check text-emerald-700"></i>
+                        <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400"></i>
                         <span>
                             Direct quote requested from
                             <strong>{{ $selectedShop->name ?? ('Shop Partner #' . request('shop_id')) }}</strong>
@@ -77,11 +65,11 @@
                         </span>
                     </div>
                     <div class="flex items-center gap-3 shrink-0">
-                        <a href="{{ url('/requests/create') . '?' . http_build_query(request()->except('shop_id')) }}" class="font-semibold text-emerald-800 hover:underline">
+                        <a href="{{ url('/requests/create') . '?' . http_build_query(request()->except('shop_id')) }}" class="font-semibold text-emerald-800 dark:text-emerald-300 hover:underline">
                             Switch to Open Market Bid
                         </a>
                         @if(!empty($selectedShop))
-                            <a href="{{ route('shops.show', $selectedShop->slug) }}" class="font-bold text-emerald-800 hover:underline">View Shop</a>
+                            <a href="{{ route('shops.show', $selectedShop->slug) }}" class="font-bold text-emerald-800 dark:text-emerald-300 hover:underline">View Shop</a>
                         @endif
                     </div>
                 </div>
@@ -1049,11 +1037,11 @@
 
             <!-- Submit Button -->
             <div class="pt-4 border-t border-[var(--border)] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-                <a href="/shops" class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center text-xs font-semibold text-[var(--muted-foreground)] hover:underline px-3 py-2" data-i18n="cancel_return">
-                    Cancel & Return
+                <a href="/shops" class="meramot-btn-secondary w-full sm:w-auto min-h-[40px]" data-i18n="cancel_return">
+                    Cancel &amp; Return
                 </a>
                 <button type="submit" class="meramot-btn-primary w-full sm:w-auto min-h-[44px] px-8 py-3 font-bold" data-i18n="publish_request_btn">
-                    Publish Request to Bidding Marketplace &rarr;
+                    Submit Repair Request &rarr;
                 </button>
             </div>
 

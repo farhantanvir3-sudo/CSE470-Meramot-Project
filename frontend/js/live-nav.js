@@ -117,6 +117,14 @@
                 window.MeramotAdminColFilters.init(current);
             }
 
+            if (window.MeramotInputGuard && typeof window.MeramotInputGuard.applyFieldAttributes === 'function') {
+                window.MeramotInputGuard.applyFieldAttributes(current);
+            }
+
+            if (window.MeramotI18n && typeof window.MeramotI18n.apply === 'function') {
+                window.MeramotI18n.apply();
+            }
+
             if (current === primaryEl && focusState) {
                 restoreFocusState(current, focusState);
             }

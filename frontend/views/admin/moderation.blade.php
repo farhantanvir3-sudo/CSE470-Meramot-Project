@@ -66,7 +66,7 @@
                     @php
                         $isOpenCase = in_array($dc->status, ['OPEN', 'INVESTIGATING', 'WAITING_EVIDENCE', 'WAITING_RESPONSE'], true);
                     @endphp
-                    <div class="rounded-lg border p-4 space-y-2.5 {{ $isOpenCase ? 'border-amber-300 bg-amber-50/60 dark:bg-amber-950/30 dark:border-amber-700/60' : 'border-[var(--border)] bg-[var(--mint-100)]/45' }}">
+                    <div class="meramot-console-tile p-4 space-y-2.5 {{ $isOpenCase ? 'border-amber-300 bg-amber-50/60 dark:bg-amber-950/30 dark:border-amber-700/60' : '' }}">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-bold text-sm text-[var(--foreground)]">
                                 Dispute #{{ $dc->id }} • Order #{{ $dc->repair_request_id }} ({{ $dc->repairRequest?->title ?? 'Repair Order' }})
@@ -82,7 +82,7 @@
                             @endif
                         </p>
                         @if($dc->notes->isNotEmpty())
-                            <div class="rounded-xl bg-white/85 border border-[var(--border)] p-2.5 space-y-1">
+                            <div class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-2.5 space-y-1">
                                 @foreach($dc->notes->take(3) as $dn)
                                     <p class="text-[11px]"><strong class="text-[var(--accent-dark)]">{{ $dn->author?->name ?? 'User' }}:</strong> {{ $dn->note }}</p>
                                 @endforeach
@@ -105,7 +105,7 @@
                                 </button>
                             </form>
                         @elseif($dc->resolution)
-                            <p class="text-[11px] font-semibold text-emerald-900">Ruling: {{ $dc->resolution }}</p>
+                            <p class="text-[11px] font-semibold text-emerald-900 dark:text-emerald-300">Ruling: {{ $dc->resolution }}</p>
                         @endif
                     </div>
                 @empty
@@ -177,7 +177,7 @@
                               class="meramot-input py-2"></textarea>
                 </div>
 
-                <button type="submit" class="w-full rounded-md bg-rose-700 hover:bg-rose-800 py-2.5 px-5 font-bold text-white transition shadow min-h-[40px]">
+                <button type="submit" class="w-full rounded-full bg-rose-700 hover:bg-rose-800 py-2.5 px-5 font-bold text-white transition shadow min-h-[40px]">
                     <i class="fa-solid fa-gavel mr-1"></i> Execute Governance Action
                 </button>
             </form>
@@ -186,7 +186,7 @@
 
     {{-- Support Escalations Queue --}}
     @if(isset($supportTickets) && $supportTickets->count() > 0)
-        <section class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4 text-xs">
+        <section class="meramot-panel p-4 sm:p-6 space-y-4 text-xs">
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-lg font-bold text-[var(--foreground)]">Customer &amp; Partner Support Escalations</h2>
@@ -196,7 +196,7 @@
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 @foreach($supportTickets->take(6) as $st)
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-4 space-y-2">
+                    <div class="meramot-console-tile p-4 space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-[var(--foreground)]">#{{ $st->id }} — {{ $st->subject }}</span>
                             <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">{{ $st->status }}</span>
@@ -213,7 +213,7 @@
                                 </button>
                             </form>
                         @elseif($st->admin_notes)
-                            <p class="text-[11px] font-semibold text-emerald-800">Admin Reply: {{ $st->admin_notes }}</p>
+                            <p class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">Admin Reply: {{ $st->admin_notes }}</p>
                         @endif
                     </div>
                 @endforeach
@@ -222,7 +222,7 @@
     @endif
 
     {{-- Section 1: Workshop Reviews Moderation Queue --}}
-    <section class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
+    <section class="meramot-panel p-4 sm:p-6 space-y-4 sm:space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h2 class="text-lg font-bold text-[var(--foreground)]">Workshop Reviews Moderation Queue</h2>
@@ -240,7 +240,7 @@
                     $hasOffensive = count($detectedWords) > 0;
                     $authorIsBanned = $rev->customer && $rev->customer->isBanned();
                 @endphp
-                <div x-data="{ banFormOpen: false }" class="rounded-lg border p-4 sm:p-5 {{ $hasOffensive ? 'border-rose-300 bg-rose-50/60 dark:bg-rose-950/20' : 'border-[var(--border)] bg-[var(--mint-100)]/40' }}">
+                <div x-data="{ banFormOpen: false }" class="meramot-console-tile p-4 sm:p-5 {{ $hasOffensive ? 'border-rose-300 bg-rose-50/60 dark:bg-rose-950/20' : '' }}">
                     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div class="space-y-2 min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
@@ -303,7 +303,7 @@
                                 @csrf
                                 <input type="hidden" name="action_type" value="delete_only">
                                 <input type="hidden" name="reason" value="Removed by Admin for inappropriate or offensive language in review #{{ $rev->id }}.">
-                                <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition">
+                                <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition">
                                     <i class="fa-solid fa-trash-can"></i>
                                     <span>Delete Review</span>
                                 </button>
@@ -313,7 +313,7 @@
                                 <button
                                     type="button"
                                     @click="banFormOpen = !banFormOpen"
-                                    class="inline-flex items-center justify-center gap-1.5 rounded-md bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition"
+                                    class="inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition"
                                 >
                                     <i class="fa-solid fa-ban"></i>
                                     <span>Delete &amp; Ban User</span>
@@ -346,10 +346,10 @@
                                 >
                             </div>
                             <div class="flex flex-wrap items-center justify-end gap-2">
-                                <button type="button" @click="banFormOpen = false" class="rounded-md border border-[var(--border)] px-4 py-1.5 text-xs font-bold text-[var(--foreground)]">
+                                <button type="button" @click="banFormOpen = false" class="meramot-btn-secondary px-4 py-1.5">
                                     Cancel
                                 </button>
-                                <button type="submit" class="rounded-md bg-rose-700 px-5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-rose-800 transition">
+                                <button type="submit" class="rounded-full bg-rose-700 px-5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-rose-800 transition">
                                     Confirm Delete Review &amp; Ban User
                                 </button>
                             </div>
@@ -365,7 +365,7 @@
     </section>
 
     {{-- Section 2: Banned / Restricted Users Desk --}}
-    <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+    <section class="meramot-panel p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h2 class="text-lg font-bold text-[var(--foreground)]">Banned &amp; Restricted Accounts</h2>
@@ -408,7 +408,7 @@
                             <td class="text-right whitespace-nowrap">
                                 <form method="POST" action="{{ route('admin.users.unban', $u->id) }}" class="inline">
                                     @csrf
-                                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-4 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-700 transition">
+                                    <button type="submit" class="meramot-btn-primary px-4 py-1.5 text-[11px]">
                                         <i class="fa-solid fa-unlock"></i>
                                         <span>Unban &amp; Restore Access</span>
                                     </button>
@@ -428,7 +428,7 @@
     </section>
 
     {{-- Section 3: Moderation Audit Trail --}}
-    <section data-live-region="admin-moderation-audit" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+    <section data-live-region="admin-moderation-audit" class="meramot-panel p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h2 class="text-lg font-bold text-[var(--foreground)]">Moderation Audit Log</h2>

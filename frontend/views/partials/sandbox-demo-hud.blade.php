@@ -50,7 +50,7 @@
             } catch (e) {}
         }
     }"
-    class="fixed bottom-5 left-4 z-[92] w-[calc(100vw-2rem)] max-w-xs sm:max-w-sm text-xs select-none"
+    class="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 left-4 z-[92] w-[calc(100vw-2rem)] max-w-xs sm:max-w-sm text-xs select-none"
 >
     <div class="rounded-[20px] border border-[#14532d]/45 dark:border-[#39ff7a]/55 bg-[#f7fef4]/95 dark:bg-[#101c15]/95 backdrop-blur-xl shadow-2xl overflow-hidden">
         <!-- Compact Header / Latest OTP Strip -->

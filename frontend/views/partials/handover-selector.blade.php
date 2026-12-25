@@ -20,8 +20,8 @@
             <label class="block font-bold text-[var(--foreground)] mb-2">Device Drop-Off *</label>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label
-                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowInShop ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
-                    :class="pickupMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
+                    class="rounded-[18px] border-2 p-3.5 transition-all flex items-start justify-between gap-2.5 {{ !$allowInShop ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40 border-[var(--border)]' : 'cursor-pointer hover:border-[var(--tile-border-hover)]' }}"
+                    :class="pickupMethod === 'IN_SHOP' ? 'border-[#14532d] dark:border-[#39ff7a] bg-[var(--mint-100)] shadow-sm' : 'border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)]'"
                 >
                     <div class="flex items-start gap-2.5 min-w-0">
                         <input
@@ -45,8 +45,8 @@
                 </label>
 
                 <label
-                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowCourier ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
-                    :class="pickupMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
+                    class="rounded-[18px] border-2 p-3.5 transition-all flex items-start justify-between gap-2.5 {{ !$allowCourier ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40 border-[var(--border)]' : 'cursor-pointer hover:border-[var(--tile-border-hover)]' }}"
+                    :class="pickupMethod === 'COURIER' ? 'border-[#14532d] dark:border-[#39ff7a] bg-[var(--mint-100)] shadow-sm' : 'border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)]'"
                 >
                     <div class="flex items-start gap-2.5 min-w-0">
                         <input
@@ -80,8 +80,8 @@
             <label class="block font-bold text-[var(--foreground)] mb-2">Device Return *</label>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label
-                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowInShop ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
-                    :class="returnMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
+                    class="rounded-[18px] border-2 p-3.5 transition-all flex items-start justify-between gap-2.5 {{ !$allowInShop ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40 border-[var(--border)]' : 'cursor-pointer hover:border-[var(--tile-border-hover)]' }}"
+                    :class="returnMethod === 'IN_SHOP' ? 'border-[#14532d] dark:border-[#39ff7a] bg-[var(--mint-100)] shadow-sm' : 'border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)]'"
                 >
                     <div class="flex items-start gap-2.5 min-w-0">
                         <input
@@ -105,8 +105,8 @@
                 </label>
 
                 <label
-                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowCourier ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
-                    :class="returnMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
+                    class="rounded-[18px] border-2 p-3.5 transition-all flex items-start justify-between gap-2.5 {{ !$allowCourier ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40 border-[var(--border)]' : 'cursor-pointer hover:border-[var(--tile-border-hover)]' }}"
+                    :class="returnMethod === 'COURIER' ? 'border-[#14532d] dark:border-[#39ff7a] bg-[var(--mint-100)] shadow-sm' : 'border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)]'"
                 >
                     <div class="flex items-start gap-2.5 min-w-0">
                         <input
@@ -141,8 +141,8 @@
         <label class="block font-bold text-[var(--foreground)] mb-2">Delivery Method *</label>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label
-                class="cursor-pointer rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5"
-                :class="returnMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
+                class="cursor-pointer rounded-[18px] border-2 p-3.5 transition-all hover:border-[var(--tile-border-hover)] flex items-start justify-between gap-2.5"
+                :class="returnMethod === 'COURIER' ? 'border-[#14532d] dark:border-[#39ff7a] bg-[var(--mint-100)] shadow-sm' : 'border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)]'"
             >
                 <div class="flex items-start gap-2.5 min-w-0">
                     <input
@@ -165,8 +165,8 @@
             </label>
 
             <label
-                class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowStorePickup ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
-                :class="returnMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
+                class="rounded-[18px] border-2 p-3.5 transition-all flex items-start justify-between gap-2.5 {{ !$allowStorePickup ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40 border-[var(--border)]' : 'cursor-pointer hover:border-[var(--tile-border-hover)]' }}"
+                :class="returnMethod === 'IN_SHOP' ? 'border-[#14532d] dark:border-[#39ff7a] bg-[var(--mint-100)] shadow-sm' : 'border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)]'"
             >
                 <div class="flex items-start gap-2.5 min-w-0">
                     <input

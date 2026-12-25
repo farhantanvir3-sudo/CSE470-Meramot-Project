@@ -19,7 +19,7 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
         : 'BKASH';
 @endphp
 
-<div class="mx-auto max-w-2xl px-4 py-8 md:px-6"
+<div class="mx-auto max-w-2xl px-4 py-6 sm:py-8 md:px-6 space-y-4"
      x-data="{
         tab: '{{ $initialTab }}',
         walletNumber: '01700000000',
@@ -27,6 +27,19 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
         otpCode: '123456',
         pinCode: '12121'
      }">
+
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+        <div class="flex items-center gap-2 min-w-0">
+            <a href="/" class="hover:underline">Home</a>
+            <span>›</span>
+            <a href="{{ route('requests.track', $payment->repair_request_id) }}" class="hover:underline">Order #{{ $payment->repair_request_id }}</a>
+            <span>›</span>
+            <span class="text-[var(--foreground)] font-semibold">SSLCommerz Sandbox</span>
+        </div>
+        <a href="{{ route('requests.track', $payment->repair_request_id) }}" class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] font-semibold shrink-0">
+            <i class="fa-solid fa-arrow-left text-[10px]"></i> Back to Order Tracker
+        </a>
+    </div>
 
     <div class="meramot-panel border-2 border-[var(--accent-dark)]/25 shadow-xl overflow-hidden">
         <!-- Gateway Top Bar -->
@@ -51,23 +64,23 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
 
         <!-- Channel Tabs -->
         <div class="grid grid-cols-2 sm:grid-cols-4 border-b border-[var(--border)] bg-[var(--mint-100)] text-xs font-semibold">
-            <button type="button" @click="tab = 'BKASH'"
-                    :class="tab === 'BKASH' ? 'bg-white dark:bg-[var(--card)] text-pink-700 dark:text-pink-300 border-b-2 border-pink-600' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
+            <button type="button" data-console-plain @click="tab = 'BKASH'"
+                    :class="tab === 'BKASH' ? 'bg-white dark:bg-[var(--card)] text-pink-700 dark:text-pink-300 border-b-2 border-pink-600 dark:border-pink-400' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                     class="py-3.5 px-2 text-center transition">
                 <i class="fa-solid fa-mobile-screen-button mr-1"></i> bKash
             </button>
-            <button type="button" @click="tab = 'NAGAD'"
-                    :class="tab === 'NAGAD' ? 'bg-white dark:bg-[var(--card)] text-orange-700 dark:text-orange-300 border-b-2 border-orange-600' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
+            <button type="button" data-console-plain @click="tab = 'NAGAD'"
+                    :class="tab === 'NAGAD' ? 'bg-white dark:bg-[var(--card)] text-orange-700 dark:text-orange-300 border-b-2 border-orange-600 dark:border-orange-400' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                     class="py-3.5 px-2 text-center transition">
                 <i class="fa-solid fa-wallet mr-1"></i> Nagad
             </button>
-            <button type="button" @click="tab = 'ROCKET'"
-                    :class="tab === 'ROCKET' ? 'bg-white dark:bg-[var(--card)] text-purple-700 dark:text-purple-300 border-b-2 border-purple-600' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
+            <button type="button" data-console-plain @click="tab = 'ROCKET'"
+                    :class="tab === 'ROCKET' ? 'bg-white dark:bg-[var(--card)] text-purple-700 dark:text-purple-300 border-b-2 border-purple-600 dark:border-purple-400' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                     class="py-3.5 px-2 text-center transition">
                 <i class="fa-solid fa-bolt mr-1"></i> Rocket
             </button>
-            <button type="button" @click="tab = 'CARD'"
-                    :class="tab === 'CARD' ? 'bg-white dark:bg-[var(--card)] text-sky-800 dark:text-sky-300 border-b-2 border-sky-700' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
+            <button type="button" data-console-plain @click="tab = 'CARD'"
+                    :class="tab === 'CARD' ? 'bg-white dark:bg-[var(--card)] text-sky-800 dark:text-sky-300 border-b-2 border-sky-700 dark:border-sky-400' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                     class="py-3.5 px-2 text-center transition">
                 <i class="fa-solid fa-credit-card mr-1"></i> Card
             </button>
@@ -78,14 +91,14 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
             @php
                 $isPurePartPayment = $req?->isPureSparePartOrder() ?? false;
             @endphp
-            <div class="meramot-inset p-4 text-xs flex flex-wrap justify-between gap-3">
+            <div class="meramot-console-tile p-4 text-xs flex flex-wrap justify-between gap-3">
                 <div class="min-w-0">
                     <p class="font-bold text-[var(--foreground)]">{{ $req?->title ?? ($isPurePartPayment ? 'Spare Parts Order' : 'Verified Electronics Repair') }}</p>
                     <p class="text-[var(--muted-foreground)] mt-0.5">
                         Customer: {{ $req?->customer?->name ?? 'Meramot Customer' }} • {{ $isPurePartPayment ? 'Store' : 'Workshop' }}: {{ $inv?->shop?->name ?? ($isPurePartPayment ? 'Spare Parts Store' : 'Assigned Partner Shop') }}
                     </p>
                 </div>
-                <span class="self-start rounded-md border border-[var(--border)] bg-white dark:bg-[var(--card)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] tabular-nums">
+                <span class="self-start rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] tabular-nums">
                     Order #{{ $payment->repair_request_id }}
                 </span>
             </div>
@@ -133,11 +146,11 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
                     </div>
                 </div>
 
-                <div class="rounded-md bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[11px] text-emerald-950 flex items-center justify-between gap-2">
-                    <span><i class="fa-solid fa-flask mr-1 text-emerald-700"></i> <strong>Sandbox Test Mode:</strong> Pre-filled test wallet &amp; OTP <code class="font-mono font-bold">123456</code> simulate real SSLCommerz callback &amp; payment settlement.</span>
+                <div class="rounded-[14px] bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-500/35 px-3.5 py-2.5 text-[11px] text-emerald-950 dark:text-emerald-200 flex items-center justify-between gap-2">
+                    <span><i class="fa-solid fa-flask mr-1 text-emerald-700 dark:text-emerald-400"></i> <strong>Sandbox Test Mode:</strong> Pre-filled test wallet &amp; OTP <code class="font-mono font-bold">123456</code> simulate real SSLCommerz callback &amp; payment settlement.</span>
                 </div>
 
-                <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] hover:opacity-95 text-[var(--accent-foreground)] py-3.5 px-6 text-xs font-bold tracking-wide transition shadow-md flex items-center justify-center gap-2 tabular-nums">
+                <button type="submit" class="meramot-btn-primary w-full min-h-[44px] py-3.5 px-6 text-xs font-bold tracking-wide flex items-center justify-center gap-2 tabular-nums">
                     <i class="fa-solid fa-circle-check"></i>
                     <span>Pay ৳{{ number_format((float) $payment->amount, 2) }}</span>
                 </button>
@@ -150,7 +163,7 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
                     <input type="hidden" name="tran_id" value="{{ $payment->transaction_reference }}">
                     <input type="hidden" name="sandbox_sig" value="{{ $sandboxSigFail ?? \App\Http\Controllers\PaymentGatewayController::generateSandboxSignature($payment->transaction_reference, 'fail') }}">
                     <input type="hidden" name="error_reason" value="Simulated issuer decline / insufficient wallet balance">
-                    <button type="submit" class="w-full rounded-md border border-red-300 bg-red-50 hover:bg-red-100 dark:hover:bg-red-950/40 text-red-800 py-2.5 px-4 text-xs font-bold transition">
+                    <button type="submit" class="meramot-btn-secondary w-full min-h-[42px] !border-red-300 dark:!border-rose-500/40 !bg-red-50 dark:!bg-rose-950/35 hover:!bg-red-100 dark:hover:!bg-rose-950/55 !text-red-800 dark:!text-rose-200 py-2.5 px-4 text-xs font-bold">
                         <i class="fa-solid fa-ban mr-1"></i> Simulate Declined Payment
                     </button>
                 </form>
@@ -159,7 +172,7 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
                     @csrf
                     <input type="hidden" name="tran_id" value="{{ $payment->transaction_reference }}">
                     <input type="hidden" name="sandbox_sig" value="{{ $sandboxSigCancel ?? \App\Http\Controllers\PaymentGatewayController::generateSandboxSignature($payment->transaction_reference, 'cancel') }}">
-                    <button type="submit" class="w-full rounded-md border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] text-[var(--foreground)] py-2.5 px-4 text-xs font-bold transition">
+                    <button type="submit" class="meramot-btn-secondary w-full min-h-[42px] py-2.5 px-4 text-xs font-bold">
                         <i class="fa-solid fa-arrow-rotate-left mr-1"></i> Cancel &amp; Return to Checkout
                     </button>
                 </form>

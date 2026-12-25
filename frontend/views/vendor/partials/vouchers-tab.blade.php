@@ -170,20 +170,20 @@
                 $vvExpired = $vv->expires_at && now()->gt($vv->expires_at);
                 $vvShopIds = $vv->includedShops->pluck('id')->all();
             @endphp
-            <div data-vendor-voucher-card="{{ $vv->code }}" class="meramot-panel p-4 space-y-3">
+            <div data-vendor-voucher-card="{{ $vv->code }}" class="meramot-console-tile p-4 space-y-3">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                    <div class="space-y-1">
+                    <div class="space-y-1 min-w-0">
                         <div class="flex flex-wrap items-center gap-2 tabular-nums">
-                            <span class="inline-flex items-center gap-1.5 rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-dark)] shadow-2xs">
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-dark)] shadow-2xs">
                                 <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)]"></i>
                                 <span>{{ $vv->advertisedBadgeText() }}</span>
                             </span>
 
-                            <span class="rounded border px-2 py-0.5 text-[10px] font-bold {{ !$vv->is_active ? 'bg-slate-100 text-slate-700 border-slate-300' : ($vvExpired ? 'bg-rose-100 text-rose-900 border-rose-300' : 'bg-emerald-50 text-emerald-900 border-emerald-200') }}">
+                            <span class="rounded-full border px-2.5 py-0.5 text-[10px] font-bold {{ !$vv->is_active ? 'bg-slate-100 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700' : ($vvExpired ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-700/60' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-700/60') }}">
                                 {{ !$vv->is_active ? 'Paused' : ($vvExpired ? 'Ended' : ($vv->voucher_type === 'USE_ONCE' ? 'Use Once' : 'Limited Time')) }}
                             </span>
 
-                            <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">
+                            <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">
                                 @if($vv->branch_scope === 'SPECIFIC_BRANCHES')
                                     Branch: {{ $vv->includedShops->map(fn ($s) => $s->display_branch_tag ?: $s->area)->implode(', ') ?: 'Selected' }}
                                 @else
@@ -194,7 +194,7 @@
                             <span class="text-[11px] text-[var(--muted-foreground)]">Redemptions: <strong>{{ $vv->redemptions_count }}</strong></span>
                         </div>
 
-                        <h4 class="text-sm font-bold text-[var(--foreground)]">{{ $vv->title }}</h4>
+                        <h4 class="text-sm font-bold text-[var(--foreground)] break-words">{{ $vv->title }}</h4>
                         <p class="text-[11px] text-[var(--muted-foreground)] tabular-nums">
                             Time Period:
                             <strong>{{ $vv->starts_at ? $vv->starts_at->format('M j, Y H:i') : 'Immediate' }}</strong>
@@ -214,14 +214,22 @@
                         </button>
                         <form method="POST" action="{{ route('vendor.vouchers.toggle', $vv->id) }}">
                             @csrf
-                            <button type="submit" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-bold {{ $vv->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:bg-[var(--mint-100)] cursor-pointer">
+                            <button type="submit" class="meramot-btn-secondary px-3 py-1.5 {{ $vv->is_active ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300' }} cursor-pointer">
                                 {{ $vv->is_active ? 'Pause' : 'Activate' }}
                             </button>
                         </form>
-                        <form method="POST" action="{{ route('vendor.vouchers.destroy', $vv->id) }}" onsubmit="return confirm('Delete Voucher {{ $vv->code }}?')">
+                        <form
+                            method="POST"
+                            action="{{ route('vendor.vouchers.destroy', $vv->id) }}"
+                            data-confirm-delete
+                            data-confirm-title="Delete Voucher?"
+                            data-confirm-item="Code: {{ $vv->code }} ({{ $vv->title }})"
+                            data-confirm-message="This permanently deletes the voucher and disables any future redemptions."
+                            data-confirm-cta="Delete Voucher"
+                        >
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 font-bold text-rose-800 hover:bg-rose-100 cursor-pointer">
+                            <button type="submit" class="rounded-full border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-1.5 font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition cursor-pointer">
                                 Delete
                             </button>
                         </form>
@@ -372,15 +380,15 @@
                     @php
                         $excludedMyBranches = $pfv->excludedShops->whereIn('id', $vendorBranchIds);
                     @endphp
-                    <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3 flex items-center justify-between gap-2">
+                    <div class="meramot-console-tile p-3 flex items-center justify-between gap-2">
                         <div class="min-w-0">
-                            <span class="inline-flex items-center gap-1.5 rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs tabular-nums">
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs tabular-nums">
                                 <i class="fa-solid fa-ticket text-[8px] text-[var(--accent-dark)]"></i>
                                 <span>{{ $pfv->advertisedBadgeText() }}</span>
                             </span>
                             <p class="font-semibold text-[var(--foreground)] mt-1 truncate">{{ $pfv->title }}</p>
                         </div>
-                        <span class="shrink-0 rounded px-2 py-0.5 text-[10px] font-bold {{ $excludedMyBranches->count() === count($vendorBranchIds) ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-800' }}">
+                        <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold {{ $excludedMyBranches->count() === count($vendorBranchIds) ? 'bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200' }}">
                             {{ $excludedMyBranches->isEmpty() ? 'Active on your branches' : ($excludedMyBranches->count() === count($vendorBranchIds) ? 'Excluded' : 'Partial branches') }}
                         </span>
                     </div>

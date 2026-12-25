@@ -24,7 +24,7 @@
                 Manage the Homepage Featured Voucher stack, time periods, branch exclusions, and the First-Order Free Courier welcome offer.
             </p>
         </div>
-        <a href="/" class="shrink-0 inline-flex items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
+        <a href="/" class="meramot-btn-secondary shrink-0">
             Preview Homepage Tiles &rarr;
         </a>
     </div>
@@ -89,7 +89,7 @@
 
     <!-- 1. Default First-Order Free Courier Voucher (Tile #1) -->
     @if($defaultFreeVoucher)
-        <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-sm space-y-3" data-default-free-courier-card>
+        <section class="meramot-console-tile p-4 sm:p-5 space-y-3" data-default-free-courier-card>
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -115,7 +115,7 @@
                     </button>
                     <form method="POST" action="{{ route('admin.vouchers.toggle', $defaultFreeVoucher->id) }}">
                         @csrf
-                        <button type="submit" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 font-bold {{ $defaultFreeVoucher->is_active ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300' }} cursor-pointer">
+                        <button type="submit" class="meramot-btn-secondary px-3 py-1.5 text-xs {{ $defaultFreeVoucher->is_active ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300' }} cursor-pointer">
                             {{ $defaultFreeVoucher->is_active ? 'Pause' : 'Activate' }}
                         </button>
                     </form>
@@ -197,7 +197,7 @@
 
     <!-- 2. Create New Featured Voucher (Manual Code Required) -->
     <section
-        class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-sm space-y-4"
+        class="meramot-panel p-4 sm:p-5 space-y-4"
         x-data="{
             createOpen: {{ ($errors->any() || old('code') !== null) ? 'true' : 'false' }},
             discType: @js(old('discount_type', 'PERCENTAGE')),
@@ -265,7 +265,7 @@
                 type="button"
                 data-toggle-create-featured-voucher
                 @click="createOpen = !createOpen"
-                class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 cursor-pointer shrink-0"
+                class="meramot-btn-primary cursor-pointer shrink-0"
             >
                 <span x-text="createOpen ? 'Hide Form' : '+ New Featured Voucher'">+ New Featured Voucher</span>
             </button>
@@ -554,7 +554,7 @@
                 <button
                     type="submit"
                     :disabled="submitting"
-                    class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 font-bold text-[var(--accent-foreground)] hover:opacity-90 disabled:opacity-50 transition cursor-pointer flex items-center gap-2 shadow-sm"
+                    class="meramot-btn-primary px-5 py-2.5 disabled:opacity-50 cursor-pointer"
                 >
                     <span x-show="!submitting">Publish Featured Voucher</span>
                     <span x-show="submitting" class="inline-flex items-center gap-1.5" x-cloak>
@@ -576,7 +576,7 @@
                 $isExpired = $fv->expires_at && now()->gt($fv->expires_at);
                 $exIds = $fv->excludedShops->pluck('id')->all();
             @endphp
-            <div data-admin-voucher-card="{{ $fv->code }}" class="rounded-lg border {{ $isTopLive ? 'border-emerald-500 bg-[var(--card)] ring-1 ring-emerald-500/20' : 'border-[var(--border)] bg-[var(--card)]' }} p-4 shadow-sm space-y-3">
+            <div data-admin-voucher-card="{{ $fv->code }}" class="meramot-console-tile p-4 space-y-3 {{ $isTopLive ? 'border-emerald-500 ring-1 ring-emerald-500/20' : '' }}">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div class="space-y-1">
                         <div class="flex flex-wrap items-center gap-2">
@@ -617,7 +617,7 @@
                         @if(!$isTopLive && !$isExpired)
                             <form method="POST" action="{{ route('admin.vouchers.promote-top', $fv->id) }}">
                                 @csrf
-                                <button type="submit" class="rounded-md border border-emerald-400 bg-emerald-50 px-3 py-1.5 font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer">
+                                <button type="submit" class="meramot-btn-secondary border-emerald-400 bg-emerald-50 px-3 py-1.5 text-emerald-900 hover:bg-emerald-100 cursor-pointer">
                                     Promote to #1
                                 </button>
                             </form>
@@ -633,15 +633,23 @@
 
                         <form method="POST" action="{{ route('admin.vouchers.toggle', $fv->id) }}">
                             @csrf
-                            <button type="submit" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 font-bold {{ $fv->is_active ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300' }} cursor-pointer">
+                            <button type="submit" class="meramot-btn-secondary px-3 py-1.5 text-xs {{ $fv->is_active ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300' }} cursor-pointer">
                                 {{ $fv->is_active ? 'Pause' : 'Activate' }}
                             </button>
                         </form>
 
-                        <form method="POST" action="{{ route('admin.vouchers.destroy', $fv->id) }}" onsubmit="return confirm('Delete Featured Voucher {{ $fv->code }}?')">
+                        <form
+                            method="POST"
+                            action="{{ route('admin.vouchers.destroy', $fv->id) }}"
+                            data-confirm-delete
+                            data-confirm-title="Delete Featured Voucher?"
+                            data-confirm-item="{{ $fv->code }} — {{ $fv->title }}"
+                            data-confirm-message="This permanently removes the featured voucher from the homepage promo stack."
+                            data-confirm-cta="Delete Voucher"
+                        >
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 font-bold text-rose-800 hover:bg-rose-100 cursor-pointer">
+                            <button type="submit" class="meramot-btn-secondary border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-1.5 text-rose-800 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer">
                                 Delete
                             </button>
                         </form>

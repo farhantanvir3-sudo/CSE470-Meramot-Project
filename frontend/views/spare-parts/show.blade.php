@@ -125,10 +125,10 @@
 
 <div class="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-6">
     {{-- Top Destination Bar (Clean single location pin — no redundant quick city pills) --}}
-    <div class="meramot-panel px-3.5 py-2.5 sm:px-4 sm:py-3 mb-3.5 sm:mb-5 flex flex-wrap items-center justify-between gap-2">
+    <div class="relative z-20 meramot-panel px-3.5 py-2.5 sm:px-4 sm:py-3 mb-3.5 sm:mb-5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-[var(--foreground)] min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-semibold text-emerald-800 shrink-0 inline-flex items-center gap-1"><i class="fa-solid fa-location-dot text-emerald-700"></i> {{ $supportsInstallation ? 'Pickup &amp; Delivery To:' : 'Deliver To:' }}</span>
+                <span class="font-semibold text-emerald-800 dark:text-[var(--accent-dark)] shrink-0 inline-flex items-center gap-1"><i class="fa-solid fa-location-dot text-emerald-700 dark:text-[var(--accent-dark)]"></i> {{ $supportsInstallation ? 'Pickup &amp; Delivery To:' : 'Deliver To:' }}</span>
                 <strong class="px-2.5 py-0.5 rounded-full bg-[var(--mint-50)] border border-[var(--border)] font-semibold truncate max-w-[160px] sm:max-w-none">{{ $locLabel }}</strong>
             </div>
             <span class="text-[var(--muted-foreground)] shrink-0 tabular-nums inline-flex items-center gap-1">
@@ -241,11 +241,11 @@
 
                     <div class="flex flex-wrap items-center gap-2 pt-1">
                         <a href="{{ route('spare-parts.index', ['seller_shop_id' => $shop->id]) }}"
-                           class="meramot-btn-secondary flex-1 text-center">
+                           class="meramot-btn-secondary flex-1 min-h-[40px] text-center">
                             🔩 All Parts from Seller
                         </a>
                         <a href="{{ route('shops.show', ['slug' => $shop->slug]) }}"
-                           class="meramot-btn-secondary flex-1 text-center bg-white dark:bg-[var(--card)]">
+                           class="meramot-btn-secondary flex-1 min-h-[40px] text-center bg-[var(--card)]">
                             🏪 Workshop Profile
                         </a>
                     </div>
@@ -326,13 +326,13 @@
                 </div>
 
                 {{-- Price & Offer Banner Block --}}
-                <div class="rounded-lg {{ $offerActive ? 'bg-red-50/70 border-red-200' : 'bg-emerald-50/70 border-emerald-900/15' }} border p-4 space-y-1.5">
+                <div class="rounded-[18px] {{ $offerActive ? 'bg-red-50/70 dark:bg-rose-950/30 border-red-200 dark:border-rose-500/35' : 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-900/15 dark:border-[var(--border)]' }} border p-4 space-y-1.5">
                     @if($offerActive)
                         <div class="flex flex-wrap items-center gap-2 mb-1">
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-red-600 text-white text-[11px] font-semibold uppercase tracking-wide">
                                 🔴 Sale! {{ number_format($listing->effectiveOfferPercent(), 0) }}% Off
                             </span>
-                            <span class="text-xs font-bold text-red-800">
+                            <span class="text-xs font-bold text-red-800 dark:text-rose-200">
                                 {{ $offerWindow }}
                             </span>
                         </div>
@@ -345,7 +345,7 @@
                                     ৳{{ number_format($normalBase, 2) }}{{ $normalMax && $normalMax > $normalBase ? (' – ৳' . number_format($normalMax, 2)) : '' }}
                                 </span>
                             @endif
-                            <span class="text-2xl sm:text-3xl font-semibold {{ $offerActive ? 'text-red-600' : 'text-emerald-950' }}">
+                            <span class="text-2xl sm:text-3xl font-semibold {{ $offerActive ? 'text-red-600 dark:text-rose-400' : 'text-emerald-950 dark:text-[var(--foreground)]' }}">
                                 ৳{{ number_format($effBase, 2) }} – ৳{{ number_format($effMax, 2) }}
                             </span>
                         @else
@@ -358,17 +358,17 @@
                                     ৳{{ number_format($dispNormal, 2) }}
                                 </span>
                             @endif
-                            <span class="text-2xl sm:text-3xl font-semibold {{ ($offerActive && $dispNormal > $dispPrice) ? 'text-red-600' : 'text-emerald-950' }}">
+                            <span class="text-2xl sm:text-3xl font-semibold {{ ($offerActive && $dispNormal > $dispPrice) ? 'text-red-600 dark:text-rose-400' : 'text-emerald-950 dark:text-[var(--foreground)]' }}">
                                 ৳{{ number_format($dispPrice, 2) }}
                             </span>
                         @endif
-                        <span class="text-xs font-semibold text-emerald-900/70" id="spPerUnitHint">per unit</span>
+                        <span class="text-xs font-semibold text-emerald-900/70 dark:text-[var(--muted-foreground)]" id="spPerUnitHint">per unit</span>
                     </div>
 
                     @if((!empty($hasActiveSearchQuery) || !empty($isPriceLowSort)) && !$listing->is_best_deal && $bestDealListing)
-                        <div class="pt-1 text-xs text-amber-900 font-semibold flex flex-wrap items-center gap-2">
+                        <div class="pt-1 text-xs text-amber-900 dark:text-amber-200 font-semibold flex flex-wrap items-center gap-2">
                             <span>Lower Sub Total available from <strong>{{ $bestDealListing->shop?->name }}</strong> at <strong>৳{{ number_format($bestDealListing->landed_quote['subtotal_amount'] ?? $bestDealListing->landed_quote['landed_total'], 0) }}</strong>.</span>
-                            <a href="{{ route('spare-parts.show', array_filter(['slug' => $bestDealListing->slug, 'q' => $activeSearchQuery ?? null, 'sort' => !empty($isPriceLowSort) ? 'lowest_price' : null])) }}" class="underline font-semibold text-emerald-900">
+                            <a href="{{ route('spare-parts.show', array_filter(['slug' => $bestDealListing->slug, 'q' => $activeSearchQuery ?? null, 'sort' => !empty($isPriceLowSort) ? 'lowest_price' : null])) }}" class="underline font-semibold text-emerald-900 dark:text-[var(--accent-dark)]">
                                 View Best Deal →
                             </a>
                         </div>
@@ -451,9 +451,9 @@
 
                     {{-- Dynamic Spec Selector (Etel / LaptopWorld Quality Grades) --}}
                     @if($listing->has_specs && !empty($specOptions))
-                        <div id="spSpecContainer" class="rounded-lg bg-emerald-50/60 dark:bg-emerald-950/35 border border-emerald-900/20 p-3.5 sm:p-4 space-y-2.5">
+                        <div id="spSpecContainer" class="rounded-[18px] bg-emerald-50/60 dark:bg-emerald-950/35 border border-emerald-900/20 dark:border-[var(--border)] p-3.5 sm:p-4 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
-                                <label for="spSpecSelect" class="text-xs sm:text-sm font-semibold text-emerald-950">
+                                <label for="spSpecSelect" class="text-xs sm:text-sm font-semibold text-emerald-950 dark:text-[var(--foreground)]">
                                     {{ $listing->spec_label ?: 'Quality' }}:
                                 </label>
                                 <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-semibold uppercase">
@@ -486,15 +486,15 @@
 
                     {{-- AliExpress-Style Progressive Wholesale Tiers --}}
                     @if($listing->wholesale_enabled && !empty($wholesaleTiers))
-                        <div class="rounded-lg bg-amber-50/75 dark:bg-amber-950/30 border border-amber-300/70 p-3.5 sm:p-4 space-y-2.5">
+                        <div class="rounded-[18px] bg-amber-50/75 dark:bg-amber-950/30 border border-amber-300/70 p-3.5 sm:p-4 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-1.5">
-                                <div class="text-xs sm:text-sm font-semibold text-emerald-950 flex flex-wrap items-center gap-1.5">
+                                <div class="text-xs sm:text-sm font-semibold text-emerald-950 dark:text-[var(--foreground)] flex flex-wrap items-center gap-1.5">
                                     <span>📦 Wholesale Bulk Discount</span>
                                     <span class="px-2.5 py-0.5 rounded bg-emerald-900 text-white text-[10px] font-semibold">
                                         Save {{ number_format((float) $listing->wholesale_base_discount_pct, 0) }}% on {{ (int) $listing->wholesale_min_qty }}+ pcs • Extra {{ number_format((float) $listing->wholesale_step_discount_pct, 0) }}% off / {{ (int) $listing->wholesale_step_qty }} pcs
                                     </span>
                                 </div>
-                                <span class="text-[11px] font-semibold text-emerald-900/75">Click any tier to apply qty</span>
+                                <span class="text-[11px] font-semibold text-emerald-900/75 dark:text-[var(--muted-foreground)]">Click any tier to apply qty</span>
                             </div>
 
                             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="spWholesaleTierGrid">
@@ -573,6 +573,7 @@
 
                             <div class="flex items-center gap-1.5">
                                 <button type="button"
+                                        data-console-plain
                                         onclick="window.spStepQuantity(-1)"
                                         class="w-9 h-9 rounded-md bg-white dark:bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--mint-200)] transition">
                                     −
@@ -586,6 +587,7 @@
                                        oninput="window.spRecalculateLiveQuote()"
                                        class="w-20 h-9 rounded-md bg-white dark:bg-[var(--card)] border border-[var(--border)] text-center text-sm font-semibold text-[var(--foreground)] tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]">
                                 <button type="button"
+                                        data-console-plain
                                         onclick="window.spStepQuantity(1)"
                                         class="w-9 h-9 rounded-md bg-white dark:bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--mint-200)] transition">
                                     +
@@ -594,37 +596,37 @@
                         </div>
 
                         {{-- Live Transparent Fee Breakdown --}}
-                        <div class="rounded-md bg-white/95 dark:bg-[var(--card)] border border-[var(--border)] p-3 space-y-1.5 text-xs tabular-nums">
+                        <div class="rounded-[14px] bg-white/95 dark:bg-[var(--card)] border border-[var(--border)] p-3 space-y-1.5 text-xs tabular-nums">
                             <div class="flex items-center justify-between">
-                                <span class="text-emerald-900/80">Unit Price:</span>
-                                <span class="font-semibold text-emerald-950">
+                                <span class="text-emerald-900/80 dark:text-[var(--muted-foreground)]">Unit Price:</span>
+                                <span class="font-semibold text-emerald-950 dark:text-[var(--foreground)]">
                                     <span id="spLiveUnitPrice">৳{{ number_format((float) $activeQuote['effective_unit_price'], 2) }}</span>
                                     <span id="spWholesaleActivePill" class="hidden ml-1 px-2 py-0.5 rounded bg-emerald-900 text-white text-[10px] font-semibold"></span>
                                 </span>
                             </div>
                             <div class="flex items-center justify-between">
-                                <span class="text-emerald-900/80">Items Subtotal (<span id="spLiveQtyLabel">{{ $initialQty }}</span> pcs):</span>
-                                <span class="font-bold text-emerald-950" id="spLiveSubtotal">৳{{ number_format($initialSubtotal, 2) }}</span>
+                                <span class="text-emerald-900/80 dark:text-[var(--muted-foreground)]">Items Subtotal (<span id="spLiveQtyLabel">{{ $initialQty }}</span> pcs):</span>
+                                <span class="font-bold text-emerald-950 dark:text-[var(--foreground)]" id="spLiveSubtotal">৳{{ number_format($initialSubtotal, 2) }}</span>
                             </div>
-                            <div id="spLiveInstallRow" class="hidden items-center justify-between {{ $installMode === 'FIXED' ? 'text-emerald-900' : 'text-amber-800' }} font-semibold">
+                            <div id="spLiveInstallRow" class="hidden items-center justify-between {{ $installMode === 'FIXED' ? 'text-emerald-900 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300' }} font-semibold">
                                 <span id="spLiveInstallLabel">Workshop Installation (<span id="spLiveInstallQty">0</span> × ৳{{ number_format($installationFeePerUnit, 0) }}):</span>
                                 <span id="spLiveInstallFee">৳0.00</span>
                             </div>
-                            <div id="spLiveSavingsRow" class="{{ (($activeQuote['wholesale_savings'] ?? 0) + ($activeQuote['offer_savings'] ?? 0)) > 0 ? 'flex' : 'hidden' }} items-center justify-between text-red-600 font-bold">
+                            <div id="spLiveSavingsRow" class="{{ (($activeQuote['wholesale_savings'] ?? 0) + ($activeQuote['offer_savings'] ?? 0)) > 0 ? 'flex' : 'hidden' }} items-center justify-between text-red-600 dark:text-rose-400 font-bold">
                                 <span>Total Promo &amp; Wholesale Savings:</span>
                                 <span id="spLiveSavingsAmount">−৳{{ number_format((float) (($activeQuote['wholesale_savings'] ?? 0) + ($activeQuote['offer_savings'] ?? 0)), 2) }}</span>
                             </div>
                             <div class="flex items-center justify-between">
-                                <span class="text-emerald-900/80">Service &amp; Buyer Protection Fee:</span>
-                                <span class="font-bold text-amber-800" id="spLivePlatformFee">৳{{ number_format($initialPlatformFee, 2) }}</span>
+                                <span class="text-emerald-900/80 dark:text-[var(--muted-foreground)]">Service &amp; Buyer Protection Fee:</span>
+                                <span class="font-bold text-amber-800 dark:text-amber-300" id="spLivePlatformFee">৳{{ number_format($initialPlatformFee, 2) }}</span>
                             </div>
                             <div class="flex items-center justify-between">
-                                <span id="spLiveDeliveryLabel" class="text-emerald-900/80">Courier Delivery ({{ $locLabel }}):</span>
-                                <span class="font-bold text-emerald-950">৳{{ number_format($deliveryFee, 2) }}</span>
+                                <span id="spLiveDeliveryLabel" class="text-emerald-900/80 dark:text-[var(--muted-foreground)]">Courier Delivery ({{ $locLabel }}):</span>
+                                <span class="font-bold text-emerald-950 dark:text-[var(--foreground)]">৳{{ number_format($deliveryFee, 2) }}</span>
                             </div>
-                            <div class="flex items-center justify-between pt-1.5 border-t border-emerald-900/10 text-sm">
-                                <span class="font-semibold text-emerald-950">Sub Total:</span>
-                                <span class="font-semibold text-emerald-900 text-base" id="spLiveLandedTotal">
+                            <div class="flex items-center justify-between pt-1.5 border-t border-emerald-900/10 dark:border-[var(--border)] text-sm">
+                                <span class="font-semibold text-emerald-950 dark:text-[var(--foreground)]">Sub Total:</span>
+                                <span class="font-semibold text-emerald-900 dark:text-[var(--accent-dark)] text-base" id="spLiveLandedTotal">
                                     ৳{{ number_format($initialCheckoutTotal, 2) }}
                                 </span>
                             </div>
@@ -646,13 +648,13 @@
                             </p>
                             <div class="flex flex-wrap gap-2 pt-1">
                                 <a href="{{ route('vendor.dashboard', ['tab' => 'spare_parts', 'sp_q' => $listing->title]) }}"
-                                   class="px-4 py-2 rounded-md bg-emerald-900 text-white text-xs font-bold hover:bg-emerald-800 transition">
+                                   class="meramot-btn-primary px-4 py-2 text-xs font-bold">
                                     ✏️ Edit Listing in Vendor Dashboard
                                 </a>
                                 @if($competingListings->count() > 1)
                                     <a href="#compare-sellers"
                                        onclick="event.preventDefault(); const el = document.getElementById('compare-sellers'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });"
-                                       class="px-4 py-2 rounded-md bg-white border border-amber-400 text-amber-950 text-xs font-bold hover:bg-amber-100 transition">
+                                       class="meramot-btn-secondary px-4 py-2 text-xs font-bold">
                                         Order from Another Seller ({{ $competingListings->count() - 1 }})
                                     </a>
                                 @endif
@@ -670,17 +672,17 @@
                             </div>
                         @endif
 
-                        <div class="grid grid-cols-2 gap-2 sm:gap-3">
+                        <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
                             <button type="submit"
                                     id="spAddToCartBtn"
                                     onclick="return window.spPrepareSubmit(false)"
-                                    class="meramot-btn-secondary w-full py-2.5 sm:py-3 px-3 sm:px-5 text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                                    class="meramot-btn-secondary w-full min-h-[44px] py-2.5 sm:py-3 px-3 sm:px-5 text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed">
                                 🛒 Add to Cart
                             </button>
                             <button type="submit"
                                     id="spOrderNowBtn"
                                     onclick="return window.spPrepareSubmit(true)"
-                                    class="meramot-btn-primary w-full py-2.5 sm:py-3 px-3 sm:px-5 text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                                    class="meramot-btn-primary w-full min-h-[44px] py-2.5 sm:py-3 px-3 sm:px-5 text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed">
                                 ⚡ Order Now
                             </button>
                         </div>
@@ -717,11 +719,11 @@
 
                     <div class="grid grid-cols-2 gap-2 pt-1">
                         <a href="{{ route('spare-parts.index', ['seller_shop_id' => $shop->id]) }}"
-                           class="meramot-btn-secondary text-center text-[11px] py-1.5">
-                            🔩 Seller's Parts
+                           class="meramot-btn-secondary min-h-[40px] text-center text-[11px] py-2">
+                            🔩 All Parts from Seller
                         </a>
                         <a href="{{ route('shops.show', ['slug' => $shop->slug]) }}"
-                           class="meramot-btn-secondary text-center bg-white dark:bg-[var(--card)] text-[11px] py-1.5">
+                           class="meramot-btn-secondary min-h-[40px] text-center bg-[var(--card)] text-[11px] py-2">
                             🏪 Workshop Profile
                         </a>
                     </div>
@@ -761,60 +763,60 @@
                 @php
                     $showRowBestDeal = (!empty($hasActiveSearchQuery) || !empty($isPriceLowSort)) && $sellerListing->is_best_deal && $competingListings->count() > 1;
                 @endphp
-                <div class="rounded-lg p-3.5 sm:p-4 border transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 {{ $showRowBestDeal ? 'bg-emerald-50/75 border-emerald-700 ring-1 ring-emerald-700/25' : 'bg-white border-emerald-900/15' }}">
+                <div class="meramot-console-tile p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 {{ $showRowBestDeal ? 'ring-1 ring-emerald-700/35 dark:ring-[#39ff7a]/45' : '' }}">
                     <div class="space-y-1">
                         <div class="flex items-center gap-2 flex-wrap">
                             @if($showRowBestDeal)
-                                <span class="px-2.5 py-0.5 rounded bg-emerald-900 text-white text-[10px] font-semibold uppercase">
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-900 dark:bg-[var(--accent-dark)] text-white dark:text-[var(--accent-foreground)] text-[10px] font-semibold uppercase">
                                     Best Deal
                                 </span>
                             @endif
                             @if($cOffer)
-                                <span class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-semibold">
+                                <span class="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-semibold">
                                     Sale!
                                 </span>
                             @endif
-                            <span class="font-semibold text-sm text-emerald-950">{{ $cShop?->name ?? 'Verified Seller' }}</span>
+                            <span class="font-semibold text-sm text-[var(--foreground)]">{{ $cShop?->name ?? 'Verified Seller' }}</span>
                             @if($cBranch)
-                                <span class="px-1.5 py-0.5 rounded bg-emerald-900 text-white text-[10px] font-bold">{{ $cBranch }}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-[10px] font-bold">{{ $cBranch }}</span>
                             @endif
                             @if($cIsCurrent)
-                                <span class="px-2 py-0.5 rounded bg-emerald-200/80 text-emerald-950 text-[10px] font-semibold">
+                                <span class="px-2.5 py-0.5 rounded-full bg-[var(--mint-200)] text-[var(--foreground)] text-[10px] font-semibold">
                                     Currently Viewing
                                 </span>
                             @endif
                         </div>
 
-                        <div class="text-xs text-emerald-900/80 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-x-3 gap-y-1">
                             <span>📍 {{ collect([$cShop?->area, $cShop?->city])->filter()->unique()->implode(', ') }} ({{ $cQuote['distance_formatted'] }})</span>
-                            <span>🚚 ETA: <strong>{{ $cQuote['eta_label'] }}</strong></span>
-                            <span>★ {{ ((float) ($cShop?->rating ?? 0)) > 0 ? number_format((float) $cShop->rating, 1) : '4.8' }}</span>
+                            <span>🚚 ETA: <strong class="text-[var(--foreground)]">{{ $cQuote['eta_label'] }}</strong></span>
+                            <span class="text-amber-700 dark:text-amber-300 font-semibold">★ {{ ((float) ($cShop?->rating ?? 0)) > 0 ? number_format((float) $cShop->rating, 1) : '4.8' }}</span>
                             @if($sellerListing->wholesale_enabled)
-                                <span class="text-amber-900 font-bold">
+                                <span class="text-amber-900 dark:text-amber-300 font-bold">
                                     📦 Wholesale: {{ number_format((float) $sellerListing->wholesale_base_discount_pct, 0) }}% off ({{ (int) $sellerListing->wholesale_min_qty }}+ pcs)
                                 </span>
                             @endif
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-4 pt-2 lg:pt-0 border-t lg:border-t-0 border-emerald-900/10">
-                        <div class="text-left sm:text-right">
-                            <div class="text-[11px] text-emerald-900/75">
+                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-4 pt-2 lg:pt-0 border-t lg:border-t-0 border-[var(--border)]">
+                        <div class="text-left sm:text-right tabular-nums">
+                            <div class="text-[11px] text-[var(--muted-foreground)]">
                                 Part:
                                 @if($cOffer && $cNormal > $cRaw)
                                     <span class="line-through text-slate-400">৳{{ number_format($cNormal, 0) }}</span>
                                 @endif
-                                <strong class="{{ $cOffer ? 'text-red-600' : 'text-emerald-950' }}">৳{{ number_format($cRaw, 0) }}</strong>
-                                + Service Fee: <strong>৳{{ number_format($cPlatformFee, 0) }}</strong>
-                                + Courier: <strong>৳{{ number_format((float) $cQuote['delivery_fee'], 0) }}</strong>
+                                <strong class="{{ $cOffer ? 'text-red-600 dark:text-rose-400' : 'text-[var(--foreground)]' }}">৳{{ number_format($cRaw, 0) }}</strong>
+                                + Service Fee: <strong class="text-[var(--foreground)]">৳{{ number_format($cPlatformFee, 0) }}</strong>
+                                + Courier: <strong class="text-[var(--foreground)]">৳{{ number_format((float) $cQuote['delivery_fee'], 0) }}</strong>
                             </div>
-                            <div class="text-base font-semibold text-emerald-950">
+                            <div class="text-base font-semibold text-[var(--foreground)]">
                                 Sub Total: ৳{{ number_format($cCheckoutTotal, 0) }}
                             </div>
                         </div>
 
                         @if($cIsCurrent)
-                            <span class="px-4 py-2 rounded-md bg-emerald-900/10 text-emerald-950 text-xs font-semibold shrink-0">
+                            <span class="px-4 py-2 rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-[var(--foreground)] text-xs font-semibold shrink-0">
                                 Selected Seller
                             </span>
                         @else
@@ -854,22 +856,22 @@
 
             <div class="space-y-3">
                 @foreach($partReviews as $pRev)
-                    <article class="rounded-lg border border-emerald-900/15 bg-[var(--mint-50)]/70 p-3.5 text-xs space-y-1.5">
+                    <article class="meramot-console-tile p-3.5 text-xs space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-bold text-emerald-950">{{ $pRev->customer?->name ?? 'Verified Buyer' }}</span>
+                                <span class="font-bold text-[var(--foreground)]">{{ $pRev->customer?->name ?? 'Verified Buyer' }}</span>
                                 <span class="rounded bg-emerald-100 border border-emerald-300 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
                                     Verified Purchase
                                 </span>
-                                <span class="text-[11px] text-emerald-900/65">{{ $pRev->created_at?->diffForHumans() }}</span>
+                                <span class="text-[11px] text-[var(--muted-foreground)]">{{ $pRev->created_at?->diffForHumans() }}</span>
                             </div>
                             <div class="text-amber-500 shrink-0">
                                 @for($s = 1; $s <= 5; $s++)
-                                    <i class="fa-solid fa-star text-[10px] {{ $s <= (int) $pRev->rating ? 'text-amber-500' : 'text-slate-300' }}"></i>
+                                    <i class="fa-solid fa-star text-[10px] {{ $s <= (int) $pRev->rating ? 'text-amber-500' : 'text-slate-300 dark:text-slate-600' }}"></i>
                                 @endfor
                             </div>
                         </div>
-                        <p class="text-emerald-950/90 leading-relaxed">"{{ $pRev->review_comment }}"</p>
+                        <p class="text-[var(--foreground)] opacity-90 leading-relaxed">"{{ $pRev->review_comment }}"</p>
                     </article>
                 @endforeach
             </div>
@@ -880,9 +882,9 @@
     @if($relatedListings->isNotEmpty())
         <section class="mt-8">
             <div class="flex items-center justify-between mb-3">
-                <h2 class="text-lg font-semibold text-emerald-950">More in {{ $listing->part_category }}</h2>
+                <h2 class="text-lg font-semibold text-[var(--foreground)]">More in {{ $listing->part_category }}</h2>
                 <a href="{{ route('spare-parts.index', ['part_category' => $listing->part_category]) }}"
-                   class="text-xs font-semibold text-emerald-900 hover:underline">
+                   class="meramot-btn-secondary !px-3.5 !py-1.5 text-xs font-semibold text-[var(--accent-dark)]">
                     View all →
                 </a>
             </div>
@@ -1010,14 +1012,14 @@
                 const showOld = spec.has_offer && spec.normal_price > spec.price;
                 priceRow.innerHTML =
                     (showOld ? `<span class="text-base sm:text-lg font-semibold text-slate-400 line-through">${formatBdt(spec.normal_price, 2)}</span>` : '') +
-                    `<span class="text-2xl sm:text-3xl font-semibold ${showOld ? 'text-red-600' : 'text-emerald-950'}">${formatBdt(spec.price, 2)}</span>` +
-                    `<span class="text-xs font-semibold text-emerald-900/70">for ${spec.name}</span>`;
+                    `<span class="text-2xl sm:text-3xl font-semibold ${showOld ? 'text-red-600 dark:text-rose-400' : 'text-emerald-950 dark:text-[var(--foreground)]'}">${formatBdt(spec.price, 2)}</span>` +
+                    `<span class="text-xs font-semibold text-emerald-900/70 dark:text-[var(--muted-foreground)]">for ${spec.name}</span>`;
             } else if (cfg.hasSpecs && cfg.effMaxPrice && cfg.effMaxPrice > cfg.effBasePrice) {
                 const showOld = cfg.offerActive && cfg.normalBasePrice > cfg.effBasePrice;
                 priceRow.innerHTML =
                     (showOld ? `<span class="text-sm sm:text-base font-semibold text-slate-400 line-through">${formatBdt(cfg.normalBasePrice, 2)}</span>` : '') +
-                    `<span class="text-2xl sm:text-3xl font-semibold ${showOld ? 'text-red-600' : 'text-emerald-950'}">${formatBdt(cfg.effBasePrice, 2)} – ${formatBdt(cfg.effMaxPrice, 2)}</span>` +
-                    `<span class="text-xs font-semibold text-emerald-900/70">per unit</span>`;
+                    `<span class="text-2xl sm:text-3xl font-semibold ${showOld ? 'text-red-600 dark:text-rose-400' : 'text-emerald-950 dark:text-[var(--foreground)]'}">${formatBdt(cfg.effBasePrice, 2)} – ${formatBdt(cfg.effMaxPrice, 2)}</span>` +
+                    `<span class="text-xs font-semibold text-emerald-900/70 dark:text-[var(--muted-foreground)]">per unit</span>`;
             }
         }
 

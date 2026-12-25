@@ -34,8 +34,8 @@
     <!-- Top Header & Quick Links -->
     <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div class="min-w-0">
-            <span class="dev-only-badge text-[10px] font-mono px-2.5 py-0.5 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] inline-block mb-2">
-                Feature R1 &bull; Assigned to: Md. Nafiul Islam [22299035]
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-3 py-0.5 text-[11px] font-bold text-[var(--accent-dark)] mb-2 shadow-sm">
+                <i class="fa-solid fa-motorcycle"></i> Meramot Courier Onboarding
             </span>
             <h1 class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-[var(--foreground)]">Apply as a Delivery Agent</h1>
             <p class="text-xs md:text-sm text-[var(--muted-foreground)] mt-1 leading-relaxed">
@@ -43,21 +43,20 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
             <a
                 href="/delivery-agent/status"
                 class="meramot-btn-secondary group min-h-[40px]"
             >
                 <i class="fa-solid fa-magnifying-glass-chart text-[var(--accent-dark)] transition-transform duration-200 group-hover:scale-110"></i>
-                <span>Check Application Status</span>
+                <span>Check Status</span>
             </a>
             <a
                 href="{{ $isSignedInRider ? '/delivery' : '/delivery/login' }}"
-                title="{{ $isSignedInRider ? 'Back to Rider Dashboard' : 'Back to Delivery Partner Login' }}"
-                aria-label="{{ $isSignedInRider ? 'Back to Rider Dashboard' : 'Back to Delivery Partner Login' }}"
-                class="group inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)]"
+                class="meramot-btn-secondary min-h-[40px]"
             >
-                <i class="fa-solid fa-arrow-left text-xs transition-transform duration-200 group-hover:-translate-x-0.5"></i>
+                <i class="fa-solid {{ $isSignedInRider ? 'fa-motorcycle' : 'fa-right-to-bracket' }} text-[var(--accent-dark)]"></i>
+                <span>{{ $isSignedInRider ? 'Rider Dashboard' : 'Partner Login' }}</span>
             </a>
         </div>
     </div>
@@ -401,17 +400,23 @@
         </section>
 
         <div class="meramot-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <a
-                href="/delivery-agent/status"
-                class="meramot-inset group flex items-center gap-3 px-3.5 py-2.5 transition-all duration-200 hover:border-[var(--accent-dark)] hover:shadow-sm"
-            >
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)] transition-colors">
-                    <i class="fa-solid fa-shield-halved text-sm"></i>
-                </span>
-                <span class="text-[11px] text-[var(--muted-foreground)]">
-                    Already applied? <strong class="text-[var(--accent-dark)] group-hover:underline">Check Application Status &rarr;</strong>
-                </span>
-            </a>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <a
+                    href="/delivery-agent/status"
+                    class="meramot-console-tile group flex items-center gap-3 px-3.5 py-2.5"
+                >
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)] transition-colors">
+                        <i class="fa-solid fa-shield-halved text-sm"></i>
+                    </span>
+                    <span class="text-[11px] text-[var(--muted-foreground)]">
+                        Already applied? <strong class="text-[var(--accent-dark)] group-hover:underline">Check Status &rarr;</strong>
+                    </span>
+                </a>
+                <a href="{{ $isSignedInRider ? '/delivery' : '/delivery/login' }}" class="meramot-btn-secondary min-h-[40px]">
+                    <i class="fa-solid {{ $isSignedInRider ? 'fa-motorcycle' : 'fa-right-to-bracket' }}"></i>
+                    <span>{{ $isSignedInRider ? 'Rider Dashboard' : 'Partner Login' }}</span>
+                </a>
+            </div>
             <button type="submit"
                     class="meramot-btn-primary group shrink-0 px-8 py-3.5 text-xs md:text-sm min-h-[44px] shadow-md">
                 <span>Submit Application</span>

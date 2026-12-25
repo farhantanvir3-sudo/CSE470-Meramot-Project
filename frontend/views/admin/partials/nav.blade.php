@@ -145,7 +145,7 @@
         });
     "
     @resize.window.debounce.100ms="updateScrollState()"
-    class="relative z-40 rounded-[22px] border border-[var(--border)] bg-[var(--mint-100)]/80 backdrop-blur-md p-2 sm:p-2.5 shadow-sm flex items-center gap-1.5 min-w-0"
+    class="relative z-40 rounded-[22px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--mint-100)]/85 backdrop-blur-md p-2 sm:p-2.5 shadow-sm flex items-center gap-1.5 min-w-0"
 >
     <!-- Scroll Left Arrow Button (Appears only when track is scrolled right) -->
     <button
@@ -175,7 +175,7 @@
             <a
                 href="{{ $item['href'] }}"
                 @if($item['active']) data-active="true" @endif
-                class="shrink-0 whitespace-nowrap select-none inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition {{ $item['active'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--card)]/90 text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]/80 hover:border-[var(--accent-dark)]/50' }}"
+                class="shrink-0 whitespace-nowrap select-none inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition {{ $item['active'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--card)]/90 text-[var(--foreground)] border border-[var(--tile-border-idle)] hover:border-[var(--tile-border-hover)] hover:bg-[var(--mint-200)]/80' }}"
             >
                 <i class="fa-solid {{ $item['icon'] }} text-[11px] {{ $item['active'] ? 'text-[var(--accent-foreground)]' : 'text-[var(--accent-dark)]' }}"></i>
                 <span>{{ $item['title'] }}</span>
@@ -214,8 +214,8 @@
         <button
             type="button"
             @click="dropdownOpen = !dropdownOpen"
-            class="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[var(--card)]/90 border border-[var(--border)] px-3 sm:px-3.5 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)]/80 hover:border-[var(--accent-dark)]/50 transition shadow-sm cursor-pointer"
-            :class="dropdownOpen ? 'ring-2 ring-[var(--accent-dark)]/30 border-[var(--accent-dark)]' : ''"
+            class="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[var(--card)]/90 border border-[var(--tile-border-idle)] px-3 sm:px-3.5 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)]/80 hover:border-[var(--tile-border-hover)] transition shadow-sm cursor-pointer"
+            :class="dropdownOpen ? 'ring-2 ring-[var(--console-highlight)]/30 border-[var(--tile-border-hover)]' : ''"
             aria-label="Admin quick jump dropdown menu"
             aria-haspopup="true"
             :aria-expanded="dropdownOpen"

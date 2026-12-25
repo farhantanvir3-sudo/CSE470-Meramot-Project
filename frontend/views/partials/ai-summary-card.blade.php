@@ -6,7 +6,7 @@
 
 @if($req)
 <div
-    class="mt-4 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 overflow-hidden shadow-sm"
+    class="mt-4 rounded-[20px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--mint-100)]/60 overflow-hidden shadow-sm"
     x-data="{
         summary: @js($req->ai_summary ?? ''),
         loading: false,
@@ -94,7 +94,7 @@
             <button
                 type="button"
                 @click="generate(false)"
-                class="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition shadow-sm"
+                class="meramot-btn-secondary py-2"
             >
                 <i class="fa-solid fa-screwdriver-wrench text-[var(--accent-dark)]"></i>
                 <span>Generate AI Summary</span>

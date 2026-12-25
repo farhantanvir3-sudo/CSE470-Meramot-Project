@@ -14,17 +14,17 @@
 
         <div class="flex flex-wrap items-center gap-2 text-xs">
             <a href="{{ url('/notifications?filter=ALL' . ($sourceFilter ? '&source=' . urlencode($sourceFilter) : '')) }}"
-               class="inline-flex items-center min-h-[40px] rounded-md px-3.5 py-1.5 font-semibold border transition {{ ($channelFilter ?? 'ALL') === 'ALL' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
+               class="min-h-[40px] {{ ($channelFilter ?? 'ALL') === 'ALL' ? 'meramot-btn-primary' : 'meramot-btn-secondary' }}">
                 All
             </a>
             <a href="{{ url('/notifications?filter=UNREAD' . ($sourceFilter ? '&source=' . urlencode($sourceFilter) : '')) }}"
-               class="inline-flex items-center min-h-[40px] rounded-md px-3.5 py-1.5 font-semibold border tabular-nums transition {{ ($channelFilter ?? 'ALL') === 'UNREAD' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
+               class="min-h-[40px] tabular-nums {{ ($channelFilter ?? 'ALL') === 'UNREAD' ? 'meramot-btn-primary' : 'meramot-btn-secondary' }}">
                 Unread ({{ $unreadCount ?? 0 }})
             </a>
 
             <button type="button"
                     @click="sourcesOpen = !sourcesOpen"
-                    class="min-h-[40px] rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-3.5 py-1.5 font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5 transition">
+                    class="meramot-btn-secondary min-h-[40px]">
                 <i class="fa-solid fa-sliders text-[11px]"></i>
                 <span>Sources</span>
             </button>
@@ -33,7 +33,7 @@
                 <form method="POST" action="{{ route('notifications.mark-read') }}" class="inline">
                     @csrf
                     <button type="submit"
-                            class="min-h-[40px] rounded-md border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-1.5 font-semibold text-emerald-900 transition">
+                            class="meramot-btn-secondary min-h-[40px] !border-emerald-300 dark:!border-emerald-700/50 !bg-emerald-50 dark:!bg-emerald-950/40 !text-emerald-900 dark:!text-emerald-200 hover:!bg-emerald-100 dark:hover:!bg-emerald-900/50">
                         Mark all read
                     </button>
                 </form>
@@ -43,7 +43,7 @@
                 <form method="POST" action="{{ route('notifications.clear') }}" class="inline">
                     @csrf
                     <button type="submit"
-                            class="min-h-[40px] rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 py-1.5 font-semibold text-rose-800 transition">
+                            class="meramot-btn-secondary min-h-[40px] !border-rose-200 dark:!border-rose-700/50 !bg-rose-50 dark:!bg-rose-950/40 !text-rose-800 dark:!text-rose-200 hover:!bg-rose-100 dark:hover:!bg-rose-900/50">
                         Clear all
                     </button>
                 </form>
@@ -64,10 +64,10 @@
 
         <div class="grid gap-2 sm:grid-cols-2">
             @foreach(($sources ?? []) as $src)
-                <div class="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--mint-100)]/55 px-3 py-2 text-xs">
+                <div class="meramot-console-tile flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
                     <a href="{{ url('/notifications?filter=' . ($channelFilter ?? 'ALL') . '&source=' . urlencode($src['key'])) }}"
-                       class="flex items-center gap-2 font-semibold text-[var(--foreground)] hover:text-[var(--accent-dark)] truncate">
-                        <i class="fa-solid {{ $src['icon'] ?? 'fa-bell' }} text-[11px] text-[var(--accent-dark)]"></i>
+                       class="flex items-center gap-2 font-semibold text-[var(--foreground)] hover:text-[var(--accent-dark)] truncate min-w-0">
+                        <i class="fa-solid {{ $src['icon'] ?? 'fa-bell' }} text-[11px] text-[var(--accent-dark)] shrink-0"></i>
                         <span class="truncate">{{ $src['label'] }}</span>
                     </a>
 
@@ -77,7 +77,7 @@
                             <input type="hidden" name="source_key" value="{{ $src['key'] }}">
                             <input type="hidden" name="source_label" value="{{ $src['label'] }}">
                             <button type="submit"
-                                    class="rounded-full px-3 py-1 text-[10px] font-bold transition {{ !empty($src['muted']) ? 'bg-[var(--mint-200)] text-[var(--muted-foreground)] hover:opacity-80' : 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] hover:opacity-90' }}">
+                                    class="{{ !empty($src['muted']) ? 'meramot-btn-secondary !px-3 !py-1 text-[10px]' : 'meramot-btn-primary !px-3 !py-1 text-[10px]' }}">
                                 {{ !empty($src['muted']) ? 'Muted' : 'On' }}
                             </button>
                         </form>
@@ -108,25 +108,25 @@
     </div>
 
     <!-- Notification List -->
-    <div class="meramot-panel p-4 md:p-5 space-y-2.5">
+    <div class="meramot-panel p-4 md:p-5 space-y-3">
         @forelse($notifications as $item)
             @php
                 $isDanger = ($item->severity ?? '') === 'danger';
                 $rowCls = $isDanger
-                    ? 'border-rose-300 bg-rose-50/85'
-                    : ($item->is_read ? 'border-[var(--border)] bg-[var(--mint-100)]/45' : 'border-emerald-300 bg-emerald-50/70');
+                    ? '!border-rose-300 dark:!border-rose-700/60 bg-rose-50/85 dark:bg-rose-950/35'
+                    : ($item->is_read ? 'bg-[var(--card)]' : '!border-emerald-300 dark:!border-emerald-700/60 bg-emerald-50/70 dark:bg-emerald-950/30');
                 $canMute = ($item->source_key ?? '') !== 'account_moderation';
             @endphp
-            <div class="rounded-lg border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs {{ $rowCls }}">
+            <div class="meramot-console-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs {{ $rowCls }}">
                 <div class="space-y-1 min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                         @if(!$item->is_read)
-                            <span class="h-2 w-2 rounded-full {{ $isDanger ? 'bg-rose-600' : 'bg-[var(--accent-dark)]' }}"></span>
+                            <span class="h-2 w-2 rounded-full {{ $isDanger ? 'bg-rose-600 dark:bg-rose-400' : 'bg-[var(--accent-dark)]' }}"></span>
                         @endif
-                        <span class="{{ $item->is_read ? 'font-semibold' : 'font-bold' }} text-sm {{ $isDanger ? 'text-rose-900' : 'text-[var(--foreground)]' }} break-words">{{ $item->title }}</span>
+                        <span class="{{ $item->is_read ? 'font-semibold' : 'font-bold' }} text-sm {{ $isDanger ? 'text-rose-900 dark:text-rose-200' : 'text-[var(--foreground)]' }} break-words">{{ $item->title }}</span>
                         <span class="text-[10px] text-[var(--muted-foreground)]">{{ $item->source_label ?: 'Notification' }} &middot; {{ optional($item->created_at)->diffForHumans() }}</span>
                     </div>
-                    <p class="{{ $isDanger ? 'text-rose-800' : 'text-[var(--muted-foreground)]' }} leading-relaxed break-words">{{ $item->message }}</p>
+                    <p class="{{ $isDanger ? 'text-rose-800 dark:text-rose-300' : 'text-[var(--muted-foreground)]' }} leading-relaxed break-words">{{ $item->message }}</p>
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0 self-start sm:self-center">
@@ -140,14 +140,14 @@
                             @csrf
                             <input type="hidden" name="source_key" value="{{ $item->source_key }}">
                             <input type="hidden" name="source_label" value="{{ $item->source_label }}">
-                            <button type="submit" title="Mute {{ $item->source_label }}" aria-label="Mute {{ $item->source_label }}" class="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-2.5 py-1.5 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+                            <button type="submit" title="Mute {{ $item->source_label }}" aria-label="Mute {{ $item->source_label }}" class="meramot-btn-secondary min-h-[38px] min-w-[38px] !px-2.5 !py-1.5 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                                 <i class="fa-regular fa-bell-slash"></i>
                             </button>
                         </form>
                     @endif
                     <form method="POST" action="{{ route('notifications.dismiss', $item->id) }}" class="inline">
                         @csrf
-                        <button type="submit" title="Remove" aria-label="Remove notification" class="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-rose-50 px-2.5 py-1.5 text-[11px] text-[var(--muted-foreground)] hover:text-rose-700 transition">
+                        <button type="submit" title="Remove" aria-label="Remove notification" class="meramot-btn-secondary min-h-[38px] min-w-[38px] !px-2.5 !py-1.5 text-[11px] text-[var(--muted-foreground)] hover:!bg-rose-50 dark:hover:!bg-rose-950/40 hover:!text-rose-700 dark:hover:!text-rose-300">
                             <i class="fa-regular fa-trash-can"></i>
                         </button>
                     </form>

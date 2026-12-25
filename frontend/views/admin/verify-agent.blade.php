@@ -27,9 +27,6 @@
             <p class="text-[11px] sm:text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
                 Review applicant identity details, NID, driving license, and uploaded verification scans. Approving a partner automatically provisions and emails a unique <code class="font-mono font-bold text-[var(--accent-dark)]">@meramotbd.com</code> account credential to the applicant's email address.
             </p>
-            <span class="dev-only-badge text-[10px] font-mono px-2.5 py-0.5 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] inline-block mt-1.5">
-                Feature R1 &bull; Assigned to: Md. Nafiul Islam [22299035]
-            </span>
         </div>
         <a
             href="/admin/delivery-agents/pending"
@@ -42,55 +39,55 @@
     </div>
 
     @error('rejection_reason')
-        <div class="rounded-lg border border-rose-500/50 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800">
+        <div class="rounded-lg border border-rose-500/50 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs font-bold text-rose-800 dark:text-rose-200">
             <i class="fa-solid fa-circle-exclamation mr-1"></i> {{ $message }}
         </div>
     @enderror
 
     <!-- 6 Operations KPI StatCards (2x3 Matrix on Phone, 6-up on Desktop) -->
     @if(isset($stats))
-        <div class="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3.5 tabular-nums">
-            <div class="rounded-xl sm:rounded-lg border border-amber-500/40 bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0 flex flex-col justify-between">
-                <p class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5 tabular-nums">
+            <div class="meramot-console-tile border-amber-500/40 p-3.5 sm:p-4 min-w-0 flex flex-col justify-between">
+                <p class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Pending</span>
                     <span class="hidden sm:inline">Pending Approvals</span>
                 </p>
-                <p class="mt-1.5 text-xl sm:text-2xl font-bold text-[var(--foreground)]">{{ $stats['pendingRegistrations'] ?? 0 }}</p>
+                <p class="mt-1.5 text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-300">{{ $stats['pendingRegistrations'] ?? 0 }}</p>
             </div>
-            <div class="rounded-xl sm:rounded-lg border border-emerald-500/40 bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0 flex flex-col justify-between">
-                <p class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
+            <div class="meramot-console-tile border-emerald-500/40 p-3.5 sm:p-4 min-w-0 flex flex-col justify-between">
+                <p class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Approved</span>
                     <span class="hidden sm:inline">Active Approved Partners</span>
                 </p>
-                <p class="mt-1.5 text-xl sm:text-2xl font-bold text-[var(--foreground)]">{{ $stats['activeApprovedPartners'] ?? 0 }}</p>
+                <p class="mt-1.5 text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400">{{ $stats['activeApprovedPartners'] ?? 0 }}</p>
             </div>
-            <div class="rounded-xl sm:rounded-lg border border-sky-500/40 bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0 flex flex-col justify-between">
-                <p class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
+            <div class="meramot-console-tile border-sky-500/40 p-3.5 sm:p-4 min-w-0 flex flex-col justify-between">
+                <p class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Deliveries</span>
                     <span class="hidden sm:inline">Completed Deliveries (All Time)</span>
                 </p>
-                <p class="mt-1.5 text-xl sm:text-2xl font-bold text-[var(--foreground)]">{{ $stats['completedDeliveriesTotal'] ?? 0 }}</p>
+                <p class="mt-1.5 text-xl sm:text-2xl font-bold text-sky-700 dark:text-sky-300">{{ $stats['completedDeliveriesTotal'] ?? 0 }}</p>
             </div>
-            <div class="rounded-xl sm:rounded-lg border border-violet-500/40 bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0 flex flex-col justify-between">
-                <p class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
+            <div class="meramot-console-tile border-violet-500/40 p-3.5 sm:p-4 min-w-0 flex flex-col justify-between">
+                <p class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Active &ge;1</span>
                     <span class="hidden sm:inline">Partners With &ge;1 Completed Job</span>
                 </p>
                 <p class="mt-1.5 text-xl sm:text-2xl font-bold text-[var(--foreground)]">{{ $stats['partnersWithCompletedDeliveries'] ?? 0 }}</p>
             </div>
-            <div class="rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0 flex flex-col justify-between">
-                <p class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
+            <div class="meramot-console-tile p-3.5 sm:p-4 min-w-0 flex flex-col justify-between">
+                <p class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Total</span>
                     <span class="hidden sm:inline">Total Partner Profiles</span>
                 </p>
                 <p class="mt-1.5 text-xl sm:text-2xl font-bold text-[var(--foreground)]">{{ $stats['totalPartners'] ?? 0 }}</p>
             </div>
-            <div class="rounded-xl sm:rounded-lg border border-rose-500/40 bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0 flex flex-col justify-between">
-                <p class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
+            <div class="meramot-console-tile border-rose-500/40 p-3.5 sm:p-4 min-w-0 flex flex-col justify-between">
+                <p class="text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Rejected</span>
                     <span class="hidden sm:inline">Rejected Registrations</span>
                 </p>
-                <p class="mt-1.5 text-xl sm:text-2xl font-bold text-[var(--foreground)]">{{ $stats['rejectedPartners'] ?? 0 }}</p>
+                <p class="mt-1.5 text-xl sm:text-2xl font-bold text-rose-700 dark:text-rose-400">{{ $stats['rejectedPartners'] ?? 0 }}</p>
             </div>
         </div>
     @endif
@@ -269,13 +266,13 @@
                                           action="/admin/delivery-agents/{{ $agent->id }}"
                                           data-confirm-delete
                                           data-confirm-title="Delete Rider Application?"
-                                          data-confirm-item="{{ $agent->name }} ({{ $agent->personal_email }})"
+                                          data-confirm-item="{{ $agent->applicant_name ?? $agent->user?->name ?? 'Applicant' }} ({{ $agent->personal_email ?? $agent->company_email ?? '' }})"
                                           data-confirm-message="This will permanently remove the application and uploaded verification documents. The applicant will no longer be able to edit it."
                                           data-confirm-cta="Delete Application"
                                           class="inline">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="px-3 py-1.5 rounded-md border border-rose-300 bg-rose-50 text-rose-700 text-xs font-bold shadow-sm transition-all duration-200 hover:bg-rose-100 hover:shadow">
+                                        <button type="submit" class="meramot-btn-secondary border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 px-3 py-1.5 text-xs">
                                             <i class="fa-solid fa-trash-can"></i> Delete
                                         </button>
                                     </form>
@@ -285,7 +282,7 @@
                                     @csrf
                                     <input type="text" name="rejection_reason" placeholder="Required textual reason for rejection..." required
                                            class="meramot-input w-60 py-1.5 text-xs focus:border-rose-600">
-                                    <button type="submit" class="px-3.5 py-1.5 bg-rose-700 text-white rounded-md text-xs font-bold shadow-sm transition-all duration-200 hover:bg-rose-800 hover:shadow-md">
+                                    <button type="submit" class="rounded-full bg-rose-700 px-4 py-1.5 text-xs font-bold text-white shadow-sm transition-all duration-200 hover:bg-rose-800 hover:shadow-md">
                                         Reject
                                     </button>
                                 </form>
@@ -338,17 +335,17 @@
                                 <td class="px-5 py-3.5" data-filter-value="{{ $pName }}" data-filter-tokens="{{ $pName }}|{{ $partner->company_email ?? '' }}|{{ $pPersonal }}">
                                     <div class="font-bold text-[var(--foreground)]">{{ $pName }}</div>
                                     @if($partner->company_email)
-                                        <div class="font-mono text-[11px] font-bold text-emerald-800">Company: {{ $partner->company_email }}</div>
+                                        <div class="font-mono text-[11px] font-bold text-emerald-800 dark:text-emerald-300">Company: {{ $partner->company_email }}</div>
                                     @endif
                                     <div class="text-[11px] text-[var(--muted-foreground)]">Personal: {{ $pPersonal }}</div>
                                 </td>
                                 <td class="px-5 py-3.5" data-filter-value="{{ $partner->registration_status }}">
                                     @if($partner->registration_status === 'APPROVED')
-                                        <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">APPROVED</span>
+                                        <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/50">APPROVED</span>
                                     @elseif($partner->registration_status === 'PENDING')
-                                        <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">PENDING</span>
+                                        <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700/50">PENDING</span>
                                     @else
-                                        <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">{{ $partner->registration_status }}</span>
+                                        <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-700/50">{{ $partner->registration_status }}</span>
                                     @endif
                                 </td>
                                 <td class="px-5 py-3.5 font-mono text-[11px] text-[var(--foreground)] tabular-nums">
@@ -360,8 +357,8 @@
                                 </td>
                                 <td class="px-5 py-3.5 text-[var(--foreground)] max-w-xs">
                                     @if($partner->rejection_reason)
-                                        <span class="inline-flex items-start gap-1.5 rounded-xl bg-rose-50 border border-rose-200 px-3 py-1.5 text-rose-900 font-medium">
-                                            <i class="fa-solid fa-circle-xmark text-rose-600 mt-0.5"></i>
+                                        <span class="inline-flex items-start gap-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 px-3 py-1.5 text-rose-900 dark:text-rose-200 font-medium">
+                                            <i class="fa-solid fa-circle-xmark text-rose-600 dark:text-rose-400 mt-0.5"></i>
                                             <span>{{ $partner->rejection_reason }}</span>
                                         </span>
                                     @else
@@ -371,21 +368,21 @@
                                 <td class="px-5 py-3.5 text-right">
                                     <div class="flex items-center justify-end gap-2">
                                         @if($partner->registration_status === 'APPROVED')
-                                            <a href="{{ route('support.rider-chat.show', ['riderId' => $partner->id]) }}" class="px-3 py-1 rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] text-[11px] font-bold hover:bg-[var(--mint-200)] transition">
-                                                <i class="fa-solid fa-comments mr-1"></i>Rider Chat
+                                            <a href="{{ route('support.rider-chat.show', ['riderId' => $partner->id]) }}" class="meramot-btn-secondary px-3 py-1 text-[11px] text-[var(--accent-dark)]">
+                                                <i class="fa-solid fa-comments"></i>Rider Chat
                                             </a>
                                         @endif
                                         @if($partner->is_active)
                                             <form method="POST" action="/admin/delivery-agents/{{ $partner->id }}/block" class="inline">
                                                 @csrf
-                                                <button type="submit" class="px-3 py-1 rounded-md border border-amber-300 bg-amber-50 text-amber-800 text-[11px] font-bold hover:bg-amber-100 transition">
+                                                <button type="submit" class="meramot-btn-secondary border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 px-3 py-1 text-[11px]">
                                                     Suspend
                                                 </button>
                                             </form>
                                         @else
                                             <form method="POST" action="/admin/delivery-agents/{{ $partner->id }}/approve" class="inline">
                                                 @csrf
-                                                <button type="submit" class="px-3 py-1 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-[11px] font-bold hover:opacity-90 transition">
+                                                <button type="submit" class="meramot-btn-primary px-3 py-1 text-[11px]">
                                                     {{ $partner->registration_status === 'APPROVED' ? 'Activate' : 'Approve' }}
                                                 </button>
                                             </form>
@@ -395,13 +392,13 @@
                                               action="/admin/delivery-agents/{{ $partner->id }}"
                                               data-confirm-delete
                                               data-confirm-title="Delete Delivery Partner?"
-                                              data-confirm-item="{{ $partner->name }} ({{ $partner->personal_email ?? $partner->email }})"
+                                              data-confirm-item="{{ $partner->applicant_name ?? $partner->user?->name ?? 'Applicant' }} ({{ $partner->personal_email ?? $partner->company_email ?? '' }})"
                                               data-confirm-message="This permanently removes the delivery partner record from the Meramot directory and cannot be undone."
                                               data-confirm-cta="Delete Partner"
                                               class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="px-2.5 py-1 rounded-md border border-rose-300 bg-rose-50 text-rose-700 text-[11px] font-bold hover:bg-rose-100 transition" title="Delete Application" aria-label="Delete Delivery Partner Application">
+                                            <button type="submit" class="meramot-btn-secondary border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 px-2.5 py-1 text-[11px]" title="Delete Application" aria-label="Delete Delivery Partner Application">
                                                 <i class="fa-solid fa-trash-can"></i>
                                             </button>
                                         </form>

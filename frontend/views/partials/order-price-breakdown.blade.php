@@ -31,11 +31,11 @@
         <div class="flex justify-between gap-2 text-[var(--muted-foreground)]">
             <span>Workshop Installation</span>
             @if($installQuoteStatus === 'REQUESTED')
-                <span class="font-semibold text-amber-800 shrink-0">Quote requested</span>
+                <span class="font-semibold text-amber-800 dark:text-amber-300 shrink-0">Quote requested</span>
             @elseif($installQuoteStatus === 'QUOTED')
-                <span class="font-semibold text-amber-800 shrink-0 tabular-nums">Quoted: +৳{{ number_format($quotedInstallSubtotal, 2) }}</span>
+                <span class="font-semibold text-amber-800 dark:text-amber-300 shrink-0 tabular-nums">Quoted: +৳{{ number_format($quotedInstallSubtotal, 2) }}</span>
             @elseif($installQuoteStatus === 'UNAVAILABLE')
-                <span class="font-semibold text-rose-700 shrink-0">Unavailable</span>
+                <span class="font-semibold text-rose-700 dark:text-rose-400 shrink-0">Unavailable</span>
             @else
                 <span class="font-semibold text-[var(--foreground)] shrink-0 tabular-nums">+৳{{ number_format($installationSubtotal, 2) }}</span>
             @endif
@@ -61,7 +61,7 @@
             <span class="font-semibold text-[var(--foreground)] shrink-0 tabular-nums">৳{{ number_format($logisticsTotal, 2) }}</span>
         </div>
     @else
-        <div class="flex justify-between gap-2 text-emerald-800 font-semibold">
+        <div class="flex justify-between gap-2 text-emerald-800 dark:text-emerald-300 font-semibold">
             <span>
                 @if($pickupMethod === 'NONE')
                     Store Pickup
@@ -76,7 +76,7 @@
     @endif
 
     @if($installQuoteStatus === 'QUOTED')
-        <p class="text-[11px] text-amber-800 leading-snug">
+        <p class="text-[11px] text-amber-800 dark:text-amber-300 leading-snug">
             Quoted install fee applies only if you approve it above.
         </p>
     @endif
@@ -92,7 +92,7 @@
     </div>
 
     @if($discountAmount > 0)
-        <div class="flex justify-between gap-2 text-emerald-800 font-bold">
+        <div class="flex justify-between gap-2 text-emerald-800 dark:text-emerald-300 font-bold">
             <span>Voucher Discount {{ !empty($voucherCode) ? '(' . $voucherCode . ')' : '' }}</span>
             <span class="shrink-0 tabular-nums">-৳{{ number_format($discountAmount, 2) }}</span>
         </div>

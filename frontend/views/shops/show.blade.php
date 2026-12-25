@@ -86,11 +86,11 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 @if(auth()->check() && auth()->user()->role === 'admin')
-                    <a href="/admin/vendors/pending" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
+                    <a href="/admin/vendors/pending" class="meramot-btn-primary min-h-[40px] px-4 py-2 text-xs font-bold">
                         <i class="fa-solid fa-shield-halved mr-1"></i> Return to Vendor Audit Desk
                     </a>
                 @else
-                    <a href="/shops" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
+                    <a href="/shops" class="meramot-btn-primary min-h-[40px] px-4 py-2 text-xs font-bold">
                         Browse Verified Shops &rarr;
                     </a>
                 @endif
@@ -231,7 +231,7 @@
                                     type="button"
                                     data-profile-voucher-badge="{{ $pv->code }}"
                                     @click="navigator.clipboard?.writeText(@js($pv->code)); copiedCode = @js($pv->code); setTimeout(() => { if (copiedCode === @js($pv->code)) copiedCode = null; }, 1800)"
-                                    class="group inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] hover:bg-[var(--mint-100)]/70 dark:hover:bg-[var(--mint-200)] px-3 py-1.5 text-left text-xs transition cursor-pointer shadow-sm"
+                                    class="meramot-btn-secondary !rounded-[14px] !px-3 !py-1.5 !justify-start text-left text-xs cursor-pointer"
                                     title="Click to copy voucher code {{ $pv->code }}"
                                 >
                                     <i class="fa-solid fa-ticket text-[var(--accent-dark)] shrink-0"></i>
@@ -239,7 +239,7 @@
                                         <span class="font-bold text-[var(--accent-dark)] block leading-tight">{{ $pv->advertisedBadgeText() }}</span>
                                         <span class="text-[10px] text-[var(--muted-foreground)] block leading-tight">{{ $pv->conditionsPillLabel() }}</span>
                                     </div>
-                                    <span class="ml-1 rounded bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)] shrink-0" x-text="copiedCode === @js($pv->code) ? 'Copied ✓' : 'Copy'">Copy</span>
+                                    <span class="ml-1 rounded-full bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)] shrink-0" x-text="copiedCode === @js($pv->code) ? 'Copied ✓' : 'Copy'">Copy</span>
                                 </button>
                             @endforeach
                         </div>
@@ -271,49 +271,49 @@
 
                 <div class="space-y-2">
                     @if($isShopOwner)
-                        <a href="{{ $isOperational ? '/vendor/dashboard?shop_id=' . $shop->id : ($verificationStatus === 'approved' ? '/vendor/setup-shop?shop_id=' . $shop->id : '/vendor/onboarding') }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
-                            <i class="fa-solid fa-gauge-high mr-1.5"></i> {{ $isOperational ? 'Manage in Vendor Dashboard' : ($verificationStatus === 'approved' ? 'Complete Shop Setup' : 'View Application Status') }}
+                        <a href="{{ $isOperational ? '/vendor/dashboard?shop_id=' . $shop->id : ($verificationStatus === 'approved' ? '/vendor/setup-shop?shop_id=' . $shop->id : '/vendor/onboarding') }}" class="meramot-btn-primary w-full min-h-[44px] px-5 py-3 text-xs sm:text-sm font-semibold">
+                            <i class="fa-solid fa-gauge-high mr-1"></i> {{ $isOperational ? 'Manage in Vendor Dashboard' : ($verificationStatus === 'approved' ? 'Complete Shop Setup' : 'View Application Status') }}
                         </a>
                         @if($verificationStatus === 'approved')
-                            <a href="/vendor/setup-shop?shop_id={{ $shop->id }}" class="inline-flex w-full items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                                <i class="fa-solid fa-sliders mr-1.5"></i> Edit Pricing &amp; Services
+                            <a href="/vendor/setup-shop?shop_id={{ $shop->id }}" class="meramot-btn-secondary w-full min-h-[40px] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)]">
+                                <i class="fa-solid fa-sliders mr-1"></i> Edit Pricing &amp; Services
                             </a>
                         @endif
                     @elseif($isAdminViewer)
-                        <a href="/admin" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
-                            <i class="fa-solid fa-shield-halved mr-1.5"></i> Admin Console
+                        <a href="/admin" class="meramot-btn-primary w-full min-h-[44px] px-5 py-3 text-xs sm:text-sm font-semibold">
+                            <i class="fa-solid fa-shield-halved mr-1"></i> Admin Console
                         </a>
-                        <a href="/admin/moderation" class="inline-flex w-full items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                            <i class="fa-solid fa-gavel mr-1.5"></i> Review Moderation Desk
+                        <a href="/admin/moderation" class="meramot-btn-secondary w-full min-h-[40px] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)]">
+                            <i class="fa-solid fa-gavel mr-1"></i> Review Moderation Desk
                         </a>
                     @elseif($isNonCustomerViewer)
-                        <a href="{{ auth()->user()->role === 'vendor' ? '/vendor/dashboard' : '/delivery' }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
-                            <i class="fa-solid fa-gauge-high mr-1.5"></i> {{ auth()->user()->role === 'vendor' ? 'Vendor Dashboard' : 'Rider Dashboard' }}
+                        <a href="{{ auth()->user()->role === 'vendor' ? '/vendor/dashboard' : '/delivery' }}" class="meramot-btn-primary w-full min-h-[44px] px-5 py-3 text-xs sm:text-sm font-semibold">
+                            <i class="fa-solid fa-gauge-high mr-1"></i> {{ auth()->user()->role === 'vendor' ? 'Vendor Dashboard' : 'Rider Dashboard' }}
                         </a>
                     @elseif($isBannedCustomerViewer)
-                        <span class="inline-flex w-full items-center justify-center rounded-md border border-rose-300 bg-rose-100 px-4 py-2.5 text-xs font-bold text-rose-900 cursor-not-allowed">
+                        <span class="inline-flex w-full min-h-[44px] items-center justify-center rounded-full border border-rose-300 bg-rose-100 px-4 py-2.5 text-xs font-bold text-rose-900 cursor-not-allowed">
                             <i class="fa-solid fa-ban mr-1.5 text-[10px]"></i> Ordering &amp; Requests Restricted
                         </span>
-                        <a href="/requests" class="inline-flex w-full items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                            <i class="fa-solid fa-list-check mr-1.5"></i> View Ongoing &amp; Past Orders
+                        <a href="/requests" class="meramot-btn-secondary w-full min-h-[40px] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)]">
+                            <i class="fa-solid fa-list-check mr-1"></i> View Ongoing &amp; Past Orders
                         </a>
                     @else
                         @if($isPureWholesaler)
-                            <a href="{{ route('spare-parts.index', ['seller_shop_id' => $shop->id]) }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
-                                <i class="fa-solid fa-boxes-stacked mr-1.5"></i> Browse Stocked Parts
+                            <a href="{{ route('spare-parts.index', ['seller_shop_id' => $shop->id]) }}" class="meramot-btn-primary w-full min-h-[44px] px-5 py-3 text-xs sm:text-sm font-semibold">
+                                <i class="fa-solid fa-boxes-stacked mr-1"></i> Browse Stocked Parts
                             </a>
                         @elseif($isOperational)
-                            <a href="/requests/create?shop_id={{ $shop->id }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                            <a href="/requests/create?shop_id={{ $shop->id }}" class="meramot-btn-primary w-full min-h-[44px] px-5 py-3 text-xs sm:text-sm font-semibold">
                                 Post Repair Request
                             </a>
                         @else
-                            <span class="inline-flex w-full items-center justify-center rounded-md border border-amber-400 bg-amber-100/80 px-4 py-2.5 text-xs font-bold text-amber-900 cursor-not-allowed">
+                            <span class="inline-flex w-full min-h-[44px] items-center justify-center rounded-full border border-amber-400 bg-amber-100/80 px-4 py-2.5 text-xs font-bold text-amber-900 cursor-not-allowed">
                                 <i class="fa-solid fa-lock mr-1.5 text-[10px]"></i> Booking Locked Until Approved
                             </span>
                         @endif
                         @if(!$isPureWholesaler)
-                            <a href="/ai-consultant/chat" class="inline-flex w-full items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                                <i class="fa-solid fa-microchip mr-1.5 text-amber-600"></i> AI Diagnose Device
+                            <a href="/ai-consultant/chat" class="meramot-btn-secondary w-full min-h-[40px] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)]">
+                                <i class="fa-solid fa-microchip mr-1 text-amber-600 dark:text-amber-400"></i> AI Diagnose Device
                             </a>
                         @endif
                     @endif
@@ -397,19 +397,19 @@
             <div x-data="{ catalogTab: @js(($isPureWholesaler || (empty($displayServices) && $shopSpareParts->isNotEmpty())) ? 'spare_parts' : 'services') }" id="shop-catalog" class="meramot-panel p-5 md:p-6">
                 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <div class="inline-flex items-center p-1 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] mb-2 gap-1">
+                        <div class="inline-flex items-center p-1 rounded-full bg-[var(--mint-100)] border border-[var(--border)] mb-2 gap-1">
                             @if(!$isPureWholesaler || !empty($displayServices))
                                 <button type="button"
                                         @click="catalogTab = 'services'"
                                         :class="catalogTab === 'services' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                        class="px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer">
+                                        class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer">
                                     🛠️ Services ({{ count($displayServices) }})
                                 </button>
                             @endif
                             <button type="button"
                                     @click="catalogTab = 'spare_parts'"
                                     :class="catalogTab === 'spare_parts' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                    class="px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer">
+                                    class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer">
                                 🔩 Spare Parts ({{ number_format($shopSparePartsCount) }})
                             </button>
                         </div>
@@ -434,7 +434,7 @@
                         $shopCartCount = count(session('cart', []));
                     @endphp
                     @if($isOperational && $canCustomerBookOrReview)
-                        <a href="/cart" class="inline-flex items-center gap-2 rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition whitespace-nowrap">
+                        <a href="/cart" class="meramot-btn-secondary min-h-[40px] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] whitespace-nowrap">
                             <i class="fa-solid fa-cart-shopping"></i>
                             <span>Open Cart</span>
                             <span data-cart-badge class="{{ $shopCartCount > 0 ? '' : 'hidden' }} inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent-dark)] px-1 text-[10px] font-bold text-[var(--accent-foreground)]">
@@ -442,17 +442,17 @@
                             </span>
                         </a>
                     @elseif($isAdminViewer)
-                        <span class="inline-flex items-center gap-1.5 rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-dark)]">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-dark)]">
                             <i class="fa-solid fa-shield-halved text-[10px]"></i>
                             <span>Admin Catalog Audit</span>
                         </span>
                     @elseif($isBannedCustomerViewer)
-                        <span class="inline-flex items-center gap-1.5 rounded-md bg-rose-100 border border-rose-300 px-3.5 py-1.5 text-xs font-bold text-rose-900">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-100 border border-rose-300 px-3.5 py-1.5 text-xs font-bold text-rose-900">
                             <i class="fa-solid fa-ban text-[10px]"></i>
                             <span>Restricted from Ordering</span>
                         </span>
                     @elseif(!$isOperational)
-                        <span class="inline-flex items-center gap-1.5 rounded-md bg-amber-100 border border-amber-300 px-3.5 py-1.5 text-xs font-bold text-amber-900">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 border border-amber-300 px-3.5 py-1.5 text-xs font-bold text-amber-900">
                             <i class="fa-solid fa-eye text-[10px]"></i>
                             <span>Catalog Preview</span>
                         </span>
@@ -498,7 +498,7 @@
                             <p class="mt-3 text-sm font-semibold text-[var(--foreground)]">This workshop hasn't published fixed-price services yet.</p>
                             <p class="mt-1 text-xs text-[var(--muted-foreground)]">Describe your device issue below to receive a customized repair quote from {{ $shop->name }}.</p>
                             @if($isOperational && $canCustomerBookOrReview)
-                                <a href="/requests/create?shop_id={{ $shop->id }}" class="mt-4 inline-flex h-10 items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 text-xs md:text-sm font-semibold text-white shadow-sm hover:opacity-90 transition">
+                                <a href="/requests/create?shop_id={{ $shop->id }}" class="meramot-btn-primary mt-4 min-h-[44px] px-5 text-xs md:text-sm font-semibold">
                                     Request a Custom Quote
                                 </a>
                             @endif
@@ -518,6 +518,7 @@
                                     >
                                     <button
                                         type="button"
+                                        data-console-plain
                                         x-show="serviceSearch.length > 0"
                                         @click="serviceSearch = ''"
                                         class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
@@ -534,11 +535,11 @@
                                     @click="serviceFilter = 'all'"
                                     :class="serviceFilter === 'all'
                                         ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm'
-                                        : 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                    class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                                        : 'bg-[var(--mint-100)] border-[var(--tile-border-idle)] text-[var(--foreground)] hover:bg-[var(--mint-200)] hover:border-[var(--tile-border-hover)]'"
+                                    class="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition cursor-pointer"
                                 >
                                     <span>All Services</span>
-                                    <span :class="serviceFilter === 'all' ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded px-1.5 py-0.5 text-[10px] tabular-nums">
+                                    <span :class="serviceFilter === 'all' ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded-full px-1.5 py-0.5 text-[10px] tabular-nums">
                                         {{ $servicesCount }}
                                     </span>
                                 </button>
@@ -549,13 +550,13 @@
                                         @click="serviceFilter = (serviceFilter === 'deals' ? 'all' : 'deals')"
                                         :class="serviceFilter === 'deals'
                                             ? 'bg-rose-600 text-white border-rose-600 shadow-sm ring-2 ring-rose-300'
-                                            : 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'"
-                                        class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                                            : 'bg-rose-50 dark:bg-rose-950/30 border-rose-300 text-rose-800 dark:text-rose-200 hover:bg-rose-100'"
+                                        class="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition cursor-pointer"
                                         data-service-filter-deals
                                     >
-                                        <i class="fa-solid fa-fire text-[10px]" :class="serviceFilter === 'deals' ? 'text-amber-200' : 'text-rose-600'"></i>
+                                        <i class="fa-solid fa-fire text-[10px]" :class="serviceFilter === 'deals' ? 'text-amber-200' : 'text-rose-600 dark:text-rose-400'"></i>
                                         <span>Active Deals</span>
-                                        <span :class="serviceFilter === 'deals' ? 'bg-white text-rose-700' : 'bg-rose-200 text-rose-900'" class="rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
+                                        <span :class="serviceFilter === 'deals' ? 'bg-white text-rose-700' : 'bg-rose-200 text-rose-900'" class="rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
                                             {{ $dealsCount }}
                                         </span>
                                     </button>
@@ -567,12 +568,12 @@
                                         @click="serviceFilter = (serviceFilter === 'packages' ? 'all' : 'packages')"
                                         :class="serviceFilter === 'packages'
                                             ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm'
-                                            : 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                        class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+                                            : 'bg-[var(--mint-100)] border-[var(--tile-border-idle)] text-[var(--foreground)] hover:bg-[var(--mint-200)] hover:border-[var(--tile-border-hover)]'"
+                                        class="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer"
                                     >
                                         <i class="fa-solid fa-box-open text-[10px]"></i>
                                         <span>Fixed Packages</span>
-                                        <span :class="serviceFilter === 'packages' ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded px-1.5 py-0.5 text-[10px] tabular-nums">
+                                        <span :class="serviceFilter === 'packages' ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded-full px-1.5 py-0.5 text-[10px] tabular-nums">
                                             {{ $packagesCount }}
                                         </span>
                                     </button>
@@ -584,12 +585,12 @@
                                         @click="serviceFilter = (serviceFilter === 'workshop' ? 'all' : 'workshop')"
                                         :class="serviceFilter === 'workshop'
                                             ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm'
-                                            : 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                        class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+                                            : 'bg-[var(--mint-100)] border-[var(--tile-border-idle)] text-[var(--foreground)] hover:bg-[var(--mint-200)] hover:border-[var(--tile-border-hover)]'"
+                                        class="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer"
                                     >
                                         <i class="fa-solid fa-wrench text-[10px]"></i>
                                         <span>Workshop Services</span>
-                                        <span :class="serviceFilter === 'workshop' ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded px-1.5 py-0.5 text-[10px] tabular-nums">
+                                        <span :class="serviceFilter === 'workshop' ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded-full px-1.5 py-0.5 text-[10px] tabular-nums">
                                             {{ $workshopCount }}
                                         </span>
                                     </button>
@@ -597,10 +598,11 @@
 
                                 <button
                                     type="button"
+                                    data-console-plain
                                     data-services-reset-filters
                                     x-show="serviceSearch.trim().length > 0 || serviceFilter !== 'all'"
                                     @click="resetServiceFilters()"
-                                    class="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:text-rose-900 underline transition cursor-pointer ml-auto"
+                                    class="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline transition cursor-pointer ml-auto"
                                 >
                                     <i class="fa-solid fa-rotate-left text-[10px]"></i>
                                     <span>Reset filters</span>
@@ -681,7 +683,7 @@
                                                     <button
                                                         type="button"
                                                         onclick="MeramotCart.addDirectPackage({{ $shop->id }}, {{ (int) $svcItem['package_id'] }}, this)"
-                                                        class="inline-flex h-10 flex-1 md:flex-none items-center justify-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-5 text-xs md:text-sm font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition whitespace-nowrap"
+                                                        class="meramot-btn-primary h-10 min-h-[42px] flex-1 md:flex-none px-5 text-xs md:text-sm font-semibold whitespace-nowrap"
                                                     >
                                                         <i class="fa-solid fa-cart-plus text-xs"></i>
                                                         <span>Add to Cart</span>
@@ -690,7 +692,7 @@
                                                     <button
                                                         type="button"
                                                         onclick="MeramotCart.addShopService({{ $shop->id }}, @js($svcItem['name']), @js($svcItem['summary']), {{ $svcItem['estimate'] }}, this)"
-                                                        class="inline-flex h-10 flex-1 md:flex-none items-center justify-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-5 text-xs md:text-sm font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition whitespace-nowrap"
+                                                        class="meramot-btn-primary h-10 min-h-[42px] flex-1 md:flex-none px-5 text-xs md:text-sm font-semibold whitespace-nowrap"
                                                     >
                                                         <i class="fa-solid fa-cart-plus text-xs"></i>
                                                         <span>Add to Cart</span>
@@ -700,16 +702,16 @@
 
                                             <a
                                                 href="/requests/create?shop_id={{ $shop->id }}&issue={{ urlencode($svcItem['name']) }}"
-                                                class="inline-flex h-10 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-4 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition whitespace-nowrap"
+                                                class="meramot-btn-secondary h-10 min-h-[42px] bg-[var(--card)] px-4 text-xs font-semibold whitespace-nowrap"
                                             >
                                                 Custom Quote
                                             </a>
                                         @elseif(!$isOperational)
-                                            <span class="inline-flex h-10 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 text-xs font-semibold text-[var(--muted-foreground)] cursor-not-allowed whitespace-nowrap">
+                                            <span class="inline-flex h-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-4 text-xs font-semibold text-[var(--muted-foreground)] cursor-not-allowed whitespace-nowrap">
                                                 <i class="fa-solid fa-lock mr-1.5 text-[10px]"></i> Available After Approval
                                             </span>
                                         @elseif($isBannedCustomerViewer)
-                                            <span class="inline-flex h-10 items-center justify-center rounded-md border border-rose-300 bg-rose-50 px-4 text-xs font-semibold text-rose-800 cursor-not-allowed whitespace-nowrap">
+                                            <span class="inline-flex h-10 items-center justify-center rounded-full border border-rose-300 bg-rose-50 px-4 text-xs font-semibold text-rose-800 cursor-not-allowed whitespace-nowrap">
                                                 <i class="fa-solid fa-ban mr-1.5 text-[10px]"></i> Ordering Restricted
                                             </span>
                                         @endif
@@ -726,7 +728,7 @@
                             <button
                                 type="button"
                                 @click="resetServiceFilters()"
-                                class="mt-3 inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition cursor-pointer"
+                                class="meramot-btn-primary mt-3 px-4 py-2 text-xs font-semibold cursor-pointer"
                             >
                                 <i class="fa-solid fa-rotate-left text-[11px]"></i>
                                 <span>Reset Filters</span>
@@ -900,6 +902,7 @@
                                         >
                                         <button
                                             type="button"
+                                            data-console-plain
                                             x-show="partsSearch.length > 0"
                                             @click="partsSearch = ''; fetchFilteredParts(true)"
                                             class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
@@ -1068,7 +1071,7 @@
                                         <button
                                             type="button"
                                             @click="resetFilters()"
-                                            class="mt-4 inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition cursor-pointer"
+                                            class="meramot-btn-primary mt-4 px-4 py-2 text-xs font-bold cursor-pointer"
                                         >
                                             <i class="fa-solid fa-rotate-left text-[11px]"></i>
                                             <span>Clear all filters</span>
@@ -1111,10 +1114,11 @@
                                         <div class="flex items-center justify-between sm:justify-start gap-2 text-xs">
                                             <button
                                                 type="button"
+                                                data-console-plain
                                                 data-shop-parts-prev
                                                 :disabled="page <= 1 || loadingPage"
                                                 @click="goToPage(page - 1)"
-                                                class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+                                                class="rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-1.5 font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
                                             >
                                                 &larr; Prev
                                             </button>
@@ -1123,17 +1127,18 @@
                                             </span>
                                             <button
                                                 type="button"
+                                                data-console-plain
                                                 data-shop-parts-next
                                                 :disabled="page >= totalPages || loadingPage"
                                                 @click="goToPage(page + 1)"
-                                                class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
+                                                class="rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-1.5 font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] disabled:opacity-45 disabled:cursor-not-allowed transition cursor-pointer"
                                             >
                                                 Next &rarr;
                                             </button>
                                         </div>
 
                                         <a href="{{ route('spare-parts.index', ['seller_shop_id' => $shop->id]) }}"
-                                           class="inline-flex items-center justify-center gap-1 px-4 py-2 rounded-md bg-emerald-900 text-white text-xs font-bold hover:bg-emerald-800 transition">
+                                           class="meramot-btn-primary min-h-[40px] px-4 py-2 text-xs font-bold">
                                             View all {{ number_format($shopSparePartsCount) }} spare parts from {{ $shop->name }} →
                                         </a>
                                     </div>
@@ -1265,14 +1270,14 @@
                                 </span>
                             @elseif($isOperational)
                                 @auth
-                                    <a href="/requests?filter=COMPLETED" class="rounded-md border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 transition" title="Write a Verified Repair Review from your completed Past Orders">
-                                        <i class="fa-solid fa-certificate mr-1 text-[10px] text-emerald-600"></i> Review Past Order
+                                    <a href="/requests?filter=COMPLETED" class="meramot-btn-secondary !px-3.5 !py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300" title="Write a Verified Repair Review from your completed Past Orders">
+                                        <i class="fa-solid fa-certificate mr-1 text-[10px] text-emerald-600 dark:text-emerald-400"></i> Review Past Order
                                     </a>
-                                    <a href="/reviews/create/{{ $shop->id }}" class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-xs font-semibold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                    <a href="/reviews/create/{{ $shop->id }}" class="meramot-btn-primary !px-3.5 !py-1.5 text-xs font-semibold">
                                         <i class="fa-solid fa-pen-to-square mr-1 text-[10px]"></i> Write Review
                                     </a>
                                 @else
-                                    <a href="{{ route('reviews.create', $shop->id) }}" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                    <a href="{{ route('reviews.create', $shop->id) }}" class="meramot-btn-primary !px-4 !py-1.5 text-xs font-bold">
                                         <i class="fa-solid fa-right-to-bracket mr-1 text-[10px]"></i> Sign in to Review / Edit Your Reviews
                                     </a>
                                 @endauth
@@ -1327,7 +1332,7 @@
                                     x-show="selectedReviewIds.length === 1"
                                     x-cloak
                                     @click="editSelectedOwn()"
-                                    class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition"
+                                    class="meramot-btn-primary !px-3.5 !py-1.5 text-xs font-bold"
                                 >
                                     <i class="fa-solid fa-pen-to-square text-[11px]"></i>
                                     <span>Edit Selected</span>
@@ -1352,7 +1357,7 @@
                                     </template>
                                     <button
                                         type="submit"
-                                        class="inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition"
+                                        class="meramot-btn-primary !bg-rose-600 !text-white hover:!bg-rose-700 !px-3.5 !py-1.5 text-xs font-bold"
                                     >
                                         <i class="fa-solid fa-trash-can text-[11px]"></i>
                                         <span>Delete Selected (<span x-text="selectedReviewIds.length"></span>)</span>
@@ -1496,7 +1501,7 @@
                                                     @csrf
                                                     <input type="hidden" name="action_type" value="delete_only">
                                                     <input type="hidden" name="reason" value="Removed by Admin for inappropriate or offensive review language">
-                                                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-amber-700 transition">
+                                                    <button type="submit" class="meramot-btn-primary !bg-amber-600 !text-white hover:!bg-amber-700 !px-3.5 !py-1.5 text-[11px] font-bold">
                                                         <i class="fa-solid fa-trash-can text-[10px]"></i>
                                                         <span>Delete Review</span>
                                                     </button>
@@ -1506,7 +1511,7 @@
                                                     <button
                                                         type="button"
                                                         @click="banOpen = !banOpen"
-                                                        class="inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-rose-700 transition"
+                                                        class="meramot-btn-primary !bg-rose-600 !text-white hover:!bg-rose-700 !px-3.5 !py-1.5 text-[11px] font-bold"
                                                     >
                                                         <i class="fa-solid fa-ban text-[10px]"></i>
                                                         <span>Delete &amp; Ban User</span>
@@ -1537,8 +1542,8 @@
                                                     class="w-full rounded-xl border border-rose-300 bg-white dark:bg-[var(--card)] px-3 py-1.5 text-xs text-[var(--foreground)] outline-none"
                                                 >
                                                 <div class="flex items-center justify-end gap-2">
-                                                    <button type="button" @click="banOpen = false" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-bold text-[var(--foreground)]">Cancel</button>
-                                                    <button type="submit" class="rounded-md bg-rose-700 px-4 py-1 text-[11px] font-bold text-white shadow-sm hover:bg-rose-800 transition">
+                                                    <button type="button" @click="banOpen = false" class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] font-bold">Cancel</button>
+                                                    <button type="submit" class="meramot-btn-primary !bg-rose-700 !text-white hover:!bg-rose-800 !px-4 !py-1.5 text-[11px] font-bold">
                                                         Confirm Delete Review &amp; Ban User
                                                     </button>
                                                 </div>
@@ -1559,7 +1564,7 @@
                                             <button
                                                 type="button"
                                                 @click="editingReviewId = {{ (int) $rev->id }}"
-                                                class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition"
+                                                class="meramot-btn-primary !px-3.5 !py-1.5 text-xs font-bold"
                                             >
                                                 <i class="fa-solid fa-pen-to-square text-[11px]"></i>
                                                 <span>Edit Review</span>
@@ -1579,7 +1584,7 @@
                                                 @method('DELETE')
                                                 <button
                                                     type="submit"
-                                                    class="inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition"
+                                                    class="meramot-btn-primary !bg-rose-600 !text-white hover:!bg-rose-700 !px-3.5 !py-1.5 text-xs font-bold"
                                                 >
                                                     <i class="fa-solid fa-trash-can text-[11px]"></i>
                                                     <span>Delete Review</span>
@@ -1602,7 +1607,7 @@
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                             <div>
                                                 <label class="block text-[10px] font-bold uppercase text-[var(--muted-foreground)] mb-1">Rating (1–5 ★)</label>
-                                                <select name="rating" required class="w-full rounded-xl border border-[var(--border)] bg-white dark:bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--foreground)] outline-none">
+                                                <select name="rating" required class="meramot-input font-bold">
                                                     @for($rOpt = 5; $rOpt >= 1; $rOpt--)
                                                         <option value="{{ $rOpt }}" {{ (int) $rev->rating === $rOpt ? 'selected' : '' }}>
                                                             {{ $rOpt }} {{ \Illuminate\Support\Str::plural('Star', $rOpt) }} ({{ str_repeat('★', $rOpt) }})
@@ -1618,7 +1623,7 @@
                                                     value="{{ $serviceProvidedLabel }}"
                                                     maxlength="180"
                                                     placeholder="e.g. OLED Screen Replacement"
-                                                    class="w-full rounded-xl border border-[var(--border)] bg-white dark:bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] outline-none"
+                                                    class="meramot-input font-semibold"
                                                 >
                                             </div>
                                         </div>
@@ -1630,20 +1635,20 @@
                                                 required
                                                 minlength="10"
                                                 maxlength="1000"
-                                                class="w-full rounded-xl border border-[var(--border)] bg-white dark:bg-[var(--card)] px-3 py-2 text-xs text-[var(--foreground)] outline-none"
+                                                class="meramot-input"
                                             >{{ $rev->review_comment }}</textarea>
                                         </div>
                                         <div class="flex items-center justify-end gap-2">
                                             <button
                                                 type="button"
                                                 @click="editingReviewId = null"
-                                                class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--foreground)]"
+                                                class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] font-bold"
                                             >
                                                 Cancel
                                             </button>
                                             <button
                                                 type="submit"
-                                                class="rounded-md bg-[var(--accent-dark)] px-4 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition"
+                                                class="meramot-btn-primary !px-4 !py-1.5 text-[11px] font-bold"
                                             >
                                                 Save Changes
                                             </button>
@@ -1705,15 +1710,15 @@
 
                 <div class="mt-5 pt-4 border-t border-[var(--border)]">
                     @if($isShopOwner)
-                        <a href="/vendor/dashboard" class="block w-full text-center rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                        <a href="/vendor/dashboard" class="meramot-btn-primary w-full min-h-[44px] px-4 py-2.5 text-xs font-bold">
                             Open Vendor Dashboard &rarr;
                         </a>
                     @elseif($isOperational)
-                        <a href="/requests/create?shop_id={{ $shop->id }}" class="block w-full text-center rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                        <a href="/requests/create?shop_id={{ $shop->id }}" class="meramot-btn-primary w-full min-h-[44px] px-4 py-2.5 text-xs font-bold">
                             Select This Shop &rarr;
                         </a>
                     @else
-                        <span class="block w-full text-center rounded-md border border-amber-400 bg-amber-100/80 px-4 py-2.5 text-xs font-bold text-amber-900 cursor-not-allowed">
+                        <span class="block w-full text-center rounded-full border border-amber-400 bg-amber-100/80 px-4 py-2.5 text-xs font-bold text-amber-900 cursor-not-allowed">
                             Pending Onboarding Approval
                         </span>
                     @endif

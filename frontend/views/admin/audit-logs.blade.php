@@ -46,9 +46,6 @@ Controller: AuditLogController@index, exportCsv
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
         <div>
             <div class="flex flex-wrap items-center gap-2">
-                <span class="dev-only-badge inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                    Feature R20
-                </span>
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)]">
                     <i class="fa-solid fa-lock text-[10px]"></i> Append-Only Immutable Trail
                 </span>
@@ -58,7 +55,6 @@ Controller: AuditLogController@index, exportCsv
                 <span>Platform Audit Logging &amp; Security Compliance Monitor</span>
             </h1>
             <p class="text-xs text-[var(--muted-foreground)] mt-1">
-                <span class="dev-only-badge">Assigned to: <strong class="text-[var(--foreground)]">Md. Nawshad Zaman Khan [23301622]</strong> &bull;</span>
                 Append-only audit trail of admin approvals, payout disbursements, moderation sanctions, state diffs, and security alerts across <strong class="tabular-nums text-[var(--foreground)]">{{ $kpiStats['unique_ips'] }}</strong> unique IP addresses.
             </p>
         </div>
@@ -325,7 +321,7 @@ Controller: AuditLogController@index, exportCsv
     <div
         x-show="inspectAudit !== null"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+        class="fixed inset-0 z-[140] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
         @keydown.escape.window="inspectAudit = null"
     >
         <div

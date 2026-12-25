@@ -32,24 +32,24 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
     </div>
 
     @if(session('success'))
-        <div class="rounded-lg border border-emerald-400 bg-emerald-50 p-4 text-xs font-bold text-emerald-950 flex items-center gap-3">
-            <i class="fa-solid fa-circle-check text-emerald-700 text-base"></i>
+        <div class="rounded-lg border border-emerald-400 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 p-4 text-xs font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-3">
+            <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400 text-base"></i>
             <span>{{ session('success') }}</span>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="rounded-lg border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-900">
+        <div class="rounded-lg border border-rose-300 dark:border-rose-700/60 bg-rose-50 dark:bg-rose-950/40 p-4 text-xs font-bold text-rose-900 dark:text-rose-200">
             {{ $errors->first() }}
         </div>
     @endif
 
     @guest
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-6 text-center space-y-3 text-xs">
+        <div class="meramot-panel p-6 text-center space-y-3 text-xs">
             <p class="text-sm font-bold text-[var(--foreground)]">Sign in to file an Order Dispute or track your Support Tickets</p>
             <p class="text-[var(--muted-foreground)]">Emergency hotline: <strong>+880 9648-908088</strong> • Email: <strong>support@meramot.bd</strong></p>
             <div class="pt-1">
-                <a href="/login" class="inline-flex items-center gap-2 rounded-md bg-[var(--accent-dark)] px-6 py-2.5 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                <a href="/login" class="meramot-btn-primary min-h-[42px] px-6 font-bold">
                     Sign In to Continue &rarr;
                 </a>
             </div>
@@ -85,7 +85,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                                 <span class="rounded border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--foreground)]">
                                     {{ $chat['badge'] }}
                                 </span>
-                                <span class="inline-flex items-center min-h-[36px] rounded-md bg-[var(--accent-dark)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)]">
+                                <span class="meramot-btn-primary !px-3.5 !py-1.5 text-[11px] font-bold">
                                     Open Chat &rarr;
                                 </span>
                             </div>
@@ -122,7 +122,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                                       placeholder="Describe the issue with parts quality, warranty terms, or courier handover..."
                                       class="meramot-input py-2.5"></textarea>
                         </div>
-                        <button type="submit" class="w-full min-h-[42px] rounded-md bg-amber-700 hover:bg-amber-800 text-white font-bold py-2.5 px-5 transition shadow-sm">
+                        <button type="submit" class="meramot-btn-primary w-full min-h-[42px] !bg-amber-700 hover:!bg-amber-800 !text-white font-bold">
                             Submit Dispute Claim
                         </button>
                     </form>
@@ -175,10 +175,10 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
             <div class="meramot-panel p-6 space-y-3">
                 <h3 class="text-base font-bold text-[var(--foreground)] tabular-nums">My Dispute Cases ({{ ($myDisputes ?? collect())->count() }})</h3>
                 @forelse($myDisputes ?? [] as $dc)
-                    <div class="meramot-inset p-4 space-y-2">
+                    <div class="meramot-console-tile p-4 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-bold text-[var(--foreground)] tabular-nums">Dispute #{{ $dc->id }} • Order #{{ $dc->repair_request_id }}</span>
-                            <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">{{ $dc->status }}</span>
+                            <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">{{ $dc->status }}</span>
                         </div>
                         @foreach($dc->notes as $n)
                             <p class="text-[11px] text-[var(--muted-foreground)] break-words"><strong>{{ $n->author?->name ?? 'Participant' }}:</strong> {{ $n->note }}</p>
@@ -200,10 +200,10 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
             <div class="meramot-panel p-6 space-y-3">
                 <h3 class="text-base font-bold text-[var(--foreground)] tabular-nums">My Support Tickets ({{ ($myTickets ?? collect())->count() }})</h3>
                 @forelse($myTickets ?? [] as $tk)
-                    <div class="meramot-inset p-4 space-y-2">
+                    <div class="meramot-console-tile p-4 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-bold text-[var(--foreground)] tabular-nums">#{{ $tk->id }} — {{ $tk->subject }}</span>
-                            <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">{{ $tk->status }}</span>
+                            <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">{{ $tk->status }}</span>
                         </div>
                         @foreach($tk->messages as $msg)
                             <p class="text-[11px] break-words {{ $msg->sender_type === 'admin' ? 'text-emerald-900 dark:text-emerald-300 font-semibold' : 'text-[var(--muted-foreground)]' }}">

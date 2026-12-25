@@ -19,7 +19,7 @@
     <!-- Breadcrumb & Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
         <div class="min-w-0">
-            <nav class="flex items-center gap-1.5 text-[11px] sm:text-xs text-[var(--muted-foreground)] mb-1">
+            <nav class="flex items-center gap-1.5 text-[11px] sm:text-xs text-[var(--muted-foreground)] mb-1 overflow-x-auto no-scrollbar max-w-full whitespace-nowrap">
                 <a href="/" class="hover:underline">Home</a>
                 <span>/</span>
                 <a href="{{ route('vendor.dashboard') }}" class="hover:underline">Vendor Portal</a>
@@ -72,10 +72,10 @@
         <!-- Top Summary Console Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 tabular-nums">
             <div class="lg:col-span-4 grid grid-cols-2 gap-3">
-                <div class="meramot-console-tile p-4 sm:p-5 flex flex-col justify-between">
+                <div class="meramot-console-tile p-4 sm:p-5 flex flex-col justify-between min-w-0">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[10px] sm:text-xs font-bold uppercase text-[var(--muted-foreground)]">Average Rating</span>
-                        <span class="flex h-8 w-8 items-center justify-center rounded-[12px] bg-amber-100 text-amber-700"><i class="fa-solid fa-star text-xs"></i></span>
+                        <span class="flex h-8 w-8 items-center justify-center rounded-[12px] bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300"><i class="fa-solid fa-star text-xs"></i></span>
                     </div>
                     <div class="mt-2">
                         <div class="text-2xl sm:text-3xl font-bold text-amber-500">★ {{ number_format($avgRating, 2) }}</div>
@@ -83,10 +83,10 @@
                     </div>
                 </div>
 
-                <div class="meramot-console-tile p-4 sm:p-5 flex flex-col justify-between">
+                <div class="meramot-console-tile p-4 sm:p-5 flex flex-col justify-between min-w-0">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[10px] sm:text-xs font-bold uppercase text-[var(--muted-foreground)]">Verified Repairs</span>
-                        <span class="flex h-8 w-8 items-center justify-center rounded-[12px] bg-emerald-100 text-emerald-800"><i class="fa-solid fa-shield-halved text-xs"></i></span>
+                        <span class="flex h-8 w-8 items-center justify-center rounded-[12px] bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300"><i class="fa-solid fa-shield-halved text-xs"></i></span>
                     </div>
                     <div class="mt-2">
                         <div class="text-2xl sm:text-3xl font-bold text-[var(--accent-dark)]">{{ number_format($verifiedCount) }}</div>

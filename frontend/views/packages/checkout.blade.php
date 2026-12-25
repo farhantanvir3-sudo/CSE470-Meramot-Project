@@ -327,31 +327,35 @@ window.meramotCheckoutState = function(cfg) {
         width: 100%;
         padding: 0.75rem 0.9rem;
         border-radius: 18px;
-        border: 1.5px solid var(--border);
-        background-color: #ffffff;
+        border: 1.5px solid var(--tile-border-idle, var(--border));
+        background-color: var(--card);
         text-align: left;
         cursor: pointer;
-        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+        transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
     }
     .meramot-co-pay-card:hover {
+        border-color: var(--tile-border-hover, #14532d);
         background-color: var(--mint-100);
+        box-shadow: 0 0 0 1px var(--tile-border-hover, #14532d), 0 8px 18px -8px var(--console-glow, rgba(20, 83, 45, 0.22));
     }
     .meramot-co-pay-card.is-selected {
-        border-color: var(--accent-dark);
+        border-color: var(--tile-border-hover, #14532d);
         background-color: var(--mint-100);
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-dark) 18%, transparent);
+        box-shadow: 0 0 0 2px var(--tile-border-hover, #14532d), 0 10px 22px -10px var(--console-glow, rgba(20, 83, 45, 0.25));
     }
     .dark .meramot-co-pay-card {
         background-color: #18221c;
-        border-color: var(--border);
+        border-color: rgba(74, 222, 128, 0.28);
     }
     .dark .meramot-co-pay-card:hover {
+        border-color: #39ff7a;
         background-color: var(--mint-200);
+        box-shadow: 0 0 0 1px #39ff7a, 0 0 16px -4px rgba(57, 255, 122, 0.38);
     }
     .dark .meramot-co-pay-card.is-selected {
-        border-color: var(--accent-dark);
+        border-color: #39ff7a;
         background-color: var(--mint-200);
-        box-shadow: 0 0 0 2px rgba(181, 228, 168, 0.22);
+        box-shadow: 0 0 0 2px #39ff7a, 0 0 20px -2px rgba(57, 255, 122, 0.42);
     }
     .meramot-co-pay-radio {
         width: 1.05rem;
@@ -457,32 +461,59 @@ window.meramotCheckoutState = function(cfg) {
     signInUrl: @js(route('login', ['intended' => '/cart/checkout'])),
     registerUrl: @js(route('register', ['intended' => '/cart/checkout']))
 })" @meramot-location-changed.window="applyMapLocation($event.detail)" @keydown.escape.window="if (confirmCountdownActive) cancelConfirmCountdown(); if (signInModalOpen) closeSignInPrompt();">
-    <div class="mb-6">
-        <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
-            <a href="{{ route('cart.view') }}" class="hover:underline" data-i18n="back_to_cart">&larr; Back to Cart</a>
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
+                <a href="{{ route('cart.view') }}" class="hover:underline" data-i18n="back_to_cart">&larr; Back to Cart</a>
+                <span>&middot;</span>
+                <a href="{{ route('packages.catalog') }}" class="hover:underline">Fixed Packages</a>
+                <span>&middot;</span>
+                <a href="{{ route('spare-parts.index') }}" class="hover:underline">Spare Parts</a>
+            </div>
+            <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]"@if(!$isPureSparePartCart) data-i18n="booking_checkout"@endif>{{ $isPureSparePartCart ? 'Spare Parts Checkout' : 'Booking Checkout' }}</h1>
         </div>
-        <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]"@if(!$isPureSparePartCart) data-i18n="booking_checkout"@endif>{{ $isPureSparePartCart ? 'Spare Parts Checkout' : 'Booking Checkout' }}</h1>
+        <a href="/requests" class="meramot-btn-secondary !px-3.5 !py-1.5 text-xs font-semibold shrink-0">
+            My Orders
+        </a>
     </div>
 
     @if(session('error'))
-        <div class="mb-5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 flex items-center gap-2 shadow-sm">
-            <i class="fa-solid fa-circle-exclamation text-rose-700 shrink-0"></i>
-            <span>{{ session('error') }}</span>
+        <div class="mb-5 rounded-[18px] border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-circle-exclamation text-rose-700 shrink-0"></i>
+                <span>{{ session('error') }}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0 text-[11px]">
+                <a href="{{ route('packages.catalog') }}" class="underline font-bold">Fixed Packages</a>
+                <span>&middot;</span>
+                <a href="{{ route('spare-parts.index') }}" class="underline font-bold">Spare Parts</a>
+                <span>&middot;</span>
+                <a href="/requests" class="underline font-bold">My Orders</a>
+            </div>
         </div>
     @endif
 
     @if(session('warning'))
-        <div class="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950 flex items-center gap-2 shadow-sm">
+        <div class="mb-5 rounded-[18px] border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950 flex items-center gap-2 shadow-sm">
             <i class="fa-solid fa-triangle-exclamation text-amber-700 shrink-0"></i>
             <span>{{ session('warning') }}</span>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="mb-5 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 space-y-1 shadow-sm">
-            @foreach($errors->all() as $err)
-                <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $err }}</div>
-            @endforeach
+        <div class="mb-5 rounded-[18px] border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 space-y-2 shadow-sm">
+            <div class="space-y-1">
+                @foreach($errors->all() as $err)
+                    <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $err }}</div>
+                @endforeach
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-bold">
+                <a href="{{ route('packages.catalog') }}" class="underline">Fixed Packages</a>
+                <span>&middot;</span>
+                <a href="{{ route('spare-parts.index') }}" class="underline">Spare Parts</a>
+                <span>&middot;</span>
+                <a href="/requests" class="underline">My Orders</a>
+            </div>
         </div>
     @endif
 
@@ -619,14 +650,14 @@ window.meramotCheckoutState = function(cfg) {
                             <button
                                 type="button"
                                 @click="useSavedProfileAddress()"
-                                class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 text-[10px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] whitespace-nowrap"
+                                class="meramot-btn-secondary !px-3 !py-1.5 text-[10px] font-bold text-[var(--accent-dark)] whitespace-nowrap"
                             >
                                 Saved Profile
                             </button>
                             <button
                                 type="button"
                                 @click="profileAddressNotice = ''; $dispatch('meramot-open-location-modal')"
-                                class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[10px] font-bold text-[var(--accent-foreground)] hover:opacity-90 whitespace-nowrap"
+                                class="meramot-btn-primary !px-3 !py-1.5 text-[10px] font-bold whitespace-nowrap"
                             >
                                 <i class="fa-solid fa-location-dot mr-1"></i>Pick on Map
                             </button>
@@ -654,7 +685,7 @@ window.meramotCheckoutState = function(cfg) {
         </div>
 
         <!-- Right: Summary & Payment -->
-        <div class="min-w-0 meramot-panel p-5 md:p-6 lg:sticky lg:top-24 space-y-4">
+        <div class="min-w-0 meramot-panel p-5 md:p-6 lg:sticky lg:top-24 space-y-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:pb-6">
             <h2 class="text-base font-bold text-[var(--foreground)]" data-i18n="order_summary">Order Summary</h2>
 
             <div class="space-y-3 border-b border-[var(--border)] pb-3">
@@ -879,7 +910,7 @@ window.meramotCheckoutState = function(cfg) {
                 type="button"
                 x-show="!confirmCountdownActive && !isSubmitting"
                 @click="handleConfirmClick()"
-                class="meramot-btn-primary w-full py-3.5 px-5 font-bold flex items-center justify-center gap-2"
+                class="meramot-btn-primary w-full min-h-[44px] py-3.5 px-5 font-bold flex items-center justify-center gap-2"
             >
                 <span data-i18n="confirm_booking">Confirm</span>
                 <i class="fa-solid fa-arrow-right"></i>
@@ -888,7 +919,7 @@ window.meramotCheckoutState = function(cfg) {
             <div
                 x-show="confirmCountdownActive"
                 x-cloak
-                class="w-full rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow overflow-hidden"
+                class="w-full rounded-[18px] bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow overflow-hidden"
                 role="status"
                 aria-live="polite"
             >
@@ -903,7 +934,7 @@ window.meramotCheckoutState = function(cfg) {
                     <button
                         type="button"
                         @click="cancelConfirmCountdown()"
-                        class="rounded-md bg-white/15 hover:bg-white/25 dark:bg-[#0f1c12]/15 dark:hover:bg-[#0f1c12]/25 border border-white/30 dark:border-[#0f1c12]/30 px-3 py-1.5 text-xs font-bold text-white dark:text-[#0f1c12] transition whitespace-nowrap inline-flex items-center gap-1.5"
+                        class="rounded-full bg-white/15 hover:bg-white/25 dark:bg-[#0f1c12]/15 dark:hover:bg-[#0f1c12]/25 border border-white/30 dark:border-[#0f1c12]/30 px-3.5 py-1.5 text-xs font-bold text-white dark:text-[#0f1c12] transition whitespace-nowrap inline-flex items-center gap-1.5"
                     >
                         <i class="fa-solid fa-rotate-left"></i>
                         <span>Undo</span>
@@ -922,7 +953,7 @@ window.meramotCheckoutState = function(cfg) {
                 disabled
                 x-show="isSubmitting"
                 x-cloak
-                class="w-full rounded-md bg-[var(--accent-dark)] opacity-80 py-3 px-5 font-bold text-[var(--accent-foreground)] shadow flex items-center justify-center gap-2 cursor-wait"
+                class="w-full min-h-[44px] rounded-full bg-[var(--accent-dark)] opacity-80 py-3 px-5 font-bold text-[var(--accent-foreground)] shadow flex items-center justify-center gap-2 cursor-wait"
             >
                 <i class="fa-solid fa-spinner fa-spin"></i>
                 <span>Confirming...</span>

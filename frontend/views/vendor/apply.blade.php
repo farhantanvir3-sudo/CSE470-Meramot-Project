@@ -178,25 +178,25 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
 
         @if($isEditMode)
             @if(($profile?->verification_status ?? '') === 'rejected')
-                <div class="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3.5 text-xs md:text-sm text-rose-900 space-y-1">
+                <div class="mb-5 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/35 px-4 py-3.5 text-xs md:text-sm text-rose-900 dark:text-rose-200 space-y-1">
                     <p class="font-bold flex items-center gap-1.5">
-                        <i class="fa-solid fa-circle-exclamation text-rose-600"></i>
+                        <i class="fa-solid fa-circle-exclamation text-rose-600 dark:text-rose-400"></i>
                         <span>Application Returned for Revision</span>
                     </p>
                     @if(!empty($profile->rejection_reason))
-                        <p class="text-rose-800"><strong>Admin Feedback:</strong> {{ $profile->rejection_reason }}</p>
+                        <p class="text-rose-800 dark:text-rose-200/90"><strong>Admin Feedback:</strong> {{ $profile->rejection_reason }}</p>
                     @endif
-                    <p class="text-[11px] text-rose-700">Update the requested details below and resubmit your application for administrative review.</p>
+                    <p class="text-[11px] text-rose-700 dark:text-rose-300">Update the requested details below and resubmit your application for administrative review.</p>
                 </div>
             @else
-                <div class="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs md:text-sm text-amber-900">
+                <div class="mb-5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/35 px-4 py-3 text-xs md:text-sm text-amber-900 dark:text-amber-200">
                     Update your submitted application details below and resubmit for administrative review.
                 </div>
             @endif
         @endif
 
         @if($errors->any())
-            <div class="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs md:text-sm text-rose-800 space-y-1.5">
+            <div class="mb-5 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs md:text-sm text-rose-800 dark:text-rose-200 space-y-1.5">
                 @foreach($errors->all() as $error)
                     <div class="font-medium">{{ $error }}</div>
                 @endforeach
@@ -310,7 +310,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                                     <span class="truncate font-semibold text-[var(--foreground)]" x-text="logoName || 'Saved shop logo'"></span>
                                     <span x-show="logoSize" class="text-[10px] text-[var(--muted-foreground)] tabular-nums" x-text="'(' + logoSize + ')'"></span>
                                 </div>
-                                <button type="button" @click="$refs.logoInput.click()" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--foreground)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)] transition shrink-0">
+                                <button type="button" @click="$refs.logoInput.click()" class="meramot-btn-secondary px-3 py-1 text-[10px] shrink-0">
                                     Replace
                                 </button>
                             </div>
@@ -423,7 +423,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                                     <span class="truncate font-semibold text-[var(--foreground)]" x-text="docName || 'Verification scan'"></span>
                                     <span x-show="docSize" class="text-[10px] text-[var(--muted-foreground)] tabular-nums" x-text="'(' + docSize + ')'"></span>
                                 </div>
-                                <button type="button" @click="$refs.docInput.click()" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--foreground)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)] transition shrink-0">
+                                <button type="button" @click="$refs.docInput.click()" class="meramot-btn-secondary px-3 py-1 text-[10px] shrink-0">
                                     Replace
                                 </button>
                             </div>
@@ -592,7 +592,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                             <button
                                 type="button"
                                 @click="$dispatch('meramot-open-location-modal')"
-                                class="shrink-0 rounded-md bg-emerald-100 dark:bg-emerald-900/70 px-3 py-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-100 hover:bg-emerald-200 dark:hover:bg-emerald-800 transition"
+                                class="meramot-btn-secondary shrink-0 px-3.5 py-1.5 text-xs"
                             >
                                 Change
                             </button>
@@ -783,12 +783,12 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     </label>
                 </div>
 
-                <div x-show="isPureWholesaler" x-cloak class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-900">
-                    <i class="fa-solid fa-boxes-stacked mr-1.5 text-emerald-700"></i>
+                <div x-show="isPureWholesaler" x-cloak class="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/35 px-4 py-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+                    <i class="fa-solid fa-boxes-stacked mr-1.5 text-emerald-700 dark:text-emerald-400"></i>
                     <strong>Spare Parts Wholesaler / Store mode:</strong> your storefront will list your parts inventory without repair service intake.
                 </div>
 
-                <div x-show="capError" x-cloak class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800" x-text="capError"></div>
+                <div x-show="capError" x-cloak class="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs font-semibold text-rose-800 dark:text-rose-200" x-text="capError"></div>
             </div>
 
             @include('vendor.partials.warranty-protection-agreement', [

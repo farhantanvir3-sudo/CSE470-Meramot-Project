@@ -30,11 +30,19 @@
         <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
             @auth
                 <a
-                    href="{{ auth()->user()->role === 'vendor' ? '/vendor/onboarding' : '/' }}"
+                    href="{{ auth()->user()->role === 'vendor' ? '/vendor/status' : '/' }}"
                     class="meramot-btn-primary px-6 py-3 text-sm"
                 >
                     {{ auth()->user()->role === 'vendor' ? 'Check Application Status' : 'Go to Workspace' }}
                 </a>
+                @if(auth()->user()->role === 'vendor')
+                    <a
+                        href="/vendor/onboarding"
+                        class="meramot-btn-secondary px-6 py-3 text-sm"
+                    >
+                        Onboarding Hub
+                    </a>
+                @endif
             @else
                 <a
                     href="/login"

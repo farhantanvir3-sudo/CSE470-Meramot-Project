@@ -42,10 +42,15 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-            <a href="{{ route('invoices.pdf', $invoice->id) }}" class="inline-flex items-center gap-2 rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+            @if($req)
+                <a href="/support?order_id={{ $req->id }}" class="meramot-btn-secondary min-h-[40px] font-bold">
+                    <i class="fa-solid fa-scale-balanced text-amber-700 dark:text-amber-400"></i> Support / Dispute
+                </a>
+            @endif
+            <a href="{{ route('invoices.pdf', $invoice->id) }}" class="meramot-btn-primary min-h-[40px] font-bold">
                 <i class="fa-solid fa-file-arrow-down"></i> Download Official PDF
             </a>
-            <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
+            <button type="button" onclick="window.print()" class="meramot-btn-secondary min-h-[40px] font-bold">
                 <i class="fa-solid fa-print"></i> Print
             </button>
         </div>
@@ -188,6 +193,13 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                                     @if(!empty($iw->terms))
                                         <p class="mt-0.5 text-emerald-900/80">{{ $iw->terms }}</p>
                                     @endif
+                                    @if($req && $iw->isCurrentlyActive())
+                                        <div class="mt-2 pt-2 border-t border-emerald-200 print:hidden">
+                                            <a href="{{ route('requests.track', $req->id) }}#warranty-section" class="inline-flex items-center gap-1 font-bold text-[#163625] hover:underline">
+                                                Claim / Manage Warranty &rarr;
+                                            </a>
+                                        </div>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>
@@ -195,6 +207,13 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                         <div class="rounded-md bg-emerald-50 border border-emerald-200 p-3 text-[11px] text-emerald-950">
                             <p class="font-bold"><i class="fa-solid fa-award mr-1 text-emerald-700"></i> {{ $warranty->title }} ({{ $warranty->duration_days }} Days)</p>
                             <p class="mt-0.5">{{ $warranty->details }} • Valid until <strong>{{ optional($warranty->ends_at)->format('d M Y') }}</strong>.</p>
+                            @if($req)
+                                <div class="mt-2 pt-2 border-t border-emerald-200 print:hidden">
+                                    <a href="{{ route('requests.track', $req->id) }}#warranty-section" class="inline-flex items-center gap-1 font-bold text-[#163625] hover:underline">
+                                        Claim / Manage Warranty &rarr;
+                                    </a>
+                                </div>
+                            @endif
                         </div>
                     @else
                         <p class="text-[11px] text-[#5e6d64]">
@@ -233,7 +252,7 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                         'forceLight' => true,
                     ])
                     @if(!$hidePayNow && $req)
-                        <a href="{{ route('payment.checkout', $req->id) }}" class="mt-2 block w-full text-center rounded-md bg-[#244229] py-2.5 px-4 text-xs font-bold text-white hover:opacity-90 transition print:hidden">
+                        <a href="{{ route('payment.checkout', $req->id) }}" class="meramot-btn-primary mt-2 flex w-full min-h-[42px] !bg-[#244229] !text-white font-bold print:hidden">
                             {{ $isCashPayment ? 'Pay Online Instead' : 'Pay Now Securely Online' }}
                         </a>
                     @endif

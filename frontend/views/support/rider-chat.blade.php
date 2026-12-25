@@ -48,7 +48,7 @@
             <div class="flex items-center gap-3 min-w-0">
                 <a
                     href="{{ $backUrl }}"
-                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"
+                    class="meramot-btn-secondary !h-10 !w-10 !p-0 shrink-0"
                     title="{{ $backLabel }}"
                     aria-label="{{ $backLabel }}"
                 >
@@ -122,7 +122,7 @@
                             @endphp
                             <a
                                 href="{{ $cpUrl }}"
-                                class="flex items-center justify-between gap-2 min-h-[40px] rounded-md border px-3 py-2 text-xs font-bold transition {{ $isCurrentCp ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
+                                class="{{ $isCurrentCp ? 'meramot-btn-primary !justify-between !rounded-[16px] px-3.5 py-2 min-h-[40px]' : 'meramot-console-tile flex items-center justify-between gap-2 min-h-[40px] px-3.5 py-2 text-xs font-bold text-[var(--foreground)]' }}"
                             >
                                 <span class="truncate">{{ $cp['label'] }}</span>
                                 <span class="text-[10px] uppercase opacity-80 shrink-0">{{ $cp['role'] }}</span>
@@ -146,7 +146,7 @@
                     @if(in_array($callerRole, ['admin', 'delivery'], true))
                         <a
                             href="{{ route('support.rider-chat.show', ['riderId' => $riderId]) }}"
-                            class="block rounded-md border px-3 py-2.5 text-xs transition {{ $selectedJobId === null ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
+                            class="block text-xs transition {{ $selectedJobId === null ? 'meramot-btn-primary !justify-between !rounded-[16px] px-3.5 py-2.5 font-bold' : 'meramot-console-tile px-3.5 py-2.5 text-[var(--foreground)]' }}"
                         >
                             <div class="flex items-center justify-between gap-2">
                                 <span class="truncate">General Support Dispatch</span>
@@ -166,7 +166,7 @@
                         @endphp
                         <a
                             href="{{ $ejUrl }}"
-                            class="block rounded-md border px-3 py-2.5 text-xs transition {{ $isCurrentJob ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
+                            class="block text-xs transition {{ $isCurrentJob ? 'meramot-btn-primary !block !rounded-[16px] px-3.5 py-2.5 text-left' : 'meramot-console-tile px-3.5 py-2.5 text-[var(--foreground)]' }}"
                         >
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-bold truncate">{{ $jobTitle }}</span>
@@ -243,10 +243,10 @@
             <div
                 x-show="errorMsg"
                 x-cloak
-                class="mx-4 mt-2 rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900 flex items-center justify-between gap-2"
+                class="mx-4 mt-2 rounded-md border border-rose-300 dark:border-rose-700/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2"
             >
                 <span x-text="errorMsg"></span>
-                <button type="button" @click="errorMsg = ''" class="font-bold text-rose-700 hover:text-rose-900">&times;</button>
+                <button type="button" @click="errorMsg = ''" class="font-bold text-rose-700 dark:text-rose-300 hover:text-rose-900">&times;</button>
             </div>
 
             <!-- Composer Form -->

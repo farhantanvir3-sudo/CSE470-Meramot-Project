@@ -71,9 +71,9 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                         <span class="font-semibold text-[var(--foreground)]">Courier GPS Tracking</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <h1 class="text-xl sm:text-2xl font-bold text-[var(--foreground)]">Courier Route &amp; ETA</h1>
-                        <span class="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-900">
-                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+                        <h1 class="text-xl sm:text-2xl font-bold text-[var(--foreground)]">Courier GPS Tracking</h1>
+                        <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 dark:border-emerald-700/50 bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
+                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
                             Tracking Active
                         </span>
                     </div>
@@ -85,9 +85,9 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button type="button" @click="toggleAutoRefresh()"
-                            :class="autoRefresh ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]'"
-                            class="inline-flex items-center min-h-[40px] gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition shadow-sm tabular-nums">
-                        <span class="h-2 w-2 rounded-full" :class="autoRefresh ? 'bg-emerald-200' : 'bg-slate-400'"></span>
+                            :class="autoRefresh ? 'meramot-btn-primary' : 'meramot-btn-secondary'"
+                            class="min-h-[40px] font-bold tabular-nums">
+                        <span class="h-2 w-2 rounded-full" :class="autoRefresh ? 'bg-emerald-200 dark:bg-emerald-950' : 'bg-slate-400'"></span>
                         <span x-text="autoRefresh ? 'Auto-refresh: 5s' : 'Auto-refresh Paused'"></span>
                     </button>
                     <button type="button" @click="pollNow()"
@@ -118,8 +118,8 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
             <!-- Main Map + Telemetry Sidebar Grid -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <div class="lg:col-span-8 meramot-panel p-3 space-y-3">
-                    <div class="relative">
-                        <div id="map" class="w-full h-[320px] sm:h-[420px] rounded-lg bg-[var(--mint-100)] z-10"></div>
+                    <div class="relative z-10 overflow-hidden rounded-lg">
+                        <div id="map" class="w-full h-[320px] sm:h-[420px] lg:h-[480px] rounded-lg bg-[var(--mint-100)] z-10"></div>
 
                         <!-- Floating ETA Pill -->
                         <div class="absolute top-3 right-3 z-[500] rounded-lg border border-[var(--border)] bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-4 py-2.5 shadow-lg text-xs">
@@ -141,7 +141,7 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                 <!-- Right Telemetry Column -->
                 <div class="lg:col-span-4 space-y-4">
                     <!-- Courier Card -->
-                    <div class="meramot-panel p-5 space-y-3 text-xs">
+                    <div class="meramot-console-tile p-5 space-y-3 text-xs">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">Assigned Courier</span>
                             <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-dark)]" x-text="state.status"></span>
@@ -202,11 +202,11 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
 
                     <!-- Owner-Only Handover OTP Security Card -->
                     @if($canViewOtp && $job && !empty($visibleOtpCodeVal))
-                        <div class="rounded-lg border border-emerald-300 bg-emerald-50/90 p-5 shadow-sm space-y-2 text-xs">
-                            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-900">
+                        <div class="meramot-panel !border-emerald-300 dark:!border-emerald-700/50 bg-emerald-50/90 dark:bg-emerald-950/35 p-5 space-y-2 text-xs">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
                                 <i class="fa-solid fa-key mr-1"></i> Secure Chain-of-Custody Code
                             </p>
-                            <p class="text-[11px] text-emerald-900/85">Share this 4-digit handover code only when handing over or receiving {{ $isPurePartTracking ? 'your order' : 'your device' }} in person:</p>
+                            <p class="text-[11px] text-emerald-900/85 dark:text-emerald-200/85">Share this 4-digit handover code only when handing over or receiving {{ $isPurePartTracking ? 'your order' : 'your device' }} in person:</p>
                             <div class="rounded-lg bg-white dark:bg-[var(--mint-100)] border border-emerald-200 dark:border-emerald-700/50 p-3 text-center">
                                 <span class="text-[10px] text-emerald-800 dark:text-emerald-300 font-bold block">{{ $visibleOtpLabelText ?: 'Handover Code' }}</span>
                                 <span class="font-mono text-xl font-bold tracking-widest text-emerald-950 dark:text-emerald-100 tabular-nums">{{ $visibleOtpCodeVal }}</span>

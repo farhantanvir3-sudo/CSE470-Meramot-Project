@@ -122,14 +122,14 @@
                 <button
                     type="button"
                     @click="selectAll()"
-                    class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition tabular-nums"
+                    class="meramot-btn-secondary px-3 py-1 text-[11px] text-[var(--accent-dark)] tabular-nums"
                 >
                     Select All ({{ $pkgList->count() }})
                 </button>
                 <button
                     type="button"
                     @click="clearAll()"
-                    class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition"
+                    class="meramot-btn-secondary px-3 py-1 text-[11px] text-[var(--muted-foreground)]"
                 >
                     Clear
                 </button>

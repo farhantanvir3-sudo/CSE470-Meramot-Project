@@ -38,15 +38,15 @@
     </div>
 
     <div class="mb-4 grid gap-3 md:grid-cols-3">
-        <div class="meramot-inset p-4">
+        <div class="meramot-console-tile p-4 min-w-0">
             <p class="text-xs font-semibold text-[var(--muted-foreground)]">Current coordinates</p>
             <p class="mt-1 font-mono text-sm font-bold text-[var(--foreground)] tabular-nums" x-text="coordsText"></p>
         </div>
-        <div class="meramot-inset p-4">
+        <div class="meramot-console-tile p-4 min-w-0">
             <p class="text-xs font-semibold text-[var(--muted-foreground)]">Active deliveries</p>
             <p class="mt-1 text-sm font-bold text-[var(--foreground)] tabular-nums">{{ $activeDeliveries->count() }}</p>
         </div>
-        <div class="meramot-inset p-4">
+        <div class="meramot-console-tile p-4 min-w-0">
             <p class="text-xs font-semibold text-[var(--muted-foreground)]">Rider status</p>
             <p class="mt-1 text-sm font-bold text-[var(--foreground)]">{{ $agent->status ?? 'AVAILABLE' }}</p>
         </div>
@@ -77,10 +77,10 @@
         </button>
     </div>
 
-    <div x-show="errorMsg" x-cloak class="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700" x-text="errorMsg"></div>
+    <div x-show="errorMsg" x-cloak class="mb-3 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/50 px-4 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-200" x-text="errorMsg"></div>
 
-    <div class="relative rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-2">
-        <div id="rider-live-leaflet-map" style="height: 460px; width: 100%;" class="rounded-md z-10"></div>
+    <div class="relative rounded-lg border border-[var(--border)] bg-[var(--mint-100)] dark:bg-[#141f18] p-2">
+        <div id="rider-live-leaflet-map" class="h-[300px] sm:h-[420px] lg:h-[460px] w-full rounded-md z-10"></div>
 
         <div class="pointer-events-none absolute right-4 top-4 z-[400] rounded-md bg-[var(--card)]/95 px-2.5 py-1 text-[11px] font-semibold text-[var(--foreground)] shadow-sm border border-[var(--border)]">
             Courier GPS

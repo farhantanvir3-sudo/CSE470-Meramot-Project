@@ -7,7 +7,7 @@
     @include('admin.partials.nav')
 
     {{-- Header & KPIs --}}
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
+    <div class="meramot-panel p-4 sm:p-6 space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
                 <span class="inline-flex items-center gap-1.5 rounded bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">
@@ -23,27 +23,27 @@
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
-            <div class="meramot-inset p-3">
+            <div class="meramot-console-tile p-3 min-w-0">
                 <div class="text-lg font-bold text-[var(--foreground)] tabular-nums">{{ number_format($kpis['warrantied_listings']) }}</div>
                 <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Warrantied Listings</div>
             </div>
-            <div class="meramot-inset p-3">
+            <div class="meramot-console-tile p-3 min-w-0">
                 <div class="text-lg font-bold text-[var(--accent-dark)] tabular-nums">{{ number_format($kpis['active_warranties']) }}</div>
                 <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Active Order Certs</div>
             </div>
-            <div class="rounded-md border border-amber-300 bg-amber-50 p-3">
-                <div class="text-lg font-bold text-amber-800 tabular-nums">{{ number_format($kpis['pending_claims']) }}</div>
-                <div class="text-[10px] font-bold uppercase text-amber-900">Pending Review</div>
+            <div class="meramot-console-tile border-amber-300 bg-amber-50 dark:bg-amber-950/35 dark:border-amber-700/60 p-3 min-w-0">
+                <div class="text-lg font-bold text-amber-800 dark:text-amber-200 tabular-nums">{{ number_format($kpis['pending_claims']) }}</div>
+                <div class="text-[10px] font-bold uppercase text-amber-900 dark:text-amber-300">Pending Review</div>
             </div>
-            <div class="rounded-md border border-rose-300 bg-rose-50 p-3">
-                <div class="text-lg font-bold text-rose-700 tabular-nums">{{ number_format($kpis['high_risk_pending']) }}</div>
-                <div class="text-[10px] font-bold uppercase text-rose-800">Misuse Flagged</div>
+            <div class="meramot-console-tile border-rose-300 bg-rose-50 dark:bg-rose-950/35 dark:border-rose-700/60 p-3 min-w-0">
+                <div class="text-lg font-bold text-rose-700 dark:text-rose-300 tabular-nums">{{ number_format($kpis['high_risk_pending']) }}</div>
+                <div class="text-[10px] font-bold uppercase text-rose-800 dark:text-rose-200">Misuse Flagged</div>
             </div>
-            <div class="rounded-md border border-emerald-300 bg-emerald-50 p-3">
-                <div class="text-lg font-bold text-emerald-800 tabular-nums">{{ number_format($kpis['approved_claims']) }}</div>
-                <div class="text-[10px] font-bold uppercase text-emerald-900">Approved</div>
+            <div class="meramot-console-tile border-emerald-300 bg-emerald-50 dark:bg-emerald-950/35 dark:border-emerald-700/60 p-3 min-w-0">
+                <div class="text-lg font-bold text-emerald-800 dark:text-emerald-200 tabular-nums">{{ number_format($kpis['approved_claims']) }}</div>
+                <div class="text-[10px] font-bold uppercase text-emerald-900 dark:text-emerald-300">Approved</div>
             </div>
-            <div class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] p-3">
+            <div class="meramot-console-tile p-3 min-w-0">
                 <div class="text-lg font-bold text-[var(--foreground)] tabular-nums">{{ number_format($kpis['rejected_claims']) }}</div>
                 <div class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Rejected</div>
             </div>
@@ -69,7 +69,7 @@
 
     {{-- Filter & Search Controls + Claims Queue --}}
     <div data-live-region="admin-warranties-claims" class="space-y-4">
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-sm text-xs">
+    <div class="meramot-panel flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 text-xs">
         <div class="flex flex-wrap items-center gap-1.5">
             @foreach([
                 'ALL' => 'All Claims',
@@ -79,7 +79,7 @@
                 'REJECTED' => 'Rejected',
             ] as $fKey => $fLabel)
                 <a href="{{ route('admin.warranties', array_filter(['status' => $fKey, 'q' => $search ?: null])) }}"
-                   class="rounded-md px-3 py-1.5 font-bold transition min-h-[36px] inline-flex items-center {{ $statusFilter === $fKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
+                   class="px-3.5 py-1.5 min-h-[36px] {{ $statusFilter === $fKey ? 'meramot-btn-primary' : 'meramot-btn-secondary' }}">
                     {{ $fLabel }}
                 </a>
             @endforeach
@@ -119,7 +119,7 @@
                 $initDecision = old('claim_id') == $claim->id ? old('decision', 'REPLACEMENT') : 'REPLACEMENT';
             @endphp
 
-            <div class="rounded-lg border {{ $claim->status === 'PENDING' ? 'border-amber-300 bg-[var(--card)]' : 'border-[var(--border)] bg-[var(--card)]' }} p-4 sm:p-5 shadow-sm space-y-4 text-xs"
+            <div class="meramot-console-tile p-4 sm:p-5 space-y-4 text-xs {{ $claim->status === 'PENDING' ? 'border-amber-300' : '' }}"
                  data-admin-claim-card="{{ $claim->id }}">
                 <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
                     <div class="space-y-1">
@@ -177,7 +177,7 @@
                         </div>
                         <div class="text-[11px] text-[var(--muted-foreground)]">
                             Customer lifetime: <strong>{{ $cStat['total_claims'] }}</strong> claims across <strong>{{ $cStat['completed_orders'] }}</strong> completed orders
-                            • Prior rejections: <strong class="{{ $cStat['rejected_claims'] > 0 ? 'text-rose-700' : '' }}">{{ $cStat['rejected_claims'] }}</strong>
+                            • Prior rejections: <strong class="{{ $cStat['rejected_claims'] > 0 ? 'text-rose-700 dark:text-rose-300' : '' }}">{{ $cStat['rejected_claims'] }}</strong>
                             @if($claim->sparePartListing)
                                 • Listing current stock: <strong>{{ $claim->sparePartListing->stock_quantity }}</strong> units
                             @endif
@@ -304,8 +304,7 @@
 
                         <div class="flex justify-end">
                             <button type="submit"
-                                    :class="decision === 'REJECT' ? 'bg-rose-700 hover:bg-rose-800 text-white' : 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] hover:opacity-90'"
-                                    class="inline-flex items-center gap-1.5 rounded-md px-5 py-2 text-xs font-bold shadow-sm transition cursor-pointer min-h-[40px]">
+                                    :class="decision === 'REJECT' ? 'inline-flex items-center gap-1.5 rounded-full bg-rose-700 hover:bg-rose-800 px-5 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer min-h-[40px]' : 'meramot-btn-primary px-5 py-2 cursor-pointer min-h-[40px]'">
                                 <i class="fa-solid fa-gavel text-[11px]"></i>
                                 <span x-text="decision === 'REJECT' ? 'Reject Warranty Claim' : 'Confirm &amp; Execute Ruling'">Confirm &amp; Execute Ruling</span>
                             </button>
@@ -319,7 +318,7 @@
                         </div>
                         <p class="text-xs whitespace-pre-line">{{ $claim->admin_reply }}</p>
                         @if($claim->refund_amount)
-                            <div class="text-xs font-bold text-emerald-900">Refund Processed: ৳{{ number_format((float) $claim->refund_amount, 2) }}</div>
+                            <div class="text-xs font-bold text-emerald-900 dark:text-emerald-300">Refund Processed: ৳{{ number_format((float) $claim->refund_amount, 2) }}</div>
                         @endif
                         @if($claim->followup_repair_request_id)
                             <a href="{{ route('requests.track', $claim->followup_repair_request_id) }}" class="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent-dark)] hover:underline">
@@ -351,7 +350,7 @@
     </div>
 
     {{-- Separate Warranty Registry Snapshot (`spare_part_warranties`) --}}
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-sm space-y-3 text-xs">
+    <div class="meramot-panel p-4 sm:p-5 space-y-3 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h2 class="text-base font-bold text-[var(--foreground)]">Separate Warrantied Listings Registry</h2>

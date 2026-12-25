@@ -19,31 +19,16 @@
 
     @include('admin.partials.nav')
 
-    <!-- Header with Student & Feature Badge (Nawshad [23301622] — Commit 4742c9c) -->
+    <!-- Header -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 sm:gap-4 border-b border-[var(--border)] pb-4 sm:pb-5">
         <div>
             <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] text-[var(--muted-foreground)]">Financial Overview</p>
-            <div class="dev-only-badge flex flex-wrap items-center gap-2 mt-1">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                    <i class="fa-solid fa-code-commit mr-1 text-[10px]"></i> Feature R16
-                </span>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
-                    Sprint 1 Target
-                </span>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)]">
-                    Double-Entry GAAP Accounting
-                </span>
-            </div>
             <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--foreground)] mt-1 sm:mt-2 tracking-tight flex items-start sm:items-center gap-2 leading-tight">
                 <i class="fa-solid fa-scale-balanced text-emerald-600 dark:text-emerald-400 mt-1 sm:mt-0 shrink-0"></i>
                 <span>Financial Business Intelligence & Double-Entry Ledger</span>
             </h1>
             <p class="text-[11px] sm:text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
                 Platform escrow, marketplace service fees, courier settlements, and workshop payouts.
-            </p>
-            <p class="dev-only-badge text-xs text-[var(--muted-foreground)] mt-1">
-                Assigned Developer: <strong class="text-[var(--foreground)] font-bold">Md. Nawshad Zaman Khan</strong>
-                (Student ID: <code class="bg-[var(--mint-200)] px-1.5 py-0.5 rounded text-[var(--accent-dark)] font-mono font-bold">23301622</code>)
             </p>
         </div>
     </div>
@@ -192,27 +177,27 @@
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 text-center tabular-nums">
-                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="meramot-console-tile px-2.5 py-2.5 sm:px-4 sm:py-3 min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Total Volume</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-[var(--foreground)] font-mono whitespace-nowrap">৳{{ number_format($totalCustomerInflow, 2) }}</span>
                 </div>
-                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="meramot-console-tile px-2.5 py-2.5 sm:px-4 sm:py-3 min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Platform Fee (5–10%)</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-teal-700 dark:text-teal-400 font-mono whitespace-nowrap">৳{{ number_format($totalCommissionRevenue, 2) }}</span>
                 </div>
-                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="meramot-console-tile px-2.5 py-2.5 sm:px-4 sm:py-3 min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Vendor Payouts</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-[var(--foreground)] font-mono whitespace-nowrap">৳{{ number_format($totalVendorDisbursed ?? 0, 2) }}</span>
                 </div>
-                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="meramot-console-tile px-2.5 py-2.5 sm:px-4 sm:py-3 min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Refunds Issued</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-400 font-mono whitespace-nowrap">৳{{ number_format($totalRefunds ?? 0, 2) }}</span>
                 </div>
-                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="meramot-console-tile px-2.5 py-2.5 sm:px-4 sm:py-3 min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Escrow Balance</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-400 font-mono whitespace-nowrap">৳{{ number_format($pendingEscrowReserve, 2) }}</span>
                 </div>
-                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="meramot-console-tile px-2.5 py-2.5 sm:px-4 sm:py-3 min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Open Settlements</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-[var(--accent-dark)] font-mono whitespace-nowrap">{{ $pendingSettlementCount ?? 0 }}</span>
                 </div>
@@ -559,7 +544,7 @@
                             </div>
                             <div class="text-right shrink-0">
                                 <span class="text-[10px] uppercase font-bold text-[var(--muted-foreground)] block">Settled Paid</span>
-                                <span class="text-sm font-bold font-mono text-rose-700">৳{{ number_format($dispute->paid_amount, 2) }}</span>
+                                <span class="text-sm font-bold font-mono text-rose-700 dark:text-rose-300">৳{{ number_format($dispute->paid_amount, 2) }}</span>
                             </div>
                         </div>
 
@@ -581,7 +566,7 @@
                             </div>
                         </div>
 
-                        <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-md bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition">
+                        <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-full bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition">
                             <i class="fa-solid fa-rotate-left"></i>
                             <span>Issue Refund &amp; Post to Ledger</span>
                         </button>
@@ -615,7 +600,7 @@
                     <input type="text" name="reason" placeholder="Vendor issue / customer claim" required
                            class="meramot-input min-h-[40px]">
                 </div>
-                <button type="submit" class="rounded-md bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition min-h-[40px]">
+                <button type="submit" class="rounded-full bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition min-h-[40px]">
                     Issue Refund
                 </button>
             </form>
@@ -756,7 +741,7 @@
                         <button
                             type="button"
                             @click="selectedIds = []"
-                            class="text-[11px] font-semibold text-rose-700 hover:underline px-1"
+                            class="text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:underline px-1"
                         >
                             Clear
                         </button>
@@ -1065,7 +1050,7 @@
                                 <i x-show="deleteMode === 'undo_effects'" class="fa-solid fa-check text-[10px]"></i>
                             </span>
                             <div>
-                                <div class="text-xs font-semibold text-rose-700">Delete &amp; Undo Ledger Effects</div>
+                                <div class="text-xs font-semibold text-rose-700 dark:text-rose-300">Delete &amp; Undo Ledger Effects</div>
                                 <p class="mt-0.5 text-[11px] leading-relaxed text-[var(--muted-foreground)]">
                                     Permanently removes the selected entries and reverses their impact on Total Volume, Platform Commission, Vendor Escrow Balance, and Running Balances.
                                 </p>

@@ -30,7 +30,7 @@
             </div>
         </div>
 
-        <div class="meramot-inset space-y-3 p-4 sm:p-5 text-sm text-[var(--foreground)]">
+        <div class="meramot-console-tile space-y-3 p-4 sm:p-5 text-sm text-[var(--foreground)]">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[var(--border)] pb-2.5">
                 <span class="font-semibold text-[var(--muted-foreground)]">Company Login Email:</span>
                 <span class="font-mono font-bold break-all">{{ $companyEmail }}</span>
@@ -60,7 +60,7 @@
 
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <span class="font-semibold text-[var(--muted-foreground)]">Verification Status:</span>
-                <span class="inline-flex items-center rounded bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-300">
+                <span class="inline-flex items-center rounded bg-emerald-100 dark:bg-emerald-950/60 px-3 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/50">
                     {{ $agent->registration_status ?? 'APPROVED' }}
                 </span>
             </div>
@@ -77,7 +77,7 @@
             @csrf
             <button
                 type="submit"
-                class="flex w-full items-center justify-center gap-2 rounded-md border border-rose-200 bg-rose-50 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-100 min-h-[44px]"
+                class="meramot-btn-secondary flex w-full items-center justify-center gap-2 border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 py-3 text-sm font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 min-h-[44px]"
             >
                 <i class="fa-solid fa-right-from-bracket"></i>
                 <span>Sign Out</span>

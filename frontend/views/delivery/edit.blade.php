@@ -10,9 +10,9 @@
 @endphp
 
 <div class="mx-auto max-w-3xl px-4 py-6 sm:py-8 md:px-6 space-y-6">
-    <div class="flex items-start justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div class="min-w-0">
-            <span class="inline-flex items-center gap-1.5 rounded bg-[var(--mint-100)] border border-[var(--border)] px-3 py-0.5 text-[11px] font-bold text-[var(--accent-dark)] mb-2 shadow-sm">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-3 py-0.5 text-[11px] font-bold text-[var(--accent-dark)] mb-2 shadow-sm">
                 <i class="fa-solid fa-pen-to-square"></i> Verified Edit Mode &bull; {{ $agent->personal_email }}
             </span>
             <h1 class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-[var(--foreground)]">Edit Delivery Agent Application</h1>
@@ -20,14 +20,16 @@
                 You may update your information and replace any verification documents as many times as needed prior to approval.
             </p>
         </div>
-        <a
-            href="/delivery-agent/status"
-            title="Back to Application Status"
-            aria-label="Back to Application Status"
-            class="group mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)]"
-        >
-            <i class="fa-solid fa-arrow-left text-sm transition-transform duration-200 group-hover:-translate-x-0.5"></i>
-        </a>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="/delivery-agent/status" class="meramot-btn-secondary min-h-[40px]">
+                <i class="fa-solid fa-arrow-left text-xs"></i>
+                <span>Check Status</span>
+            </a>
+            <a href="/delivery/login" class="meramot-btn-secondary min-h-[40px]">
+                <i class="fa-solid fa-right-to-bracket text-xs"></i>
+                <span>Partner Login</span>
+            </a>
+        </div>
     </div>
 
     @if($isRejected)

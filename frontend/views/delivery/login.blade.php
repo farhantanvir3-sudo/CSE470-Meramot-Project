@@ -131,7 +131,7 @@
         </div>
 
         <!-- Dedicated Delivery Partner Company Login Card -->
-        <div class="relative rounded-lg border border-[var(--border)] bg-[var(--card)]/95 px-5 sm:px-8 py-6 sm:py-7 shadow-xl backdrop-blur">
+        <div class="meramot-panel relative px-5 sm:px-8 py-6 sm:py-7 shadow-xl">
             <a
                 href="{{ $backHref }}"
                 title="{{ $backLabel }}"
@@ -244,10 +244,10 @@
             <div class="mt-5 space-y-3">
                 <a
                     href="/delivery-agent/status"
-                    class="meramot-inset group flex w-full items-center justify-between gap-3.5 px-4 py-3.5 text-left shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]/60"
+                    class="meramot-console-tile group flex w-full items-center justify-between gap-3.5 px-4 py-3.5 text-left"
                 >
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                             <i class="fa-solid fa-magnifying-glass-chart text-sm"></i>
                         </div>
                         <div class="min-w-0">
@@ -255,17 +255,17 @@
                             <span class="block text-[11px] text-[var(--muted-foreground)]">View status, edit documents, or resend credentials</span>
                         </div>
                     </div>
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                         <i class="fa-solid fa-arrow-right text-xs"></i>
                     </span>
                 </a>
 
                 <a
                     href="/delivery-agent/register"
-                    class="meramot-inset group flex w-full items-center justify-between gap-3.5 px-4 py-3.5 text-left shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]/60"
+                    class="meramot-console-tile group flex w-full items-center justify-between gap-3.5 px-4 py-3.5 text-left"
                 >
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                             <i class="fa-solid fa-id-card-clip text-sm"></i>
                         </div>
                         <div class="min-w-0">
@@ -273,7 +273,7 @@
                             <span class="block text-[11px] text-[var(--muted-foreground)]">New courier partner? Submit your NID &amp; license</span>
                         </div>
                     </div>
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                         <i class="fa-solid fa-arrow-right text-xs"></i>
                     </span>
                 </a>

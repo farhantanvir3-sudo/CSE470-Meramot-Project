@@ -1,13 +1,3 @@
-{{--
-=============================================================================
-FEATURE R13: FastAPI GROQ/Gemini AI Request Summary & Hardware Triage Workspace
-=============================================================================
-Assigned Member: Farhan Tanvir [Student ID: 22299179] (Team Lead)
-Sprint: Sprint 2 (Nov 13 – Nov 27, 2026)
-Architectural Layer: View (Vendor/RequestDetails)
-Controller: AISummaryController@showRequestDetails, regenerateSummary
-=============================================================================
---}}
 @extends('layouts.app')
 
 @section('title', 'AI Request Triage & Quote Workspace | Meramot')
@@ -20,9 +10,9 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
     $suggestedParts = is_array($triage['suggested_parts'] ?? null) ? $triage['suggested_parts'] : [];
     $riskLevel = strtoupper((string) ($triage['risk_level'] ?? 'MEDIUM'));
     $riskClasses = match ($riskLevel) {
-        'HIGH' => 'bg-rose-100 text-rose-900 border-rose-300',
-        'LOW' => 'bg-emerald-100 text-emerald-900 border-emerald-300',
-        default => 'bg-amber-100 text-amber-900 border-amber-300',
+        'HIGH' => 'bg-rose-100 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-700/60',
+        'LOW' => 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700/60',
+        default => 'bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700/60',
     };
     $benchHours = $triage['estimated_bench_hours'] ?? 2.0;
     $costMin = $triage['estimated_cost_min'] ?? null;
@@ -36,8 +26,8 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
     <!-- Header Bar -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
         <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
-                <a href="/vendor/dashboard" class="hover:underline">Vendor Dashboard</a>
+            <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1 overflow-x-auto no-scrollbar max-w-full whitespace-nowrap">
+                <a href="/vendor/dashboard?tab=marketplace" class="hover:underline">Marketplace</a>
                 <span>&rsaquo;</span>
                 <a href="/vendor/bidding-board" class="hover:underline">Bidding Board</a>
                 <span>&rsaquo;</span>
@@ -48,15 +38,23 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                 <span>AI Hardware Fault Triage &amp; Quote Builder</span>
             </h1>
             <p class="text-xs text-[var(--muted-foreground)] mt-1 flex flex-wrap items-center gap-2">
-                <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-[10px] border border-emerald-300">
-                    Feature R13 • Farhan Tanvir [22299179]
-                </span>
+                @if($isDevMode ?? \App\Services\SandboxDemoService::isDevModeEnabled())
+                    <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-mono text-[10px] border border-emerald-300 dark:border-emerald-700/60">
+                        Feature R13 • Farhan Tanvir [22299179]
+                    </span>
+                @endif
                 <span>Component-level symptom triage, bench labor estimation, and parts pre-fill.</span>
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="/vendor/dashboard?tab=marketplace" class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0">
+                <i class="fa-solid fa-store"></i> Marketplace
+            </a>
             <a href="/vendor/bidding-board" class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0">
                 &larr; Bidding Board
+            </a>
+            <a href="/vendor/alert-settings" class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0">
+                <i class="fa-solid fa-bell"></i> Alerts
             </a>
             @if($req)
                 <form method="POST" action="/vendor/request-details/{{ $req->id }}/regenerate" class="inline">
@@ -71,8 +69,8 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
     </div>
 
     @if(session('success'))
-        <div class="rounded-lg border border-emerald-400 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 flex items-center gap-2 shadow-sm">
-            <i class="fa-solid fa-circle-check text-emerald-700"></i>
+        <div class="rounded-xl border border-emerald-400 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400"></i>
             <span>{{ session('success') }}</span>
         </div>
     @endif
@@ -270,12 +268,12 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                     <section class="meramot-panel p-4 sm:p-5 space-y-2.5 text-xs">
                         <h4 class="font-bold text-[var(--foreground)] uppercase tracking-wider text-[11px]">AI Triage Audit Trail</h4>
                         @foreach($summaryLogs as $log)
-                            <div class="meramot-inset px-3 py-2 flex items-center justify-between gap-2">
+                            <div class="meramot-console-tile px-3.5 py-2.5 flex items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <p class="font-mono font-bold text-[11px] text-[var(--foreground)] truncate">{{ $log->provider }} • {{ $log->model_name }}</p>
                                     <p class="text-[10px] text-[var(--muted-foreground)]">{{ $log->created_at?->diffForHumans() }} • Risk: {{ $log->risk_level }}</p>
                                 </div>
-                                <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-dark)] shrink-0 tabular-nums">
+                                <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-dark)] shrink-0 tabular-nums">
                                     {{ $log->latency_ms ?? 0 }} ms
                                 </span>
                             </div>
@@ -287,7 +285,7 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
     @endif
 
     <!-- Photo Lightbox -->
-    <div x-show="lightboxPhoto" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" @click="lightboxPhoto = null">
+    <div x-show="lightboxPhoto" x-cloak class="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 p-4" @click="lightboxPhoto = null">
         <img :src="lightboxPhoto" alt="Zoomed device photo" class="max-h-[88vh] max-w-[92vw] rounded-lg shadow-2xl">
     </div>
 </div>

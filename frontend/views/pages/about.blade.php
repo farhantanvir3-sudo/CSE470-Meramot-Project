@@ -66,14 +66,14 @@
                 <div class="flex flex-wrap items-center gap-3 pt-2">
                     <a
                         href="/shops"
-                        class="inline-flex items-center gap-2 rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition shadow-sm"
+                        class="meramot-btn-primary min-h-[42px] px-5 py-2.5 text-xs font-bold"
                     >
                         <span>Explore Workshops</span>
                         <span aria-hidden="true">&rarr;</span>
                     </a>
                     <a
                         href="#buyer-protection"
-                        class="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-5 py-2.5 text-xs font-bold text-[var(--foreground)] transition"
+                        class="meramot-btn-secondary min-h-[42px] bg-[var(--card)] px-5 py-2.5 text-xs font-bold"
                     >
                         <span>Protection Architecture</span>
                         <span aria-hidden="true">&darr;</span>
@@ -97,6 +97,7 @@
                     <div class="grid grid-cols-3 border-y border-[var(--border)] bg-[var(--mint-100)] divide-x divide-[var(--border)] text-[10px] about-mono">
                         <button
                             type="button"
+                            data-console-plain
                             @click="activeSpec = 'logic'"
                             :class="activeSpec === 'logic' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                             class="px-2.5 py-2 text-center transition focus:outline-none"
@@ -105,6 +106,7 @@
                         </button>
                         <button
                             type="button"
+                            data-console-plain
                             @click="activeSpec = 'display'"
                             :class="activeSpec === 'display' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                             class="px-2.5 py-2 text-center transition focus:outline-none"
@@ -113,6 +115,7 @@
                         </button>
                         <button
                             type="button"
+                            data-console-plain
                             @click="activeSpec = 'probe'"
                             :class="activeSpec === 'probe' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                             class="px-2.5 py-2 text-center transition focus:outline-none"
@@ -578,7 +581,7 @@
         <!-- Two Serialized Certificate Tier Panels -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Green Vendor-Verified Extended Warranty -->
-            <article class="rounded-lg border border-emerald-700/30 dark:border-emerald-600/40 border-t-4 border-t-emerald-600 bg-emerald-50/75 dark:bg-emerald-950/30 p-6 sm:p-7 space-y-5">
+            <article class="meramot-console-tile border-t-4 border-t-emerald-600 bg-emerald-50/75 dark:bg-emerald-950/30 p-6 sm:p-7 space-y-5">
                 <div class="flex items-start justify-between gap-4">
                     <div class="flex items-center gap-3.5">
                         <!-- Custom Vector Emblem: Precision Calibrated Shield -->
@@ -607,7 +610,7 @@
             </article>
 
             <!-- Yellow 7-Day Platform Buyer Protection -->
-            <article class="rounded-lg border border-amber-500/50 dark:border-amber-500/40 border-t-4 border-t-amber-500 bg-amber-50/85 dark:bg-amber-950/25 p-6 sm:p-7 space-y-5">
+            <article class="meramot-console-tile border-t-4 border-t-amber-500 bg-amber-50/85 dark:bg-amber-950/25 p-6 sm:p-7 space-y-5">
                 <div class="flex items-start justify-between gap-4">
                     <div class="flex items-center gap-3.5">
                         <!-- Custom Vector Emblem: 7-Day Cycle Seal -->
@@ -690,16 +693,16 @@
             </div>
 
             <div class="lg:col-span-5 flex flex-wrap lg:justify-end gap-2.5 text-xs font-bold">
-                <a href="/shops" class="rounded-md bg-[#b5e4a8] text-[#0f1c12] hover:opacity-90 px-4 py-2.5 transition">
+                <a href="/shops" class="inline-flex items-center justify-center rounded-full bg-[#b5e4a8] text-[#0f1c12] hover:opacity-90 px-5 py-2.5 transition">
                     Explore Workshops
                 </a>
-                <a href="/spare-parts" class="rounded-md border border-[#b5e4a8]/35 bg-[#1e3524] hover:bg-[#274630] text-[#f0fde8] px-4 py-2.5 transition">
+                <a href="/spare-parts" class="inline-flex items-center justify-center rounded-full border border-[#b5e4a8]/35 bg-[#1e3524] hover:bg-[#274630] text-[#f0fde8] px-4 py-2.5 transition">
                     Spare Parts
                 </a>
-                <a href="/ai-consultant/chat" class="rounded-md border border-[#b5e4a8]/35 bg-[#1e3524] hover:bg-[#274630] text-[#f0fde8] px-4 py-2.5 transition">
+                <a href="/ai-consultant/chat" class="inline-flex items-center justify-center rounded-full border border-[#b5e4a8]/35 bg-[#1e3524] hover:bg-[#274630] text-[#f0fde8] px-4 py-2.5 transition">
                     Mistri AI
                 </a>
-                <a href="/vendor/apply" class="rounded-md border border-[#b5e4a8]/35 bg-transparent hover:bg-[#1e3524] text-[#b5e4a8] px-4 py-2.5 transition">
+                <a href="/vendor/apply" class="inline-flex items-center justify-center rounded-full border border-[#b5e4a8]/35 bg-transparent hover:bg-[#1e3524] text-[#b5e4a8] px-4 py-2.5 transition">
                     Partner With Us
                 </a>
             </div>

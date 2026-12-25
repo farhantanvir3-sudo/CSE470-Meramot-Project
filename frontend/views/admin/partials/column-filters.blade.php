@@ -137,6 +137,8 @@
         border-color: rgba(181, 228, 168, 0.35);
     }
     .dark .admin-col-popover {
+        background: #141e18;
+        border-color: rgba(74, 222, 128, 0.28);
         box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.65), 0 4px 14px rgba(0, 0, 0, 0.35);
     }
     @media (max-width: 767px) {
@@ -146,14 +148,16 @@
         }
     }
     .admin-col-chips-bar {
+        position: relative;
+        z-index: 30;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 6px;
         margin-bottom: 10px;
         padding: 7px 10px;
-        border-radius: 8px;
-        border: 1px solid var(--border, #d7e2d2);
+        border-radius: 14px;
+        border: 1px solid var(--tile-border-idle, #d7e2d2);
         background: var(--mint-100, #e4f3df);
         font-size: 11px;
     }

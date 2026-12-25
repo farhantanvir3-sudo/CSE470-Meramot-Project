@@ -140,6 +140,33 @@
 <body class="min-h-[100dvh] flex flex-col md:flex-row bg-[var(--background)] text-[var(--foreground)] antialiased" x-data="{
     sidebarOpen: false,
     darkMode: localStorage.getItem('meramot_theme') === 'dark',
+    deleteConfirmOpen: false,
+    deleteConfirmTitle: 'Confirm action?',
+    deleteConfirmItem: '',
+    deleteConfirmMessage: 'This action cannot be undone.',
+    deleteConfirmCta: 'Confirm',
+    deleteConfirmForm: null,
+    deleteConfirmSubmitting: false,
+    openDeleteConfirm(form) {
+        this.deleteConfirmForm = form;
+        this.deleteConfirmTitle = form.dataset.confirmTitle || 'Delete permanently?';
+        this.deleteConfirmItem = form.dataset.confirmItem || '';
+        this.deleteConfirmMessage = form.dataset.confirmMessage || 'This action is permanent and cannot be undone.';
+        this.deleteConfirmCta = form.dataset.confirmCta || 'Delete Permanently';
+        this.deleteConfirmSubmitting = false;
+        this.deleteConfirmOpen = true;
+    },
+    cancelDeleteConfirm() {
+        if (this.deleteConfirmSubmitting) return;
+        this.deleteConfirmOpen = false;
+        this.deleteConfirmForm = null;
+    },
+    proceedDeleteConfirm() {
+        if (!this.deleteConfirmForm || this.deleteConfirmSubmitting) return;
+        this.deleteConfirmSubmitting = true;
+        this.deleteConfirmForm.dataset.confirmed = 'true';
+        HTMLFormElement.prototype.submit.call(this.deleteConfirmForm);
+    },
     toastVisible: false,
     toastMessage: '',
     toastType: 'success',
@@ -241,7 +268,7 @@
     </header>
 
     <aside
-        class="fixed left-0 top-0 z-40 flex h-screen w-[85vw] max-w-[290px] flex-col border-r border-[var(--border)] bg-[var(--card)] transition-transform duration-300 md:sticky md:top-0 md:w-[216px] lg:w-[256px] shrink-0 md:max-w-none md:translate-x-0"
+        class="fixed left-0 top-0 z-[110] flex h-screen w-[85vw] max-w-[290px] flex-col border-r border-[var(--border)] bg-[var(--card)] transition-transform duration-300 md:sticky md:top-0 md:w-[216px] lg:w-[256px] shrink-0 md:max-w-none md:translate-x-0"
         :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
     >
         <div class="border-b border-[var(--border)] px-5 py-5 flex items-center justify-between gap-3">
@@ -288,6 +315,21 @@
                     @endif
                 </a>
             @endforeach
+            @if($authRider?->id && $isApprovedPartner)
+                @php
+                    $riderChatActive = str_starts_with($currentPath, '/support/rider-chat');
+                @endphp
+                <a
+                    href="{{ route('support.rider-chat.show', ['riderId' => $authRider->id]) }}"
+                    @click="sidebarOpen = false"
+                    class="flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition {{ $riderChatActive ? 'border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] shadow-sm' : 'text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/60 hover:text-[var(--foreground)]' }}"
+                >
+                    <span class="flex items-center gap-2.5 min-w-0">
+                        <i class="fa-solid fa-comments w-5 shrink-0 text-center {{ $riderChatActive ? 'text-[var(--accent-dark)]' : 'text-[var(--muted-foreground)]' }}"></i>
+                        <span class="truncate">Support Chat</span>
+                    </span>
+                </a>
+            @endif
         </nav>
 
         <div class="border-t border-[var(--border)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-2">
@@ -328,8 +370,96 @@
         x-show="sidebarOpen"
         x-cloak
         @click="sidebarOpen = false"
-        class="fixed inset-0 z-30 bg-black/30 md:hidden"
+        class="fixed inset-0 z-[105] bg-black/30 md:hidden"
     ></div>
+
+    <!-- Non-Blocking Confirmation Pop-Up Modal -->
+    <div
+        x-show="deleteConfirmOpen"
+        x-cloak
+        @keydown.escape.window="if (deleteConfirmOpen) cancelDeleteConfirm()"
+        @meramot-confirm-delete.window="openDeleteConfirm($event.detail.form)"
+        class="fixed inset-0 z-[120] flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="meramot-delivery-confirm-title"
+    >
+        <div
+            x-show="deleteConfirmOpen"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            class="absolute inset-0 bg-[#0b1f14]/55 backdrop-blur-sm"
+            @click="cancelDeleteConfirm()"
+        ></div>
+
+        <div
+            x-show="deleteConfirmOpen"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+            x-transition:leave-end="opacity-0 scale-95 translate-y-2"
+            class="relative z-[121] w-full max-w-md overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
+        >
+            <div class="h-1.5 w-full bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500"></div>
+
+            <div class="p-6 sm:p-7 text-center">
+                <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 dark:border-rose-800/60 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 shadow-inner">
+                    <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                </div>
+
+                <h2 id="meramot-delivery-confirm-title" class="text-lg sm:text-xl font-bold tracking-tight text-[var(--foreground)]" x-text="deleteConfirmTitle"></h2>
+
+                <template x-if="deleteConfirmItem">
+                    <div class="mt-3 inline-flex max-w-full items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] shadow-sm">
+                        <span class="h-2 w-2 shrink-0 rounded-full bg-rose-500"></span>
+                        <span class="truncate" x-text="deleteConfirmItem"></span>
+                    </div>
+                </template>
+
+                <p class="mt-3 text-sm leading-relaxed text-[var(--muted-foreground)]" x-text="deleteConfirmMessage"></p>
+
+                <div class="mt-6 grid grid-cols-2 gap-3">
+                    <button
+                        type="button"
+                        @click="cancelDeleteConfirm()"
+                        :disabled="deleteConfirmSubmitting"
+                        class="meramot-btn-secondary w-full min-h-[42px] disabled:opacity-50"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        @click="proceedDeleteConfirm()"
+                        :disabled="deleteConfirmSubmitting"
+                        class="inline-flex items-center justify-center gap-2 rounded-full bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-rose-600/20 transition hover:bg-rose-700 min-h-[42px] disabled:opacity-60"
+                    >
+                        <i class="fa-solid" :class="deleteConfirmSubmitting ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+                        <span x-text="deleteConfirmSubmitting ? 'Processing...' : deleteConfirmCta"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('submit', function (event) {
+            const form = event.target;
+            if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm-delete')) {
+                return;
+            }
+            if (form.dataset.confirmed === 'true') {
+                return;
+            }
+            event.preventDefault();
+            window.dispatchEvent(new CustomEvent('meramot-confirm-delete', { detail: { form: form } }));
+        });
+    </script>
 
     <!-- Main Workspace Content -->
     <main class="min-h-[100dvh] flex-1 min-w-0">
@@ -373,7 +503,7 @@
     <!-- Sticky Mobile Bottom Tab Bar (Delivery Workspace) -->
     <nav id="meramot-mobile-bottom-nav"
          aria-label="Delivery mobile navigation"
-         class="fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-[var(--border)] bg-[var(--card)]/85 backdrop-blur-xl shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
+         class="fixed bottom-0 inset-x-0 z-[95] md:hidden border-t border-[var(--border)] bg-[var(--card)]/85 backdrop-blur-xl shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
         <div class="grid grid-cols-5 items-stretch">
             @foreach($navItems as $item)
                 <a href="{{ $item['path'] }}"

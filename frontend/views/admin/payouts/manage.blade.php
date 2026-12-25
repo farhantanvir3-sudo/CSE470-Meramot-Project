@@ -37,8 +37,8 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                 Review 90% net workshop withdrawals (after 10% platform commission) and courier wallet payouts with automatic double-entry ledger posting.
             </p>
         </div>
-        <a href="{{ route('admin.financial-overview') }}" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition shadow-sm">
-            <i class="fa-solid fa-scale-balanced mr-1"></i> Double-Entry Ledger &rarr;
+        <a href="{{ route('admin.financial-overview') }}" class="meramot-btn-primary shrink-0">
+            <i class="fa-solid fa-scale-balanced"></i> Double-Entry Ledger &rarr;
         </a>
     </div>
 
@@ -102,7 +102,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                             <p class="text-[11px] text-[var(--muted-foreground)]">
                                 Gross: ৳{{ number_format($es['gross_inflow'], 0) }} • 10% Fee: ৳{{ number_format($es['commission_deducted'], 0) }}
                             </p>
-                            <p class="text-sm font-bold text-emerald-800 pt-1">
+                            <p class="text-sm font-bold text-emerald-800 dark:text-emerald-300 pt-1">
                                 Unsettled Net: ৳{{ number_format($es['unsettled_balance'], 2) }}
                             </p>
                         </div>
@@ -110,8 +110,8 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                         <form method="POST" action="{{ route('admin.payouts.settle-shop') }}" x-data="{ busy: false }" @submit="busy = true">
                             @csrf
                             <input type="hidden" name="shop_id" value="{{ $shop->id }}">
-                            <button type="submit" :disabled="busy" class="min-h-[40px] w-full rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-60 py-2 px-4 text-xs font-bold text-[var(--accent-foreground)] transition">
-                                <i class="fa-solid mr-1" :class="busy ? 'fa-circle-notch fa-spin' : 'fa-bolt'"></i>
+                            <button type="submit" :disabled="busy" class="meramot-btn-primary min-h-[40px] w-full disabled:opacity-60">
+                                <i class="fa-solid" :class="busy ? 'fa-circle-notch fa-spin' : 'fa-bolt'"></i>
                                 <span x-text="busy ? 'Disbursing...' : 'Disburse ৳{{ number_format($es['unsettled_balance'], 2) }} Now'">Disburse ৳{{ number_format($es['unsettled_balance'], 2) }} Now</span>
                             </button>
                         </form>
@@ -129,14 +129,14 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
     @endphp
     <div data-live-region="admin-payouts-table"
          x-data="{ payoutQ: '', payoutBusy: false }"
-         class="rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden min-w-0 max-w-full">
+         class="meramot-panel overflow-hidden min-w-0 max-w-full">
         <div class="p-4 sm:p-5 border-b border-[var(--border)] space-y-3 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex flex-wrap items-center gap-1.5">
                     @foreach(['ALL' => 'All Statuses', 'PENDING' => 'Pending Queue', 'PAID' => 'Disbursed (Paid)', 'CANCELLED' => 'Cancelled'] as $stCode => $stLabel)
                         <a href="{{ url('/admin/payouts/manage?status=' . $stCode . '&recipient=' . ($typeFilter ?? 'ALL')) }}"
                            @click="payoutBusy = true"
-                           class="min-h-[40px] sm:min-h-[34px] inline-flex items-center rounded-md px-3.5 py-1.5 font-bold border transition {{ ($statusFilter ?? 'ALL') === $stCode ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)]' }}">
+                           class="min-h-[40px] sm:min-h-[34px] px-3.5 py-1.5 {{ ($statusFilter ?? 'ALL') === $stCode ? 'meramot-btn-primary' : 'meramot-btn-secondary' }}">
                             {{ $stLabel }}
                         </a>
                     @endforeach
@@ -146,7 +146,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                     @foreach(['ALL' => 'All Recipients', 'VENDOR' => 'Workshops', 'RIDER' => 'Couriers'] as $rcCode => $rcLabel)
                         <a href="{{ url('/admin/payouts/manage?status=' . ($statusFilter ?? 'ALL') . '&recipient=' . $rcCode) }}"
                            @click="payoutBusy = true"
-                           class="min-h-[40px] sm:min-h-[34px] inline-flex items-center rounded-md px-3 py-1.5 font-bold border transition {{ ($typeFilter ?? 'ALL') === $rcCode ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
+                           class="min-h-[40px] sm:min-h-[34px] px-3 py-1.5 {{ ($typeFilter ?? 'ALL') === $rcCode ? 'meramot-btn-primary' : 'meramot-btn-secondary' }}">
                             {{ $rcLabel }}
                         </a>
                     @endforeach
@@ -280,7 +280,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                             <td class="px-5 py-4 font-mono text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">
                                 {{ $p->reference_code ?? ('PYT-' . $p->id) }}
                                 @if($p->transaction_ref)
-                                    <span class="block text-[10px] text-emerald-800 font-bold">TXN: {{ $p->transaction_ref }}</span>
+                                    <span class="block text-[10px] text-emerald-800 dark:text-emerald-300 font-bold">TXN: {{ $p->transaction_ref }}</span>
                                 @endif
                             </td>
                             <td class="px-5 py-4 text-center whitespace-nowrap">
@@ -294,15 +294,15 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                                         <form method="POST" action="/admin/payouts/{{ $p->id }}/disburse" class="inline" x-data="{ busy: false }" @submit="busy = true">
                                             @csrf
                                             <input type="hidden" name="decision" value="disburse">
-                                            <button type="submit" :disabled="busy" class="min-h-[40px] sm:min-h-[32px] bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-60 text-[var(--accent-foreground)] px-3.5 py-1.5 rounded-md text-xs font-bold transition">
-                                                <i class="fa-solid mr-1" :class="busy ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
+                                            <button type="submit" :disabled="busy" class="meramot-btn-primary min-h-[40px] sm:min-h-[32px] px-3.5 py-1.5 text-xs disabled:opacity-60">
+                                                <i class="fa-solid" :class="busy ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
                                                 <span x-text="busy ? 'Saving...' : 'Disburse'">Disburse</span>
                                             </button>
                                         </form>
                                         <form method="POST" action="/admin/payouts/{{ $p->id }}/disburse" class="inline" x-data="{ busy: false }" @submit="busy = true">
                                             @csrf
                                             <input type="hidden" name="decision" value="cancel">
-                                            <button type="submit" :disabled="busy" class="min-h-[40px] sm:min-h-[32px] border border-rose-300 bg-rose-50 hover:bg-rose-100 disabled:opacity-60 text-rose-800 px-3 py-1.5 rounded-md text-xs font-bold transition">
+                                            <button type="submit" :disabled="busy" class="meramot-btn-secondary min-h-[40px] sm:min-h-[32px] border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 px-3 py-1.5 text-xs disabled:opacity-60">
                                                 Cancel
                                             </button>
                                         </form>

@@ -34,9 +34,9 @@
             </h1>
 
             @if(!empty($wasFormSubmission))
-                <div class="mt-4 inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-900">
+                <div class="mt-4 inline-flex items-center gap-2 rounded-[14px] border border-emerald-300 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/35 px-4 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-200">
                     <i class="fa-solid fa-circle-info text-emerald-700 dark:text-emerald-400"></i>
-                    <span>Your submission was received. Full interactive execution for this module will unlock in an upcoming release.</span>
+                    <span>Your request has been noted. Full module access is coming soon.</span>
                 </div>
             @endif
 
@@ -49,7 +49,7 @@
                 <button
                     type="button"
                     onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '/'; }"
-                    class="meramot-btn-secondary border-[var(--accent-dark)] bg-[var(--card)] text-[var(--accent-dark)] px-5 py-2.5 font-bold"
+                    class="meramot-btn-secondary min-h-[42px] bg-[var(--card)] text-[var(--accent-dark)] px-5 py-2.5 font-bold"
                 >
                     <i class="fa-solid fa-arrow-left"></i>
                     <span>Go Back</span>
@@ -58,7 +58,7 @@
                 @if(!empty($relatedRequestId))
                     <a
                         href="{{ route('requests.track', $relatedRequestId) }}"
-                        class="meramot-btn-primary px-6 py-2.5 font-bold"
+                        class="meramot-btn-primary min-h-[42px] px-6 py-2.5 font-bold"
                     >
                         <i class="fa-solid fa-clipboard-check"></i>
                         <span>Track Order #{{ $relatedRequestId }}</span>
@@ -67,18 +67,18 @@
 
                 <a
                     href="/requests"
-                    class="meramot-btn-secondary px-5 py-2.5 font-bold"
+                    class="meramot-btn-secondary min-h-[42px] px-5 py-2.5 font-bold"
                 >
                     <i class="fa-solid fa-list-check"></i>
-                    <span>My Repair Requests</span>
+                    <span>My Orders</span>
                 </a>
 
                 <a
                     href="/"
-                    class="meramot-btn-primary px-6 py-2.5 font-bold"
+                    class="meramot-btn-primary min-h-[42px] px-6 py-2.5 font-bold"
                 >
                     <i class="fa-solid fa-house"></i>
-                    <span>Return to Homepage</span>
+                    <span>Home</span>
                 </a>
             </div>
         </div>

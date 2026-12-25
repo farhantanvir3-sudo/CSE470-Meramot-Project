@@ -63,15 +63,15 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
 
     <!-- Compact Summary KPIs -->
     <section class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div class="meramot-panel p-4 min-w-0">
+        <div class="meramot-console-tile p-4 min-w-0">
             <p class="text-xs font-semibold text-[var(--muted-foreground)]">Available to Accept</p>
             <p class="mt-1 text-2xl font-bold text-[var(--foreground)] tabular-nums">{{ $availableList->count() }}</p>
         </div>
-        <div class="meramot-panel p-4 min-w-0">
+        <div class="meramot-console-tile p-4 min-w-0">
             <p class="text-xs font-semibold text-[var(--muted-foreground)]">Active Trips</p>
             <p class="mt-1 text-2xl font-bold text-[var(--foreground)] tabular-nums">{{ $activeList->count() }}</p>
         </div>
-        <div class="meramot-panel p-4 min-w-0">
+        <div class="meramot-console-tile p-4 min-w-0">
             <p class="text-xs font-semibold text-[var(--muted-foreground)]">Completed Trips</p>
             <p class="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{{ $completedList->count() }}</p>
         </div>
@@ -92,7 +92,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
             @foreach($tabLinks as $t)
                 <a
                     href="{{ request()->fullUrlWithQuery(['tab' => $t['key']]) }}"
-                    class="min-h-[40px] sm:min-h-[36px] inline-flex items-center rounded-md px-4 py-2 text-xs font-bold border transition tabular-nums {{ $currentTab === $t['key'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}"
+                    class="min-h-[40px] sm:min-h-[36px] inline-flex items-center rounded-full px-4 py-2 text-xs font-bold border transition tabular-nums {{ $currentTab === $t['key'] ? 'meramot-btn-primary' : 'meramot-btn-secondary' }}"
                 >
                     {{ $t['label'] }}
                 </a>
@@ -160,7 +160,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                             $isExpress = strtoupper((string) $job->type) === 'EXPRESS';
                             $isPartsDelivery = strtoupper((string) ($job->shipment_purpose ?? '')) === 'PARTS_DELIVERY';
                         @endphp
-                        <article class="meramot-inset p-4 flex flex-col justify-between gap-4 min-w-0">
+                        <article class="meramot-console-tile p-4 flex flex-col justify-between gap-4 min-w-0">
                             <div class="space-y-3 min-w-0">
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -275,7 +275,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                 default => 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]',
                             };
                         @endphp
-                        <article class="meramot-inset border-l-4 border-l-[var(--accent-dark)] p-4 space-y-3.5 min-w-0">
+                        <article class="meramot-console-tile border-l-4 border-l-[var(--accent-dark)] p-4 space-y-3.5 min-w-0">
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                                     <span class="rounded px-2.5 py-0.5 text-[10px] font-bold border {{ $isReturn ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]' }}">
@@ -378,10 +378,18 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                             @if($canAct)
                                 <div class="flex flex-wrap items-center gap-2 pt-0.5">
                                     @if(in_array($statusUpper, ['SCHEDULED', 'DISPATCHED'], true))
-                                        <form method="POST" action="/delivery/jobs/{{ $active->id }}/release" onsubmit="return confirm('Release this trip back to the open pool?');">
+                                        <form
+                                            method="POST"
+                                            action="/delivery/jobs/{{ $active->id }}/release"
+                                            data-confirm-delete
+                                            data-confirm-title="Release Trip to Open Pool?"
+                                            data-confirm-item="{{ $req?->title ?? ('Delivery Trip #' . $active->id) }}"
+                                            data-confirm-message="Releasing this trip removes your assignment and makes it available to other approved riders."
+                                            data-confirm-cta="Release Trip"
+                                        >
                                             @csrf
                                             <input type="hidden" name="reason" value="Courier released trip prior to pickup">
-                                            <button type="submit" class="rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition">
+                                            <button type="submit" class="meramot-btn-secondary px-3 py-1.5 text-[11px] border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100">
                                                 Release to Pool
                                             </button>
                                         </form>
@@ -392,7 +400,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                         <form method="POST" action="/delivery/jobs/{{ $active->id }}/exception" class="mt-2 flex flex-col sm:flex-row gap-2">
                                             @csrf
                                             <input type="text" name="reason" required minlength="5" maxlength="300" placeholder="Customer unreachable, road closure, address issue..." class="meramot-input flex-1 min-h-[38px]">
-                                            <button type="submit" class="rounded-md bg-rose-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-800 transition min-h-[38px]">Send Alert</button>
+                                            <button type="submit" class="rounded-full bg-rose-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-rose-800 transition min-h-[38px]">Send Alert</button>
                                         </form>
                                     </details>
                                 </div>

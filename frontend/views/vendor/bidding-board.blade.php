@@ -42,13 +42,15 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
         <div class="min-w-0">
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)] leading-tight flex items-center gap-2">
-                <i class="fa-solid fa-gavel text-amber-700"></i>
+                <i class="fa-solid fa-gavel text-amber-700 dark:text-amber-400"></i>
                 <span>Repair Bidding Board</span>
             </h1>
             <p class="text-xs text-[var(--muted-foreground)] mt-1 flex flex-wrap items-center gap-2">
-                <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-[10px] border border-emerald-300">
-                    Feature R12 &amp; R13 • Assigned: Farhan Tanvir [22299179] (Lead)
-                </span>
+                @if($isDevMode ?? \App\Services\SandboxDemoService::isDevModeEnabled())
+                    <span class="dev-only-badge px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-mono text-[10px] border border-emerald-300 dark:border-emerald-700/60">
+                        Feature R12 &amp; R13 • Assigned: Farhan Tanvir [22299179] (Lead)
+                    </span>
+                @endif
                 <span>Inspect AI hardware triage reports and submit itemized diagnostic estimates on open customer tickets.</span>
             </p>
         </div>
@@ -59,29 +61,29 @@
             <a href="/vendor/dashboard?tab=marketplace" class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0">
                 &larr; Vendor Dashboard
             </a>
-            <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)] font-bold text-xs px-3.5 py-2 inline-flex items-center gap-1.5 tabular-nums min-h-[40px] sm:min-h-0">
-                <span class="h-2 w-2 rounded-full bg-emerald-600"></span>
+            <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)] font-bold text-xs px-3.5 py-2 inline-flex items-center gap-1.5 tabular-nums min-h-[40px] sm:min-h-0">
+                <span class="h-2 w-2 rounded-full bg-emerald-600 dark:bg-[#39ff7a]"></span>
                 <span><span x-text="liveCount">{{ $totalTickets }}</span> Open Leads</span>
             </span>
         </div>
     </div>
 
     @if(session('success'))
-        <div class="rounded-lg border border-emerald-400 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 flex items-center gap-2">
-            <i class="fa-solid fa-circle-check text-emerald-700"></i>
+        <div class="rounded-xl border border-emerald-400 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400"></i>
             <span>{{ session('success') }}</span>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 flex items-center gap-2">
-            <i class="fa-solid fa-circle-exclamation text-rose-700"></i>
+        <div class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs font-bold text-rose-900 dark:text-rose-200 flex items-center gap-2">
+            <i class="fa-solid fa-circle-exclamation text-rose-700 dark:text-rose-400"></i>
             <span>{{ session('error') }}</span>
         </div>
     @endif
 
-    <div x-show="hasNewLead" x-cloak class="rounded-lg border border-emerald-400 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-950 flex flex-wrap items-center justify-between gap-3">
-        <span><i class="fa-solid fa-bolt text-amber-600 mr-1"></i> New customer repair lead published since you opened this board.</span>
+    <div x-show="hasNewLead" x-cloak class="rounded-xl border border-emerald-400 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-bold text-emerald-950 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-3">
+        <span><i class="fa-solid fa-bolt text-amber-600 dark:text-amber-400 mr-1"></i> New customer repair lead published since you opened this board.</span>
         <button type="button" onclick="window.location.reload()" class="meramot-btn-primary px-3.5 py-1.5 text-[11px]">Refresh Board</button>
     </div>
 
@@ -93,7 +95,7 @@
                 @foreach(['all' => 'All Open Tickets', 'unbid' => 'Unquoted by Us', 'my_bids' => 'Quoted by Us', 'direct' => 'Direct Shop Inquiries'] as $sKey => $sLabel)
                     <a
                         href="{{ request()->fullUrlWithQuery(['scope' => $sKey, 'page' => null]) }}"
-                        class="min-h-[36px] inline-flex items-center rounded-md px-3.5 py-1.5 font-bold border transition {{ ($scopeFilter ?? 'all') === $sKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
+                        class="{{ ($scopeFilter ?? 'all') === $sKey ? 'meramot-btn-primary px-3.5 py-1.5' : 'meramot-btn-secondary px-3.5 py-1.5' }} min-h-[36px]"
                     >
                         {{ $sLabel }}
                     </a>
@@ -141,9 +143,9 @@
                 $triage = is_array($req->ai_triage_json) ? $req->ai_triage_json : null;
                 $riskLevel = strtoupper((string) ($triage['risk_level'] ?? 'MEDIUM'));
                 $riskBadge = match ($riskLevel) {
-                    'HIGH' => 'bg-rose-100 text-rose-900 border-rose-300',
-                    'LOW' => 'bg-emerald-100 text-emerald-900 border-emerald-300',
-                    default => 'bg-amber-100 text-amber-900 border-amber-300',
+                    'HIGH' => 'bg-rose-100 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-700/60',
+                    'LOW' => 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700/60',
+                    default => 'bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700/60',
                 };
                 $photos = is_array($req->photos) ? $req->photos : [];
                 $firstPhoto = $photos[0] ?? null;
@@ -188,7 +190,7 @@
                             <div class="mt-3 meramot-inset p-3 space-y-1.5">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)] flex items-center gap-1">
-                                        <i class="fa-solid fa-microchip text-amber-700"></i> AI Triage
+                                        <i class="fa-solid fa-microchip text-amber-700 dark:text-amber-400"></i> AI Triage
                                     </span>
                                     <span class="rounded border px-2 py-0.5 text-[9px] font-bold {{ $riskBadge }}">{{ $riskLevel }} RISK</span>
                                 </div>

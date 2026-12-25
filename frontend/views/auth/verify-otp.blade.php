@@ -12,9 +12,9 @@
             </a>
         </div>
 
-        <div class="rounded-lg border border-white/60 dark:border-[var(--border)] bg-white/95 dark:bg-[var(--card)] px-6 sm:px-8 py-7 shadow-2xl backdrop-blur">
+        <div class="meramot-panel rounded-[26px] px-6 sm:px-8 py-7 shadow-2xl">
             <div class="mb-5 text-center">
-                <span class="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-[#eef5ea] dark:bg-[var(--mint-100)] text-[#214c34] dark:text-[var(--accent-dark)] mb-3">
+                <span class="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--mint-100)] border border-[var(--border)] text-[#214c34] dark:text-[var(--accent-dark)] mb-3">
                     <i class="fa-solid fa-envelope-circle-check text-xl"></i>
                 </span>
                 <h1 class="text-2xl font-bold leading-tight text-[#214c34] dark:text-[var(--foreground)]">
@@ -23,19 +23,19 @@
                 <p class="mt-1.5 text-sm text-[#5e6d64] dark:text-[var(--muted-foreground)]">
                     Enter the 6-digit verification code sent to:
                 </p>
-                <p class="mt-1 inline-block rounded-md bg-[#eef5ea] dark:bg-[var(--mint-100)] border border-transparent dark:border-[var(--border)] px-3.5 py-1 text-xs font-semibold text-[#214c34] dark:text-[var(--foreground)]">
+                <p class="mt-1.5 inline-block rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-3.5 py-1 text-xs font-semibold text-[#214c34] dark:text-[var(--foreground)]">
                     {{ $user->email }}
                 </p>
             </div>
 
             @if(session('success'))
-                <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-medium text-emerald-800">
+                <div class="mb-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 text-xs font-medium text-emerald-800 dark:text-emerald-200">
                     {{ session('success') }}
                 </div>
             @endif
 
             @if($errors->any())
-                <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-600 dark:text-rose-200">
+                <div class="mb-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 px-4 py-3 text-xs text-red-700 dark:text-rose-200">
                     {{ $errors->first() }}
                 </div>
             @endif
@@ -57,14 +57,14 @@
                         data-digits-only
                         required
                         autofocus
-                        class="w-full rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-4 py-3.5 text-center font-mono text-2xl font-bold tracking-[0.45em] text-[#214c34] dark:text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition focus:border-[#214c34] dark:focus:border-[var(--accent-dark)] focus:ring-2 focus:ring-[#214c34]/20"
+                        class="meramot-input w-full px-4 py-3.5 text-center font-mono text-2xl font-bold tracking-[0.45em]"
                         placeholder="000000"
                     />
                 </div>
 
                 <button
                     type="submit"
-                    class="w-full rounded-full bg-[var(--accent-dark)] py-3 text-sm font-semibold text-[var(--accent-foreground)] shadow transition hover:opacity-95"
+                    class="meramot-btn-primary w-full py-3.5 text-sm font-semibold"
                 >
                     Verify &amp; Continue
                 </button>
@@ -74,12 +74,12 @@
                 <form method="POST" action="{{ route('auth.verify-otp.send') }}">
                     @csrf
                     <input type="hidden" name="channel" value="email" />
-                    <button type="submit" class="font-semibold text-[#214c34] dark:text-[var(--accent-dark)] hover:underline">
-                        <i class="fa-solid fa-rotate-right mr-1"></i> Resend OTP code
+                    <button type="submit" class="meramot-btn-secondary px-3.5 py-1.5 text-xs">
+                        <i class="fa-solid fa-rotate-right"></i> Resend OTP code
                     </button>
                 </form>
 
-                <a href="/" class="text-[#5e6d64] dark:text-[var(--muted-foreground)] hover:text-[#214c34] dark:hover:text-[var(--foreground)] hover:underline">
+                <a href="/" class="font-semibold text-[#5e6d64] dark:text-[var(--muted-foreground)] hover:text-[#214c34] dark:hover:text-[var(--foreground)] hover:underline">
                     Verify later &rarr;
                 </a>
             </div>

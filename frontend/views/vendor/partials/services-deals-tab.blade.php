@@ -280,7 +280,7 @@
                     'scheduled_expired' => 'Scheduled / Ended (' . number_format($sdStats['scheduled_or_expired_count']) . ')',
                 ] as $fKey => $fLabel)
                     <a href="{{ route('vendor.dashboard', array_filter(['tab' => 'services_deals', 'shop_id' => $selectedShopId, 'svc_q' => $sdSearchVal ?: null, 'svc_filter' => $fKey === 'all' ? null : $fKey])) }}"
-                       class="min-h-[36px] inline-flex items-center shrink-0 px-3 py-1.5 rounded-md font-bold border transition {{ $sdFilterVal === $fKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
+                       class="{{ $sdFilterVal === $fKey ? 'meramot-btn-primary px-3.5 py-1.5' : 'meramot-btn-secondary px-3.5 py-1.5' }} min-h-[36px] shrink-0">
                         {{ $fLabel }}
                     </a>
                 @endforeach
@@ -292,7 +292,7 @@
                 <i class="fa-solid fa-tags text-2xl mb-2 opacity-60"></i>
                 <p class="font-bold text-[var(--foreground)]">No fixed-price services or packages found for this scope.</p>
                 <a href="{{ $activeBranch ? '/vendor/setup-shop?shop_id=' . $activeBranch->id : '/vendor/setup-shop' }}"
-                   class="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold">
+                   class="mt-3 meramot-btn-primary px-4 py-2">
                     <i class="fa-solid fa-sliders"></i>
                     <span>Configure Services &amp; Packages</span>
                 </a>
@@ -329,7 +329,7 @@
                                 'deal_ends_at' => $deal['deal_ends_at'] ? $deal['deal_ends_at']->format('Y-m-d\TH:i') : '',
                             ];
                         @endphp
-                        <div class="relative rounded-lg border {{ $deal['is_deal_active'] ? 'border-red-300 bg-red-50/20' : 'border-[var(--border)] bg-[var(--mint-50)]/45' }} p-4 flex flex-col justify-between gap-3">
+                        <div class="meramot-console-tile {{ $deal['is_deal_active'] ? 'border-red-300 dark:border-red-700/60 bg-red-50/20 dark:bg-red-950/20' : '' }} p-4 flex flex-col justify-between gap-3">
                             @if($deal['is_deal_active'])
                                 <span class="absolute top-2.5 right-2.5 w-9 h-9 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center shadow">
                                     Deal!
@@ -402,7 +402,7 @@
                                         <input type="hidden" name="shop_id" value="{{ $pkgShop->id }}">
                                         <input type="hidden" name="return_shop_id" value="{{ $selectedShopId }}">
                                         <button type="submit"
-                                                class="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition">
+                                                class="rounded-full border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition">
                                             Turn Off Deal
                                         </button>
                                     </form>
@@ -444,7 +444,7 @@
                                 'deal_ends_at' => $deal['deal_ends_at'] ? $deal['deal_ends_at']->format('Y-m-d\TH:i') : '',
                             ];
                         @endphp
-                        <div class="relative rounded-lg border {{ $deal['is_deal_active'] ? 'border-red-300 bg-red-50/20' : 'border-[var(--border)] bg-[var(--mint-50)]/45' }} p-4 flex flex-col justify-between gap-3">
+                        <div class="meramot-console-tile {{ $deal['is_deal_active'] ? 'border-red-300 dark:border-red-700/60 bg-red-50/20 dark:bg-red-950/20' : '' }} p-4 flex flex-col justify-between gap-3">
                             @if($deal['is_deal_active'])
                                 <span class="absolute top-2.5 right-2.5 w-9 h-9 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center shadow">
                                     Deal!
@@ -518,7 +518,7 @@
                                         @csrf
                                         <input type="hidden" name="return_shop_id" value="{{ $selectedShopId }}">
                                         <button type="submit"
-                                                class="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition">
+                                                class="rounded-full border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition">
                                             Turn Off Deal
                                         </button>
                                     </form>

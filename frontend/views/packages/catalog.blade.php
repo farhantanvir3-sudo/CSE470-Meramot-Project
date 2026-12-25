@@ -62,7 +62,7 @@
 
     <div data-live-region="packages-catalog" class="min-w-0 max-w-full overflow-x-clip">
     <!-- Search & Multi-Parameter Filter Bar -->
-    <div class="relative z-20 mb-5 meramot-panel p-3.5 md:p-4">
+    <div class="relative z-30 focus-within:z-30 mb-5 meramot-panel p-3.5 md:p-4">
         <form method="GET" action="{{ route('packages.catalog') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] gap-2.5 items-center text-xs">
             <input type="hidden" name="src" value="search">
             <div class="relative sm:col-span-2 lg:col-span-1" x-data="{ pkgQuery: @js((string) request('q', '')) }">
@@ -77,6 +77,7 @@
                     class="meramot-input pl-9 pr-8 py-2 text-xs"
                 >
                 <button type="button"
+                        data-console-plain
                         x-show="pkgQuery.trim().length > 0"
                         x-cloak
                         @click="pkgQuery = ''; $el.closest('div').querySelector('input[name=q]')?.focus()"
@@ -118,11 +119,11 @@
             </label>
 
             <div class="sm:col-span-2 lg:col-span-1 flex items-center gap-2">
-                <button type="submit" class="meramot-btn-primary flex-1 px-4 py-2 text-xs whitespace-nowrap" data-i18n="apply_filters">
+                <button type="submit" class="meramot-btn-primary flex-1 min-h-[40px] px-4 py-2 text-xs whitespace-nowrap" data-i18n="apply_filters">
                     Apply Filters
                 </button>
                 @if(request()->hasAny(['q', 'category', 'max_price', 'sort', 'deals', 'has_deals']))
-                    <a href="{{ route('packages.catalog') }}" class="meramot-btn-secondary px-3 py-2 text-xs shrink-0" title="Reset filters">
+                    <a href="{{ route('packages.catalog') }}" class="meramot-btn-secondary min-h-[40px] px-3 py-2 text-xs shrink-0" title="Reset filters">
                         ✕
                     </a>
                 @endif
@@ -131,7 +132,7 @@
     </div>
 
     <!-- Package Cards Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 min-w-0">
+    <div class="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 min-w-0">
         @forelse($packages ?? [] as $pkg)
             @php
                 $pkgId = (int) $pkg->id;
@@ -284,12 +285,12 @@
                     </div>
 
                     @if($isBannedCatalogUser)
-                        <span class="w-full rounded-md border border-rose-300 bg-rose-50 text-rose-700 py-2 px-4 text-xs font-semibold flex items-center justify-center gap-2">
+                        <span class="w-full min-h-[42px] rounded-full border border-rose-300 bg-rose-50 text-rose-700 py-2 px-4 text-xs font-semibold flex items-center justify-center gap-2">
                             <i class="fa-solid fa-ban"></i>
                             <span>Ordering Restricted (Banned)</span>
                         </span>
                     @elseif($isNonCustomerCatalogUser)
-                        <span class="w-full rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--muted-foreground)] py-2 px-4 text-xs font-semibold flex items-center justify-center gap-2">
+                        <span class="w-full min-h-[42px] rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--muted-foreground)] py-2 px-4 text-xs font-semibold flex items-center justify-center gap-2">
                             <i class="fa-solid fa-user-shield"></i>
                             <span>Customer Booking Only</span>
                         </span>
@@ -297,7 +298,7 @@
                         <button
                             type="button"
                             onclick="addToCart({{ $pkg->id }}, this)"
-                            class="meramot-btn-primary w-full py-2.5 px-4 whitespace-nowrap"
+                            class="meramot-btn-primary w-full min-h-[44px] py-2.5 px-4 whitespace-nowrap"
                         >
                             <i class="fa-solid fa-cart-plus"></i>
                             <span data-i18n="add_to_cart">Add to Cart</span>

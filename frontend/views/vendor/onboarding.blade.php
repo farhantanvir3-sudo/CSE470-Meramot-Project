@@ -1,14 +1,3 @@
-{{--
-=============================================================================
-FEATURE R11: Vendor Onboarding Hub, OTP Verification & Dual Shop Locations
-=============================================================================
-Assigned Member: Farhan Tanvir [Student ID: 22299179] (Team Lead)
-Sprint: Sprint 1 (Nov 1 – Nov 12, 2026)
-Architectural Layer: View (Vendor/Onboarding)
-Controller: VendorOnboardingController@show, store, adminIndex, approve, reject
-Models Touched: User, VendorProfile, RepairShop
-=============================================================================
---}}
 @extends('layouts.app')
 
 @section('title', 'Vendor Onboarding & Verification | Meramot')
@@ -130,19 +119,19 @@ Models Touched: User, VendorProfile, RepairShop
     @meramot-location-changed.window="applyMapLocation($event.detail)"
 >
     @if(session('success'))
-        <div class="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900 shadow-sm">
+        <div class="rounded-xl border border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-xs font-bold text-emerald-900 dark:text-emerald-200 shadow-sm">
             <i class="fa-solid fa-circle-check mr-1.5"></i>{{ session('success') }}
         </div>
     @endif
 
     @if(session('warning'))
-        <div class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 shadow-sm">
+        <div class="rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-xs font-bold text-amber-900 dark:text-amber-200 shadow-sm">
             <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>{{ session('warning') }}
         </div>
     @endif
 
     @if($errors->any())
-        <div class="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 space-y-1 shadow-sm">
+        <div class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs text-rose-800 dark:text-rose-200 space-y-1 shadow-sm">
             @foreach($errors->all() as $error)
                 <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $error }}</div>
             @endforeach
@@ -168,19 +157,19 @@ Models Touched: User, VendorProfile, RepairShop
                     <h2 class="text-base font-bold text-[var(--foreground)]">{{ $profile->shop_name }}</h2>
                 </div>
                 @if($vStatus === 'approved')
-                    <span class="inline-flex items-center gap-1.5 rounded bg-emerald-700 px-3 py-1 text-[10px] font-semibold uppercase text-white">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-1 text-[10px] font-semibold uppercase text-white">
                         <i class="fa-solid fa-circle-check"></i> APPROVED
                     </span>
                 @elseif($vStatus === 'rejected')
-                    <span class="inline-flex items-center gap-1.5 rounded bg-rose-700 px-3 py-1 text-[10px] font-semibold uppercase text-white">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-700 px-3 py-1 text-[10px] font-semibold uppercase text-white">
                         <i class="fa-solid fa-triangle-exclamation"></i> REJECTED
                     </span>
                 @elseif($vStatus === 'under_review')
-                    <span class="inline-flex items-center gap-1.5 rounded bg-sky-600 px-3 py-1 text-[10px] font-semibold uppercase text-white">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-3 py-1 text-[10px] font-semibold uppercase text-white">
                         <i class="fa-solid fa-magnifying-glass"></i> UNDER REVIEW
                     </span>
                 @else
-                    <span class="inline-flex items-center gap-1.5 rounded bg-amber-600 px-3 py-1 text-[10px] font-semibold uppercase text-white">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-1 text-[10px] font-semibold uppercase text-white">
                         <i class="fa-solid fa-clock"></i> PENDING
                     </span>
                 @endif
@@ -193,30 +182,30 @@ Models Touched: User, VendorProfile, RepairShop
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="text-[var(--muted-foreground)]">Shop setup</span>
-                    <span class="font-bold {{ $setupComplete ? 'text-emerald-700' : 'text-amber-700' }}">
+                    <span class="font-bold {{ $setupComplete ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300' }}">
                         {{ $setupComplete ? 'Completed' : 'Not completed' }}
                     </span>
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="text-[var(--muted-foreground)]">Shop visibility</span>
-                    <span class="font-bold {{ $isPublicShop ? 'text-emerald-700' : 'text-[var(--muted-foreground)]' }}">
+                    <span class="font-bold {{ $isPublicShop ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--muted-foreground)]' }}">
                         {{ $isPublicShop ? 'Public' : 'Hidden' }}
                     </span>
                 </div>
             </div>
 
             @if($vStatus === 'rejected')
-                <div class="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 space-y-1">
+                <div class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/35 px-4 py-3 text-xs text-rose-900 dark:text-rose-200 space-y-1">
                     <div class="font-semibold">Action Required — Application Rejected</div>
                     @if($profile->rejection_reason)
                         <div><strong>Admin Audit Note:</strong> {{ $profile->rejection_reason }}</div>
                     @endif
-                    <div class="text-[11px] text-rose-800/90 pt-0.5">
+                    <div class="text-[11px] text-rose-800/90 dark:text-rose-200/85 pt-0.5">
                         Click <strong>Edit application</strong> below to update your trade credentials and resubmit for review.
                     </div>
                 </div>
             @elseif(in_array($vStatus, ['pending', 'under_review'], true))
-                <div class="rounded-lg border border-amber-300 bg-amber-50/80 px-4 py-3 text-xs text-amber-950">
+                <div class="rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/35 px-4 py-3 text-xs text-amber-950 dark:text-amber-200">
                     Your application is {{ $vStatus === 'under_review' ? 'currently being audited by an administrator' : 'under administrative review' }}. Shop visibility stays hidden until an administrator verifies your Trade License
                     @if($profile->business_license_no)
                         (<span class="font-mono font-bold">{{ $profile->business_license_no }}</span>)
@@ -224,11 +213,11 @@ Models Touched: User, VendorProfile, RepairShop
                     and business details.
                 </div>
             @elseif($vStatus === 'approved' && !$setupComplete)
-                <div class="rounded-lg border border-emerald-300 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-950">
+                <div class="rounded-xl border border-emerald-300 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/35 px-4 py-3 text-xs text-emerald-950 dark:text-emerald-200">
                     <strong>Congratulations!</strong> Your vendor application is approved. Complete your shop pricing and service setup below to list <strong>{{ $profile->shop_name }}</strong> publicly.
                 </div>
             @elseif($vStatus === 'approved' && $setupComplete)
-                <div class="rounded-lg border border-emerald-300 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-950">
+                <div class="rounded-xl border border-emerald-300 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/35 px-4 py-3 text-xs text-emerald-950 dark:text-emerald-200">
                     <strong>{{ $profile->shop_name }}</strong> is verified and publicly listed on Meramot. Manage bids, branches, and direct orders from your Vendor Dashboard.
                 </div>
             @endif
@@ -236,7 +225,7 @@ Models Touched: User, VendorProfile, RepairShop
 
         {{-- Card 2: Account Verification (Email + Phone OTP) --}}
         @if($authUser)
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+            <div class="meramot-panel p-5 sm:p-6 space-y-4">
                 <div>
                     <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-dark)]">Security</span>
                     <h2 class="text-base font-bold text-[var(--foreground)]">Account Verification</h2>
@@ -247,9 +236,9 @@ Models Touched: User, VendorProfile, RepairShop
 
                 <div class="space-y-3 text-xs">
                     {{-- Email Verification Row --}}
-                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 px-4 py-3">
+                    <div class="meramot-console-tile flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                         <div class="flex items-center gap-3 min-w-0">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--card)] text-[var(--accent-dark)] border border-[var(--border)]">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)]">
                                 <i class="fa-solid fa-envelope"></i>
                             </span>
                             <div class="min-w-0">
@@ -259,17 +248,17 @@ Models Touched: User, VendorProfile, RepairShop
                         </div>
                         <div class="flex items-center gap-2">
                             @if($emailVerified)
-                                <span class="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-3 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
                                     <i class="fa-solid fa-circle-check"></i> Verified
                                 </span>
                             @else
-                                <span class="inline-flex items-center gap-1 rounded-md bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-800">
+                                <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 px-3 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-200">
                                     <i class="fa-solid fa-circle-exclamation"></i> Not Verified
                                 </span>
                                 <button
                                     type="button"
                                     @click="openOtpModal('email')"
-                                    class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+                                    class="meramot-btn-primary px-3.5 py-1.5 text-[11px]"
                                 >
                                     Verify
                                 </button>
@@ -278,9 +267,9 @@ Models Touched: User, VendorProfile, RepairShop
                     </div>
 
                     {{-- Phone Verification Row --}}
-                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 px-4 py-3">
+                    <div class="meramot-console-tile flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                         <div class="flex items-center gap-3 min-w-0">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--card)] text-[var(--accent-dark)] border border-[var(--border)]">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)]">
                                 <i class="fa-solid fa-phone"></i>
                             </span>
                             <div class="min-w-0">
@@ -290,18 +279,18 @@ Models Touched: User, VendorProfile, RepairShop
                         </div>
                         <div class="flex items-center gap-2">
                             @if($phoneVerified)
-                                <span class="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-3 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
                                     <i class="fa-solid fa-circle-check"></i> Verified
                                 </span>
                             @else
-                                <span class="inline-flex items-center gap-1 rounded-md bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-800">
+                                <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 px-3 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-200">
                                     <i class="fa-solid fa-circle-exclamation"></i> Not Verified
                                 </span>
                                 @if($displayPhone)
                                     <button
                                         type="button"
                                         @click="openOtpModal('phone')"
-                                        class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+                                        class="meramot-btn-primary px-3.5 py-1.5 text-[11px]"
                                     >
                                         Verify
                                     </button>
@@ -314,7 +303,7 @@ Models Touched: User, VendorProfile, RepairShop
         @endif
 
         {{-- Card 3: Next Step Actions --}}
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+        <div class="meramot-panel p-5 sm:p-6 space-y-4">
             <div>
                 <h2 class="text-base font-bold text-[var(--foreground)]">Next step</h2>
                 <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
@@ -329,31 +318,31 @@ Models Touched: User, VendorProfile, RepairShop
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <a href="/vendor/status" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
+                <a href="/vendor/status" class="meramot-btn-secondary px-4 py-2.5 text-xs">
                     View application status
                 </a>
 
                 @if($vStatus === 'approved' && !$setupComplete)
-                    <a href="/vendor/setup-shop" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                    <a href="/vendor/setup-shop" class="meramot-btn-primary px-5 py-2.5 text-xs">
                         Complete shop setup &rarr;
                     </a>
                 @elseif($vStatus === 'approved' && $setupComplete)
-                    <a href="/vendor/dashboard" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                    <a href="/vendor/dashboard" class="meramot-btn-primary px-5 py-2.5 text-xs">
                         Open vendor dashboard &rarr;
                     </a>
-                    <a href="/vendor/setup-shop" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
+                    <a href="/vendor/setup-shop" class="meramot-btn-secondary px-4 py-2.5 text-xs">
                         Edit shop setup
                     </a>
                     @if($primaryShop)
-                        <a href="{{ route('shops.show', $primaryShop->slug) }}" class="rounded-md border border-emerald-700 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 transition">
+                        <a href="{{ route('shops.show', $primaryShop->slug) }}" class="meramot-btn-secondary px-4 py-2.5 text-xs">
                             View Shop Profile
                         </a>
                     @endif
                 @else
-                    <a href="/vendor/apply" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                    <a href="/vendor/apply" class="meramot-btn-primary px-5 py-2.5 text-xs">
                         Edit application
                     </a>
-                    <a href="/" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
+                    <a href="/" class="meramot-btn-secondary px-4 py-2.5 text-xs">
                         Go to home
                     </a>
                 @endif
@@ -364,12 +353,14 @@ Models Touched: User, VendorProfile, RepairShop
     {{-- ===================================================================== --}}
     {{-- DIRECT DUAL-LOCATION ONBOARDING FORM (Open for Guests, Collapsible)   --}}
     {{-- ===================================================================== --}}
-    <details {{ !$profile ? 'open' : '' }} class="group rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 md:p-8 shadow-sm">
+    <details {{ !$profile ? 'open' : '' }} class="group meramot-panel p-5 sm:p-6 md:p-8">
         <summary class="cursor-pointer list-none flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-                <span class="dev-only-badge text-[10px] font-semibold uppercase px-2.5 py-1 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] inline-block mb-2">
-                    Feature R11 • Farhan Tanvir [22299179]
-                </span>
+                @if($isDevMode ?? \App\Services\SandboxDemoService::isDevModeEnabled())
+                    <span class="dev-only-badge text-[10px] font-semibold uppercase px-2.5 py-1 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] inline-block mb-2">
+                        Feature R11 • Farhan Tanvir [22299179]
+                    </span>
+                @endif
                 <h2 class="text-xl font-bold text-[var(--foreground)]">
                     {{ $profile ? 'Quick Update Trade Credentials & Dual Shop Locations' : 'Vendor Onboarding & Dual-Location Setup' }}
                 </h2>
@@ -379,11 +370,11 @@ Models Touched: User, VendorProfile, RepairShop
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 @if(!$profile)
-                    <a href="/vendor/apply" class="rounded-md bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#1f2c21] shadow-sm hover:opacity-90 transition">
+                    <a href="/vendor/apply" data-keep-light class="meramot-btn-primary bg-[#D4AF37] text-[#1f2c21] dark:!text-[#1f2c21] px-4 py-2 text-xs">
                         Full Vendor Application &rarr;
                     </a>
                 @else
-                    <span class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-dark)]">
+                    <span class="meramot-btn-secondary px-3.5 py-1.5 text-[11px]">
                         <span class="group-open:hidden">Expand Form &darr;</span>
                         <span class="hidden group-open:inline">Hide Form &uarr;</span>
                     </span>
@@ -725,7 +716,7 @@ Models Touched: User, VendorProfile, RepairShop
                     <button
                         type="button"
                         @click="$dispatch('meramot-open-location-modal')"
-                        class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] shadow-sm transition hover:opacity-90"
+                        class="meramot-btn-primary px-3.5 py-1.5 text-[11px]"
                     >
                         <i class="fa-solid fa-map-location-dot"></i>
                         <span>Pin Location on Map</span>
@@ -900,12 +891,12 @@ Models Touched: User, VendorProfile, RepairShop
     <div
         x-show="otpModalOpen"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        class="fixed inset-0 z-[140] flex items-center justify-center bg-black/55 p-4"
         @keydown.escape.window="otpModalOpen = false"
     >
         <div
             @click.away="otpModalOpen = false"
-            class="w-full max-w-md meramot-panel p-6 shadow-2xl space-y-4"
+            class="relative z-[141] w-full max-w-md meramot-panel p-6 shadow-2xl space-y-4"
         >
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-bold text-[var(--foreground)]" x-text="otpChannel === 'phone' ? 'Verify Phone Number' : 'Verify Business Email'"></h3>
@@ -920,11 +911,11 @@ Models Touched: User, VendorProfile, RepairShop
             </p>
 
             <template x-if="otpFeedback">
-                <div class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900" x-text="otpFeedback"></div>
+                <div class="rounded-md border border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/35 px-3 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200" x-text="otpFeedback"></div>
             </template>
 
             <template x-if="otpError">
-                <div class="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" x-text="otpError"></div>
+                <div class="rounded-md border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/35 px-3 py-2 text-xs font-semibold text-rose-800 dark:text-rose-200" x-text="otpError"></div>
             </template>
 
             <div x-show="!otpStepSent" class="pt-1">

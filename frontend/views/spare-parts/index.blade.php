@@ -100,11 +100,11 @@
             @if(auth()->user()->role === 'vendor')
                 <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     <a href="{{ url('/orders') }}" data-no-soft-nav="true"
-                       class="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-md text-[11px] sm:text-xs font-semibold bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:opacity-90 transition shadow-sm">
+                       class="meramot-btn-secondary min-h-[38px] px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold">
                         <i class="fa-solid fa-box text-[11px]"></i> My Orders
                     </a>
                     <a href="{{ route('vendor.dashboard', ['tab' => 'spare_parts']) }}" data-no-soft-nav="true"
-                       class="inline-flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 rounded-md text-[11px] sm:text-xs font-semibold bg-emerald-900 text-white hover:bg-emerald-800 dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 transition shadow-sm">
+                       class="meramot-btn-primary min-h-[38px] px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-semibold">
                         + List My Parts
                     </a>
                 </div>
@@ -161,6 +161,7 @@
                            data-i18n-placeholder="search_parts_placeholder"
                            class="w-full h-9 sm:h-10 pl-3.5 pr-16 rounded-md bg-[var(--mint-50)] border border-[var(--border)] text-xs sm:text-sm text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-emerald-800">
                     <button type="button"
+                            data-console-plain
                             x-show="query.trim().length > 0"
                             x-cloak
                             @click="clearQuery($event)"
@@ -168,6 +169,7 @@
                             class="absolute right-9 sm:right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md bg-emerald-900/10 flex items-center justify-center text-[11px] font-semibold text-[var(--foreground)] hover:text-red-600 cursor-pointer"
                             title="Clear search">✕</button>
                     <button type="submit"
+                            data-console-plain
                             @click="close()"
                             aria-label="Search Parts"
                             class="sm:hidden absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center text-xs hover:opacity-90 transition">
@@ -177,7 +179,7 @@
                 </div>
 
                 <button type="submit"
-                        class="hidden sm:inline-flex items-center px-4 h-10 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-xs sm:text-sm font-semibold hover:opacity-90 transition shrink-0"
+                        class="hidden sm:inline-flex meramot-btn-primary px-4 h-10 text-xs sm:text-sm font-semibold shrink-0"
                         data-i18n="search_parts_btn">
                     Search Parts
                 </button>
@@ -272,7 +274,7 @@
     </div>
 
     {{-- Active Filter Pill Bar, Result Summary & Clean Sort Dropdown Bar --}}
-    <div class="relative z-20 flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4 px-0.5 text-[11px] sm:text-sm text-[var(--muted-foreground)]" data-active-filter-bar>
+    <div class="relative z-20 focus-within:z-30 flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4 px-0.5 text-[11px] sm:text-sm text-[var(--muted-foreground)]" data-active-filter-bar>
         <div class="min-w-0 flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span class="tabular-nums">
                 Showing <strong class="text-[var(--foreground)] font-semibold">{{ number_format($listings->firstItem() ?? 0) }}–{{ number_format($listings->lastItem() ?? 0) }}</strong>
@@ -360,7 +362,7 @@
                         @click="sortOpen = !sortOpen"
                         aria-haspopup="true"
                         :aria-expanded="sortOpen"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-[11px] sm:text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)] transition shadow-sm">
+                        class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] sm:text-xs font-semibold">
                     <i class="fa-solid fa-arrow-up-wide-short text-[11px] text-[var(--muted-foreground)]"></i>
                     <span class="hidden sm:inline text-[var(--muted-foreground)] font-medium">Sort:</span>
                     <span class="truncate max-w-[140px] sm:max-w-[210px]">{{ $activeSortLabel }}</span>
@@ -378,10 +380,10 @@
                         @endphp
                         <a href="{{ $sortHref }}"
                            @click="sortOpen = false"
-                           class="flex items-center gap-2.5 px-3.5 py-2 text-xs transition {{ $isSortActive ? 'bg-emerald-50 text-emerald-950 font-semibold' : 'text-[var(--foreground)] hover:bg-[var(--mint-50)] font-medium' }}">
-                            <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {{ $isSortActive ? 'border-emerald-900' : 'border-slate-300' }}">
+                           class="flex items-center gap-2.5 px-3.5 py-2 text-xs transition {{ $isSortActive ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200 font-semibold' : 'text-[var(--foreground)] hover:bg-[var(--mint-50)] font-medium' }}">
+                            <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 {{ $isSortActive ? 'border-emerald-900 dark:border-[#39ff7a]' : 'border-slate-300 dark:border-slate-600' }}">
                                 @if($isSortActive)
-                                    <span class="w-2 h-2 rounded-full bg-emerald-900"></span>
+                                    <span class="w-2 h-2 rounded-full bg-emerald-900 dark:bg-[#39ff7a]"></span>
                                 @endif
                             </span>
                             <span class="leading-snug">{{ $sLabel }}</span>
@@ -416,7 +418,7 @@
                 }
             }
          }"
-         class="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4 items-start">
+         class="relative z-10 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4 items-start">
 
         {{-- Mobile Collapsible Categories & Filters Trigger + Quick Mobile Toggle Pills --}}
         <div class="lg:hidden space-y-2">
@@ -482,6 +484,7 @@
                     <div class="space-y-0.5 pt-0.5">
                         <div class="flex items-center gap-1 px-1 py-1 rounded-md {{ $isRootActive ? 'bg-emerald-50/90 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200' : 'hover:bg-slate-100/70 dark:hover:bg-white/5 text-[var(--foreground)]' }}">
                             <button type="button"
+                                    data-console-plain
                                     @click="toggleRoot(@js($rKey))"
                                     aria-label="Toggle {{ $rootNode['label'] }} folder"
                                     class="w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0 transition-transform"
@@ -513,6 +516,7 @@
                                     <div class="flex items-center gap-1 px-1 py-0.5 rounded-md transition {{ $isCatSelected ? 'bg-emerald-50/90 text-emerald-950 font-semibold dark:bg-emerald-950/40 dark:text-emerald-200' : 'text-slate-700 dark:text-[var(--foreground)] hover:bg-slate-100/70 dark:hover:bg-white/5' }}">
                                         @if($hasChildren)
                                             <button type="button"
+                                                    data-console-plain
                                                     @click="openCat = (openCat === @js($catName) ? '' : @js($catName))"
                                                     aria-label="Toggle subfolders in {{ $catLabel }}"
                                                     class="w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0 transition-transform"
@@ -550,6 +554,7 @@
                                                     <div class="flex items-center gap-1 px-1 py-0.5 rounded transition {{ $isSubSelected ? 'bg-emerald-900/10 text-emerald-950 font-semibold dark:bg-emerald-900/40 dark:text-emerald-200' : 'text-slate-600 dark:text-[var(--muted-foreground)] hover:text-slate-950 hover:bg-slate-100/70 dark:hover:bg-white/5' }}">
                                                         @if(!empty($subBrands))
                                                             <button type="button"
+                                                                    data-console-plain
                                                                     @click="openSub = (openSub === @js($subCompositeKey) ? '' : @js($subCompositeKey))"
                                                                     aria-label="Toggle brands in {{ $subNode['label'] }}"
                                                                     class="w-3.5 h-3.5 flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0 transition-transform"
@@ -649,13 +654,13 @@
             <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">No spare part listings matched your filters</h2>
             <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1 mb-4">Try adjusting your search keywords, clearing active filters, or browsing repair workshops.</p>
             <div class="flex flex-wrap items-center justify-center gap-2">
-                <a href="{{ url('/spare-parts') }}" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-emerald-900 text-white hover:bg-emerald-800 dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 text-xs font-semibold transition">
+                <a href="{{ url('/spare-parts') }}" class="meramot-btn-primary px-5 py-2 text-xs font-semibold">
                     Browse All Spare Parts
                 </a>
-                <a href="{{ url('/shops') . ($search !== '' ? '?q=' . urlencode($search) : '') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] hover:bg-[var(--mint-200)] text-xs font-semibold transition">
+                <a href="{{ url('/shops') . ($search !== '' ? '?q=' . urlencode($search) : '') }}" class="meramot-btn-secondary px-4 py-2 text-xs font-semibold text-[var(--accent-dark)]">
                     Explore Repair Shops
                 </a>
-                <a href="{{ url('/packages/catalog') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] hover:bg-[var(--mint-200)] text-xs font-semibold transition">
+                <a href="{{ url('/packages/catalog') }}" class="meramot-btn-secondary px-4 py-2 text-xs font-semibold text-[var(--accent-dark)]">
                     Fixed Packages
                 </a>
             </div>

@@ -1,13 +1,3 @@
-{{--
-=============================================================================
-FEATURE R14: Automated Multi-Channel BulkSMS, Email & In-App Alert Settings
-=============================================================================
-Assigned Member: Farhan Tanvir [Student ID: 22299179] (Team Lead)
-Sprint: Sprint 3
-Architectural Layer: View (Vendor/AlertSettings)
-Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
-=============================================================================
---}}
 @extends('layouts.app')
 
 @section('title', 'Alert & SMS Settings | Meramot')
@@ -31,38 +21,41 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
             <p class="text-xs text-[var(--muted-foreground)] mt-1">Configure BulkSMS BD, email, and in-app notifications for workshop leads, bids, and payouts.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            <a href="/vendor/dashboard?tab=payouts" class="meramot-btn-secondary min-h-[40px] sm:min-h-0">
+                <i class="fa-solid fa-money-bill-transfer"></i> Earnings &amp; Payouts
+            </a>
             <a href="/notifications" class="meramot-btn-secondary min-h-[40px] sm:min-h-0">
-                <i class="fa-solid fa-bell"></i> Notification Center
+                <i class="fa-solid fa-bell"></i> Notifications
             </a>
             <a href="/vendor/dashboard" class="meramot-btn-primary min-h-[40px] sm:min-h-0">
-                Workshop Hub &rarr;
+                &larr; Back to Dashboard
             </a>
         </div>
     </div>
 
     @if(session('success'))
-        <div class="rounded-lg border border-emerald-400 bg-emerald-50 p-4 text-xs font-bold text-emerald-950 flex items-center gap-3">
-            <i class="fa-solid fa-circle-check text-emerald-700 text-base shrink-0"></i>
+        <div class="rounded-xl border border-emerald-400 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 p-4 text-xs font-bold text-emerald-950 dark:text-emerald-200 flex items-center gap-3">
+            <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400 text-base shrink-0"></i>
             <span>{{ session('success') }}</span>
         </div>
     @endif
 
     @if(session('error') || $errors->any())
-        <div class="rounded-lg border border-rose-300 bg-rose-50 p-4 text-xs font-bold text-rose-900">
+        <div class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 p-4 text-xs font-bold text-rose-900 dark:text-rose-200">
             {{ session('error') ?? $errors->first() }}
         </div>
     @endif
 
-    <!-- BulkSMS BD Gateway Telemetry Banner -->
+    <!-- BulkSMS BD Gateway Status Banner -->
     <div class="meramot-console-tile p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
         <div class="flex items-start gap-3 min-w-0">
-            <div class="h-11 w-11 rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center shrink-0">
+            <div class="h-11 w-11 rounded-xl bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center shrink-0">
                 <i class="fa-solid fa-tower-broadcast text-base"></i>
             </div>
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="font-bold text-sm text-[var(--foreground)]">BulkSMS BD Telecom Gateway</span>
-                    <span class="rounded px-2.5 py-0.5 text-[10px] font-semibold {{ !empty($gw['simulated']) ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-emerald-100 text-emerald-950 border border-emerald-300' }}">
+                    <span class="rounded-full px-2.5 py-0.5 text-[10px] font-semibold {{ !empty($gw['simulated']) ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60' : 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/60' }}">
                         {{ $gw['balance'] ?? 'Active' }}
                     </span>
                 </div>
@@ -88,15 +81,15 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">SMS Repair Lead Alerts Subscription</h2>
                     @if($smsProActive)
-                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 tabular-nums">
+                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/60 tabular-nums">
                             Pro Active until {{ $vp->sms_lead_subscription_expires_at->format('M d, Y') }}
                         </span>
                     @elseif($pendingSub)
-                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60">
                             Pending Admin Verification
                         </span>
                     @else
-                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)]">
+                        <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)]">
                             Free Plan (Email &amp; In-App Only)
                         </span>
                     @endif
@@ -109,7 +102,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
 
         @if(!$smsProActive)
             @if($pendingSub)
-                <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 flex flex-wrap items-center justify-between gap-3">
+                <div class="rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/35 p-4 text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-3">
                     <div class="space-y-0.5">
                         <p class="font-bold">Payment submitted for review</p>
                         <p class="text-[11px] tabular-nums">
@@ -122,14 +115,14 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 </div>
             @else
                 @if($latestSub && $latestSub->status === 'REJECTED')
-                    <div class="rounded-lg border border-rose-300 bg-rose-50 p-3.5 text-rose-900 text-[11px]">
+                    <div class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/35 p-3.5 text-rose-900 dark:text-rose-200 text-[11px]">
                         <strong>Previous submission declined ({{ $latestSub->transaction_id }}):</strong>
                         {{ $latestSub->admin_note ?: 'Could not verify transaction ID.' }}
                     </div>
                 @endif
 
                 <!-- bKash Tokenized Checkout Gateway -->
-                <div class="rounded-lg border p-4 flex flex-wrap items-center justify-between gap-4" style="border-color: rgba(226, 19, 110, 0.35); background-color: rgba(226, 19, 110, 0.06);">
+                <div class="rounded-xl border p-4 flex flex-wrap items-center justify-between gap-4" style="border-color: rgba(226, 19, 110, 0.35); background-color: rgba(226, 19, 110, 0.06);">
                     <div class="flex items-center gap-3 min-w-0">
                         <span data-keep-light class="inline-flex items-center justify-center rounded-md bg-white border border-pink-200 px-2.5 py-1.5 shrink-0">
                             <img src="/images/bkash-logo.svg" alt="bKash" class="h-6 w-auto object-contain">
@@ -144,7 +137,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                         @csrf
                         <button
                             type="submit"
-                            class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-md px-5 py-2.5 text-xs font-bold shadow-sm hover:opacity-90 transition cursor-pointer tabular-nums"
+                            class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-full px-5 py-2.5 text-xs font-bold shadow-sm hover:opacity-90 transition cursor-pointer tabular-nums"
                             style="background-color: #E2136E; color: #FFFFFF;"
                         >
                             <span data-keep-light class="inline-flex items-center rounded bg-white px-1.5 py-0.5 shrink-0">
@@ -250,7 +243,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 <div class="space-y-2.5 pt-1">
                     <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Delivery Channels</p>
 
-                    <label class="flex items-start gap-3 p-3.5 rounded-md border border-[var(--border)] {{ $smsProActive ? 'bg-[var(--mint-100)] cursor-pointer' : 'bg-[var(--mint-100)]/50 opacity-75 cursor-not-allowed' }}">
+                    <label class="flex items-start gap-3 p-3.5 rounded-2xl border border-[var(--border)] {{ $smsProActive ? 'bg-[var(--mint-100)] cursor-pointer' : 'bg-[var(--mint-100)]/50 opacity-75 cursor-not-allowed' }}">
                         <input
                             type="checkbox"
                             name="notify_sms_enabled"
@@ -263,7 +256,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-bold text-[var(--foreground)]">BulkSMS Mobile Alerts</span>
                                 @if(!$smsProActive)
-                                    <span class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-300">Pro Required</span>
+                                    <span class="rounded-full bg-amber-100 dark:bg-amber-950/50 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60">Pro Required</span>
                                 @endif
                             </div>
                             <span class="text-[var(--muted-foreground)] text-[11px] block">
@@ -294,15 +287,15 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 <div class="space-y-2.5 pt-2">
                     <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Trigger Events</p>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <label class="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] p-3 cursor-pointer font-bold text-[var(--foreground)]">
+                        <label class="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--mint-100)] p-3 cursor-pointer font-bold text-[var(--foreground)]">
                             <input type="checkbox" name="notify_new_requests" value="1" @checked($vp?->notify_new_requests ?? true)>
                             <span>New Repair Leads</span>
                         </label>
-                        <label class="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] p-3 cursor-pointer font-bold text-[var(--foreground)]">
+                        <label class="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--mint-100)] p-3 cursor-pointer font-bold text-[var(--foreground)]">
                             <input type="checkbox" name="notify_bid_updates" value="1" @checked($vp?->notify_bid_updates ?? true)>
                             <span>Quote Approvals</span>
                         </label>
-                        <label class="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] p-3 cursor-pointer font-bold text-[var(--foreground)]">
+                        <label class="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--mint-100)] p-3 cursor-pointer font-bold text-[var(--foreground)]">
                             <input type="checkbox" name="notify_payout_updates" value="1" @checked($vp?->notify_payout_updates ?? true)>
                             <span>Payout Releases</span>
                         </label>
@@ -311,7 +304,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
 
                 <div class="pt-3">
                     <button type="submit" class="meramot-btn-primary w-full py-3">
-                        Save Multi-Channel Alert Preferences
+                        Save Alert Preferences
                     </button>
                 </div>
             </form>
@@ -321,7 +314,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
         <div class="lg:col-span-5 meramot-panel p-5 sm:p-6 flex flex-col">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-base font-bold text-[var(--foreground)]">Recent Dispatch Audit Log</h2>
-                <span class="text-[10px] font-semibold uppercase rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[var(--accent-dark)] tabular-nums">
+                <span class="text-[10px] font-semibold uppercase rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[var(--accent-dark)] tabular-nums">
                     {{ isset($recentLogs) ? $recentLogs->count() : 0 }} Logged
                 </span>
             </div>
@@ -330,10 +323,10 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 @forelse($recentLogs ?? [] as $log)
                     <div class="meramot-inset p-3.5 space-y-1">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="rounded bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-2.5 py-0.5 text-[10px] font-bold">
+                            <span class="rounded-full bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-2.5 py-0.5 text-[10px] font-bold">
                                 {{ $log->channel }}
                             </span>
-                            <span class="text-[10px] font-bold text-emerald-800">{{ $log->status }} • {{ optional($log->created_at)->diffForHumans() }}</span>
+                            <span class="text-[10px] font-bold text-emerald-800 dark:text-emerald-300">{{ $log->status }} • {{ optional($log->created_at)->diffForHumans() }}</span>
                         </div>
                         <p class="font-bold text-[var(--foreground)] truncate">{{ $log->subject ?: 'Marketplace Dispatch' }}</p>
                         <p class="text-[11px] text-[var(--muted-foreground)] line-clamp-2">{{ $log->body }}</p>

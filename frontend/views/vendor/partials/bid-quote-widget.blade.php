@@ -44,10 +44,10 @@
     @endif
 
     <!-- View Mode: Pre-submitted Itemized Quote Summary + Edit Toggle -->
-    <div x-show="existingBid && !editing" x-cloak class="rounded-lg border border-emerald-600/40 bg-[var(--mint-100)]/70 p-3.5 space-y-2.5">
+    <div x-show="existingBid && !editing" x-cloak class="meramot-console-tile p-3.5 space-y-2.5">
         <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
-                <span class="inline-flex items-center gap-1 rounded bg-emerald-800 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-800 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
                     <i class="fa-solid fa-check"></i> Submitted Estimate
                 </span>
                 <p class="mt-1 text-[11px] font-semibold text-[var(--muted-foreground)] tabular-nums" x-text="(@js($shopNamesMap)[selectedShopId] || 'Your Branch') + ' • ' + estimatedDays + 'd turnaround'"></p>
@@ -57,20 +57,24 @@
                 <button
                     type="button"
                     @click="startEdit()"
-                    class="rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)] transition"
+                    class="meramot-btn-secondary px-3 py-1 text-[11px] text-[var(--accent-dark)]"
                 >
-                    <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Quote
+                    <i class="fa-solid fa-pen-to-square"></i> Edit Quote
                 </button>
                 @if(in_array(strtoupper((string) ($req->status ?? 'BIDDING')), ['PENDING', 'BIDDING'], true))
                     <form
                         x-show="existingBid && existingBid.id"
                         method="POST"
                         :action="existingBid ? ('/vendor/bids/' + existingBid.id + '/withdraw') : '#'"
-                        onsubmit="return confirm('Withdraw your diagnostic estimate from this ticket?');"
+                        data-confirm-delete
+                        data-confirm-title="Withdraw Estimate?"
+                        data-confirm-item="Ticket #{{ $req->id }} — {{ $req->brand }} {{ $req->model_name }}"
+                        data-confirm-message="Your itemized diagnostic estimate will be withdrawn from this repair ticket."
+                        data-confirm-cta="Withdraw Estimate"
                         class="inline"
                     >
                         @csrf
-                        <button type="submit" class="rounded-md border border-rose-300 bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100 transition">
+                        <button type="submit" class="rounded-full border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-1 text-[11px] font-bold text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition">
                             Withdraw
                         </button>
                     </form>
@@ -142,7 +146,7 @@
                     type="button"
                     @click="generateAiQuote({{ (int) $req->id }})"
                     :disabled="aiLoading"
-                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] disabled:opacity-50 transition"
+                    class="meramot-btn-secondary shrink-0 px-3 py-1.5 text-[11px] text-[var(--accent-dark)]"
                     x-text="aiLoading ? 'Drafting...' : 'Draft Quote with AI'"
                 ></button>
             </div>

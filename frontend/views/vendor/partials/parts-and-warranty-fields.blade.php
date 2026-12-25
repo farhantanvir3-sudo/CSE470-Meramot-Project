@@ -17,7 +17,7 @@
         <button
             type="button"
             @click="addPart()"
-            class="inline-flex items-center gap-1 rounded-md bg-[var(--accent-dark)] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm hover:opacity-90 transition shrink-0"
+            class="meramot-btn-primary px-3 py-1.5 text-[11px] shrink-0"
             title="Add another part line item"
         >
             <i class="fa-solid fa-plus text-[10px]"></i>

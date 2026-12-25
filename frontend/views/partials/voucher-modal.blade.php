@@ -82,7 +82,7 @@
     class="text-xs"
 >
     <!-- Checkout Voucher Trigger / Active Single-Voucher Box -->
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/75 p-3.5 space-y-2">
+    <div class="rounded-[18px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--mint-100)]/75 p-3.5 space-y-2">
         @if(!empty($vModalAppliedCode))
             <div class="flex items-center justify-between gap-2">
                 <span class="font-bold text-[var(--foreground)] flex items-center gap-1.5">
@@ -107,15 +107,15 @@
                 </div>
             </div>
 
-            <div class="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 flex items-center justify-between gap-2 text-emerald-950" data-applied-voucher-summary>
+            <div class="rounded-xl border border-emerald-300 dark:border-[#39ff7a]/40 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 flex items-center justify-between gap-2 text-emerald-950 dark:text-emerald-200" data-applied-voucher-summary>
                 <div class="min-w-0">
                     <p class="font-mono font-bold text-xs flex items-center gap-1.5">
                         <i class="fa-solid fa-tag text-emerald-700 dark:text-emerald-400 text-[10px]"></i>
                         <span>{{ $vModalAppliedCode }}</span>
                     </p>
-                    <p class="text-[10px] text-emerald-800 truncate">{{ $vModalAppliedLabel ?? 'Voucher discount active' }}</p>
+                    <p class="text-[10px] text-emerald-800 dark:text-emerald-300 truncate">{{ $vModalAppliedLabel ?? 'Voucher discount active' }}</p>
                 </div>
-                <span class="font-bold text-xs text-emerald-800 shrink-0 tabular-nums">
+                <span class="font-bold text-xs text-emerald-800 dark:text-emerald-300 shrink-0 tabular-nums">
                     -৳<span x-text="typeof activeDiscount !== 'undefined' ? activeDiscount.toLocaleString() : @js(number_format($vModalAppliedDiscount, 0))">{{ number_format($vModalAppliedDiscount, 0) }}</span>
                 </span>
             </div>
@@ -124,7 +124,7 @@
                 type="button"
                 data-open-voucher-modal
                 @click="openVoucherDialog()"
-                class="w-full rounded-lg border border-[var(--accent-dark)]/35 bg-[var(--card)] hover:bg-[var(--mint-50)] px-3.5 py-2.5 flex items-center justify-between gap-2 transition shadow-xs cursor-pointer"
+                class="w-full rounded-xl border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)] hover:border-[var(--tile-border-hover)] hover:bg-[var(--mint-50)] px-3.5 py-2.5 flex items-center justify-between gap-2 transition shadow-xs cursor-pointer"
             >
                 <span class="flex items-center gap-2 font-bold text-[var(--foreground)]">
                     <span class="flex h-6 w-6 items-center justify-center rounded bg-[var(--mint-100)] text-[var(--accent-dark)]">
@@ -156,7 +156,7 @@
             class="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[1px] p-0 sm:p-4"
             @click.self="voucherModalOpen = false"
         >
-            <div class="w-full sm:max-w-md max-h-[88vh] flex flex-col rounded-t-2xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-2xl overflow-hidden">
+            <div class="w-full sm:max-w-md max-h-[88vh] flex flex-col rounded-t-[24px] sm:rounded-[24px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[var(--card)] shadow-2xl overflow-hidden">
                 <!-- Modal Header -->
                 <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-white dark:bg-[var(--card)] px-4 py-3.5 shrink-0">
                     <div class="flex items-center gap-3">
@@ -164,6 +164,7 @@
                             type="button"
                             @click="voucherModalOpen = false"
                             aria-label="Close voucher dialog"
+                            data-console-plain
                             class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--foreground)] hover:bg-[var(--mint-100)] transition cursor-pointer"
                         >
                             <i class="fa-solid fa-arrow-left text-sm"></i>
@@ -186,7 +187,7 @@
                                 data-voucher-code-input
                                 maxlength="32"
                                 placeholder="e.g. FREECOURIER, BATTERY15"
-                                class="w-full rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-3.5 py-3 text-xs font-mono font-bold uppercase tracking-wide text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[var(--accent-dark)] focus:ring-1 focus:ring-[var(--accent-dark)]"
+                                class="meramot-input py-3 text-xs font-mono font-bold uppercase tracking-wide"
                             >
                         </div>
 
@@ -194,15 +195,15 @@
                             type="submit"
                             data-voucher-manual-submit
                             :disabled="voucherSubmitting || !manualVoucherCode.trim()"
-                            class="w-full rounded-md bg-[var(--accent-dark)] px-4 py-3 text-xs font-bold text-[var(--accent-foreground)] shadow-sm transition hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                            class="meramot-btn-primary w-full py-3 text-xs font-bold cursor-pointer"
                         >
                             <span x-text="voucherSubmitting ? 'Applying...' : 'Apply'">Apply</span>
                         </button>
                     </form>
 
                     <template x-if="voucherError">
-                        <div data-voucher-modal-error class="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-900 flex items-start gap-2">
-                            <i class="fa-solid fa-circle-exclamation text-rose-600 mt-0.5 shrink-0"></i>
+                        <div data-voucher-modal-error class="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-[11px] font-semibold text-rose-900 dark:text-rose-200 flex items-start gap-2">
+                            <i class="fa-solid fa-circle-exclamation text-rose-600 dark:text-rose-400 mt-0.5 shrink-0"></i>
                             <span x-text="voucherError"></span>
                         </div>
                     </template>
@@ -213,7 +214,7 @@
                     <h4 class="text-sm font-bold text-[var(--foreground)]">Select a voucher</h4>
 
                     @if(empty($vModalCatalog))
-                        <div class="rounded-lg border border-[var(--border)] bg-white dark:bg-[var(--card)] p-6 text-center text-xs text-[var(--muted-foreground)]">
+                        <div class="rounded-[18px] border border-[var(--border)] bg-white dark:bg-[var(--card)] p-6 text-center text-xs text-[var(--muted-foreground)]">
                             No active vouchers are currently listed for this workshop. Enter a code above if you have one.
                         </div>
                     @else
@@ -221,14 +222,14 @@
                             <template x-for="v in catalog" :key="v.code">
                                 <div
                                     :data-voucher-ticket="v.code"
-                                    class="rounded-lg border bg-white dark:bg-[var(--card)] shadow-xs overflow-hidden transition"
-                                    :class="currentAppliedCode === v.code ? 'border-emerald-500 ring-1 ring-emerald-500/30' : (v.eligible ? 'border-[var(--border)]' : 'border-[var(--border)]/80 opacity-80')"
+                                    class="rounded-[18px] border bg-white dark:bg-[var(--card)] shadow-xs overflow-hidden transition"
+                                    :class="currentAppliedCode === v.code ? 'border-emerald-500 dark:border-[#39ff7a] ring-1 ring-emerald-500/30 dark:ring-[#39ff7a]/30' : (v.eligible ? 'border-[var(--tile-border-idle)] dark:border-[var(--border)] hover:border-[var(--tile-border-hover)]' : 'border-[var(--border)]/80 opacity-80')"
                                 >
-                                    <!-- Conditional Status Strip (Foodpanda style) -->
+                                    <!-- Status Strip -->
                                     <template x-if="v.status_banner">
                                         <div
                                             class="px-3.5 py-1.5 text-[11px] font-bold border-b"
-                                            :class="v.status_tone === 'warning' ? 'bg-rose-50 text-rose-900 border-rose-200/70' : 'bg-emerald-50/80 text-emerald-900 border-emerald-200/70'"
+                                            :class="v.status_tone === 'warning' ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border-rose-200/70 dark:border-rose-800/50' : 'bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border-emerald-200/70 dark:border-emerald-800/50'"
                                             x-text="v.status_banner"
                                         ></div>
                                     </template>

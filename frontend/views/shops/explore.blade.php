@@ -32,7 +32,7 @@
 
         <!-- Quick Action: Make Request Button -->
         <div class="flex items-center shrink-0">
-            <a href="/requests/create" class="meramot-btn-primary px-3 py-2 sm:px-4 text-[11px] sm:text-xs whitespace-nowrap shrink-0" title="Post Device Repair Request">
+            <a href="/requests/create" class="meramot-btn-primary min-h-[40px] px-3.5 py-2 sm:px-4 text-[11px] sm:text-xs whitespace-nowrap shrink-0" title="Post Device Repair Request">
                 <i class="fa-solid fa-plus text-[10px] sm:text-xs"></i>
                 <span class="hidden sm:inline" data-i18n="post_repair_request">Post Device Repair Request</span>
                 <span class="inline sm:hidden btn-repair-text">Repair Request</span>
@@ -111,6 +111,7 @@
                         </span>
                         <button
                             type="button"
+                            data-console-plain
                             x-show="active"
                             x-cloak
                             @click="clearDistanceFilter()"
@@ -132,11 +133,11 @@
                     aria-label="Maximum distance in kilometers"
                     class="meramot-range-slider w-full cursor-pointer"
                 />
-                <div class="mt-3 flex flex-col gap-1.5">
+                <div class="mt-3 flex flex-col gap-2">
                     <button
                         type="button"
                         @click="$dispatch('meramot-open-location-modal')"
-                        class="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3 py-2 text-xs font-semibold text-[var(--accent-foreground)] shadow-sm transition hover:opacity-90"
+                        class="meramot-btn-primary w-full min-h-[40px] px-3 py-2 text-xs"
                     >
                         <i class="fa-solid fa-map-location-dot"></i>
                         <span data-i18n="pin_location_map">Pin Location on Map</span>
@@ -149,14 +150,14 @@
                         id="use-my-location-btn"
                         data-near-me-active="{{ $isDesktopNearMeActive ? 'true' : 'false' }}"
                         aria-pressed="{{ $isDesktopNearMeActive ? 'true' : 'false' }}"
-                        class="group w-full select-none inline-flex items-center {{ $isDesktopNearMeActive ? 'justify-between border-[var(--accent-dark)]/45 bg-[var(--mint-100)] font-semibold text-[var(--accent-dark)] shadow-sm hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]/70' : 'justify-center border-[var(--border)] bg-[var(--mint-100)]/80 font-medium text-[var(--foreground)] hover:border-[var(--accent-dark)]/50 hover:bg-[var(--mint-100)]' }} gap-2 rounded-md border px-3 py-2 text-xs transition"
+                        class="meramot-btn-secondary group w-full min-h-[40px] select-none {{ $isDesktopNearMeActive ? 'justify-between border-[var(--tile-border-hover)] bg-[var(--mint-200)]/70 font-semibold text-[var(--accent-dark)]' : 'justify-center font-medium' }} gap-2 px-3 py-2 text-xs"
                     >
                         @if($isDesktopNearMeActive)
                             <span class="inline-flex items-center gap-2 min-w-0 truncate">
                                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0"></span>
                                 <span class="truncate" data-i18n="nearby_active">Nearby Active</span>
                             </span>
-                            <span class="inline-flex items-center gap-1 rounded bg-[var(--mint-200)]/75 px-1.5 py-0.5 text-[10px] font-medium text-[var(--foreground)]/80 group-hover:bg-[var(--mint-200)] group-hover:text-[var(--foreground)] transition shrink-0">
+                            <span class="inline-flex items-center gap-1 rounded-full bg-[var(--mint-200)]/75 px-2 py-0.5 text-[10px] font-medium text-[var(--foreground)]/80 group-hover:bg-[var(--mint-200)] group-hover:text-[var(--foreground)] transition shrink-0">
                                 <span data-i18n="clear_short">Clear</span>
                                 <i class="fa-solid fa-xmark text-[9px]"></i>
                             </span>
@@ -213,7 +214,7 @@
         <main class="min-w-0 max-w-full space-y-3 sm:space-y-4">
             
             <!-- City / Area Selector Chips & Quick Filters Bar -->
-            <div x-data class="meramot-panel p-3 sm:p-4 space-y-2 min-w-0 max-w-full">
+            <div x-data class="relative z-20 meramot-panel p-3 sm:p-4 space-y-2 min-w-0 max-w-full">
                 <!-- Row 1: Nationwide Bangladesh City / District Slider -->
                 <div class="flex items-center gap-1.5 text-xs min-w-0">
                     <span class="font-semibold text-[var(--foreground)] text-[10px] sm:text-[11px] uppercase tracking-wider shrink-0">
@@ -436,6 +437,7 @@
                         </button>
                         <button
                             type="button"
+                            data-console-plain
                             x-show="active"
                             x-cloak
                             @click="clearDistanceFilter()"
@@ -516,7 +518,7 @@
             </div>
 
             <!-- ── Shop Result Cards ── -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 min-w-0">
+            <div class="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-3.5 min-w-0">
                 @forelse($shops as $shop)
                     <a
                         href="/shops/{{ $shop->slug }}"
@@ -724,6 +726,7 @@
                     </div>
                     <button
                         type="button"
+                        data-console-plain
                         @click="mobileFiltersOpen = false"
                         aria-label="Close filters"
                         class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"

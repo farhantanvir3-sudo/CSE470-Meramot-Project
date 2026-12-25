@@ -259,7 +259,7 @@
                         <a
                             href="/login"
                             @click="closeContainer()"
-                            class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+                            class="meramot-btn-primary px-4 py-1.5 text-[11px]"
                         >
                             Sign in
                         </a>

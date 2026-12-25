@@ -28,16 +28,16 @@
     isolation: isolate;
     overflow: hidden;
     border-radius: 24px;
-    border: 1.5px solid var(--tile-border-idle);
+    border: 1.5px solid var(--tile-border-idle, #7fd49e);
     background-color: var(--card);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     box-shadow: var(--tile-shadow-idle);
     transition:
-      transform 300ms var(--console-ease),
-      border-color 220ms var(--console-ease),
-      box-shadow 300ms var(--console-ease),
-      background-color 220ms var(--console-ease);
+      transform 300ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      border-color 220ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      box-shadow 300ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      background-color 220ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1));
     will-change: transform;
   }
 
@@ -49,8 +49,8 @@
     pointer-events: none;
     z-index: 0;
     opacity: 0;
-    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 18%), var(--console-sheen), transparent 68%);
-    transition: opacity 260ms var(--console-ease);
+    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 18%), var(--console-sheen, rgba(255, 255, 255, 0.55)), transparent 68%);
+    transition: opacity 260ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1));
   }
 
   .meramot-shop-tile > * {
@@ -61,7 +61,7 @@
   .meramot-shop-tile:hover,
   .meramot-shop-tile:focus-visible {
     transform: translateY(-7px) scale(1.022);
-    border-color: var(--tile-border-hover);
+    border-color: var(--tile-border-hover, #14532d);
     box-shadow: var(--tile-shadow-hover);
     z-index: 10;
     outline: none;
@@ -83,16 +83,17 @@
     isolation: isolate;
     overflow: hidden;
     border-radius: 22px;
-    border: 1.5px solid var(--tile-border-idle);
+    border: 1.5px solid var(--tile-border-idle, #7fd49e);
     background-color: var(--card);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     box-shadow: var(--tile-shadow-idle);
     transition:
-      transform 280ms var(--console-ease),
-      border-color 220ms var(--console-ease),
-      box-shadow 280ms var(--console-ease),
-      background-color 220ms var(--console-ease);
+      transform 280ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      border-color 220ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      box-shadow 280ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      background-color 220ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1));
+    will-change: transform;
   }
 
   .meramot-console-tile::before {
@@ -103,8 +104,8 @@
     pointer-events: none;
     z-index: 0;
     opacity: 0;
-    background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 18%), var(--console-sheen), transparent 68%);
-    transition: opacity 240ms var(--console-ease);
+    background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 18%), var(--console-sheen, rgba(255, 255, 255, 0.55)), transparent 68%);
+    transition: opacity 240ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1));
   }
 
   .meramot-console-tile > * {
@@ -115,7 +116,7 @@
   .meramot-console-tile:hover,
   .meramot-console-tile:focus-visible {
     transform: translateY(-5px) scale(1.016);
-    border-color: var(--tile-border-hover);
+    border-color: var(--tile-border-hover, #14532d);
     box-shadow: var(--tile-shadow-hover);
     z-index: 8;
     outline: none;
@@ -137,10 +138,11 @@
     isolation: isolate;
     overflow: hidden;
     transition:
-      transform 240ms var(--console-ease),
-      box-shadow 240ms var(--console-ease),
-      background-color 200ms var(--console-ease),
-      opacity 200ms var(--console-ease);
+      transform 240ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      box-shadow 240ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      background-color 200ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      opacity 200ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1));
+    will-change: transform;
   }
 
   .meramot-btn-primary::before {
@@ -151,13 +153,13 @@
     pointer-events: none;
     opacity: 0;
     background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.28), transparent 70%);
-    transition: opacity 220ms var(--console-ease);
+    transition: opacity 220ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1));
   }
 
   .meramot-btn-primary:hover:not(:disabled),
   .meramot-btn-primary:focus-visible:not(:disabled) {
     transform: translateY(-2px) scale(1.02);
-    box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--console-highlight), 0 10px 24px -8px var(--console-glow);
+    box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--console-highlight, #14532d), 0 10px 24px -8px var(--console-glow, rgba(20, 83, 45, 0.22));
     outline: none;
   }
 
@@ -177,10 +179,11 @@
     isolation: isolate;
     overflow: hidden;
     transition:
-      transform 240ms var(--console-ease),
-      border-color 200ms var(--console-ease),
-      box-shadow 240ms var(--console-ease),
-      background-color 200ms var(--console-ease);
+      transform 240ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      border-color 200ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      box-shadow 240ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      background-color 200ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1));
+    will-change: transform;
   }
 
   .meramot-btn-secondary::before {
@@ -190,16 +193,16 @@
     border-radius: inherit;
     pointer-events: none;
     opacity: 0;
-    background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), var(--console-sheen), transparent 70%);
-    transition: opacity 220ms var(--console-ease);
+    background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), var(--console-sheen, rgba(255, 255, 255, 0.55)), transparent 70%);
+    transition: opacity 220ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1));
   }
 
   .meramot-btn-secondary:hover:not(:disabled),
   .meramot-btn-secondary:focus-visible:not(:disabled) {
     transform: translateY(-2px) scale(1.018);
-    border-color: var(--tile-border-hover);
+    border-color: var(--tile-border-hover, #14532d);
     background-color: var(--mint-200);
-    box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--console-highlight), 0 8px 20px -8px var(--console-glow);
+    box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--console-highlight, #14532d), 0 8px 20px -8px var(--console-glow, rgba(20, 83, 45, 0.22));
     outline: none;
   }
 
@@ -246,6 +249,24 @@
    Meramot Console OS — Guaranteed Dark-Mode Neon Accents, Entrance Glides &
    Global Console Menu Button Physics (Emitted unconditionally)
    ========================================================================== */
+
+.meramot-shop-tile {
+  border-color: var(--tile-border-idle, #7fd49e);
+}
+
+.meramot-shop-tile:hover,
+.meramot-shop-tile:focus-visible {
+  border-color: var(--tile-border-hover, #14532d);
+}
+
+.meramot-console-tile {
+  border-color: var(--tile-border-idle, #7fd49e);
+}
+
+.meramot-console-tile:hover,
+.meramot-console-tile:focus-visible {
+  border-color: var(--tile-border-hover, #14532d);
+}
 
 .dark .meramot-shop-tile {
   border-color: rgba(74, 222, 128, 0.28);

@@ -74,7 +74,7 @@
                 <form method="POST" action="/delivery/location/simulate" class="inline">
                     @csrf
                     <input type="hidden" name="delivery_job_id" value="{{ $delivery->id }}">
-                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100 transition min-h-[38px]">
+                    <button type="submit" class="meramot-btn-secondary min-h-[38px] border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100">
                         <i class="fa-solid fa-route"></i>
                         <span>Simulate Next GPS Waypoint</span>
                     </button>
@@ -113,9 +113,9 @@
         </div>
 
         <!-- Device, Shop & Customer Card -->
-        <div class="mb-6 meramot-inset p-4">
+        <div class="mb-6 meramot-console-tile p-4">
             <div class="flex items-start gap-3.5">
-                <div class="w-11 h-11 bg-[var(--card)] rounded-lg flex items-center justify-center shrink-0 border border-[var(--border)] text-[var(--accent-dark)]">
+                <div class="w-11 h-11 bg-[var(--mint-100)] rounded-lg flex items-center justify-center shrink-0 border border-[var(--border)] text-[var(--accent-dark)]">
                     <i class="fa-solid fa-box-open text-lg"></i>
                 </div>
                 <div class="min-w-0 space-y-0.5 break-words">
@@ -130,26 +130,26 @@
 
         <!-- Pickup & Dropoff Cards -->
         <div class="grid gap-4 grid-cols-1 lg:grid-cols-2 mb-8">
-            <div class="meramot-inset p-4 min-w-0">
+            <div class="meramot-console-tile p-4 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <p class="text-[10px] font-bold text-[var(--muted-foreground)] uppercase tracking-wider">Pickup</p>
                     @if($delivery->pickup_otp && (\App\Services\SandboxDemoService::isDevModeEnabled() || \App\Services\SandboxDemoService::isEnabled() || config('app.debug')))
                         <details class="text-[11px]">
                             <summary class="cursor-pointer font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Demo OTP</summary>
-                            <span class="font-mono font-bold bg-[var(--card)] text-[var(--foreground)] px-2 py-0.5 rounded border border-[var(--border)]">{{ $delivery->pickup_otp }}</span>
+                            <span class="font-mono font-bold bg-[var(--mint-100)] text-[var(--foreground)] px-2 py-0.5 rounded border border-[var(--border)]">{{ $delivery->pickup_otp }}</span>
                         </details>
                     @endif
                 </div>
                 <p class="break-words text-sm font-semibold text-[var(--foreground)]">{{ $delivery->pickup_address }}</p>
             </div>
 
-            <div class="meramot-inset p-4 min-w-0">
+            <div class="meramot-console-tile p-4 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <p class="text-[10px] font-bold text-[var(--muted-foreground)] uppercase tracking-wider">Dropoff</p>
                     @if($delivery->dropoff_otp && (\App\Services\SandboxDemoService::isDevModeEnabled() || \App\Services\SandboxDemoService::isEnabled() || config('app.debug')))
                         <details class="text-[11px]">
                             <summary class="cursor-pointer font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Demo OTP</summary>
-                            <span class="font-mono font-bold bg-[var(--card)] text-[var(--foreground)] px-2 py-0.5 rounded border border-[var(--border)]">{{ $delivery->dropoff_otp }}</span>
+                            <span class="font-mono font-bold bg-[var(--mint-100)] text-[var(--foreground)] px-2 py-0.5 rounded border border-[var(--border)]">{{ $delivery->dropoff_otp }}</span>
                         </details>
                     @endif
                 </div>
@@ -162,14 +162,14 @@
             <p class="mb-3 text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
                 {{ strtoupper((string) $delivery->direction) === 'TO_SHOP' ? 'Inbound Pickup Milestones' : 'Return Delivery Milestones' }}
             </p>
-            <div class="space-y-2">
+            <div class="space-y-2.5">
                 @foreach($flowSteps as $idx => $step)
                     @php
                         $isDoneOrCurrent = $currentStepIndex >= $idx;
                         $isCurrent = $currentStepIndex === $idx;
                         $stepTimestamp = $delivery->milestone_timestamps[$step['code']] ?? null;
                     @endphp
-                    <div class="flex items-center gap-3 rounded-md border {{ $isCurrent ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--card)]/75' }} px-3.5 py-2.5">
+                    <div class="meramot-console-tile flex items-center gap-3 px-3.5 py-2.5 {{ $isCurrent ? 'border-[var(--tile-border-hover)] shadow-sm' : 'opacity-95' }}">
                         <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums {{ $isDoneOrCurrent ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)]' }}">
                             {{ $idx + 1 }}
                         </span>

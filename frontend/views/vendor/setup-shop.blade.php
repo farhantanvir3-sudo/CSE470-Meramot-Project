@@ -180,17 +180,31 @@
     @meramot-location-changed.window="applyMapLocation($event.detail)"
 >
     <div class="meramot-panel p-4 sm:p-6 md:p-8 shadow-lg">
-        <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted-foreground)]">
-            Vendor
-        </p>
-        <h1 class="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)] leading-tight">
-            {{ $isEditMode ? 'Edit vendor details' : 'Set up your shop' }}
-        </h1>
-        <p class="mt-2 max-w-3xl text-sm text-[var(--muted-foreground)]">
-            {{ $isEditMode
-                ? 'Update your workshop details, offered services, standard rates, and skill specializations.'
-                : 'Complete your workshop profile before accepting marketplace orders. Your listing becomes publicly visible once pricing, services, and business details are confirmed.' }}
-        </p>
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted-foreground)]">
+                    Vendor
+                </p>
+                <h1 class="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)] leading-tight">
+                    {{ $isEditMode ? 'Edit vendor details' : 'Set up your shop' }}
+                </h1>
+                <p class="mt-2 max-w-3xl text-sm text-[var(--muted-foreground)]">
+                    {{ $isEditMode
+                        ? 'Update your workshop details, offered services, standard rates, and skill specializations.'
+                        : 'Complete your workshop profile before accepting marketplace orders. Your listing becomes publicly visible once pricing, services, and business details are confirmed.' }}
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <a href="{{ route('vendor.onboarding') }}" class="meramot-btn-secondary min-h-[40px] sm:min-h-0">
+                    &larr; Onboarding
+                </a>
+                @if($isEditMode)
+                    <a href="{{ route('vendor.dashboard') }}" class="meramot-btn-primary min-h-[40px] sm:min-h-0">
+                        Vendor Dashboard &rarr;
+                    </a>
+                @endif
+            </div>
+        </div>
 
         @if($branches->count() > 1)
             <div class="mt-5 flex flex-col gap-2 meramot-inset p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -217,7 +231,7 @@
         @endif
 
         @if($errors->any())
-            <div class="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs md:text-sm text-rose-700 space-y-1">
+            <div class="mt-5 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs md:text-sm text-rose-700 dark:text-rose-200 space-y-1">
                 @foreach($errors->all() as $error)
                     <div>• {{ $error }}</div>
                 @endforeach
@@ -416,7 +430,7 @@
                     </label>
                 </div>
 
-                <div x-show="capError" x-cloak class="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800" x-text="capError"></div>
+                <div x-show="capError" x-cloak class="mt-3 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs font-semibold text-rose-800 dark:text-rose-200" x-text="capError"></div>
             </section>
 
             <!-- 4. Your Pricing -->
@@ -426,8 +440,8 @@
                     Configure your standard rates below. Workshops are published only with merchant-confirmed pricing.
                 </p>
 
-                <div x-show="isPureSparePartsWholesaler" x-cloak class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-950">
-                    <i class="fa-solid fa-boxes-stacked mr-1.5 text-emerald-700"></i>
+                <div x-show="isPureSparePartsWholesaler" x-cloak class="mt-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/35 px-4 py-3 text-xs text-emerald-950 dark:text-emerald-200">
+                    <i class="fa-solid fa-boxes-stacked mr-1.5 text-emerald-700 dark:text-emerald-400"></i>
                     <strong>Spare Parts Wholesaler / Store Mode active:</strong> inspection and base labor fees are optional and default to ৳0 for pure parts storefronts.
                 </div>
 
@@ -654,8 +668,8 @@
 
                 <div x-show="services.length > 0" class="mt-4 space-y-2">
                     <template x-for="(svc, index) in services" :key="svc.name">
-                        <div class="flex flex-col gap-2 rounded-lg border bg-[var(--card)] px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
-                             :class="editingIndex === index ? 'border-[var(--accent-dark)] ring-1 ring-[var(--accent-dark)]' : 'border-[var(--border)]'">
+                        <div class="meramot-console-tile flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                             :class="editingIndex === index ? 'border-[var(--accent-dark)] ring-1 ring-[var(--accent-dark)]' : ''">
                             <input type="hidden" name="skill_tags[]" :value="svc.name + '|' + (svc.price || '') + (svc.description ? ('|' + svc.description) : '')">
                             <div class="min-w-0 flex-1">
                                 <p class="break-words text-sm font-semibold text-[var(--foreground)]" x-text="svc.name"></p>
@@ -663,12 +677,12 @@
                             </div>
                             <div class="flex shrink-0 items-center justify-between gap-3 sm:justify-end sm:gap-4">
                                 <span x-show="svc.price" class="text-sm font-bold text-[var(--accent-dark)] tabular-nums" x-text="'৳' + Number(svc.price).toLocaleString()"></span>
-                                <span x-show="!svc.price" class="text-xs font-medium text-amber-700">Price required — edit to set</span>
-                                <div class="flex items-center gap-1">
-                                    <button type="button" @click="editService(index)" class="rounded-md px-2 py-1 text-xs font-semibold text-[var(--muted-foreground)] hover:bg-[var(--mint-100)] hover:text-[var(--foreground)]" aria-label="Edit service">
+                                <span x-show="!svc.price" class="text-xs font-medium text-amber-700 dark:text-amber-300">Price required — edit to set</span>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" @click="editService(index)" class="meramot-btn-secondary px-3 py-1 text-xs" aria-label="Edit service">
                                         <i class="fa-solid fa-pen text-[11px]"></i> Edit
                                     </button>
-                                    <button type="button" @click="removeService(index)" class="rounded-md px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50" aria-label="Remove service">
+                                    <button type="button" @click="removeService(index)" class="rounded-full border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-1 text-xs font-semibold text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition" aria-label="Remove service">
                                         <i class="fa-solid fa-trash text-[11px]"></i> Remove
                                     </button>
                                 </div>

@@ -136,6 +136,12 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            <a
+                href="/notifications"
+                class="meramot-btn-secondary min-h-[40px] px-4 text-xs md:text-sm"
+            >
+                <i class="fa-regular fa-bell"></i> Notifications
+            </a>
             @if(($user->role ?? '') === 'admin')
                 <a
                     href="/admin"
@@ -161,14 +167,14 @@
     </div>
 
     @if(session('success'))
-        <div class="mb-5 rounded-lg border border-emerald-300 bg-emerald-50 px-5 py-3.5 text-sm font-medium text-emerald-900 flex items-center gap-2.5 shadow-sm">
-            <i class="fa-solid fa-circle-check text-emerald-700"></i>
+        <div class="mb-5 rounded-lg border border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 px-5 py-3.5 text-sm font-medium text-emerald-900 dark:text-emerald-200 flex items-center gap-2.5 shadow-sm">
+            <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400"></i>
             <span>{{ session('success') }}</span>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="mb-5 rounded-lg border border-rose-300 bg-rose-50 px-5 py-3.5 text-xs text-rose-800 space-y-1">
+        <div class="mb-5 rounded-lg border border-rose-300 dark:border-rose-700/60 bg-rose-50 dark:bg-rose-950/40 px-5 py-3.5 text-xs text-rose-800 dark:text-rose-200 space-y-1">
             @foreach($errors->all() as $error)
                 <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $error }}</div>
             @endforeach
@@ -177,15 +183,15 @@
 
     {{-- Prompt Banner if Phone or Delivery Address Not Yet Set (e.g., Fresh Google Sign-Up) --}}
     @if($user->role === 'customer' && !$user->isBanned() && (empty($user->phone) || empty($user->address)))
-        <div class="mb-6 rounded-lg border border-amber-300 bg-amber-50/95 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="mb-6 meramot-panel !border-amber-300 dark:!border-amber-700/60 bg-amber-50/95 dark:bg-amber-950/35 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="space-y-1">
-                <span class="inline-flex items-center gap-1.5 rounded bg-amber-600 px-3 py-0.5 text-[10px] font-semibold uppercase text-white">
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-0.5 text-[10px] font-semibold uppercase text-white">
                     <i class="fa-solid fa-truck-fast"></i> Ready for Doorstep Delivery
                 </span>
-                <h2 class="text-sm md:text-base font-bold text-amber-950">
+                <h2 class="text-sm md:text-base font-bold text-amber-950 dark:text-amber-100">
                     Add your {{ empty($user->phone) && empty($user->address) ? 'phone number & delivery address' : (empty($user->phone) ? 'phone number' : 'delivery address') }}
                 </h2>
-                <p class="text-xs text-amber-900/80">
+                <p class="text-xs text-amber-900/80 dark:text-amber-200/85">
                     Save your mobile number and default address for faster checkout across repairs, service packages, and spare parts.
                 </p>
             </div>
@@ -193,7 +199,7 @@
                 type="button"
                 @click="editing = true"
                 x-show="!editing"
-                class="shrink-0 rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-white shadow transition hover:opacity-95"
+                class="meramot-btn-primary min-h-[40px] shrink-0"
             >
                 Complete Details Now
             </button>
@@ -338,7 +344,7 @@
                         <button
                             type="button"
                             @click="openOtpModal('email')"
-                            class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90"
+                            class="meramot-btn-primary min-h-[36px] !px-3 !py-1 text-[11px] font-bold"
                         >
                             Verify Email
                         </button>
@@ -365,7 +371,7 @@
                                 type="button"
                                 x-show="!editing"
                                 @click="openOtpModal('phone')"
-                                class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90"
+                                class="meramot-btn-primary min-h-[36px] !px-3 !py-1 text-[11px] font-bold"
                             >
                                 Verify Phone
                             </button>
@@ -480,7 +486,7 @@
                         <button
                             type="button"
                             @click="$dispatch('meramot-open-location-modal')"
-                            class="rounded-md bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800"
+                            class="meramot-btn-primary min-h-[36px] !px-3 !py-1.5 text-[11px] font-bold"
                         >
                             Change Pin
                         </button>
@@ -604,7 +610,7 @@
                 <button
                     type="button"
                     @click="showDeleteConfirm = true"
-                    class="inline-flex items-center justify-center min-h-[42px] rounded-md border border-red-500 bg-[var(--card)] px-6 py-2.5 text-sm font-semibold text-red-600 dark:text-red-400 transition hover:bg-red-50 dark:hover:bg-rose-950/40"
+                    class="meramot-btn-secondary min-h-[40px] !border-red-500 !text-red-600 dark:!text-red-400 hover:!bg-red-50 dark:hover:!bg-rose-950/40 px-6 py-2.5 text-sm font-semibold"
                 >
                     Delete profile
                 </button>
@@ -773,7 +779,7 @@
                     <button
                         type="submit"
                         :disabled="deleting"
-                        class="min-h-[40px] rounded-md bg-red-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+                        class="meramot-btn-primary min-h-[40px] !bg-red-600 hover:!bg-red-700 !text-white px-6 py-2.5 text-sm font-semibold"
                     >
                         <span x-text="deleting ? 'Deleting...' : 'Yes, delete'">Yes, delete</span>
                     </button>
@@ -890,7 +896,7 @@
                             type="button"
                             @click="verifyOtpNow()"
                             :disabled="otpVerifying"
-                            class="w-full min-h-[44px] rounded-md bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                            class="meramot-btn-primary w-full min-h-[44px] py-3 text-sm font-semibold"
                         >
                             <span x-text="otpVerifying ? 'Verifying...' : 'Verify Code'"></span>
                         </button>
