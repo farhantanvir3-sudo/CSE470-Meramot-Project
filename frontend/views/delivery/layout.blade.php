@@ -239,7 +239,7 @@
                 type="button"
                 @click="sidebarOpen = !sidebarOpen"
                 aria-label="Toggle Delivery Workspace Menu"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] shadow-sm transition hover:bg-[var(--mint-200)]"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--tile-border-idle)] bg-[var(--mint-100)] dark:bg-[var(--mint-200)] text-[var(--foreground)] shadow-sm transition hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]"
             >
                 <i class="fa-solid" :class="sidebarOpen ? 'fa-xmark' : 'fa-bars'"></i>
             </button>

@@ -1145,7 +1145,7 @@
                 <button
                     type="button"
                     @click="mobileMenuOpen = !mobileMenuOpen"
-                    class="flex h-[43px] w-[43px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--card)] text-lg text-[var(--foreground)] shadow-sm md:hidden"
+                    class="flex h-[43px] w-[43px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--tile-border-idle)] bg-[var(--card)] dark:bg-[var(--mint-200)] text-lg text-[var(--foreground)] shadow-sm transition hover:border-[var(--accent-dark)] md:hidden"
                     aria-label="Toggle navigation menu"
                 >
                     <span x-text="mobileMenuOpen ? '✕' : '☰'">☰</span>
