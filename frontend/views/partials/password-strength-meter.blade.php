@@ -48,23 +48,23 @@
     </div>
 
     <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1 text-[11px] text-[var(--muted-foreground)]">
-        <div class="flex items-center gap-1.5" :class="{{ $evalVar }}.checks.length ? 'text-[#1b5e36] font-semibold' : ''">
+        <div class="flex items-center gap-1.5" :class="{{ $evalVar }}.checks.length ? 'text-[#1b5e36] dark:text-emerald-400 font-semibold' : ''">
             <i class="fa-solid text-[10px]" :class="{{ $evalVar }}.checks.length ? 'fa-circle-check' : 'fa-circle'"></i>
             <span>8+ characters</span>
         </div>
-        <div class="flex items-center gap-1.5" :class="{{ $evalVar }}.checks.upper ? 'text-[#1b5e36] font-semibold' : ''">
+        <div class="flex items-center gap-1.5" :class="{{ $evalVar }}.checks.upper ? 'text-[#1b5e36] dark:text-emerald-400 font-semibold' : ''">
             <i class="fa-solid text-[10px]" :class="{{ $evalVar }}.checks.upper ? 'fa-circle-check' : 'fa-circle'"></i>
             <span>Uppercase (A-Z)</span>
         </div>
-        <div class="flex items-center gap-1.5" :class="{{ $evalVar }}.checks.lower ? 'text-[#1b5e36] font-semibold' : ''">
+        <div class="flex items-center gap-1.5" :class="{{ $evalVar }}.checks.lower ? 'text-[#1b5e36] dark:text-emerald-400 font-semibold' : ''">
             <i class="fa-solid text-[10px]" :class="{{ $evalVar }}.checks.lower ? 'fa-circle-check' : 'fa-circle'"></i>
             <span>Lowercase (a-z)</span>
         </div>
-        <div class="flex items-center gap-1.5" :class="{{ $evalVar }}.checks.number ? 'text-[#1b5e36] font-semibold' : ''">
+        <div class="flex items-center gap-1.5" :class="{{ $evalVar }}.checks.number ? 'text-[#1b5e36] dark:text-emerald-400 font-semibold' : ''">
             <i class="fa-solid text-[10px]" :class="{{ $evalVar }}.checks.number ? 'fa-circle-check' : 'fa-circle'"></i>
             <span>Number (0-9)</span>
         </div>
-        <div class="flex items-center gap-1.5 col-span-2 sm:col-span-2" :class="{{ $evalVar }}.checks.special ? 'text-[#1b5e36] font-semibold' : ''">
+        <div class="flex items-center gap-1.5 col-span-2 sm:col-span-2" :class="{{ $evalVar }}.checks.special ? 'text-[#1b5e36] dark:text-emerald-400 font-semibold' : ''">
             <i class="fa-solid text-[10px]" :class="{{ $evalVar }}.checks.special ? 'fa-circle-check' : 'fa-circle'"></i>
             <span>Symbol (!@#$%...)</span>
         </div>
@@ -74,7 +74,7 @@
         <template x-if="({{ $confirmExpr }} || '').length > 0">
             <p
                 class="mt-2 pt-1.5 border-t border-[var(--border)] flex items-center gap-1.5 text-[11px] font-semibold"
-                :class="{{ $passwordExpr }} === {{ $confirmExpr }} ? 'text-[#1b5e36]' : 'text-red-600'"
+                :class="{{ $passwordExpr }} === {{ $confirmExpr }} ? 'text-[#1b5e36] dark:text-emerald-400' : 'text-red-600 dark:text-rose-400'"
             >
                 <i class="fa-solid" :class="{{ $passwordExpr }} === {{ $confirmExpr }} ? 'fa-check-double' : 'fa-triangle-exclamation'"></i>
                 <span x-text="{{ $passwordExpr }} === {{ $confirmExpr }} ? 'Passwords match' : 'Confirmation password does not match'"></span>

@@ -43,12 +43,12 @@
     @pagehide.window="cleanup()"
 >
     <!-- Top Context Header -->
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-sm">
+    <div class="meramot-panel p-4 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <a
                     href="{{ $backUrl }}"
-                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"
                     title="{{ $backLabel }}"
                     aria-label="{{ $backLabel }}"
                 >
@@ -64,10 +64,10 @@
                             @endif
                         </h1>
                         <span class="rounded border border-[var(--border)] bg-[var(--mint-100)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-dark)]">
-                            {{ $riderVehicle }} &bull; {{ $riderStatus }}
+                            {{ $callerRole === 'delivery' ? 'Courier Dispatch' : 'Assigned Courier' }} &bull; {{ $riderVehicle }} &bull; {{ $riderStatus }}
                         </span>
                     </div>
-                    <p class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">
+                    <p class="text-xs text-[var(--muted-foreground)] truncate mt-0.5 tabular-nums">
                         @if($selectedJob)
                             Trip #{{ $selectedJob->tracking_code ?: $selectedJob->id }}
                             @if($selectedJob->repairRequest?->title)
@@ -80,11 +80,11 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                 @if($selectedJob)
                     <a
                         href="{{ route('tracking.show', $selectedJob->id) }}"
-                        class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"
+                        class="meramot-btn-secondary flex-1 sm:flex-none min-h-[40px] font-bold"
                     >
                         <i class="fa-solid fa-location-dot text-[var(--accent-dark)]"></i>
                         <span>Route Map</span>
@@ -92,7 +92,7 @@
                 @endif
                 <a
                     href="{{ $backUrl }}"
-                    class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3 py-1.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+                    class="meramot-btn-primary flex-1 sm:flex-none min-h-[40px] font-bold"
                 >
                     <span>{{ $backLabel }}</span>
                 </a>
@@ -104,7 +104,7 @@
         <!-- Context Rail: Counterparts & Eligible Trips -->
         <aside class="lg:col-span-4 space-y-4">
             @if(count($counterparts ?? []) > 1 || $callerRole === 'delivery')
-                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm space-y-2.5">
+                <div class="meramot-panel p-4 space-y-2.5">
                     <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
                         Conversation Partner
                     </h2>
@@ -122,7 +122,7 @@
                             @endphp
                             <a
                                 href="{{ $cpUrl }}"
-                                class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition {{ $isCurrentCp ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
+                                class="flex items-center justify-between gap-2 min-h-[40px] rounded-md border px-3 py-2 text-xs font-bold transition {{ $isCurrentCp ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
                             >
                                 <span class="truncate">{{ $cp['label'] }}</span>
                                 <span class="text-[10px] uppercase opacity-80 shrink-0">{{ $cp['role'] }}</span>
@@ -132,21 +132,21 @@
                 </div>
             @endif
 
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm space-y-2.5">
+            <div class="meramot-panel p-4 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
                         {{ in_array($callerRole, ['admin', 'delivery'], true) ? 'Trips & General Support' : 'Active Delivery Trips' }}
                     </h2>
-                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--foreground)]">
+                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--foreground)] tabular-nums">
                         {{ $eligibleJobs->count() }}
                     </span>
                 </div>
 
-                <div class="space-y-1.5 max-h-72 overflow-y-auto scrollbar-thin">
+                <div class="space-y-1.5 max-h-72 overflow-y-auto">
                     @if(in_array($callerRole, ['admin', 'delivery'], true))
                         <a
                             href="{{ route('support.rider-chat.show', ['riderId' => $riderId]) }}"
-                            class="block rounded-lg border px-3 py-2 text-xs transition {{ $selectedJobId === null ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
+                            class="block rounded-md border px-3 py-2.5 text-xs transition {{ $selectedJobId === null ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
                         >
                             <div class="flex items-center justify-between gap-2">
                                 <span class="truncate">General Support Dispatch</span>
@@ -166,13 +166,13 @@
                         @endphp
                         <a
                             href="{{ $ejUrl }}"
-                            class="block rounded-lg border px-3 py-2 text-xs transition {{ $isCurrentJob ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
+                            class="block rounded-md border px-3 py-2.5 text-xs transition {{ $isCurrentJob ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
                         >
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-bold truncate">{{ $jobTitle }}</span>
                                 <span class="text-[10px] font-mono uppercase shrink-0 opacity-85">{{ $ej->status }}</span>
                             </div>
-                            <p class="mt-0.5 text-[11px] truncate opacity-80">
+                            <p class="mt-0.5 text-[11px] truncate opacity-80 tabular-nums">
                                 {{ $ej->tracking_code ?: ('Job #' . $ej->id) }}
                             </p>
                         </a>
@@ -186,14 +186,14 @@
         </aside>
 
         <!-- Main Conversation Panel -->
-        <section class="lg:col-span-8 rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col min-h-[460px] h-[calc(100dvh-16rem)] max-h-[680px] overflow-hidden">
+        <section class="lg:col-span-8 meramot-panel flex flex-col min-h-[420px] h-[65dvh] lg:h-[calc(100dvh-15rem)] max-h-[680px] overflow-hidden">
             <!-- Thread Bar -->
             <div class="px-4 py-3 border-b border-[var(--border)] bg-[var(--mint-100)] flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <p class="text-xs font-bold text-[var(--foreground)] truncate">
                         Chatting with {{ $activeCounterpart['name'] ?? $riderName }}
                     </p>
-                    <p class="text-[11px] text-[var(--muted-foreground)] truncate">
+                    <p class="text-[11px] text-[var(--muted-foreground)] truncate tabular-nums">
                         {{ $selectedJob ? ('Scoped to Trip #' . ($selectedJob->tracking_code ?: $selectedJob->id)) : 'Direct Support Channel' }}
                     </p>
                 </div>
@@ -207,7 +207,7 @@
                 x-ref="stream"
                 id="chat-messages"
                 style="background-color: color-mix(in srgb, var(--background) 55%, transparent);"
-                class="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin"
+                class="flex-1 overflow-y-auto p-4 space-y-3"
             >
                 <template x-if="messages.length === 0">
                     <div class="h-full flex flex-col items-center justify-center text-center px-4 py-12 text-[var(--muted-foreground)]">
@@ -220,7 +220,7 @@
                 <template x-for="msg in messages" :key="msg.id">
                     <div class="flex" :class="Number(msg.sender_user_id) === currentUserId ? 'justify-end' : 'justify-start'">
                         <div
-                            class="max-w-[85%] sm:max-w-[75%] rounded-xl px-3.5 py-2.5 border shadow-sm break-words"
+                            class="max-w-[85%] sm:max-w-[75%] rounded-lg px-3.5 py-2.5 border shadow-sm break-words"
                             :class="Number(msg.sender_user_id) === currentUserId
                                 ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]'
                                 : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]'"
@@ -231,7 +231,7 @@
                             </div>
                             <p class="text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words" x-text="msg.message"></p>
                             <span
-                                class="block text-[10px] mt-1 text-right opacity-75"
+                                class="block text-[10px] mt-1 text-right opacity-75 tabular-nums"
                                 x-text="msg.formatted_time || ''"
                             ></span>
                         </div>
@@ -243,7 +243,7 @@
             <div
                 x-show="errorMsg"
                 x-cloak
-                class="mx-4 mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900 flex items-center justify-between gap-2"
+                class="mx-4 mt-2 rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900 flex items-center justify-between gap-2"
             >
                 <span x-text="errorMsg"></span>
                 <button type="button" @click="errorMsg = ''" class="font-bold text-rose-700 hover:text-rose-900">&times;</button>
@@ -271,12 +271,12 @@
                     maxlength="2000"
                     autocomplete="off"
                     placeholder="Write a message..."
-                    class="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[var(--accent-dark)]"
+                    class="flex-1 min-w-0 min-h-[42px] rounded-md border border-[var(--border)] bg-white dark:bg-[var(--background)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[var(--accent-dark)]"
                 >
                 <button
                     type="submit"
                     :disabled="sending || !draft.trim()"
-                    class="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-dark)] px-4 py-2.5 text-xs sm:text-sm font-bold text-[var(--accent-foreground)] transition hover:opacity-90 disabled:opacity-50"
+                    class="meramot-btn-primary shrink-0 min-h-[42px] px-4 py-2.5 text-xs sm:text-sm font-bold"
                 >
                     <i class="fa-solid fa-paper-plane text-xs"></i>
                     <span x-text="sending ? 'Sending...' : 'Send'">Send</span>

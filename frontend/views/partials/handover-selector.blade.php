@@ -20,7 +20,7 @@
             <label class="block font-bold text-[var(--foreground)] mb-2">Device Drop-Off *</label>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label
-                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowInShop ? 'opacity-55 cursor-not-allowed bg-slate-50/70' : 'cursor-pointer' }}"
+                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowInShop ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
                     :class="pickupMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
                 >
                     <div class="flex items-start gap-2.5 min-w-0">
@@ -30,7 +30,7 @@
                             value="IN_SHOP"
                             x-model="pickupMethod"
                             {{ !$allowInShop ? 'disabled' : '' }}
-                            class="mt-0.5 accent-[#244229]"
+                            class="mt-0.5 accent-[#244229] dark:accent-[#b5e4a8]"
                         >
                         <div class="min-w-0">
                             <span class="font-bold text-[var(--foreground)] block">Drop off at shop</span>
@@ -39,13 +39,13 @@
                             </span>
                         </div>
                     </div>
-                    <span class="font-bold text-xs {{ $allowInShop ? 'text-emerald-700' : 'text-[var(--muted-foreground)]' }} shrink-0">
+                    <span class="font-bold text-xs {{ $allowInShop ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--muted-foreground)]' }} shrink-0 tabular-nums">
                         {{ $allowInShop ? '৳0' : 'N/A' }}
                     </span>
                 </label>
 
                 <label
-                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowCourier ? 'opacity-55 cursor-not-allowed bg-slate-50/70' : 'cursor-pointer' }}"
+                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowCourier ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
                     :class="pickupMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
                 >
                     <div class="flex items-start gap-2.5 min-w-0">
@@ -55,7 +55,7 @@
                             value="COURIER"
                             x-model="pickupMethod"
                             {{ !$allowCourier ? 'disabled' : '' }}
-                            class="mt-0.5 accent-[#244229]"
+                            class="mt-0.5 accent-[#244229] dark:accent-[#b5e4a8]"
                         >
                         <div class="min-w-0">
                             <span class="font-bold text-[var(--foreground)] block">Courier pickup</span>
@@ -64,7 +64,7 @@
                             </span>
                         </div>
                     </div>
-                    <span class="font-bold text-xs text-[var(--accent-dark)] shrink-0">
+                    <span class="font-bold text-xs text-[var(--accent-dark)] shrink-0 tabular-nums">
                         @if($allowCourier)
                             +৳<span x-text="activeLegFee">{{ number_format($regLeg, 0) }}</span>
                         @else
@@ -80,7 +80,7 @@
             <label class="block font-bold text-[var(--foreground)] mb-2">Device Return *</label>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label
-                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowInShop ? 'opacity-55 cursor-not-allowed bg-slate-50/70' : 'cursor-pointer' }}"
+                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowInShop ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
                     :class="returnMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
                 >
                     <div class="flex items-start gap-2.5 min-w-0">
@@ -90,7 +90,7 @@
                             value="IN_SHOP"
                             x-model="returnMethod"
                             {{ !$allowInShop ? 'disabled' : '' }}
-                            class="mt-0.5 accent-[#244229]"
+                            class="mt-0.5 accent-[#244229] dark:accent-[#b5e4a8]"
                         >
                         <div class="min-w-0">
                             <span class="font-bold text-[var(--foreground)] block">Pick up at shop</span>
@@ -99,13 +99,13 @@
                             </span>
                         </div>
                     </div>
-                    <span class="font-bold text-xs {{ $allowInShop ? 'text-emerald-700' : 'text-[var(--muted-foreground)]' }} shrink-0">
+                    <span class="font-bold text-xs {{ $allowInShop ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--muted-foreground)]' }} shrink-0 tabular-nums">
                         {{ $allowInShop ? '৳0' : 'N/A' }}
                     </span>
                 </label>
 
                 <label
-                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowCourier ? 'opacity-55 cursor-not-allowed bg-slate-50/70' : 'cursor-pointer' }}"
+                    class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowCourier ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
                     :class="returnMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
                 >
                     <div class="flex items-start gap-2.5 min-w-0">
@@ -115,7 +115,7 @@
                             value="COURIER"
                             x-model="returnMethod"
                             {{ !$allowCourier ? 'disabled' : '' }}
-                            class="mt-0.5 accent-[#244229]"
+                            class="mt-0.5 accent-[#244229] dark:accent-[#b5e4a8]"
                         >
                         <div class="min-w-0">
                             <span class="font-bold text-[var(--foreground)] block">Courier delivery</span>
@@ -124,7 +124,7 @@
                             </span>
                         </div>
                     </div>
-                    <span class="font-bold text-xs text-[var(--accent-dark)] shrink-0">
+                    <span class="font-bold text-xs text-[var(--accent-dark)] shrink-0 tabular-nums">
                         @if($allowCourier)
                             +৳<span x-text="activeLegFee">{{ number_format($regLeg, 0) }}</span>
                         @else
@@ -150,7 +150,7 @@
                         name="return_method"
                         value="COURIER"
                         x-model="returnMethod"
-                        class="mt-0.5 accent-[#244229]"
+                        class="mt-0.5 accent-[#244229] dark:accent-[#b5e4a8]"
                     >
                     <div class="min-w-0">
                         <span class="font-bold text-[var(--foreground)] block">Courier delivery</span>
@@ -159,13 +159,13 @@
                         </span>
                     </div>
                 </div>
-                <span class="font-bold text-xs text-[var(--accent-dark)] shrink-0">
+                <span class="font-bold text-xs text-[var(--accent-dark)] shrink-0 tabular-nums">
                     ৳{{ number_format($regSpFee, 0) }}+
                 </span>
             </label>
 
             <label
-                class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowStorePickup ? 'opacity-55 cursor-not-allowed bg-slate-50/70' : 'cursor-pointer' }}"
+                class="rounded-lg border-2 p-3.5 transition flex items-start justify-between gap-2.5 {{ !$allowStorePickup ? 'opacity-55 cursor-not-allowed bg-slate-50/70 dark:bg-[var(--mint-100)]/40' : 'cursor-pointer' }}"
                 :class="returnMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'"
             >
                 <div class="flex items-start gap-2.5 min-w-0">
@@ -175,7 +175,7 @@
                         value="IN_SHOP"
                         x-model="returnMethod"
                         {{ !$allowStorePickup ? 'disabled' : '' }}
-                        class="mt-0.5 accent-[#244229]"
+                        class="mt-0.5 accent-[#244229] dark:accent-[#b5e4a8]"
                     >
                     <div class="min-w-0">
                         <span class="font-bold text-[var(--foreground)] block">Pick up at store</span>
@@ -184,7 +184,7 @@
                         </span>
                     </div>
                 </div>
-                <span class="font-bold text-xs {{ $allowStorePickup ? 'text-emerald-700' : 'text-[var(--muted-foreground)]' }} shrink-0">
+                <span class="font-bold text-xs {{ $allowStorePickup ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--muted-foreground)]' }} shrink-0 tabular-nums">
                     {{ $allowStorePickup ? '৳0' : 'N/A' }}
                 </span>
             </label>

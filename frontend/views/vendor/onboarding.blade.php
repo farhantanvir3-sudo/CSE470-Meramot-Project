@@ -153,15 +153,15 @@ Models Touched: User, VendorProfile, RepairShop
     {{-- AUTHENTICATED VENDOR ONBOARDING HUB (Status + OTP + Next Steps)       --}}
     {{-- ===================================================================== --}}
     @if($profile)
-        <div class="space-y-2">
-            <h1 class="text-2xl font-bold text-[var(--foreground)]">Vendor onboarding</h1>
+        <div class="space-y-1.5">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)] leading-tight">Vendor onboarding</h1>
             <p class="text-xs text-[var(--muted-foreground)]">
                 We verify every shop before listing it publicly on Meramot.
             </p>
         </div>
 
         {{-- Card 1: Application & Storefront Status --}}
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+        <div class="meramot-panel p-5 sm:p-6 space-y-4">
             <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
                 <div>
                     <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-dark)]">Status</span>
@@ -408,7 +408,7 @@ Models Touched: User, VendorProfile, RepairShop
                                 name="owner_name"
                                 value="{{ old('owner_name') }}"
                                 placeholder="e.g. Tariqul Islam"
-                                class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 text-xs outline-none"
+                                class="meramot-input py-2.5 text-xs"
                                 required
                             >
                         </div>
@@ -419,7 +419,7 @@ Models Touched: User, VendorProfile, RepairShop
                                 name="owner_email"
                                 value="{{ old('owner_email') }}"
                                 placeholder="owner@yourworkshop.bd"
-                                class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 text-xs outline-none"
+                                class="meramot-input py-2.5 text-xs"
                                 required
                             >
                         </div>
@@ -433,7 +433,7 @@ Models Touched: User, VendorProfile, RepairShop
                                 maxlength="14"
                                 value="{{ old('owner_phone') }}"
                                 placeholder="+88017XXXXXXXX"
-                                class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 text-xs outline-none"
+                                class="meramot-input py-2.5 text-xs font-mono tabular-nums"
                                 required
                             >
                         </div>
@@ -449,7 +449,7 @@ Models Touched: User, VendorProfile, RepairShop
                                     autocomplete="new-password"
                                     minlength="8"
                                     placeholder="Min. 8 characters"
-                                    class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] pl-3 pr-14 py-2.5 text-xs outline-none"
+                                    class="meramot-input py-2.5 pr-14 text-xs"
                                     required
                                 >
                                 <button type="button" @click="showOwnerPass = !showOwnerPass" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--muted-foreground)]">
@@ -473,7 +473,7 @@ Models Touched: User, VendorProfile, RepairShop
                     name="shop_name"
                     value="{{ old('shop_name', $profile->shop_name ?? '') }}"
                     placeholder="e.g. Dhaka Circuit Care"
-                    class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] p-3 text-xs outline-none"
+                    class="meramot-input py-3 text-xs"
                     required
                 >
             </div>
@@ -486,7 +486,7 @@ Models Touched: User, VendorProfile, RepairShop
                         name="business_license_no"
                         value="{{ old('business_license_no', $profile->business_license_no ?? '') }}"
                         placeholder="TRAD/DNCC/129482"
-                        class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] p-3 text-xs outline-none"
+                        class="meramot-input py-3 text-xs font-mono"
                         required
                     >
                 </div>
@@ -501,7 +501,7 @@ Models Touched: User, VendorProfile, RepairShop
                         data-digits-only
                         value="{{ old('nid_number', $profile->nid_number ?? '') }}"
                         placeholder="199219293120"
-                        class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] p-3 text-xs outline-none"
+                        class="meramot-input py-3 text-xs font-mono tabular-nums"
                         required
                     >
                 </div>
@@ -755,14 +755,14 @@ Models Touched: User, VendorProfile, RepairShop
                 </div>
 
                 <!-- Option: Sync Coordinates to Storefront Address -->
-                <label class="flex items-center gap-2.5 cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 font-bold text-[var(--foreground)]">
+                <label class="flex items-center gap-2.5 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 font-bold text-[var(--foreground)]">
                     <input
                         type="checkbox"
                         name="same_as_gps_location"
                         value="1"
                         x-model="sameAsGps"
                         @change="syncSameAsGps()"
-                        class="h-4 w-4 accent-[#244229]"
+                        class="h-4 w-4 accent-[var(--accent-dark)]"
                     >
                     <span>Use pinned map coordinates as my public storefront address</span>
                 </label>
@@ -777,9 +777,9 @@ Models Touched: User, VendorProfile, RepairShop
                         name="shop_address"
                         x-model="shopAddress"
                         :readonly="sameAsGps"
-                        :class="sameAsGps ? 'opacity-75 cursor-not-allowed bg-[var(--card)]' : 'bg-[var(--mint-300)] focus:bg-[var(--mint-100)]'"
+                        :class="sameAsGps ? 'opacity-75 cursor-not-allowed' : ''"
                         placeholder="e.g. Level 4, Shop 412, Multiplan Center, Elephant Road, Dhaka"
-                        class="w-full rounded-lg border-2 border-[var(--border)] p-3 text-xs outline-none"
+                        class="meramot-input py-3 text-xs"
                         required
                     >
 
@@ -806,7 +806,7 @@ Models Touched: User, VendorProfile, RepairShop
                         name="is_branched"
                         value="1"
                         x-model="isBranched"
-                        class="mt-0.5 h-4 w-4 accent-[#244229]"
+                        class="mt-0.5 h-4 w-4 accent-[var(--accent-dark)]"
                     >
                     <div>
                         <span class="font-bold text-[var(--foreground)] block">Enable Multi-Branch Tagging (Operate Multiple Shops Under Same Brand)</span>
@@ -835,10 +835,10 @@ Models Touched: User, VendorProfile, RepairShop
                     }
                 @endphp
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3.5">
-                    <label class="flex items-center gap-2 font-medium text-[var(--foreground)]"><input type="checkbox" name="categories[]" value="Laptop" {{ in_array('Laptop', $selectedCats) ? 'checked' : '' }} class="accent-[#244229]"> Laptop &amp; PC Motherboards</label>
-                    <label class="flex items-center gap-2 font-medium text-[var(--foreground)]"><input type="checkbox" name="categories[]" value="Phone" {{ in_array('Phone', $selectedCats) ? 'checked' : '' }} class="accent-[#244229]"> Smartphone Hardware</label>
-                    <label class="flex items-center gap-2 font-medium text-[var(--foreground)]"><input type="checkbox" name="categories[]" value="Display" {{ in_array('Display', $selectedCats) ? 'checked' : '' }} class="accent-[#244229]"> Display Panel Replacement</label>
-                    <label class="flex items-center gap-2 font-medium text-[var(--foreground)]"><input type="checkbox" name="categories[]" value="WaterDamage" {{ in_array('WaterDamage', $selectedCats) ? 'checked' : '' }} class="accent-[#244229]"> Water Damage Micro-soldering</label>
+                    <label class="flex items-center gap-2 font-medium text-[var(--foreground)]"><input type="checkbox" name="categories[]" value="Laptop" {{ in_array('Laptop', $selectedCats) ? 'checked' : '' }} class="accent-[var(--accent-dark)]"> Laptop &amp; PC Motherboards</label>
+                    <label class="flex items-center gap-2 font-medium text-[var(--foreground)]"><input type="checkbox" name="categories[]" value="Phone" {{ in_array('Phone', $selectedCats) ? 'checked' : '' }} class="accent-[var(--accent-dark)]"> Smartphone Hardware</label>
+                    <label class="flex items-center gap-2 font-medium text-[var(--foreground)]"><input type="checkbox" name="categories[]" value="Display" {{ in_array('Display', $selectedCats) ? 'checked' : '' }} class="accent-[var(--accent-dark)]"> Display Panel Replacement</label>
+                    <label class="flex items-center gap-2 font-medium text-[var(--foreground)]"><input type="checkbox" name="categories[]" value="WaterDamage" {{ in_array('WaterDamage', $selectedCats) ? 'checked' : '' }} class="accent-[var(--accent-dark)]"> Water Damage Micro-soldering</label>
                 </div>
             </div>
 
@@ -851,21 +851,21 @@ Models Touched: User, VendorProfile, RepairShop
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <label class="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 cursor-pointer">
-                        <input type="checkbox" name="courier_pickup" value="1" {{ old('courier_pickup', $profile->courier_pickup ?? false) ? 'checked' : '' }} class="mt-0.5 h-4 w-4 accent-[#244229] shrink-0">
+                        <input type="checkbox" name="courier_pickup" value="1" {{ old('courier_pickup', $profile->courier_pickup ?? false) ? 'checked' : '' }} class="mt-0.5 h-4 w-4 accent-[var(--accent-dark)] shrink-0">
                         <div>
                             <span class="block font-bold text-[var(--foreground)]">Courier Pickup</span>
                             <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Platform rider collects the device from the customer, brings it to your shop, and returns it after repair.</span>
                         </div>
                     </label>
                     <label class="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 cursor-pointer">
-                        <input type="checkbox" name="in_shop_repair" value="1" {{ old('in_shop_repair', $profile->in_shop_repair ?? true) ? 'checked' : '' }} class="mt-0.5 h-4 w-4 accent-[#244229] shrink-0">
+                        <input type="checkbox" name="in_shop_repair" value="1" {{ old('in_shop_repair', $profile->in_shop_repair ?? true) ? 'checked' : '' }} class="mt-0.5 h-4 w-4 accent-[var(--accent-dark)] shrink-0">
                         <div>
                             <span class="block font-bold text-[var(--foreground)]">In-Shop Repair</span>
                             <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Customer walks into your shop for on-site repair and pays through Meramot — no courier delivery needed.</span>
                         </div>
                     </label>
                     <label class="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 cursor-pointer">
-                        <input type="checkbox" name="spare_parts" value="1" {{ old('spare_parts', $profile->spare_parts ?? false) ? 'checked' : '' }} class="mt-0.5 h-4 w-4 accent-[#244229] shrink-0">
+                        <input type="checkbox" name="spare_parts" value="1" {{ old('spare_parts', $profile->spare_parts ?? false) ? 'checked' : '' }} class="mt-0.5 h-4 w-4 accent-[var(--accent-dark)] shrink-0">
                         <div>
                             <span class="block font-bold text-[var(--foreground)]">Spare Parts Store</span>
                             <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Sell genuine components. Leave repair options unchecked to operate purely as a Spare Parts Wholesaler.</span>
@@ -888,7 +888,7 @@ Models Touched: User, VendorProfile, RepairShop
                 ])
             </div>
 
-            <button type="submit" class="w-full rounded-full bg-[var(--accent-dark)] hover:opacity-95 text-[var(--accent-foreground)] font-bold py-3 text-xs mt-4 shadow-md transition">
+            <button type="submit" class="meramot-btn-primary w-full py-3 mt-4">
                 {{ $profile ? 'Save & Resubmit Application for Verification' : 'Submit Application for Verification' }}
             </button>
         </form>
@@ -905,11 +905,11 @@ Models Touched: User, VendorProfile, RepairShop
     >
         <div
             @click.away="otpModalOpen = false"
-            class="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl space-y-4"
+            class="w-full max-w-md meramot-panel p-6 shadow-2xl space-y-4"
         >
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-bold text-[var(--foreground)]" x-text="otpChannel === 'phone' ? 'Verify Phone Number' : 'Verify Business Email'"></h3>
-                <button type="button" @click="otpModalOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                <button type="button" @click="otpModalOpen = false" aria-label="Close verification modal" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                     <i class="fa-solid fa-xmark text-base"></i>
                 </button>
             </div>
@@ -920,11 +920,11 @@ Models Touched: User, VendorProfile, RepairShop
             </p>
 
             <template x-if="otpFeedback">
-                <div class="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900" x-text="otpFeedback"></div>
+                <div class="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900" x-text="otpFeedback"></div>
             </template>
 
             <template x-if="otpError">
-                <div class="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" x-text="otpError"></div>
+                <div class="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" x-text="otpError"></div>
             </template>
 
             <div x-show="!otpStepSent" class="pt-1">
@@ -932,7 +932,7 @@ Models Touched: User, VendorProfile, RepairShop
                     type="button"
                     @click="sendOtpNow()"
                     :disabled="otpSending"
-                    class="w-full rounded-full bg-[var(--accent-dark)] py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 disabled:opacity-50 transition"
+                    class="meramot-btn-primary w-full py-2.5"
                 >
                     <span x-show="!otpSending">Send 6-digit OTP Code</span>
                     <span x-show="otpSending">Sending code...</span>
@@ -950,7 +950,7 @@ Models Touched: User, VendorProfile, RepairShop
                         maxlength="6"
                         x-model="otpCode"
                         placeholder="000000"
-                        class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-center font-mono text-base tracking-[0.35em] font-bold outline-none"
+                        class="meramot-input py-2.5 text-center font-mono text-base tracking-[0.35em] font-bold tabular-nums"
                     >
                 </div>
                 <div class="flex items-center gap-2">
@@ -958,7 +958,7 @@ Models Touched: User, VendorProfile, RepairShop
                         type="button"
                         @click="verifyOtpNow()"
                         :disabled="otpVerifying"
-                        class="flex-1 rounded-full bg-[var(--accent-dark)] py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 disabled:opacity-50 transition"
+                        class="meramot-btn-primary flex-1 py-2.5"
                     >
                         <span x-show="!otpVerifying">Verify Code</span>
                         <span x-show="otpVerifying">Verifying...</span>
@@ -967,7 +967,7 @@ Models Touched: User, VendorProfile, RepairShop
                         type="button"
                         @click="sendOtpNow()"
                         :disabled="otpSending"
-                        class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"
+                        class="meramot-btn-secondary py-2.5"
                     >
                         Resend
                     </button>

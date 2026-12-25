@@ -27,11 +27,11 @@
 
     <div class="space-y-2">
         <template x-for="(part, idx) in parts" :key="idx">
-            <div class="rounded-xl border border-[var(--border)]/60 {{ $partFieldBg }} p-2.5 space-y-2">
+            <div class="rounded-lg border border-[var(--border)]/60 {{ $partFieldBg }} p-2.5 space-y-2">
                 <div class="flex flex-col sm:flex-row sm:items-center gap-2">
                     <div class="flex items-center gap-2 min-w-0 flex-1">
                         <span
-                            class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--mint-200)] text-[11px] font-bold text-[var(--accent-dark)]"
+                            class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--mint-200)] text-[11px] font-bold text-[var(--accent-dark)] tabular-nums"
                             x-text="(idx + 1) + '.'"
                         ></span>
                         <input
@@ -39,12 +39,12 @@
                             :name="`parts_items[${idx}][name]`"
                             x-model="part.name"
                             placeholder="Part / Component name (e.g. OLED Display, Charging IC)"
-                            class="w-full min-w-0 rounded-lg border border-[var(--border)] bg-white/80 dark:bg-[var(--mint-300)] px-2.5 py-1.5 text-xs text-[var(--foreground)] outline-none focus:ring-1 focus:ring-[var(--accent-dark)]"
+                            class="meramot-input w-full min-w-0 px-2.5 py-1.5 text-xs"
                         >
                     </div>
 
                     <div class="flex items-center justify-between sm:justify-end gap-2 pl-8 sm:pl-0 shrink-0">
-                        <div class="flex items-center rounded-lg border border-[var(--border)] bg-white/80 dark:bg-[var(--mint-300)] px-2 py-1.5 w-32 sm:w-28">
+                        <div class="flex items-center rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-2 py-1.5 w-32 sm:w-28">
                             <span class="text-[11px] font-bold text-[var(--muted-foreground)] mr-1">৳</span>
                             <input
                                 type="number"
@@ -55,13 +55,13 @@
                                 onwheel="this.blur()"
                                 placeholder="0"
                                 aria-label="Part cost in BDT"
-                                class="w-full min-w-0 bg-transparent text-xs font-bold text-[var(--foreground)] outline-none"
+                                class="w-full min-w-0 bg-transparent text-xs font-bold text-[var(--foreground)] outline-none tabular-nums"
                             >
                         </div>
                         <button
                             type="button"
                             @click="removePart(idx)"
-                            class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--mint-100)] text-[var(--muted-foreground)] hover:text-rose-700 hover:border-rose-300 transition shrink-0"
+                            class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--muted-foreground)] hover:text-rose-700 hover:border-rose-300 transition shrink-0"
                             :title="parts.length > 1 ? 'Remove part row' : 'Clear part row'"
                             aria-label="Remove part row"
                         >
@@ -71,7 +71,7 @@
                 </div>
 
                 <!-- Per-Part Warranty Checkbox & Days Entry -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pl-8 pt-1.5 border-t border-[var(--border)]/40">
+                <div class="flex flex-wrap items-center justify-between gap-2 pl-0 sm:pl-8 pt-1.5 border-t border-[var(--border)]/40">
                     <input type="hidden" :name="`parts_items[${idx}][warranty_configured]`" value="1">
                     <label class="inline-flex items-center gap-2 cursor-pointer select-none min-w-0">
                         <input
@@ -103,7 +103,7 @@
                             min="1"
                             max="730"
                             aria-label="Part warranty days"
-                            class="w-20 rounded-lg border border-[var(--border)] bg-white/90 dark:bg-[var(--mint-300)] px-2 py-1 text-xs font-bold text-[var(--foreground)] outline-none focus:ring-1 focus:ring-[var(--accent-dark)]"
+                            class="w-20 rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-2 py-1 text-xs font-bold text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)] tabular-nums"
                         >
                     </div>
                     <span
@@ -123,7 +123,7 @@
             <span class="font-semibold text-[var(--muted-foreground)]">Parts Subtotal</span>
             <span class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]" x-text="warrantySummaryText"></span>
         </div>
-        <span class="font-bold text-[var(--foreground)]">৳<span x-text="formatMoney(partsSubtotal)">0.00</span></span>
+        <span class="font-bold text-[var(--foreground)] tabular-nums">৳<span x-text="formatMoney(partsSubtotal)">0.00</span></span>
     </div>
     <input type="hidden" name="parts_cost" :value="partsSubtotal.toFixed(2)">
 </div>

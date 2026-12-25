@@ -18,19 +18,19 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
 
 <div class="mx-auto max-w-6xl px-4 py-6 md:px-6 space-y-5">
     @if($notFoundId ?? null)
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-8 text-center space-y-4 shadow-sm">
+        <div class="meramot-panel p-8 text-center space-y-4">
             <div class="mx-auto h-14 w-14 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center text-[var(--accent-dark)]">
                 <i class="fa-solid fa-location-crosshairs text-xl"></i>
             </div>
-            <h1 class="text-2xl font-bold text-[var(--foreground)]">Courier GPS Map</h1>
-            <p class="text-xs text-[var(--muted-foreground)] max-w-md mx-auto">
-                Dispatch reference <span class="font-mono font-bold">#{{ $notFoundId }}</span> has no active courier trip yet. Once a rider accepts your pickup or return leg, courier GPS coordinates and ETA appear here automatically.
+            <h1 class="text-xl sm:text-2xl font-bold text-[var(--foreground)]">Courier GPS Map</h1>
+            <p class="text-xs text-[var(--muted-foreground)] max-w-md mx-auto leading-relaxed">
+                Dispatch reference <span class="font-mono font-bold text-[var(--foreground)] tabular-nums">#{{ $notFoundId }}</span> has no active courier trip yet. Once a rider accepts your pickup or return leg, courier GPS coordinates and ETA appear here automatically.
             </p>
-            <div class="flex justify-center gap-3 pt-2">
-                <a href="/requests" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+                <a href="/requests" class="meramot-btn-primary min-h-[40px] px-5 font-bold">
                     View My Orders
                 </a>
-                <a href="/" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-5 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
+                <a href="/" class="meramot-btn-secondary min-h-[40px] px-5 font-bold">
                     Back to Marketplace
                 </a>
             </div>
@@ -57,50 +57,56 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
 
         <div x-data="meramotLiveTrackingMap(@js($t), @js($statusOrder))" x-init="boot()" class="space-y-5">
             <!-- Header & Refresh Controls -->
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
                         <a href="/" class="hover:underline">Home</a>
                         @if($repairRequest)
-                            <span>›</span>
-                            <a href="{{ route('requests.track', $repairRequest->id) }}" class="hover:underline font-semibold text-[var(--accent-dark)]">
+                            <span>/</span>
+                            <a href="{{ route('requests.track', $repairRequest->id) }}" class="hover:underline font-semibold text-[var(--accent-dark)] tabular-nums">
                                 Order #{{ $repairRequest->id }}
                             </a>
                         @endif
-                        <span>›</span>
-                        <span>Courier GPS Tracking</span>
+                        <span>/</span>
+                        <span class="font-semibold text-[var(--foreground)]">Courier GPS Tracking</span>
                     </div>
-                    <h1 class="text-2xl font-bold text-[var(--foreground)]">Courier Route &amp; ETA</h1>
-                    <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-                        Ref: <span class="font-mono font-bold text-[var(--foreground)]" x-text="state.tracking_code"></span>
-                        • Leg: <span class="font-bold" x-text="state.direction === 'TO_CUSTOMER' ? @js($toCustomerLegLabel) : 'Customer → Workshop Pickup'"></span>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <h1 class="text-xl sm:text-2xl font-bold text-[var(--foreground)]">Courier Route &amp; ETA</h1>
+                        <span class="inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-900">
+                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+                            Tracking Active
+                        </span>
+                    </div>
+                    <p class="text-xs text-[var(--muted-foreground)] mt-1">
+                        Ref: <span class="font-mono font-bold text-[var(--foreground)] tabular-nums" x-text="state.tracking_code"></span>
+                        • Leg: <span class="font-bold text-[var(--foreground)]" x-text="state.direction === 'TO_CUSTOMER' ? @js($toCustomerLegLabel) : 'Customer → Workshop Pickup'"></span>
                     </p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button type="button" @click="toggleAutoRefresh()"
-                            :class="autoRefresh ? 'bg-emerald-700 text-white' : 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)]'"
-                            class="inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition shadow-sm">
+                            :class="autoRefresh ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]'"
+                            class="inline-flex items-center min-h-[40px] gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition shadow-sm tabular-nums">
                         <span class="h-2 w-2 rounded-full" :class="autoRefresh ? 'bg-emerald-200' : 'bg-slate-400'"></span>
                         <span x-text="autoRefresh ? 'Auto-refresh: 5s' : 'Auto-refresh Paused'"></span>
                     </button>
                     <button type="button" @click="pollNow()"
-                            class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[var(--foreground)] transition">
+                            class="meramot-btn-secondary min-h-[40px] font-bold">
                         <i class="fa-solid fa-arrows-rotate" :class="loading ? 'fa-spin' : ''"></i> Refresh
                     </button>
                 </div>
             </div>
 
             <!-- 5-Step Courier Milestone Progress Strip -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 md:p-5 shadow-sm">
-                <div class="grid grid-cols-5 gap-2 text-center">
+            <div class="meramot-panel p-4 md:p-5">
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-2 text-center">
                     @foreach($milestones as $idx => $ms)
-                        <div class="flex flex-col items-center gap-1.5">
-                            <div :class="currentStep >= {{ $idx }} ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)] border border-[var(--border)]'"
-                                 class="h-9 w-9 rounded-full flex items-center justify-center text-xs transition">
+                        <div class="flex flex-col items-center gap-1.5 min-w-0 {{ $loop->last ? 'col-span-2 sm:col-span-1' : '' }}">
+                            <div :class="currentStep >= {{ $idx }} ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)] border border-[var(--border)]'"
+                                 class="h-9 w-9 rounded-full flex items-center justify-center text-xs transition shrink-0">
                                 <i class="fa-solid {{ $ms['icon'] }}"></i>
                             </div>
-                            <span class="text-[10px] sm:text-xs font-bold leading-tight"
+                            <span class="text-[11px] sm:text-xs font-bold leading-tight break-words"
                                   :class="currentStep >= {{ $idx }} ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'">
                                 {{ $ms['label'] }}
                             </span>
@@ -111,14 +117,14 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
 
             <!-- Main Map + Telemetry Sidebar Grid -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <div class="lg:col-span-8 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 shadow-sm space-y-3">
+                <div class="lg:col-span-8 meramot-panel p-3 space-y-3">
                     <div class="relative">
-                        <div id="map" class="w-full h-[420px] rounded-lg bg-[var(--mint-100)] z-10"></div>
+                        <div id="map" class="w-full h-[320px] sm:h-[420px] rounded-lg bg-[var(--mint-100)] z-10"></div>
 
                         <!-- Floating ETA Pill -->
-                        <div class="absolute top-3 right-3 z-[500] rounded-lg bg-[var(--accent-dark)]/95 text-white px-4 py-2.5 shadow-lg text-xs">
-                            <p class="text-[10px] uppercase tracking-wider text-emerald-200 font-bold">Estimated Arrival</p>
-                            <p class="text-base font-bold" x-text="state.status === 'DELIVERED' ? 'Delivered' : (state.eta_minutes + ' mins (' + state.distance_km + ' km)')"></p>
+                        <div class="absolute top-3 right-3 z-[500] rounded-lg border border-[var(--border)] bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-4 py-2.5 shadow-lg text-xs">
+                            <p class="text-[10px] uppercase tracking-wider opacity-80 font-bold">Estimated Arrival</p>
+                            <p class="text-sm sm:text-base font-bold tabular-nums" x-text="state.status === 'DELIVERED' ? 'Delivered' : (state.eta_minutes + ' mins (' + state.distance_km + ' km)')"></p>
                         </div>
                     </div>
 
@@ -126,22 +132,22 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                         <div class="flex flex-wrap items-center gap-3 font-semibold">
                             <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-blue-600"></span> Pickup Point</span>
                             <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-700"></span> Destination</span>
-                            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#163625]"></span> Courier</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#163625] dark:bg-[var(--accent-dark)]"></span> Courier</span>
                         </div>
-                        <span class="font-mono">Rider GPS: <span x-text="state.rider_lat.toFixed(5) + ', ' + state.rider_lng.toFixed(5)"></span></span>
+                        <span class="font-mono tabular-nums">Rider GPS: <span x-text="state.rider_lat.toFixed(5) + ', ' + state.rider_lng.toFixed(5)"></span></span>
                     </div>
                 </div>
 
                 <!-- Right Telemetry Column -->
                 <div class="lg:col-span-4 space-y-4">
                     <!-- Courier Card -->
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm space-y-3 text-xs">
-                        <div class="flex items-center justify-between">
+                    <div class="meramot-panel p-5 space-y-3 text-xs">
+                        <div class="flex items-center justify-between gap-2">
                             <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">Assigned Courier</span>
                             <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-dark)]" x-text="state.status"></span>
                         </div>
                         <div class="flex items-center gap-3">
-                            <div class="h-11 w-11 rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center font-bold text-sm">
+                            <div class="h-11 w-11 rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center font-bold text-sm shrink-0">
                                 <i class="fa-solid fa-helmet-safety"></i>
                             </div>
                             <div class="min-w-0">
@@ -159,15 +165,15 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                             @endphp
                             <div class="flex flex-wrap gap-2 pt-1">
                                 @if($canChatWithCourier)
-                                    <a href="{{ route('support.rider-chat.show', ['riderId' => $job->delivery_agent_id, 'delivery_job_id' => $job->id]) }}" class="flex-1 text-center rounded-md bg-[var(--accent-dark)] py-2.5 px-3 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                    <a href="{{ route('support.rider-chat.show', ['riderId' => $job->delivery_agent_id, 'delivery_job_id' => $job->id]) }}" class="meramot-btn-primary flex-1 min-h-[40px] font-bold">
                                         <i class="fa-solid fa-comments mr-1"></i> Chat with Courier
                                     </a>
                                 @endif
-                                <a href="{{ url('/support?order_id=' . ($repairRequest?->id ?? '')) }}" class="{{ $canChatWithCourier ? 'rounded-md border border-[var(--border)] bg-[var(--mint-100)] py-2.5 px-3 font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition' : 'flex-1 text-center rounded-md bg-[var(--accent-dark)] py-2.5 px-3 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition' }}">
+                                <a href="{{ url('/support?order_id=' . ($repairRequest?->id ?? '')) }}" class="{{ $canChatWithCourier ? 'meramot-btn-secondary min-h-[40px] font-bold' : 'meramot-btn-primary flex-1 min-h-[40px] font-bold' }}">
                                     <i class="fa-solid fa-headset mr-1"></i> Support Desk
                                 </a>
                                 @if(!empty($t['rider_phone']))
-                                    <a href="tel:{{ $t['rider_phone'] }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] py-2.5 px-4 font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
+                                    <a href="tel:{{ $t['rider_phone'] }}" aria-label="Call courier" class="meramot-btn-secondary min-h-[40px] px-4 font-bold">
                                         <i class="fa-solid fa-phone"></i>
                                     </a>
                                 @endif
@@ -176,19 +182,19 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                     </div>
 
                     <!-- Route Waypoints Card -->
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm space-y-3 text-xs">
+                    <div class="meramot-panel p-5 space-y-3 text-xs">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">Route Waypoints</p>
                         <div class="space-y-2.5">
-                            <div class="rounded-xl bg-[var(--mint-100)] p-3 border border-[var(--border)]">
-                                <p class="text-[10px] font-semibold text-blue-700 uppercase">Origin / Pickup</p>
-                                <p class="font-bold text-[var(--foreground)] mt-0.5">{{ $t['pickup_address'] }}</p>
+                            <div class="rounded-lg bg-[var(--mint-100)] p-3 border border-[var(--border)]">
+                                <p class="text-[10px] font-semibold text-blue-700 dark:text-sky-400 uppercase">Origin / Pickup</p>
+                                <p class="font-bold text-[var(--foreground)] mt-0.5 break-words">{{ $t['pickup_address'] }}</p>
                             </div>
-                            <div class="rounded-xl bg-[var(--mint-100)] p-3 border border-[var(--border)]">
-                                <p class="text-[10px] font-semibold text-emerald-800 uppercase">Destination / Dropoff</p>
-                                <p class="font-bold text-[var(--foreground)] mt-0.5">{{ $t['dropoff_address'] }}</p>
+                            <div class="rounded-lg bg-[var(--mint-100)] p-3 border border-[var(--border)]">
+                                <p class="text-[10px] font-semibold text-emerald-800 dark:text-emerald-400 uppercase">Destination / Dropoff</p>
+                                <p class="font-bold text-[var(--foreground)] mt-0.5 break-words">{{ $t['dropoff_address'] }}</p>
                             </div>
                         </div>
-                        <p class="text-[11px] text-[var(--muted-foreground)] flex justify-between">
+                        <p class="text-[11px] text-[var(--muted-foreground)] flex justify-between gap-2 tabular-nums">
                             <span>Last GPS Ping:</span>
                             <span class="font-semibold text-[var(--foreground)]" x-text="state.last_ping_at"></span>
                         </p>
@@ -201,9 +207,9 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                                 <i class="fa-solid fa-key mr-1"></i> Secure Chain-of-Custody Code
                             </p>
                             <p class="text-[11px] text-emerald-900/85">Share this 4-digit handover code only when handing over or receiving {{ $isPurePartTracking ? 'your order' : 'your device' }} in person:</p>
-                            <div class="rounded-xl bg-white border border-emerald-200 p-3 text-center">
-                                <span class="text-[10px] text-emerald-800 font-bold block">{{ $visibleOtpLabelText ?: 'Handover Code' }}</span>
-                                <span class="font-mono text-xl font-bold tracking-widest text-emerald-950">{{ $visibleOtpCodeVal }}</span>
+                            <div class="rounded-lg bg-white dark:bg-[var(--mint-100)] border border-emerald-200 dark:border-emerald-700/50 p-3 text-center">
+                                <span class="text-[10px] text-emerald-800 dark:text-emerald-300 font-bold block">{{ $visibleOtpLabelText ?: 'Handover Code' }}</span>
+                                <span class="font-mono text-xl font-bold tracking-widest text-emerald-950 dark:text-emerald-100 tabular-nums">{{ $visibleOtpCodeVal }}</span>
                             </div>
                         </div>
                     @endif

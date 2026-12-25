@@ -141,13 +141,13 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
     }"
     @meramot-location-changed.window="applyMapLocation($event.detail)"
 >
-    <div class="rounded-lg md:rounded-lg border border-white/60 bg-white/90 p-5 md:p-8 shadow-2xl backdrop-blur">
+    <div class="meramot-panel p-4 sm:p-6 md:p-8 shadow-lg">
         <div class="mb-5 md:mb-6 flex items-start justify-between gap-4">
-            <div>
-                <h1 class="text-2xl md:text-3xl font-bold text-[#244229]">
+            <div class="min-w-0">
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)] leading-tight">
                     {{ $isEditMode ? 'Edit Vendor Application' : 'Vendor Application' }}
                 </h1>
-                <p class="mt-1.5 text-xs md:text-sm text-[#5e6d64]">
+                <p class="mt-1.5 text-xs md:text-sm text-[var(--muted-foreground)]">
                     {{ $isEditMode
                         ? 'Update your submitted vendor information below.'
                         : 'Apply as a repair shop partner. Your application will be reviewed by the Meramot admin team.' }}
@@ -155,12 +155,12 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
             </div>
             <div class="flex items-center gap-2.5 shrink-0">
                 @guest
-                    <a href="/login" class="hidden sm:inline-flex items-center gap-2 rounded-md border border-[#c8dac2] bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[#244229] shadow-sm transition-all duration-200 hover:border-[#244229] hover:bg-[var(--mint-200)] hover:shadow">
+                    <a href="/login" class="hidden sm:inline-flex meramot-btn-secondary">
                         Already applied? Sign in
                     </a>
                 @else
                     @if($isEditMode)
-                        <a href="/vendor/status" class="hidden sm:inline-flex items-center gap-2 rounded-md border border-[#c8dac2] bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[#244229] shadow-sm transition-all duration-200 hover:border-[#244229] hover:bg-[var(--mint-200)] hover:shadow">
+                        <a href="/vendor/status" class="hidden sm:inline-flex meramot-btn-secondary">
                             Application Status
                         </a>
                     @endif
@@ -169,7 +169,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     href="{{ $isEditMode ? '/vendor/onboarding' : (auth()->check() ? '/' : '/login') }}"
                     title="{{ $isEditMode ? 'Back to Vendor Onboarding' : (auth()->check() ? 'Back to Home' : 'Back to Sign In') }}"
                     aria-label="{{ $isEditMode ? 'Back to Vendor Onboarding' : (auth()->check() ? 'Back to Home' : 'Back to Sign In') }}"
-                    class="group inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#244229] shadow-sm transition-all duration-200 hover:border-[#244229] hover:bg-[#244229] hover:text-[#E4FCD5] hover:shadow-md"
+                    class="group inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)] hover:shadow-md"
                 >
                     <i class="fa-solid fa-arrow-left text-xs transition-transform duration-200 group-hover:-translate-x-0.5"></i>
                 </a>
@@ -201,7 +201,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     <div class="font-medium">{{ $error }}</div>
                 @endforeach
                 @if(!auth()->check() && str_contains(strtolower(implode(' ', $errors->all())), 'already exists'))
-                    <a href="/login" class="mt-2 inline-block rounded-xl bg-[#244229] px-4 py-2 text-xs font-semibold text-white hover:opacity-90">
+                    <a href="/login" class="mt-2 meramot-btn-primary">
                         Go to Sign in
                     </a>
                 @endif
@@ -258,7 +258,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     @dragover.prevent="draggingLogo = true"
                     @dragleave.prevent="draggingLogo = false"
                     @drop.prevent="dropLogo($event)"
-                    :class="draggingLogo ? 'border-[#244229] bg-[#e4f3df] scale-[1.01]' : (logoPreview ? 'border-emerald-600/60 bg-white' : 'border-[#b9cfb2] bg-[var(--mint-50)]/60 hover:border-[#244229] hover:bg-white')"
+                    :class="draggingLogo ? 'border-[var(--accent-dark)] bg-[var(--mint-100)] scale-[1.01]' : (logoPreview ? 'border-emerald-600/60 bg-[var(--card)]' : 'border-[var(--border)] bg-[var(--mint-100)]/60 hover:border-[var(--accent-dark)] hover:bg-[var(--card)]')"
                     class="relative rounded-lg border-2 border-dashed p-4 transition-all duration-200 shadow-sm"
                 >
                     <input type="hidden" name="remove_logo" :value="removeLogo ? '1' : '0'">
@@ -272,8 +272,8 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     >
 
                     <div class="mb-2 flex items-center justify-between">
-                        <span class="text-xs font-semibold text-[#203126] flex items-center gap-1.5">
-                            <i class="fa-solid fa-store text-[#244229]"></i>
+                        <span class="text-xs font-semibold text-[var(--foreground)] flex items-center gap-1.5">
+                            <i class="fa-solid fa-store text-[var(--accent-dark)]"></i>
                             <span>Shop Logo / Storefront Photo</span>
                         </span>
                         <template x-if="logoPreview">
@@ -283,11 +283,11 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
 
                     <template x-if="!logoPreview">
                         <div @click="$refs.logoInput.click()" class="group flex cursor-pointer flex-col items-center justify-center py-4 text-center">
-                            <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[#c8dac2] bg-white text-[#244229] shadow-sm transition group-hover:scale-105 group-hover:bg-[#244229] group-hover:text-[#E4FCD5]">
+                            <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition group-hover:scale-105 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                                 <i class="fa-solid fa-image text-base"></i>
                             </div>
-                            <p class="text-xs font-bold text-[#203126]">Click to upload logo <span class="font-normal text-[#5e6d64]">or drag &amp; drop</span></p>
-                            <p class="mt-0.5 text-[10px] text-[#5e6d64]">Square PNG, JPG, WebP • Auto-optimized up to 15MB</p>
+                            <p class="text-xs font-bold text-[var(--foreground)]">Click to upload logo <span class="font-normal text-[var(--muted-foreground)]">or drag &amp; drop</span></p>
+                            <p class="mt-0.5 text-[10px] text-[var(--muted-foreground)]">Square PNG, JPG, WebP • Auto-optimized up to 15MB</p>
                         </div>
                     </template>
 
@@ -301,16 +301,16 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                             >
                                 ✕
                             </button>
-                            <div class="flex items-center justify-center overflow-hidden rounded-xl border border-[#d9e5d5] bg-[#f8fbf6] p-2">
-                                <img :src="logoPreview" alt="Shop Logo Preview" class="max-h-32 w-auto rounded-lg object-contain shadow-sm">
+                            <div class="flex items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-2">
+                                <img :src="logoPreview" alt="Shop Logo Preview" class="max-h-32 w-auto rounded-md object-contain shadow-sm">
                             </div>
                             <div class="flex items-center justify-between gap-2 text-[11px]">
                                 <div class="flex items-center gap-1.5 min-w-0">
-                                    <span class="rounded bg-[#eef5ea] border border-[#c8dac2] px-2 py-0.5 text-[10px] font-semibold text-[#163625]" x-text="logoType"></span>
-                                    <span class="truncate font-semibold text-[#163625]" x-text="logoName || 'Saved shop logo'"></span>
-                                    <span x-show="logoSize" class="text-[10px] text-[#5e6d64]" x-text="'(' + logoSize + ')'"></span>
+                                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--foreground)]" x-text="logoType"></span>
+                                    <span class="truncate font-semibold text-[var(--foreground)]" x-text="logoName || 'Saved shop logo'"></span>
+                                    <span x-show="logoSize" class="text-[10px] text-[var(--muted-foreground)] tabular-nums" x-text="'(' + logoSize + ')'"></span>
                                 </div>
-                                <button type="button" @click="$refs.logoInput.click()" class="rounded border border-[#c8dac2] bg-[#eef5ea] px-2.5 py-1 text-[10px] font-bold text-[#163625] hover:bg-[#163625] hover:text-[#E4FCD5] transition">
+                                <button type="button" @click="$refs.logoInput.click()" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--foreground)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)] transition shrink-0">
                                     Replace
                                 </button>
                             </div>
@@ -356,7 +356,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     @dragover.prevent="draggingDoc = true"
                     @dragleave.prevent="draggingDoc = false"
                     @drop.prevent="dropDoc($event)"
-                    :class="draggingDoc ? 'border-[#244229] bg-[#e4f3df] scale-[1.01]' : (docPreview ? 'border-emerald-600/60 bg-white' : 'border-[#b9cfb2] bg-[var(--mint-50)]/60 hover:border-[#244229] hover:bg-white')"
+                    :class="draggingDoc ? 'border-[var(--accent-dark)] bg-[var(--mint-100)] scale-[1.01]' : (docPreview ? 'border-emerald-600/60 bg-[var(--card)]' : 'border-[var(--border)] bg-[var(--mint-100)]/60 hover:border-[var(--accent-dark)] hover:bg-[var(--card)]')"
                     class="relative rounded-lg border-2 border-dashed p-4 transition-all duration-200 shadow-sm"
                 >
                     <input
@@ -369,9 +369,9 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     >
 
                     <div class="mb-2 flex items-center justify-between">
-                        <span class="text-xs font-semibold text-[#203126] flex items-center gap-1.5">
-                            <i class="fa-solid fa-file-shield text-[#244229]"></i>
-                            <span>Trade License / NID Scan <span class="font-normal text-[#5e6d64]">(Optional)</span></span>
+                        <span class="text-xs font-semibold text-[var(--foreground)] flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-shield text-[var(--accent-dark)]"></i>
+                            <span>Trade License / NID Scan <span class="font-normal text-[var(--muted-foreground)]">(Optional)</span></span>
                         </span>
                         <template x-if="docPreview">
                             <span class="rounded bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">Attached ✓</span>
@@ -380,11 +380,11 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
 
                     <template x-if="!docPreview">
                         <div @click="$refs.docInput.click()" class="group flex cursor-pointer flex-col items-center justify-center py-4 text-center">
-                            <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[#c8dac2] bg-white text-[#244229] shadow-sm transition group-hover:scale-105 group-hover:bg-[#244229] group-hover:text-[#E4FCD5]">
+                            <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition group-hover:scale-105 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                                 <i class="fa-solid fa-cloud-arrow-up text-base"></i>
                             </div>
-                            <p class="text-xs font-bold text-[#203126]">Click to attach scan <span class="font-normal text-[#5e6d64]">or drag &amp; drop</span></p>
-                            <p class="mt-0.5 text-[10px] text-[#5e6d64]">Trade License or NID Image/PDF • Max 4MB</p>
+                            <p class="text-xs font-bold text-[var(--foreground)]">Click to attach scan <span class="font-normal text-[var(--muted-foreground)]">or drag &amp; drop</span></p>
+                            <p class="mt-0.5 text-[10px] text-[var(--muted-foreground)]">Trade License or NID Image/PDF • Max 4MB</p>
                         </div>
                     </template>
 
@@ -400,30 +400,30 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                             </button>
 
                             <template x-if="!docIsPdf">
-                                <div class="flex items-center justify-center overflow-hidden rounded-xl border border-[#d9e5d5] bg-[#f8fbf6] p-2">
-                                    <img :src="docPreview" alt="Verification Document" class="max-h-32 w-auto rounded-lg object-contain shadow-sm">
+                                <div class="flex items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-2">
+                                    <img :src="docPreview" alt="Verification Document" class="max-h-32 w-auto rounded-md object-contain shadow-sm">
                                 </div>
                             </template>
 
                             <template x-if="docIsPdf">
-                                <div class="flex items-center gap-3 rounded-xl border border-[#d9e5d5] bg-[#f8fbf6] p-3.5">
-                                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                                <div class="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-3.5">
+                                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
                                         <i class="fa-solid fa-file-pdf text-xl"></i>
                                     </div>
                                     <div class="min-w-0 flex-1">
-                                        <p class="truncate text-xs font-semibold text-[#163625]" x-text="docName || 'Trade License / NID PDF'"></p>
-                                        <a :href="docPreview" target="_blank" class="text-[11px] font-bold text-emerald-800 hover:underline">Preview PDF ↗</a>
+                                        <p class="truncate text-xs font-semibold text-[var(--foreground)]" x-text="docName || 'Trade License / NID PDF'"></p>
+                                        <a :href="docPreview" target="_blank" class="text-[11px] font-bold text-emerald-700 hover:underline">Preview PDF ↗</a>
                                     </div>
                                 </div>
                             </template>
 
                             <div class="flex items-center justify-between gap-2 text-[11px]">
                                 <div class="flex items-center gap-1.5 min-w-0">
-                                    <span class="rounded bg-[#eef5ea] border border-[#c8dac2] px-2 py-0.5 text-[10px] font-semibold text-[#163625]" x-text="docType"></span>
-                                    <span class="truncate font-semibold text-[#163625]" x-text="docName || 'Verification scan'"></span>
-                                    <span x-show="docSize" class="text-[10px] text-[#5e6d64]" x-text="'(' + docSize + ')'"></span>
+                                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--foreground)]" x-text="docType"></span>
+                                    <span class="truncate font-semibold text-[var(--foreground)]" x-text="docName || 'Verification scan'"></span>
+                                    <span x-show="docSize" class="text-[10px] text-[var(--muted-foreground)] tabular-nums" x-text="'(' + docSize + ')'"></span>
                                 </div>
-                                <button type="button" @click="$refs.docInput.click()" class="rounded border border-[#c8dac2] bg-[#eef5ea] px-2.5 py-1 text-[10px] font-bold text-[#163625] hover:bg-[#163625] hover:text-[#E4FCD5] transition">
+                                <button type="button" @click="$refs.docInput.click()" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--foreground)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)] transition shrink-0">
                                     Replace
                                 </button>
                             </div>
@@ -435,19 +435,19 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
             <!-- Core Applicant & Shop Fields -->
             <div class="grid gap-4 md:grid-cols-2">
                 <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-slate-700 pl-1">Owner name *</label>
+                    <label class="text-xs font-semibold text-[var(--foreground)] pl-1">Owner name *</label>
                     <input
                         type="text"
                         name="owner_name"
                         x-model="ownerName"
                         required
                         placeholder="Owner full name"
-                        class="rounded-lg border border-[var(--border)] bg-white px-4 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                        class="meramot-input py-3"
                     >
                 </div>
 
                 <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-slate-700 pl-1">Business email *</label>
+                    <label class="text-xs font-semibold text-[var(--foreground)] pl-1">Business email *</label>
                     <input
                         type="email"
                         name="business_email"
@@ -455,14 +455,14 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                         @input="checkEmailDebounced()"
                         required
                         placeholder="owner@yourworkshop.bd"
-                        :class="emailTakenMsg ? 'border-red-400' : 'border-[var(--border)]'"
-                        class="rounded-lg border bg-white px-4 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                        :class="emailTakenMsg ? 'border-rose-400' : ''"
+                        class="meramot-input py-3"
                     >
-                    <p x-show="emailTakenMsg" x-text="emailTakenMsg" class="text-[11px] font-medium text-red-600 pl-1"></p>
+                    <p x-show="emailTakenMsg" x-text="emailTakenMsg" class="text-[11px] font-medium text-rose-600 pl-1"></p>
                 </div>
 
                 <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-slate-700 pl-1">Phone *</label>
+                    <label class="text-xs font-semibold text-[var(--foreground)] pl-1">Phone *</label>
                     <input
                         type="tel"
                         name="phone"
@@ -472,29 +472,29 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                         maxlength="14"
                         required
                         placeholder="01XXXXXXXXX"
-                        :class="phoneInvalid ? 'border-red-400' : 'border-[var(--border)]'"
-                        class="rounded-lg border bg-white px-4 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                        :class="phoneInvalid ? 'border-rose-400' : ''"
+                        class="meramot-input py-3 font-mono tabular-nums"
                     >
-                    <p x-show="phoneInvalid" x-cloak class="text-[11px] font-medium text-red-600 pl-1">
+                    <p x-show="phoneInvalid" x-cloak class="text-[11px] font-medium text-rose-600 pl-1">
                         Enter a valid Bangladeshi phone number (e.g. 01712345678).
                     </p>
                 </div>
 
                 <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-slate-700 pl-1">Shop name *</label>
+                    <label class="text-xs font-semibold text-[var(--foreground)] pl-1">Shop name *</label>
                     <input
                         type="text"
                         name="shop_name"
                         x-model="shopName"
                         required
                         placeholder="e.g. Dhaka Circuit Care"
-                        class="rounded-lg border border-[var(--border)] bg-white px-4 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                        class="meramot-input py-3"
                     >
                 </div>
 
                 @if(!$isEditMode)
                     <div class="flex flex-col gap-1">
-                        <label class="text-xs font-semibold text-slate-700 pl-1">Password *</label>
+                        <label class="text-xs font-semibold text-[var(--foreground)] pl-1">Password *</label>
                         <div class="relative">
                             <input
                                 :type="showPass ? 'text' : 'password'"
@@ -506,9 +506,9 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                                 required
                                 minlength="8"
                                 placeholder="Min. 8 characters"
-                                class="w-full rounded-lg border border-[var(--border)] bg-white pl-4 pr-16 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                                class="meramot-input py-3 pr-16"
                             >
-                            <button type="button" @click="showPass = !showPass" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-slate-500">
+                            <button type="button" @click="showPass = !showPass" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                                 <span x-text="showPass ? 'Hide' : 'Show'">Show</span>
                             </button>
                         </div>
@@ -521,7 +521,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     </div>
 
                     <div class="flex flex-col gap-1">
-                        <label class="text-xs font-semibold text-slate-700 pl-1">Confirm password *</label>
+                        <label class="text-xs font-semibold text-[var(--foreground)] pl-1">Confirm password *</label>
                         <div class="relative">
                             <input
                                 :type="showConfirmPass ? 'text' : 'password'"
@@ -530,29 +530,29 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                                 autocomplete="new-password"
                                 required
                                 placeholder="Confirm password"
-                                class="w-full rounded-lg border border-[var(--border)] bg-white pl-4 pr-16 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                                class="meramot-input py-3 pr-16"
                             >
-                            <button type="button" @click="showConfirmPass = !showConfirmPass" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-slate-500">
+                            <button type="button" @click="showConfirmPass = !showConfirmPass" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                                 <span x-text="showConfirmPass ? 'Hide' : 'Show'">Show</span>
                             </button>
                         </div>
-                        <p x-show="passwordsMismatch" x-cloak class="text-xs font-medium text-red-500 pl-1">Passwords do not match.</p>
+                        <p x-show="passwordsMismatch" x-cloak class="text-xs font-medium text-rose-500 pl-1">Passwords do not match.</p>
                     </div>
                 @endif
 
                 <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-slate-700 pl-1">Trade license number <span class="font-normal text-slate-400">(optional)</span></label>
+                    <label class="text-xs font-semibold text-[var(--foreground)] pl-1">Trade license number <span class="font-normal text-[var(--muted-foreground)]">(optional)</span></label>
                     <input
                         type="text"
                         name="business_license_no"
                         value="{{ old('business_license_no', $profile->business_license_no ?? '') }}"
                         placeholder="e.g. TRAD/DNCC/129482"
-                        class="rounded-lg border border-[var(--border)] bg-white px-4 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                        class="meramot-input py-3 font-mono"
                     >
                 </div>
 
                 <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-slate-700 pl-1">National ID (NID) <span class="font-normal text-slate-400">(optional)</span></label>
+                    <label class="text-xs font-semibold text-[var(--foreground)] pl-1">National ID (NID) <span class="font-normal text-[var(--muted-foreground)]">(optional)</span></label>
                     <input
                         type="text"
                         name="nid_number"
@@ -562,17 +562,17 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                         data-digits-only
                         value="{{ old('nid_number', $profile->nid_number ?? '') }}"
                         placeholder="Owner NID number (10, 13, or 17 digits)"
-                        class="rounded-lg border border-[var(--border)] bg-white px-4 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                        class="meramot-input py-3 font-mono tabular-nums"
                     >
                 </div>
 
                 <!-- 1. Map Location (Mandatory) -->
                 <div class="flex flex-col gap-2 md:col-span-2 pt-1">
                     <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-location-dot text-[#244229]"></i>
-                        <label class="text-xs font-bold text-[#244229]">Map Location <span class="text-red-500">*</span></label>
+                        <i class="fa-solid fa-location-dot text-[var(--accent-dark)]"></i>
+                        <label class="text-xs font-bold text-[var(--foreground)]">Map Location <span class="text-rose-500">*</span></label>
                     </div>
-                    <p class="pl-1 text-[11px] leading-relaxed text-[#5e6d64]">
+                    <p class="pl-1 text-[11px] leading-relaxed text-[var(--muted-foreground)]">
                         Pin your workshop location on the map for distance matching, local discovery, and courier routing. Private coordinates remain hidden unless matched to your public storefront address below.
                     </p>
 
@@ -581,10 +581,10 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     <input type="hidden" name="gps_address" :value="gpsAddress">
 
                     <template x-if="shopLat && shopLng">
-                        <div class="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
-                            <div class="flex items-center gap-2 text-xs font-semibold text-emerald-800">
-                                <i class="fa-solid fa-map-pin"></i>
-                                <span>
+                        <div class="flex items-center justify-between gap-2 rounded-lg border border-emerald-300 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/35 px-4 py-3">
+                            <div class="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200 min-w-0">
+                                <i class="fa-solid fa-map-pin shrink-0"></i>
+                                <span class="truncate">
                                     Location pinned —
                                     <span x-text="area && city ? (area + ', ' + city) : (shopLat + ', ' + shopLng)"></span>
                                 </span>
@@ -592,7 +592,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                             <button
                                 type="button"
                                 @click="$dispatch('meramot-open-location-modal')"
-                                class="shrink-0 rounded-xl bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-200 transition"
+                                class="shrink-0 rounded-md bg-emerald-100 dark:bg-emerald-900/70 px-3 py-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-100 hover:bg-emerald-200 dark:hover:bg-emerald-800 transition"
                             >
                                 Change
                             </button>
@@ -603,9 +603,9 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                         <button
                             type="button"
                             @click="$dispatch('meramot-open-location-modal')"
-                            class="flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--border)] bg-[var(--mint-50)] px-4 py-4 text-sm font-semibold text-[#244229] transition hover:border-[#244229] hover:bg-[var(--mint-100)]"
+                            class="flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 px-4 py-4 text-sm font-semibold text-[var(--foreground)] transition hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)]"
                         >
-                            <i class="fa-solid fa-location-dot"></i>
+                            <i class="fa-solid fa-location-dot text-[var(--accent-dark)]"></i>
                             <span>Pick shop location on map</span>
                         </button>
                     </template>
@@ -614,11 +614,11 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                 <!-- 2. Public Shop Address (Optional at apply stage, required at shop setup) -->
                 <div class="flex flex-col gap-2 md:col-span-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <label class="text-xs font-semibold text-slate-700 pl-1">
-                            Shop Address <span class="text-[11px] font-normal text-slate-400">(optional now — required at shop setup)</span>
+                        <label class="text-xs font-semibold text-[var(--foreground)] pl-1">
+                            Shop Address <span class="text-[11px] font-normal text-[var(--muted-foreground)]">(optional now — required at shop setup)</span>
                         </label>
-                        <label class="inline-flex items-center gap-2 text-xs font-medium text-[#244229] cursor-pointer">
-                            <input type="checkbox" name="same_as_gps_location" value="1" x-model="sameAsGps" @change="if(sameAsGps && gpsAddress) shopAddress = gpsAddress" class="accent-[#244229]">
+                        <label class="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent-dark)] cursor-pointer">
+                            <input type="checkbox" name="same_as_gps_location" value="1" x-model="sameAsGps" @change="if(sameAsGps && gpsAddress) shopAddress = gpsAddress" class="accent-[var(--accent-dark)]">
                             <span>Same as map location</span>
                         </label>
                     </div>
@@ -628,7 +628,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                         x-model="shopAddress"
                         :readonly="sameAsGps"
                         placeholder="e.g. Shop 12, Level 3, Multiplan Center, Dhaka"
-                        class="rounded-lg border border-[var(--border)] bg-white px-4 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                        class="meramot-input py-3"
                     >
                 </div>
 
@@ -648,38 +648,38 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
 
             <!-- Multi-Select & Creatable Specialties -->
             <div class="space-y-2">
-                <label class="text-xs font-semibold text-slate-700 pl-1 block">Specialties</label>
-                <div class="rounded-lg border border-[var(--border)] bg-white p-3.5 space-y-3">
+                <label class="text-xs font-semibold text-[var(--foreground)] pl-1 block">Specialties</label>
+                <div class="meramot-inset p-3.5 space-y-3">
                     <div class="flex flex-wrap gap-1.5">
                         <template x-for="spec in selectedSpecialties" :key="spec">
-                            <span class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-900">
+                            <span class="inline-flex items-center gap-1.5 rounded-md bg-emerald-100 border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-900">
                                 <input type="hidden" name="specialties[]" :value="spec">
                                 <span x-text="spec"></span>
-                                <button type="button" @click="toggleSpecialty(spec)" class="text-emerald-700 hover:text-red-600 font-bold">✕</button>
+                                <button type="button" @click="toggleSpecialty(spec)" class="text-emerald-700 hover:text-rose-600 font-bold">✕</button>
                             </span>
                         </template>
-                        <span x-show="selectedSpecialties.length === 0" class="text-xs text-slate-400">Click tags below or type a custom specialty...</span>
+                        <span x-show="selectedSpecialties.length === 0" class="text-xs text-[var(--muted-foreground)]">Click tags below or type a custom specialty...</span>
                     </div>
 
-                    <div class="flex gap-2">
+                    <div class="flex flex-col sm:flex-row gap-2">
                         <input
                             type="text"
                             x-model="customSpecialty"
                             @keydown.enter.prevent="addCustomSpecialty()"
                             placeholder="Add custom specialty (e.g. MacBook Logic Board)..."
-                            class="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/40 px-3 py-2 text-xs outline-none focus:border-[#244229]"
+                            class="meramot-input flex-1 min-w-0"
                         >
-                        <button type="button" @click="addCustomSpecialty()" class="shrink-0 rounded-xl bg-[#244229] px-3.5 py-2 text-xs font-semibold text-white">
+                        <button type="button" @click="addCustomSpecialty()" class="meramot-btn-primary shrink-0">
                             + Add
                         </button>
                     </div>
 
-                    <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100">
+                    <div class="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--border)]">
                         <template x-for="opt in presetOptions" :key="opt">
                             <button
                                 type="button"
                                 @click="toggleSpecialty(opt)"
-                                :class="selectedSpecialties.includes(opt) ? 'bg-[#244229] text-white border-[#244229]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50'"
+                                :class="selectedSpecialties.includes(opt) ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-200)]'"
                                 class="rounded-md border px-3 py-1 text-[11px] font-medium leading-snug text-left sm:text-center transition"
                                 x-text="opt"
                             ></button>
@@ -689,9 +689,9 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
             </div>
 
             <!-- Optional Multi-Branch Toggle -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/40 p-3.5 space-y-2">
-                <label class="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[#203126]">
-                    <input type="checkbox" name="is_branched" value="1" x-model="isBranched" class="h-4 w-4 accent-[#244229]">
+            <div class="meramot-inset p-3.5 space-y-2">
+                <label class="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--foreground)]">
+                    <input type="checkbox" name="is_branched" value="1" x-model="isBranched" class="h-4 w-4 accent-[var(--accent-dark)]">
                     <span>Operate multiple branches under this brand (optional — can also enable later)</span>
                 </label>
                 <div x-show="isBranched" x-cloak class="pt-1">
@@ -700,7 +700,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                         name="branch_name"
                         x-model="branchName"
                         placeholder="Primary branch tag (e.g. Banani Flagship)"
-                        class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs outline-none"
+                        class="meramot-input"
                     >
                 </div>
             </div>
@@ -711,7 +711,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                     name="notes"
                     rows="3"
                     placeholder="Additional notes about your workshop, equipment, or experience (optional)"
-                    class="w-full rounded-lg border border-[var(--border)] bg-white px-4 py-3 text-sm text-[#203126] outline-none focus:border-[#244229]"
+                    class="meramot-input py-3"
                 >{{ old('notes', $profile->notes ?? '') }}</textarea>
             </div>
 
@@ -724,13 +724,13 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
             <!-- Store Capabilities & Fulfillment Modes -->
             <div class="space-y-2.5 pt-1">
                 <div class="flex flex-wrap items-baseline justify-between gap-2 pl-1">
-                    <label class="text-xs font-semibold text-slate-700">Store Capabilities &amp; Fulfillment Modes *</label>
-                    <span class="text-[11px] text-slate-500">Choose both, one, spare parts only, or enable Fixed-Price Packages</span>
+                    <label class="text-xs font-semibold text-[var(--foreground)]">Store Capabilities &amp; Fulfillment Modes *</label>
+                    <span class="text-[11px] text-[var(--muted-foreground)]">Choose both, one, spare parts only, or enable Fixed-Price Packages</span>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-3">
                     <label
-                        :class="capCourier ? 'border-[#244229] bg-[#f4faf1] ring-1 ring-[#244229]/25' : 'border-[var(--border)] bg-white'"
-                        class="flex items-start gap-2.5 rounded-lg border p-3.5 text-sm text-[#203126] cursor-pointer transition"
+                        :class="capCourier ? 'border-[var(--accent-dark)] bg-[var(--mint-100)] ring-1 ring-[var(--accent-dark)]/25' : 'border-[var(--border)] bg-[var(--card)]'"
+                        class="flex items-start gap-2.5 rounded-lg border p-3.5 text-sm text-[var(--foreground)] cursor-pointer transition"
                     >
                         <input
                             type="checkbox"
@@ -738,17 +738,17 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                             value="1"
                             x-model="capCourier"
                             {{ old('courier_pickup', $profile->courier_pickup ?? false) ? 'checked' : '' }}
-                            class="mt-0.5 h-4 w-4 rounded accent-[#244229] shrink-0"
+                            class="mt-0.5 h-4 w-4 rounded accent-[var(--accent-dark)] shrink-0"
                         >
                         <div>
-                            <span class="block font-bold text-xs text-[#203126]">Courier Pickup</span>
-                            <span class="block text-[11px] text-[#58725f] leading-snug mt-0.5">Platform rider collects the device from the customer, brings it to your shop, and delivers it back after repair.</span>
+                            <span class="block font-bold text-xs text-[var(--foreground)]">Courier Pickup</span>
+                            <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Platform rider collects the device from the customer, brings it to your shop, and delivers it back after repair.</span>
                         </div>
                     </label>
 
                     <label
-                        :class="capInShop ? 'border-[#244229] bg-[#f4faf1] ring-1 ring-[#244229]/25' : 'border-[var(--border)] bg-white'"
-                        class="flex items-start gap-2.5 rounded-lg border p-3.5 text-sm text-[#203126] cursor-pointer transition"
+                        :class="capInShop ? 'border-[var(--accent-dark)] bg-[var(--mint-100)] ring-1 ring-[var(--accent-dark)]/25' : 'border-[var(--border)] bg-[var(--card)]'"
+                        class="flex items-start gap-2.5 rounded-lg border p-3.5 text-sm text-[var(--foreground)] cursor-pointer transition"
                     >
                         <input
                             type="checkbox"
@@ -756,17 +756,17 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                             value="1"
                             x-model="capInShop"
                             {{ old('in_shop_repair', $profile->in_shop_repair ?? true) ? 'checked' : '' }}
-                            class="mt-0.5 h-4 w-4 rounded accent-[#244229] shrink-0"
+                            class="mt-0.5 h-4 w-4 rounded accent-[var(--accent-dark)] shrink-0"
                         >
                         <div>
-                            <span class="block font-bold text-xs text-[#203126]">In-Shop Repair</span>
-                            <span class="block text-[11px] text-[#58725f] leading-snug mt-0.5">Customer walks into your shop, gets repaired on-site, and pays via Meramot with zero delivery needed.</span>
+                            <span class="block font-bold text-xs text-[var(--foreground)]">In-Shop Repair</span>
+                            <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Customer walks into your shop, gets repaired on-site, and pays via Meramot with zero delivery needed.</span>
                         </div>
                     </label>
 
                     <label
-                        :class="capSpareParts ? 'border-[#244229] bg-[#f4faf1] ring-1 ring-[#244229]/25' : 'border-[var(--border)] bg-white'"
-                        class="flex items-start gap-2.5 rounded-lg border p-3.5 text-sm text-[#203126] cursor-pointer transition"
+                        :class="capSpareParts ? 'border-[var(--accent-dark)] bg-[var(--mint-100)] ring-1 ring-[var(--accent-dark)]/25' : 'border-[var(--border)] bg-[var(--card)]'"
+                        class="flex items-start gap-2.5 rounded-lg border p-3.5 text-sm text-[var(--foreground)] cursor-pointer transition"
                     >
                         <input
                             type="checkbox"
@@ -774,11 +774,11 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
                             value="1"
                             x-model="capSpareParts"
                             {{ old('spare_parts', $profile->spare_parts ?? false) ? 'checked' : '' }}
-                            class="mt-0.5 h-4 w-4 rounded accent-[#244229] shrink-0"
+                            class="mt-0.5 h-4 w-4 rounded accent-[var(--accent-dark)] shrink-0"
                         >
                         <div>
-                            <span class="block font-bold text-xs text-[#203126]">Spare Parts Store</span>
-                            <span class="block text-[11px] text-[#58725f] leading-snug mt-0.5">Sell genuine stocked spare parts. Leave repair options unchecked to operate strictly as a Spare Parts Wholesaler.</span>
+                            <span class="block font-bold text-xs text-[var(--foreground)]">Spare Parts Store</span>
+                            <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Sell genuine stocked spare parts. Leave repair options unchecked to operate strictly as a Spare Parts Wholesaler.</span>
                         </div>
                     </label>
                 </div>
@@ -799,7 +799,7 @@ Controller: VendorOnboardingController@showApply, storeApply, checkEmail
             <button
                 type="submit"
                 :disabled="(!isEditMode && passwordsMismatch) || Boolean(emailTakenMsg) || !acceptedWarrantyAgreement"
-                class="w-full rounded-lg bg-[#244229] px-5 py-3.5 text-sm font-semibold text-white shadow-md transition hover:opacity-95 disabled:opacity-60"
+                class="meramot-btn-primary w-full py-3.5 text-sm"
             >
                 {{ $isEditMode ? 'Update submitted information' : 'Submit vendor application' }}
             </button>

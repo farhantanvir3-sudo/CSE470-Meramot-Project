@@ -61,15 +61,15 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
     @endif
 
     <!-- Printable Official Invoice Card -->
-    <div data-keep-light class="rounded-lg border border-[var(--border)] bg-white text-[#163625] shadow-sm overflow-hidden">
+    <div data-keep-light style="--foreground: #203126; --muted-foreground: #5e6d64; --accent-dark: #244229; --accent-foreground: #ffffff; --border: #c4ddbd; --card: #c8e7c5; --mint-100: #e4f3df;" class="rounded-lg border border-[#c4ddbd] bg-white text-[#163625] shadow-sm overflow-hidden print:border-slate-300 print:shadow-none">
         <!-- Forest Green Brand Header -->
-        <div class="bg-[#163625] text-white p-6 md:p-8 flex flex-wrap justify-between items-start gap-4">
+        <div class="bg-[#163625] text-white p-5 sm:p-6 md:p-8 flex flex-wrap justify-between items-start gap-4 print:bg-[#163625] print:text-white">
             <div>
                 <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-200">Meramot Verified Marketplace</p>
                 <h1 class="text-2xl md:text-3xl font-bold mt-1">OFFICIAL INVOICE</h1>
                 <p class="text-xs text-white/80 mt-1">{{ $isPurePartOrder ? 'Verified Spare Parts Marketplace & Doorstep Delivery' : 'Buyer-Protected Electronics Diagnostics, Repair & Doorstep Logistics' }}</p>
             </div>
-            <div class="text-left sm:text-right space-y-1">
+            <div class="text-left sm:text-right space-y-1 tabular-nums">
                 <p class="text-sm font-mono font-bold text-white">{{ $invoice->invoice_number }}</p>
                 <div>
                     <span class="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-[11px] font-bold {{ $isPaid ? 'bg-emerald-300 text-emerald-950' : 'bg-amber-300 text-amber-950' }}">
@@ -81,41 +81,41 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
             </div>
         </div>
 
-        <div class="p-6 md:p-8 space-y-6 text-xs text-[var(--foreground)]">
+        <div class="p-5 sm:p-6 md:p-8 space-y-6 text-xs text-[#203126]">
             <!-- Billed To & Seller Meta -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/65 p-4 space-y-1">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">Billed To Customer</p>
-                    <p class="text-sm font-bold">{{ $customer?->name ?? 'Meramot Customer' }}</p>
-                    <p class="text-[var(--muted-foreground)]">{{ $customer?->email ?? 'N/A' }}</p>
-                    <p class="text-[var(--muted-foreground)]">Phone: {{ $customer?->phone ?? ($req?->contact_phone ?? 'N/A') }}</p>
+                <div class="rounded-lg border border-[#c4ddbd] bg-[#e4f3df]/70 p-4 space-y-1">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-[#244229]">Billed To Customer</p>
+                    <p class="text-sm font-bold text-[#163625]">{{ $customer?->name ?? 'Meramot Customer' }}</p>
+                    <p class="text-[#5e6d64]">{{ $customer?->email ?? 'N/A' }}</p>
+                    <p class="text-[#5e6d64] tabular-nums">Phone: {{ $customer?->phone ?? ($req?->contact_phone ?? 'N/A') }}</p>
                     @if($req?->pickup_address)
-                        <p class="text-[var(--muted-foreground)]">{{ $wfMeta['address_label'] ?? 'Address' }}: {{ $req->pickup_address }}</p>
+                        <p class="text-[#5e6d64]">{{ $wfMeta['address_label'] ?? 'Address' }}: {{ $req->pickup_address }}</p>
                     @endif
                 </div>
 
-                <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/65 p-4 space-y-1">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">{{ $isPurePartOrder ? 'Seller & Order Info' : 'Partner Workshop & Device' }}</p>
-                    <p class="text-sm font-bold">{{ $shop?->name ?? ($isPurePartOrder ? 'Meramot Verified Store' : 'Meramot Verified Partner Workshop') }}</p>
-                    <p class="text-[var(--muted-foreground)]">Order Reference: <span class="font-mono font-bold">#{{ $invoice->repair_request_id }}</span> — {{ $req?->title ?? ($isPurePartOrder ? 'Spare Parts Order' : 'Device Repair') }}</p>
+                <div class="rounded-lg border border-[#c4ddbd] bg-[#e4f3df]/70 p-4 space-y-1">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-[#244229]">{{ $isPurePartOrder ? 'Seller & Order Info' : 'Partner Workshop & Device' }}</p>
+                    <p class="text-sm font-bold text-[#163625]">{{ $shop?->name ?? ($isPurePartOrder ? 'Meramot Verified Store' : 'Meramot Verified Partner Workshop') }}</p>
+                    <p class="text-[#5e6d64]">Order Reference: <span class="font-mono font-bold text-[#163625]">#{{ $invoice->repair_request_id }}</span> — {{ $req?->title ?? ($isPurePartOrder ? 'Spare Parts Order' : 'Device Repair') }}</p>
                     @if($isPurePartOrder)
-                        <p class="text-[var(--muted-foreground)]">Order Type: {{ $wfMeta['type_badge'] ?? 'Spare Parts Order' }}</p>
+                        <p class="text-[#5e6d64]">Order Type: {{ $wfMeta['type_badge'] ?? 'Spare Parts Order' }}</p>
                     @else
-                        <p class="text-[var(--muted-foreground)]">Device: {{ trim(($req?->brand ?? '') . ' ' . ($req?->model_name ?? $req?->device_type ?? 'Electronics')) }}</p>
+                        <p class="text-[#5e6d64]">Device: {{ trim(($req?->brand ?? '') . ' ' . ($req?->model_name ?? $req?->device_type ?? 'Electronics')) }}</p>
                     @endif
                     @if($isCashPayment)
-                        <p class="text-[var(--muted-foreground)]">Payment Mode: Cash ({{ $payCtx['cod_label'] ?? 'Cash on Delivery' }}) — No Escrow Hold</p>
+                        <p class="text-[#5e6d64]">Payment Mode: Cash ({{ $payCtx['cod_label'] ?? 'Cash on Delivery' }}) — No Escrow Hold</p>
                     @elseif($txn)
-                        <p class="text-[var(--muted-foreground)]">Gateway Ref: <span class="font-mono font-bold">{{ $txn->transaction_reference }}</span> ({{ $txn->payment_method }})@if(!empty($txn->payer_phone)) • bKash: <span class="font-mono font-bold">{{ $txn->payer_phone }}</span>@endif</p>
+                        <p class="text-[#5e6d64]">Gateway Ref: <span class="font-mono font-bold text-[#163625]">{{ $txn->transaction_reference }}</span> ({{ $txn->payment_method }})@if(!empty($txn->payer_phone)) • bKash: <span class="font-mono font-bold">{{ $txn->payer_phone }}</span>@endif</p>
                     @endif
                 </div>
             </div>
 
             <!-- Line Items Table -->
-            <div class="overflow-x-auto rounded-lg border border-[var(--border)]">
+            <div class="overflow-x-auto rounded-lg border border-[#c4ddbd]">
                 <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="bg-[var(--mint-100)] text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">
+                        <tr class="bg-[#e4f3df] text-[10px] font-bold uppercase tracking-wider text-[#244229]">
                             <th class="py-3 px-4">{{ $isPurePartOrder ? 'Item' : 'Item / Service Title' }}</th>
                             <th class="py-3 px-4">Specification</th>
                             <th class="py-3 px-4 text-center">Qty</th>
@@ -123,22 +123,22 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                             <th class="py-3 px-4 text-right">Line Total</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[var(--border)]">
+                    <tbody class="divide-y divide-[#c4ddbd] tabular-nums">
                         @forelse($invoice->lineItems as $item)
                             <tr>
-                                <td class="py-3 px-4 font-bold">{{ $item->title }}</td>
-                                <td class="py-3 px-4 text-[var(--muted-foreground)]">{{ $item->description ?? ($isPurePartOrder ? 'Verified spare part' : 'Verified workshop service') }}</td>
+                                <td class="py-3 px-4 font-bold text-[#163625]">{{ $item->title }}</td>
+                                <td class="py-3 px-4 text-[#5e6d64]">{{ $item->description ?? ($isPurePartOrder ? 'Verified spare part' : 'Verified workshop service') }}</td>
                                 <td class="py-3 px-4 text-center font-semibold">{{ $item->quantity }}</td>
                                 <td class="py-3 px-4 text-right">৳{{ number_format((float) $item->unit_price, 2) }}</td>
-                                <td class="py-3 px-4 text-right font-bold">৳{{ number_format((float) $item->total_price, 2) }}</td>
+                                <td class="py-3 px-4 text-right font-bold text-[#163625]">৳{{ number_format((float) $item->total_price, 2) }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td class="py-3 px-4 font-bold">{{ $req?->title ?? ($isPurePartOrder ? 'Spare Parts Order' : 'Verified Repair Service') }}</td>
-                                <td class="py-3 px-4 text-[var(--muted-foreground)]">{{ $isPurePartOrder ? 'Quality-checked spare parts' : 'Workshop repair & quality inspection' }}</td>
+                                <td class="py-3 px-4 font-bold text-[#163625]">{{ $req?->title ?? ($isPurePartOrder ? 'Spare Parts Order' : 'Verified Repair Service') }}</td>
+                                <td class="py-3 px-4 text-[#5e6d64]">{{ $isPurePartOrder ? 'Quality-checked spare parts' : 'Workshop repair & quality inspection' }}</td>
                                 <td class="py-3 px-4 text-center font-semibold">1</td>
                                 <td class="py-3 px-4 text-right">৳{{ number_format((float) $invoice->subtotal_amount, 2) }}</td>
-                                <td class="py-3 px-4 text-right font-bold">৳{{ number_format((float) $invoice->subtotal_amount, 2) }}</td>
+                                <td class="py-3 px-4 text-right font-bold text-[#163625]">৳{{ number_format((float) $invoice->subtotal_amount, 2) }}</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -156,24 +156,24 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                     : rtrim(rtrim(number_format(\App\Http\Controllers\ServicePackageController::resolveCommissionRatePct($shop), 2), '0'), '.');
             @endphp
             <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-                <div class="md:col-span-7 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-4 space-y-2">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">
+                <div class="md:col-span-7 rounded-lg border border-[#c4ddbd] bg-[#e4f3df]/55 p-4 space-y-2">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-[#244229]">
                         <i class="fa-solid fa-scale-balanced mr-1"></i> {{ $isCashPayment ? 'Payment Terms & Warranty Summary' : 'Buyer Protection & Warranty Summary' }}
                     </p>
                     @if($isCashPayment)
-                        <p class="text-[11px] text-[var(--muted-foreground)]">
-                            <strong>Payment Mode: Cash ({{ $payCtx['cod_label'] ?? 'Cash on Delivery' }}) — No Escrow Hold.</strong>
+                        <p class="text-[11px] text-[#5e6d64]">
+                            <strong class="text-[#163625]">Payment Mode: Cash ({{ $payCtx['cod_label'] ?? 'Cash on Delivery' }}) — No Escrow Hold.</strong>
                             {{ $payCtx['cod_subtitle'] ?? 'Settle cash directly upon handover.' }}
                         </p>
                     @else
-                        <p class="text-[11px] text-[var(--muted-foreground)]">
-                            <strong>Buyer Protection Summary:</strong> Payments are held safely by Meramot until verified completion or handover.
+                        <p class="text-[11px] text-[#5e6d64]">
+                            <strong class="text-[#163625]">Buyer Protection Summary:</strong> Payments are held safely by Meramot until verified completion or handover.
                         </p>
                     @endif
                     @if($issuedWarranties->isNotEmpty())
                         <div class="space-y-2">
                             @foreach($issuedWarranties as $iw)
-                                <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-[11px] text-emerald-950">
+                                <div class="rounded-md bg-emerald-50 border border-emerald-200 p-3 text-[11px] text-emerald-950">
                                     <p class="font-bold">
                                         <i class="fa-solid fa-award mr-1 text-emerald-700"></i>
                                         {{ $iw->item_title }} ({{ $iw->duration_days }} Days)
@@ -192,18 +192,18 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                             @endforeach
                         </div>
                     @elseif($warranty)
-                        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-[11px] text-emerald-950">
+                        <div class="rounded-md bg-emerald-50 border border-emerald-200 p-3 text-[11px] text-emerald-950">
                             <p class="font-bold"><i class="fa-solid fa-award mr-1 text-emerald-700"></i> {{ $warranty->title }} ({{ $warranty->duration_days }} Days)</p>
                             <p class="mt-0.5">{{ $warranty->details }} • Valid until <strong>{{ optional($warranty->ends_at)->format('d M Y') }}</strong>.</p>
                         </div>
                     @else
-                        <p class="text-[11px] text-[var(--muted-foreground)]">
-                            <strong>Warranty Activation:</strong> Digital warranty certificate activates automatically upon {{ $isPurePartOrder ? 'handover verification' : 'workshop completion and handover verification' }}.
+                        <p class="text-[11px] text-[#5e6d64]">
+                            <strong class="text-[#163625]">Warranty Activation:</strong> Digital warranty certificate activates automatically upon {{ $isPurePartOrder ? 'handover verification' : 'workshop completion and handover verification' }}.
                         </p>
                     @endif
                 </div>
 
-                <div class="md:col-span-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 space-y-2">
+                <div class="md:col-span-5 rounded-lg border border-[#c4ddbd] bg-[#e4f3df]/40 p-4 space-y-2 tabular-nums">
                     @php
                         $invOrderSubtotal = round($invSubtotal + $invCommission + $invDelivery, 2);
                         $invBreakdown = [
@@ -230,9 +230,10 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                         'voucherCode' => $req?->voucher_code ?? null,
                         'itemLabel' => $isPurePartOrder ? 'Spare Parts Price' : 'Services & Parts Price',
                         'compact' => true,
+                        'forceLight' => true,
                     ])
                     @if(!$hidePayNow && $req)
-                        <a href="{{ route('payment.checkout', $req->id) }}" class="mt-2 block w-full text-center rounded-md bg-[var(--accent-dark)] py-2.5 px-4 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition print:hidden">
+                        <a href="{{ route('payment.checkout', $req->id) }}" class="mt-2 block w-full text-center rounded-md bg-[#244229] py-2.5 px-4 text-xs font-bold text-white hover:opacity-90 transition print:hidden">
                             {{ $isCashPayment ? 'Pay Online Instead' : 'Pay Now Securely Online' }}
                         </a>
                     @endif

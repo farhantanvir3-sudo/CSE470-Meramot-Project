@@ -74,13 +74,29 @@
             --accent-foreground: #0f1c12;
         }
         html, body {
+            overflow-x: clip;
+            max-width: 100vw;
+            width: 100%;
             background-color: var(--background);
             color: var(--foreground);
             font-family: Inter, "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             letter-spacing: -0.01em;
             min-height: 100dvh;
         }
+        h1, h2, h3, h4 {
+            letter-spacing: -0.02em;
+        }
         [x-cloak] { display: none !important; }
+        input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+        select:focus-visible,
+        textarea:focus-visible {
+            box-shadow: 0 0 0 3px rgba(36, 66, 41, 0.14);
+        }
+        .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+        .dark select:focus-visible,
+        .dark textarea:focus-visible {
+            box-shadow: 0 0 0 3px rgba(181, 228, 168, 0.22);
+        }
         .leaflet-container img,
         .leaflet-tile,
         .leaflet-marker-icon,
@@ -93,6 +109,17 @@
 <body class="min-h-[100dvh] flex flex-col md:flex-row bg-[var(--background)] text-[var(--foreground)] antialiased" x-data="{
     sidebarOpen: false,
     darkMode: localStorage.getItem('meramot_theme') === 'dark',
+    toastVisible: false,
+    toastMessage: '',
+    toastType: 'success',
+    toastTimer: null,
+    showToast(detail) {
+        this.toastMessage = (detail && detail.message) ? detail.message : 'Action completed';
+        this.toastType = (detail && detail.type) ? detail.type : 'success';
+        this.toastVisible = true;
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => { this.toastVisible = false; }, 3200);
+    },
     toggleDark() {
         this.darkMode = !this.darkMode;
         if (this.darkMode) {
@@ -105,7 +132,26 @@
             document.getElementById('meramot-theme-color')?.setAttribute('content', '#e4f3df');
         }
     }
-}">
+}"
+@meramot-toast.window="showToast($event.detail)">
+
+    <!-- Non-Blocking Meramot Mint Toast Notification -->
+    <div class="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 z-[150] flex justify-center px-3">
+        <div
+            x-show="toastVisible"
+            x-cloak
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 translate-y-2"
+            x-transition:enter-end="opacity-100 translate-y-0"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 translate-y-0"
+            x-transition:leave-end="opacity-0 translate-y-2"
+            class="pointer-events-auto w-full sm:w-auto sm:min-w-[260px] max-w-md rounded-lg border border-[var(--border)] bg-[var(--accent-dark)] px-4 py-3 text-xs font-medium text-[var(--accent-foreground)] shadow-xl flex items-center gap-3"
+        >
+            <i class="fa-solid shrink-0 text-sm" :class="toastType === 'error' ? 'fa-circle-exclamation text-rose-300' : (toastType === 'warning' ? 'fa-triangle-exclamation text-amber-300' : 'fa-circle-check text-emerald-300')"></i>
+            <span x-text="toastMessage" class="flex-1 leading-snug"></span>
+        </div>
+    </div>
 
     <!-- Delivery Workspace Sidebar -->
     @php
@@ -129,13 +175,13 @@
     @endphp
 
     <!-- Sticky Mobile Header Bar -->
-    <header class="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--card)]/95 px-3 py-2.5 shadow-sm backdrop-blur md:hidden pt-safe">
+    <header class="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--card)]/95 px-3 py-2.5 shadow-sm backdrop-blur md:hidden pt-safe">
         <div class="flex items-center gap-2.5 min-w-0">
             <button
                 type="button"
                 @click="sidebarOpen = !sidebarOpen"
                 aria-label="Toggle Delivery Workspace Menu"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--mint-50)] text-[var(--foreground)] shadow-xs transition hover:bg-[var(--mint-100)]"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] shadow-sm transition hover:bg-[var(--mint-200)]"
             >
                 <i class="fa-solid" :class="sidebarOpen ? 'fa-xmark' : 'fa-bars'"></i>
             </button>
@@ -155,8 +201,8 @@
                 <i :class="darkMode ? 'fa-solid fa-sun text-amber-400 text-xs' : 'fa-solid fa-moon text-xs'"></i>
             </button>
             @auth
-                <span class="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800 border border-emerald-200">
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+                <span class="inline-flex items-center gap-1 rounded border border-emerald-200 dark:border-emerald-700/40 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-1 text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
                     {{ $authRider?->status ?? 'AVAILABLE' }}
                 </span>
             @endauth
@@ -167,37 +213,45 @@
         class="fixed left-0 top-0 z-40 flex h-screen w-[85vw] max-w-[290px] flex-col border-r border-[var(--border)] bg-[var(--card)] transition-transform duration-300 md:sticky md:top-0 md:w-[216px] lg:w-[256px] shrink-0 md:max-w-none md:translate-x-0"
         :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
     >
-        <div class="border-b border-[var(--border)] px-6 py-6 flex items-center justify-between gap-3">
-            <a href="/delivery" class="block">
-                <img src="/images/meramot.svg" alt="Meramot" class="h-11 w-auto object-contain">
+        <div class="border-b border-[var(--border)] px-5 py-5 flex items-center justify-between gap-3">
+            <a href="/delivery" class="block min-w-0">
+                <img src="/images/meramot.svg" alt="Meramot" class="h-10 lg:h-11 w-auto object-contain">
                 <p class="mt-1 text-xs font-semibold text-[var(--muted-foreground)]">Delivery Workspace</p>
             </a>
+            <button
+                type="button"
+                @click="sidebarOpen = false"
+                aria-label="Close navigation menu"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-xs font-bold text-[var(--foreground)] md:hidden"
+            >
+                <i class="fa-solid fa-xmark"></i>
+            </button>
         </div>
 
         @auth
-            <div class="mx-4 mt-4 rounded-lg border border-[var(--border)] bg-[var(--mint-50)] px-3.5 py-3">
+            <div class="mx-4 mt-4 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-3">
                 <p class="truncate text-xs font-bold text-[var(--foreground)]">{{ auth()->user()->name }}</p>
                 <p class="truncate font-mono text-[11px] text-[var(--muted-foreground)]">{{ $authRider?->company_email ?: auth()->user()->email }}</p>
-                <span class="mt-1.5 inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200">
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+                <span class="mt-1.5 inline-flex items-center gap-1 rounded border border-emerald-200 dark:border-emerald-700/40 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"></span>
                     {{ $authRider?->status ?? 'AVAILABLE' }}
                 </span>
             </div>
         @endauth
 
-        <nav class="flex-1 space-y-1.5 overflow-y-auto px-3 lg:px-4 py-5">
+        <nav class="flex-1 space-y-1 overflow-y-auto px-3 lg:px-4 py-4">
             @foreach($navItems as $item)
                 <a
                     href="{{ $item['path'] }}"
                     @click="sidebarOpen = false"
-                    class="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 lg:px-3.5 lg:py-3 text-sm font-semibold transition {{ $item['active'] ? 'border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)]' : 'text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] hover:text-[var(--foreground)]' }}"
+                    class="flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition {{ $item['active'] ? 'border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] shadow-sm' : 'text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/60 hover:text-[var(--foreground)]' }}"
                 >
                     <span class="flex items-center gap-2.5 min-w-0">
                         <i class="fa-solid {{ $item['icon'] }} w-5 shrink-0 text-center {{ $item['active'] ? 'text-[var(--accent-dark)]' : 'text-[var(--muted-foreground)]' }}"></i>
                         <span class="truncate">{{ $item['name'] }}</span>
                     </span>
                     @if(!empty($item['badge']))
-                        <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)]">
+                        <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)] tabular-nums">
                             {{ $item['badge'] }}
                         </span>
                     @endif
@@ -209,7 +263,7 @@
             <button
                 type="button"
                 @click="toggleDark()"
-                class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[var(--foreground)] bg-[var(--mint-50)]/70 border border-[var(--border)] transition hover:bg-[var(--mint-100)]"
+                class="flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-xs font-semibold text-[var(--foreground)] bg-[var(--mint-100)]/80 border border-[var(--border)] transition hover:bg-[var(--mint-200)]"
             >
                 <span class="flex items-center gap-2.5">
                     <i :class="darkMode ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-[var(--accent-dark)]'" class="w-4 text-center"></i>
@@ -219,7 +273,7 @@
             </button>
             <a
                 href="/"
-                class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-[var(--muted-foreground)] transition hover:bg-[var(--mint-50)] hover:text-[var(--foreground)]"
+                class="flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-xs font-semibold text-[var(--muted-foreground)] transition hover:bg-[var(--mint-100)]/60 hover:text-[var(--foreground)]"
             >
                 <i class="fa-solid fa-store w-5 text-center"></i>
                 <span>Marketplace Home</span>
@@ -229,7 +283,7 @@
                 @csrf
                 <button
                     type="submit"
-                    class="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold text-red-700/85 transition hover:bg-red-50 hover:text-red-700"
+                    class="flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-semibold text-rose-700 dark:text-rose-400 transition hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-800 dark:hover:text-rose-300"
                 >
                     <i class="fa-solid fa-right-from-bracket w-5 text-center"></i>
                     <span>Sign Out</span>

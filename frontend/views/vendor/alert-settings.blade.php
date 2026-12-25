@@ -23,18 +23,18 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
     $planFee = (float) ($monthlyPrice ?? 499);
 @endphp
 
-<div class="mx-auto max-w-4xl px-4 py-6 md:px-6 space-y-6">
+<div class="mx-auto max-w-4xl px-3 py-5 sm:px-4 sm:py-6 md:px-6 space-y-5 sm:space-y-6">
     <!-- Top Header -->
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <h1 class="text-2xl font-bold text-[var(--foreground)]">Alert &amp; SMS Settings</h1>
+        <div class="min-w-0">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)] leading-tight">Alert &amp; SMS Settings</h1>
             <p class="text-xs text-[var(--muted-foreground)] mt-1">Configure BulkSMS BD, email, and in-app notifications for workshop leads, bids, and payouts.</p>
         </div>
-        <div class="flex items-center gap-2">
-            <a href="/notifications" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[var(--foreground)] transition">
-                <i class="fa-solid fa-bell mr-1"></i> Notification Center
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="/notifications" class="meramot-btn-secondary min-h-[40px] sm:min-h-0">
+                <i class="fa-solid fa-bell"></i> Notification Center
             </a>
-            <a href="/vendor/dashboard" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+            <a href="/vendor/dashboard" class="meramot-btn-primary min-h-[40px] sm:min-h-0">
                 Workshop Hub &rarr;
             </a>
         </div>
@@ -42,7 +42,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
 
     @if(session('success'))
         <div class="rounded-lg border border-emerald-400 bg-emerald-50 p-4 text-xs font-bold text-emerald-950 flex items-center gap-3">
-            <i class="fa-solid fa-circle-check text-emerald-700 text-base"></i>
+            <i class="fa-solid fa-circle-check text-emerald-700 text-base shrink-0"></i>
             <span>{{ session('success') }}</span>
         </div>
     @endif
@@ -54,41 +54,41 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
     @endif
 
     <!-- BulkSMS BD Gateway Telemetry Banner -->
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4 text-xs">
-        <div class="flex items-start gap-3">
+    <div class="meramot-panel p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div class="flex items-start gap-3 min-w-0">
             <div class="h-11 w-11 rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center shrink-0">
                 <i class="fa-solid fa-tower-broadcast text-base"></i>
             </div>
-            <div>
+            <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="font-bold text-sm text-[var(--foreground)]">BulkSMS BD Telecom Gateway</span>
                     <span class="rounded px-2.5 py-0.5 text-[10px] font-semibold {{ !empty($gw['simulated']) ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-emerald-100 text-emerald-950 border border-emerald-300' }}">
                         {{ $gw['balance'] ?? 'Active' }}
                     </span>
                 </div>
-                <p class="text-[var(--muted-foreground)] mt-0.5">
-                    Sender ID: <span class="font-mono font-bold text-[var(--foreground)]">{{ $gw['sender_id'] ?? '8809648908088' }}</span>
+                <p class="text-[var(--muted-foreground)] mt-0.5 break-words">
+                    Sender ID: <span class="font-mono font-bold text-[var(--foreground)] tabular-nums">{{ $gw['sender_id'] ?? '8809648908088' }}</span>
                     @if(!empty($gw['note'])) • {{ $gw['note'] }} @endif
                 </p>
             </div>
         </div>
 
-        <form method="POST" action="{{ route('vendor.alert-settings.test') }}">
+        <form method="POST" action="{{ route('vendor.alert-settings.test') }}" class="w-full sm:w-auto">
             @csrf
-            <button type="submit" class="rounded-md border border-[var(--accent-dark)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-xs font-bold text-[var(--accent-dark)] transition">
-                <i class="fa-solid fa-paper-plane mr-1"></i> Send Test Alert
+            <button type="submit" class="meramot-btn-secondary w-full sm:w-auto min-h-[40px] sm:min-h-0 border-[var(--accent-dark)] text-[var(--accent-dark)]">
+                <i class="fa-solid fa-paper-plane"></i> Send Test Alert
             </button>
         </form>
     </div>
 
     <!-- SMS Lead Pro Subscription Banner / bKash Payment Card -->
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm text-xs space-y-4">
+    <div class="meramot-panel p-4 sm:p-5 text-xs space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="space-y-0.5">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="text-sm font-bold text-[var(--foreground)]">SMS Repair Lead Alerts Subscription</h2>
+                    <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">SMS Repair Lead Alerts Subscription</h2>
                     @if($smsProActive)
-                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 tabular-nums">
                             Pro Active until {{ $vp->sms_lead_subscription_expires_at->format('M d, Y') }}
                         </span>
                     @elseif($pendingSub)
@@ -96,12 +96,12 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                             Pending Admin Verification
                         </span>
                     @else
-                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)]">
                             Free Plan (Email &amp; In-App Only)
                         </span>
                     @endif
                 </div>
-                <p class="text-[var(--muted-foreground)]">
+                <p class="text-[var(--muted-foreground)] tabular-nums">
                     Email &amp; In-App lead notifications are free. SMS alerts for matching repair requests require the Monthly SMS Pro plan (৳{{ number_format($planFee, 0) }}/30 days).
                 </p>
             </div>
@@ -112,7 +112,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 flex flex-wrap items-center justify-between gap-3">
                     <div class="space-y-0.5">
                         <p class="font-bold">Payment submitted for review</p>
-                        <p class="text-[11px]">
+                        <p class="text-[11px] tabular-nums">
                             bKash Sender: <span class="font-mono font-bold">{{ $pendingSub->sender_phone }}</span> •
                             TrxID: <span class="font-mono font-bold">{{ $pendingSub->transaction_id }}</span> •
                             Amount: ৳{{ number_format((float) $pendingSub->amount_bdt, 0) }}
@@ -136,7 +136,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                         </span>
                         <div class="min-w-0">
                             <p class="text-sm font-bold text-[var(--foreground)]">Activate via bKash</p>
-                            <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Pay ৳{{ number_format($planFee, 0) }} for 30 days of SMS repair lead alerts.</p>
+                            <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5 tabular-nums">Pay ৳{{ number_format($planFee, 0) }} for 30 days of SMS repair lead alerts.</p>
                         </div>
                     </div>
 
@@ -144,7 +144,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                         @csrf
                         <button
                             type="submit"
-                            class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-lg px-5 py-2.5 text-xs font-bold shadow-sm hover:opacity-90 transition cursor-pointer"
+                            class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-md px-5 py-2.5 text-xs font-bold shadow-sm hover:opacity-90 transition cursor-pointer tabular-nums"
                             style="background-color: #E2136E; color: #FFFFFF;"
                         >
                             <span data-keep-light class="inline-flex items-center rounded bg-white px-1.5 py-0.5 shrink-0">
@@ -156,7 +156,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 </div>
 
                 <!-- Manual Send Money TrxID Fallback -->
-                <details class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 group">
+                <details class="meramot-inset group">
                     <summary class="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer select-none text-xs font-bold text-[var(--foreground)] list-none">
                         <span class="inline-flex items-center gap-2">
                             <i class="fa-solid fa-receipt text-[var(--muted-foreground)]"></i>
@@ -178,18 +178,18 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                                     <img src="/images/bkash-logo.svg" alt="bKash" class="h-5 w-auto object-contain shrink-0">
                                     <div class="min-w-0">
                                         <span class="block text-[10px] uppercase font-bold text-slate-500">Merchant bKash Number</span>
-                                        <span class="font-mono text-sm font-bold text-slate-900">{{ $bkashNo }}</span>
+                                        <span class="font-mono text-sm font-bold text-slate-900 tabular-nums">{{ $bkashNo }}</span>
                                     </div>
                                 </div>
                                 <button
                                     type="button"
                                     onclick="navigator.clipboard?.writeText('{{ $bkashNo }}'); this.textContent='Copied'; setTimeout(() => this.textContent='Copy', 1500);"
-                                    class="rounded border border-slate-300 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-900 hover:bg-slate-200 shrink-0"
+                                    class="rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-900 hover:bg-slate-200 shrink-0"
                                 >
                                     Copy
                                 </button>
                             </div>
-                            <p class="text-[11px] text-[var(--muted-foreground)] leading-relaxed">
+                            <p class="text-[11px] text-[var(--muted-foreground)] leading-relaxed tabular-nums">
                                 Use bKash <strong>Send Money</strong> to <strong>{{ $bkashNo }}</strong> for <strong>৳{{ number_format($planFee, 0) }}</strong> (including send-money / bank charge), then paste your TrxID.
                             </p>
                         </div>
@@ -204,7 +204,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                                     value="{{ old('sender_phone', $vp?->alert_phone ?? $vp?->phone ?? auth()->user()?->phone ?? '') }}"
                                     placeholder="01XXXXXXXXX"
                                     required
-                                    class="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
+                                    class="meramot-input font-mono font-bold tabular-nums"
                                 >
                             </div>
                             <div>
@@ -215,11 +215,11 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                                     value="{{ old('transaction_id') }}"
                                     placeholder="e.g. BK9X72LM4Q"
                                     required
-                                    class="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 font-mono uppercase font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
+                                    class="meramot-input font-mono uppercase font-bold"
                                 >
                             </div>
                             <div class="sm:col-span-2">
-                                <button type="submit" class="w-full sm:w-auto rounded-full bg-[var(--accent-dark)] hover:opacity-90 px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] transition">
+                                <button type="submit" class="meramot-btn-primary w-full sm:w-auto py-2.5 tabular-nums">
                                     Submit TrxID for Verification (৳{{ number_format($planFee, 0) }}/mo)
                                 </button>
                             </div>
@@ -232,7 +232,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <!-- Preferences Form -->
-        <div class="lg:col-span-7 rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
+        <div class="lg:col-span-7 meramot-panel p-5 sm:p-6">
             <h2 class="text-base font-bold text-[var(--foreground)] mb-4">Channel &amp; Event Subscriptions</h2>
 
             <form method="POST" action="{{ route('vendor.alert-settings.update') }}" class="space-y-4 text-xs">
@@ -243,14 +243,14 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                     <input type="text" name="alert_phone"
                            value="{{ old('alert_phone', $vp?->alert_phone ?? $vp?->phone ?? auth()->user()?->phone ?? '') }}"
                            placeholder="017XXXXXXXX"
-                           class="w-full rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 font-mono font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]">
+                           class="meramot-input font-mono font-bold tabular-nums">
                     <p class="text-[11px] text-[var(--muted-foreground)] mt-1">Normalized automatically to <code class="font-mono">8801XXXXXXXXX</code> for BulkSMS BD dispatch.</p>
                 </div>
 
                 <div class="space-y-2.5 pt-1">
                     <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Delivery Channels</p>
 
-                    <label class="flex items-start gap-3 p-3.5 rounded-lg border border-[var(--border)] {{ $smsProActive ? 'bg-[var(--mint-100)] cursor-pointer' : 'bg-slate-50 opacity-75 cursor-not-allowed' }}">
+                    <label class="flex items-start gap-3 p-3.5 rounded-md border border-[var(--border)] {{ $smsProActive ? 'bg-[var(--mint-100)] cursor-pointer' : 'bg-[var(--mint-100)]/50 opacity-75 cursor-not-allowed' }}">
                         <input
                             type="checkbox"
                             name="notify_sms_enabled"
@@ -274,7 +274,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                         </div>
                     </label>
 
-                    <label class="flex items-start gap-3 p-3.5 bg-[var(--mint-100)] rounded-lg border border-[var(--border)] cursor-pointer">
+                    <label class="flex items-start gap-3 p-3.5 meramot-inset cursor-pointer">
                         <input type="checkbox" name="notify_email_enabled" value="1" @checked($vp?->notify_email_enabled ?? true) class="mt-0.5 rounded text-[var(--accent-dark)]">
                         <div>
                             <span class="font-bold text-[var(--foreground)] block">Transactional Email Summaries</span>
@@ -282,7 +282,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                         </div>
                     </label>
 
-                    <label class="flex items-start gap-3 p-3.5 bg-[var(--mint-100)] rounded-lg border border-[var(--border)] cursor-pointer">
+                    <label class="flex items-start gap-3 p-3.5 meramot-inset cursor-pointer">
                         <input type="checkbox" name="notify_in_app_enabled" value="1" @checked($vp?->notify_in_app_enabled ?? true) class="mt-0.5 rounded text-[var(--accent-dark)]">
                         <div>
                             <span class="font-bold text-[var(--foreground)] block">In-App Bell Notifications</span>
@@ -294,15 +294,15 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 <div class="space-y-2.5 pt-2">
                     <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Trigger Events</p>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <label class="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-white/80 p-3 cursor-pointer font-bold">
+                        <label class="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] p-3 cursor-pointer font-bold text-[var(--foreground)]">
                             <input type="checkbox" name="notify_new_requests" value="1" @checked($vp?->notify_new_requests ?? true)>
                             <span>New Repair Leads</span>
                         </label>
-                        <label class="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-white/80 p-3 cursor-pointer font-bold">
+                        <label class="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] p-3 cursor-pointer font-bold text-[var(--foreground)]">
                             <input type="checkbox" name="notify_bid_updates" value="1" @checked($vp?->notify_bid_updates ?? true)>
                             <span>Quote Approvals</span>
                         </label>
-                        <label class="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-white/80 p-3 cursor-pointer font-bold">
+                        <label class="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] p-3 cursor-pointer font-bold text-[var(--foreground)]">
                             <input type="checkbox" name="notify_payout_updates" value="1" @checked($vp?->notify_payout_updates ?? true)>
                             <span>Payout Releases</span>
                         </label>
@@ -310,7 +310,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                 </div>
 
                 <div class="pt-3">
-                    <button type="submit" class="w-full bg-[var(--accent-dark)] hover:opacity-90 text-[var(--accent-foreground)] font-semibold py-3.5 rounded-full text-xs transition shadow">
+                    <button type="submit" class="meramot-btn-primary w-full py-3">
                         Save Multi-Channel Alert Preferences
                     </button>
                 </div>
@@ -318,17 +318,17 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
         </div>
 
         <!-- Recent Dispatch Audit Trail -->
-        <div class="lg:col-span-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm flex flex-col">
+        <div class="lg:col-span-5 meramot-panel p-5 sm:p-6 flex flex-col">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-base font-bold text-[var(--foreground)]">Recent Dispatch Audit Log</h2>
-                <span class="text-[10px] font-semibold uppercase rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[var(--accent-dark)]">
+                <span class="text-[10px] font-semibold uppercase rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[var(--accent-dark)] tabular-nums">
                     {{ isset($recentLogs) ? $recentLogs->count() : 0 }} Logged
                 </span>
             </div>
 
             <div class="space-y-2.5 max-h-[460px] overflow-y-auto pr-1 text-xs">
                 @forelse($recentLogs ?? [] as $log)
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/75 p-3.5 space-y-1">
+                    <div class="meramot-inset p-3.5 space-y-1">
                         <div class="flex items-center justify-between gap-2">
                             <span class="rounded bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-2.5 py-0.5 text-[10px] font-bold">
                                 {{ $log->channel }}
@@ -342,7 +342,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
                         </p>
                     </div>
                 @empty
-                    <div class="rounded-lg border border-dashed border-[var(--border)] bg-white/60 p-6 text-center text-[var(--muted-foreground)]">
+                    <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/50 p-6 text-center text-[var(--muted-foreground)]">
                         Click <strong>Send Test Alert</strong> above to verify SMS, Email, and In-App dispatch logging.
                     </div>
                 @endforelse

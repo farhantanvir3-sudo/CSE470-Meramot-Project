@@ -8,7 +8,7 @@
 <div x-show="activeTab === 'vouchers'" x-cloak class="space-y-5 text-xs" x-data="{ editingVendorVoucherId: null, vCreateOpen: false, vDiscType: 'FIXED', vBranchScope: 'ALL_BRANCHES' }">
 
     <!-- Header & Create Toggle -->
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-sm space-y-4">
+    <div class="meramot-panel p-4 sm:p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">Shop &amp; Branch Vouchers</h2>
@@ -20,7 +20,7 @@
                 type="button"
                 data-toggle-vendor-voucher-form
                 @click="vCreateOpen = !vCreateOpen"
-                class="shrink-0 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-xs hover:opacity-90 cursor-pointer"
+                class="meramot-btn-primary shrink-0 cursor-pointer"
             >
                 <span x-text="vCreateOpen ? 'Close Form' : '+ Create Voucher'">+ Create Voucher</span>
             </button>
@@ -39,15 +39,15 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                     <label class="block font-bold mb-1">Voucher Code (Manual) *</label>
-                    <input type="text" name="code" required maxlength="32" placeholder="e.g. WINTER150, BKASH10" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 font-mono font-bold uppercase">
+                    <input type="text" name="code" required maxlength="32" placeholder="e.g. WINTER150, BKASH10" class="meramot-input font-mono font-bold uppercase">
                 </div>
                 <div class="sm:col-span-2">
                     <label class="block font-bold mb-1">Voucher Title *</label>
-                    <input type="text" name="title" required maxlength="140" placeholder="e.g. Winter Bench Discount — ৳150 Off" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 font-semibold">
+                    <input type="text" name="title" required maxlength="140" placeholder="e.g. Winter Bench Discount — ৳150 Off" class="meramot-input font-semibold">
                 </div>
                 <div>
                     <label class="block font-bold mb-1">Voucher Type *</label>
-                    <select name="voucher_type" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 font-semibold">
+                    <select name="voucher_type" class="meramot-input font-semibold">
                         <option value="LIMITED_TIME">Limited Time (Repeatable in Window)</option>
                         <option value="USE_ONCE">Use Once (1 Time per Customer)</option>
                     </select>
@@ -57,7 +57,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
                     <label class="block font-bold mb-1">Discount Type *</label>
-                    <select name="discount_type" x-model="vDiscType" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 font-semibold">
+                    <select name="discount_type" x-model="vDiscType" class="meramot-input font-semibold">
                         <option value="FIXED">Flat Amount Off (৳)</option>
                         <option value="PERCENTAGE">Percentage Off (%)</option>
                         <option value="FREE_COURIER">Free Courier (Pickup &amp; Delivery)</option>
@@ -65,19 +65,19 @@
                 </div>
                 <div x-show="vDiscType !== 'FREE_COURIER'">
                     <label class="block font-bold mb-1" x-text="vDiscType === 'PERCENTAGE' ? 'Discount (%) *' : 'Amount Off (৳) *'">Amount *</label>
-                    <input type="number" step="0.01" min="0" name="discount_value" placeholder="150" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 font-semibold">
+                    <input type="number" step="0.01" min="0" name="discount_value" placeholder="150" class="meramot-input font-semibold tabular-nums">
                 </div>
                 <div>
                     <label class="block font-bold mb-1">Min. Spend (৳)</label>
-                    <input type="number" step="1" min="0" name="min_order_amount" value="500" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                    <input type="number" step="1" min="0" name="min_order_amount" value="500" class="meramot-input tabular-nums">
                 </div>
                 <div x-show="vDiscType !== 'FIXED'">
                     <label class="block font-bold mb-1">Max Discount Cap (৳)</label>
-                    <input type="number" step="1" min="0" name="max_discount_amount" placeholder="Optional" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                    <input type="number" step="1" min="0" name="max_discount_amount" placeholder="Optional" class="meramot-input tabular-nums">
                 </div>
                 <div>
                     <label class="block font-bold mb-1">Payment Method Rule</label>
-                    <select name="required_payment_method" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                    <select name="required_payment_method" class="meramot-input">
                         <option value="">Any Payment Method</option>
                         <option value="BKASH">bKash Only</option>
                         <option value="CARD">Card Only</option>
@@ -87,21 +87,21 @@
             </div>
 
             <!-- Time Period & Scheduled Recurring Days -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-lg border border-[var(--border)] bg-[var(--mint-50)] p-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 meramot-inset p-3.5">
                 <div>
                     <label class="block font-bold mb-1">Starts At (Time Period)</label>
-                    <input type="datetime-local" name="starts_at" value="{{ now()->format('Y-m-d\TH:i') }}" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                    <input type="datetime-local" name="starts_at" value="{{ now()->format('Y-m-d\TH:i') }}" class="meramot-input tabular-nums">
                 </div>
                 <div>
                     <label class="block font-bold mb-1">Ends At (Time Period)</label>
-                    <input type="datetime-local" name="expires_at" value="{{ now()->addDays(21)->format('Y-m-d\TH:i') }}" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                    <input type="datetime-local" name="expires_at" value="{{ now()->addDays(21)->format('Y-m-d\TH:i') }}" class="meramot-input tabular-nums">
                 </div>
                 <div class="sm:col-span-2">
                     <label class="block font-bold mb-1">Scheduled Days (Optional — e.g. Fri or Sun)</label>
                     <div class="flex flex-wrap gap-1.5">
                         @foreach($vDayShort as $dIdx => $dName)
-                            <label class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-white px-2 py-1 cursor-pointer">
-                                <input type="checkbox" name="valid_days_of_week[]" value="{{ $dIdx }}" class="accent-[#244229]">
+                            <label class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-1 cursor-pointer">
+                                <input type="checkbox" name="valid_days_of_week[]" value="{{ $dIdx }}" class="accent-[var(--accent-dark)]">
                                 <span class="font-semibold">{{ $dName }}</span>
                             </label>
                         @endforeach
@@ -110,7 +110,7 @@
             </div>
 
             <!-- Branch Scope Selection -->
-            <div class="space-y-2 rounded-lg border border-[var(--border)] bg-white p-3.5" x-data="{ branchFilter: '' }">
+            <div class="space-y-2 meramot-inset p-3.5" x-data="{ branchFilter: '' }">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <label class="block font-bold">Branch Scope *</label>
                     @if(count($branches) > 3)
@@ -120,24 +120,24 @@
                                 type="text"
                                 x-model="branchFilter"
                                 placeholder="Filter branches..."
-                                class="w-full rounded-md border border-[var(--border)] bg-white pl-8 pr-7 py-1 text-[11px] focus:outline-none focus:border-[var(--accent-dark)]"
+                                class="meramot-input pl-8 pr-7 py-1 text-[11px]"
                             >
                             <button
                                 type="button"
                                 x-show="branchFilter"
                                 @click="branchFilter = ''"
-                                class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer font-bold"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-xs cursor-pointer font-bold"
                             >&times;</button>
                         </div>
                     @endif
                 </div>
                 <div class="flex flex-wrap gap-4">
                     <label class="inline-flex items-center gap-2 font-semibold cursor-pointer">
-                        <input type="radio" name="branch_scope" value="ALL_BRANCHES" x-model="vBranchScope" class="accent-[#244229]">
+                        <input type="radio" name="branch_scope" value="ALL_BRANCHES" x-model="vBranchScope" class="accent-[var(--accent-dark)]">
                         <span>All My Branches ({{ count($branches) }})</span>
                     </label>
                     <label class="inline-flex items-center gap-2 font-semibold cursor-pointer">
-                        <input type="radio" name="branch_scope" value="SPECIFIC_BRANCHES" x-model="vBranchScope" class="accent-[#244229]">
+                        <input type="radio" name="branch_scope" value="SPECIFIC_BRANCHES" x-model="vBranchScope" class="accent-[var(--accent-dark)]">
                         <span>Specific Branch(es) Only</span>
                     </label>
                 </div>
@@ -145,8 +145,8 @@
                 <div x-show="vBranchScope === 'SPECIFIC_BRANCHES'" x-cloak class="pt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     @foreach($branches as $br)
                         @php $bHay = strtolower($br->name . ' ' . ($br->display_branch_tag ?? '') . ' ' . $br->area . ' ' . $br->city); @endphp
-                        <label x-show="!branchFilter || @js($bHay).includes(branchFilter.toLowerCase())" class="flex items-center gap-2 rounded border border-[var(--border)] bg-[var(--mint-50)] px-3 py-2 cursor-pointer">
-                            <input type="checkbox" name="shop_ids[]" value="{{ $br->id }}" {{ $activeBranch && $activeBranch->id === $br->id ? 'checked' : '' }} class="accent-[#244229]">
+                        <label x-show="!branchFilter || @js($bHay).includes(branchFilter.toLowerCase())" class="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 cursor-pointer">
+                            <input type="checkbox" name="shop_ids[]" value="{{ $br->id }}" {{ $activeBranch && $activeBranch->id === $br->id ? 'checked' : '' }} class="accent-[var(--accent-dark)]">
                             <span class="font-semibold truncate">{{ $br->display_branch_tag ?: $br->name }} ({{ $br->area }}, {{ $br->city }})</span>
                         </label>
                     @endforeach
@@ -154,7 +154,7 @@
             </div>
 
             <div class="flex justify-end">
-                <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 font-bold text-[var(--accent-foreground)] hover:opacity-90 cursor-pointer">
+                <button type="submit" class="meramot-btn-primary px-5 py-2.5 cursor-pointer">
                     Publish Voucher
                 </button>
             </div>
@@ -170,11 +170,11 @@
                 $vvExpired = $vv->expires_at && now()->gt($vv->expires_at);
                 $vvShopIds = $vv->includedShops->pluck('id')->all();
             @endphp
-            <div data-vendor-voucher-card="{{ $vv->code }}" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-xs space-y-3">
+            <div data-vendor-voucher-card="{{ $vv->code }}" class="meramot-panel p-4 space-y-3">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div class="space-y-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="inline-flex items-center gap-1.5 rounded-md bg-white border border-[var(--border)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-dark)] shadow-2xs">
+                        <div class="flex flex-wrap items-center gap-2 tabular-nums">
+                            <span class="inline-flex items-center gap-1.5 rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-dark)] shadow-2xs">
                                 <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)]"></i>
                                 <span>{{ $vv->advertisedBadgeText() }}</span>
                             </span>
@@ -195,7 +195,7 @@
                         </div>
 
                         <h4 class="text-sm font-bold text-[var(--foreground)]">{{ $vv->title }}</h4>
-                        <p class="text-[11px] text-[var(--muted-foreground)]">
+                        <p class="text-[11px] text-[var(--muted-foreground)] tabular-nums">
                             Time Period:
                             <strong>{{ $vv->starts_at ? $vv->starts_at->format('M j, Y H:i') : 'Immediate' }}</strong>
                             &rarr;
@@ -208,13 +208,13 @@
                         <button
                             type="button"
                             @click="editingVendorVoucherId = (editingVendorVoucherId === {{ $vv->id }} ? null : {{ $vv->id }})"
-                            class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] cursor-pointer"
+                            class="meramot-btn-secondary px-3 py-1.5 text-[var(--accent-dark)] cursor-pointer"
                         >
                             Edit Time Period &amp; Scope
                         </button>
                         <form method="POST" action="{{ route('vendor.vouchers.toggle', $vv->id) }}">
                             @csrf
-                            <button type="submit" class="rounded-md border border-[var(--border)] bg-white px-3 py-1.5 font-bold {{ $vv->is_active ? 'text-amber-800' : 'text-emerald-800' }} cursor-pointer">
+                            <button type="submit" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 font-bold {{ $vv->is_active ? 'text-amber-700' : 'text-emerald-700' }} hover:bg-[var(--mint-100)] cursor-pointer">
                                 {{ $vv->is_active ? 'Pause' : 'Activate' }}
                             </button>
                         </form>
@@ -230,21 +230,21 @@
 
                 <!-- Inline Edit Form -->
                 <div x-show="editingVendorVoucherId === {{ $vv->id }}" x-cloak class="pt-2 border-t border-[var(--border)]" x-data="{ editScope: @js($vv->branch_scope) }">
-                    <form method="POST" action="{{ route('vendor.vouchers.update', $vv->id) }}" class="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--mint-50)] p-4">
+                    <form method="POST" action="{{ route('vendor.vouchers.update', $vv->id) }}" class="space-y-3 meramot-inset p-4">
                         @csrf
                         @method('PUT')
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                             <div>
                                 <label class="block font-bold mb-1">Code *</label>
-                                <input type="text" name="code" value="{{ $vv->code }}" required class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 font-mono font-bold uppercase">
+                                <input type="text" name="code" value="{{ $vv->code }}" required class="meramot-input font-mono font-bold uppercase">
                             </div>
                             <div class="sm:col-span-2">
                                 <label class="block font-bold mb-1">Title *</label>
-                                <input type="text" name="title" value="{{ $vv->title }}" required class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 font-semibold">
+                                <input type="text" name="title" value="{{ $vv->title }}" required class="meramot-input font-semibold">
                             </div>
                             <div>
                                 <label class="block font-bold mb-1">Voucher Type *</label>
-                                <select name="voucher_type" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                                <select name="voucher_type" class="meramot-input">
                                     <option value="LIMITED_TIME" {{ $vv->voucher_type === 'LIMITED_TIME' ? 'selected' : '' }}>Limited Time</option>
                                     <option value="USE_ONCE" {{ $vv->voucher_type === 'USE_ONCE' ? 'selected' : '' }}>Use Once</option>
                                 </select>
@@ -254,7 +254,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                             <div>
                                 <label class="block font-bold mb-1">Discount Type *</label>
-                                <select name="discount_type" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                                <select name="discount_type" class="meramot-input">
                                     <option value="FIXED" {{ $vv->discount_type === 'FIXED' ? 'selected' : '' }}>Fixed (৳)</option>
                                     <option value="PERCENTAGE" {{ $vv->discount_type === 'PERCENTAGE' ? 'selected' : '' }}>Percentage (%)</option>
                                     <option value="FREE_COURIER" {{ $vv->discount_type === 'FREE_COURIER' ? 'selected' : '' }}>Free Courier</option>
@@ -262,19 +262,19 @@
                             </div>
                             <div>
                                 <label class="block font-bold mb-1">Value</label>
-                                <input type="number" step="0.01" min="0" name="discount_value" value="{{ (float) $vv->discount_value }}" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                                <input type="number" step="0.01" min="0" name="discount_value" value="{{ (float) $vv->discount_value }}" class="meramot-input tabular-nums">
                             </div>
                             <div>
                                 <label class="block font-bold mb-1">Min. Spend (৳)</label>
-                                <input type="number" step="1" min="0" name="min_order_amount" value="{{ (float) $vv->min_order_amount }}" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                                <input type="number" step="1" min="0" name="min_order_amount" value="{{ (float) $vv->min_order_amount }}" class="meramot-input tabular-nums">
                             </div>
                             <div>
                                 <label class="block font-bold mb-1">Max Cap (৳)</label>
-                                <input type="number" step="1" min="0" name="max_discount_amount" value="{{ $vv->max_discount_amount !== null ? (float) $vv->max_discount_amount : '' }}" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                                <input type="number" step="1" min="0" name="max_discount_amount" value="{{ $vv->max_discount_amount !== null ? (float) $vv->max_discount_amount : '' }}" class="meramot-input tabular-nums">
                             </div>
                             <div>
                                 <label class="block font-bold mb-1">Payment Rule</label>
-                                <select name="required_payment_method" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                                <select name="required_payment_method" class="meramot-input">
                                     <option value="">Any Method</option>
                                     @foreach(['BKASH' => 'bKash Only', 'CARD' => 'Card Only', 'CASH' => 'Cash Only'] as $pmKey => $pmLbl)
                                         <option value="{{ $pmKey }}" {{ $vv->required_payment_method === $pmKey ? 'selected' : '' }}>{{ $pmLbl }}</option>
@@ -286,11 +286,11 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label class="block font-bold mb-1">Starts At</label>
-                                <input type="datetime-local" name="starts_at" value="{{ $vv->starts_at ? $vv->starts_at->format('Y-m-d\TH:i') : '' }}" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                                <input type="datetime-local" name="starts_at" value="{{ $vv->starts_at ? $vv->starts_at->format('Y-m-d\TH:i') : '' }}" class="meramot-input tabular-nums">
                             </div>
                             <div>
                                 <label class="block font-bold mb-1">Ends At</label>
-                                <input type="datetime-local" name="expires_at" value="{{ $vv->expires_at ? $vv->expires_at->format('Y-m-d\TH:i') : '' }}" class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2">
+                                <input type="datetime-local" name="expires_at" value="{{ $vv->expires_at ? $vv->expires_at->format('Y-m-d\TH:i') : '' }}" class="meramot-input tabular-nums">
                             </div>
                         </div>
 
@@ -299,8 +299,8 @@
                             <div class="flex flex-wrap gap-1.5">
                                 @php $curVDays = $vv->normalizedDaysOfWeek(); @endphp
                                 @foreach($vDayShort as $dIdx => $dName)
-                                    <label class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-white px-2 py-1 cursor-pointer">
-                                        <input type="checkbox" name="valid_days_of_week[]" value="{{ $dIdx }}" {{ in_array($dIdx, $curVDays, true) ? 'checked' : '' }} class="accent-[#244229]">
+                                    <label class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-1 cursor-pointer">
+                                        <input type="checkbox" name="valid_days_of_week[]" value="{{ $dIdx }}" {{ in_array($dIdx, $curVDays, true) ? 'checked' : '' }} class="accent-[var(--accent-dark)]">
                                         <span>{{ $dName }}</span>
                                     </label>
                                 @endforeach
@@ -317,32 +317,32 @@
                                             type="text"
                                             x-model="editBranchFilter"
                                             placeholder="Filter branches..."
-                                            class="w-full rounded-md border border-[var(--border)] bg-white pl-8 pr-7 py-1 text-[11px] focus:outline-none focus:border-[var(--accent-dark)]"
+                                            class="meramot-input pl-8 pr-7 py-1 text-[11px]"
                                         >
                                         <button
                                             type="button"
                                             x-show="editBranchFilter"
                                             @click="editBranchFilter = ''"
-                                            class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer font-bold"
+                                            class="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-xs cursor-pointer font-bold"
                                         >&times;</button>
                                     </div>
                                 @endif
                             </div>
                             <div class="flex flex-wrap gap-4">
                                 <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                                    <input type="radio" name="branch_scope" value="ALL_BRANCHES" x-model="editScope" class="accent-[#244229]">
+                                    <input type="radio" name="branch_scope" value="ALL_BRANCHES" x-model="editScope" class="accent-[var(--accent-dark)]">
                                     <span>All My Branches</span>
                                 </label>
                                 <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                                    <input type="radio" name="branch_scope" value="SPECIFIC_BRANCHES" x-model="editScope" class="accent-[#244229]">
+                                    <input type="radio" name="branch_scope" value="SPECIFIC_BRANCHES" x-model="editScope" class="accent-[var(--accent-dark)]">
                                     <span>Specific Branch(es)</span>
                                 </label>
                             </div>
                             <div x-show="editScope === 'SPECIFIC_BRANCHES'" x-cloak class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
                                 @foreach($branches as $br)
                                     @php $ebHay = strtolower($br->name . ' ' . ($br->display_branch_tag ?? '') . ' ' . $br->area . ' ' . $br->city); @endphp
-                                    <label x-show="!editBranchFilter || @js($ebHay).includes(editBranchFilter.toLowerCase())" class="flex items-center gap-2 rounded border border-[var(--border)] bg-white px-2.5 py-1.5 cursor-pointer">
-                                        <input type="checkbox" name="shop_ids[]" value="{{ $br->id }}" {{ in_array($br->id, $vvShopIds, true) ? 'checked' : '' }} class="accent-[#244229]">
+                                    <label x-show="!editBranchFilter || @js($ebHay).includes(editBranchFilter.toLowerCase())" class="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 cursor-pointer">
+                                        <input type="checkbox" name="shop_ids[]" value="{{ $br->id }}" {{ in_array($br->id, $vvShopIds, true) ? 'checked' : '' }} class="accent-[var(--accent-dark)]">
                                         <span class="truncate">{{ $br->display_branch_tag ?: $br->name }} ({{ $br->area }})</span>
                                     </label>
                                 @endforeach
@@ -350,14 +350,14 @@
                         </div>
 
                         <div class="flex justify-end gap-2">
-                            <button type="button" @click="editingVendorVoucherId = null" class="rounded-md border border-[var(--border)] bg-white px-3 py-1.5 font-semibold">Cancel</button>
-                            <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-4 py-1.5 font-bold text-white cursor-pointer">Save Voucher</button>
+                            <button type="button" @click="editingVendorVoucherId = null" class="meramot-btn-secondary px-3 py-1.5">Cancel</button>
+                            <button type="submit" class="meramot-btn-primary px-4 py-1.5 cursor-pointer">Save Voucher</button>
                         </div>
                     </form>
                 </div>
             </div>
         @empty
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 text-center text-[var(--muted-foreground)]">
+            <div class="meramot-panel p-6 text-center text-[var(--muted-foreground)]">
                 You have not created any shop vouchers yet. Click "+ Create Voucher" above to publish one.
             </div>
         @endforelse
@@ -365,16 +365,16 @@
 
     <!-- Informational Panel: Active Featured Vouchers on Meramot -->
     @if($featuredForVendor->isNotEmpty())
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/75 p-4 space-y-2.5">
+        <div class="meramot-inset p-4 space-y-2.5">
             <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--accent-dark)]">Active Featured Vouchers Across Meramot</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 @foreach($featuredForVendor as $pfv)
                     @php
                         $excludedMyBranches = $pfv->excludedShops->whereIn('id', $vendorBranchIds);
                     @endphp
-                    <div class="rounded-md border border-[var(--border)] bg-white p-3 flex items-center justify-between gap-2">
+                    <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3 flex items-center justify-between gap-2">
                         <div class="min-w-0">
-                            <span class="inline-flex items-center gap-1.5 rounded-md bg-white border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs">
+                            <span class="inline-flex items-center gap-1.5 rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs tabular-nums">
                                 <i class="fa-solid fa-ticket text-[8px] text-[var(--accent-dark)]"></i>
                                 <span>{{ $pfv->advertisedBadgeText() }}</span>
                             </span>

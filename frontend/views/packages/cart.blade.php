@@ -312,7 +312,7 @@ window.meramotCartState = function(cfg) {
         gap: 0.625rem;
         width: 100%;
         padding: 0.7rem 0.8rem;
-        border-radius: 0.75rem;
+        border-radius: 0.5rem;
         border: 1.5px solid var(--border);
         background-color: #ffffff;
         text-align: left;
@@ -464,11 +464,11 @@ window.meramotCartState = function(cfg) {
         </div>
 
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
-            <a href="{{ route('spare-parts.index') }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition whitespace-nowrap" data-i18n="add_spare_parts_btn">
+            <a href="{{ route('spare-parts.index') }}" class="meramot-btn-secondary whitespace-nowrap" data-i18n="add_spare_parts_btn">
                 + Add Spare Parts
             </a>
             @if(!$isVendorViewer)
-                <a href="{{ route('packages.catalog') }}" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] transition whitespace-nowrap" data-i18n="add_packages_btn">
+                <a href="{{ route('packages.catalog') }}" class="meramot-btn-secondary bg-[var(--card)] text-[var(--accent-dark)] hover:bg-[var(--mint-100)] whitespace-nowrap" data-i18n="add_packages_btn">
                     + Add Packages
                 </a>
             @endif
@@ -605,7 +605,7 @@ window.meramotCartState = function(cfg) {
                                 </label>
                                 <form action="{{ route('cart.shop') }}" method="POST" class="w-full sm:w-auto sm:min-w-[240px] sm:max-w-[340px] min-w-0">
                                     @csrf
-                                    <select id="cart-workshop-select" name="shop_id" onchange="this.form.submit()" class="w-full max-w-full truncate rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-xs font-semibold text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)] transition">
+                                    <select id="cart-workshop-select" name="shop_id" onchange="this.form.submit()" class="w-full max-w-full truncate rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-xs font-semibold text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)] transition">
                                         @foreach($verifiedShops as $vShop)
                                             <option value="{{ $vShop->id }}" {{ $activeShop->id === $vShop->id ? 'selected' : '' }}>
                                                 {{ \Illuminate\Support\Str::limit($vShop->name, 26) }}{{ $vShop->display_branch_tag ? ' [' . \Illuminate\Support\Str::limit($vShop->display_branch_tag, 18) . ']' : ($vShop->area ? ' (' . \Illuminate\Support\Str::limit($vShop->area, 16) . ')' : '') }}{{ isset($vShop->distance_km) && $vShop->distance_km !== null ? ' · ' . \App\Services\GeolocationService::formatDistance((float) $vShop->distance_km) : '' }}{{ (float) $vShop->rating > 0 ? ' · ★' . number_format($vShop->rating, 1) : ($vShop->is_featured ? ' · Featured' : '') }}
@@ -678,7 +678,7 @@ window.meramotCartState = function(cfg) {
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4">
                                 <div class="flex items-start gap-3 min-w-0 flex-1">
                                     @if($isSpareItem && !empty($item['image_url']))
-                                        <div class="relative w-16 h-16 rounded-xl border border-[var(--border)] bg-white p-1.5 shrink-0 overflow-hidden">
+                                        <div data-keep-light class="relative w-16 h-16 rounded-md border border-[var(--border)] bg-white p-1.5 shrink-0 overflow-hidden">
                                             @if(!empty($item['has_active_offer']))
                                                 <span class="absolute top-1 left-1 z-10 w-7 h-7 rounded-full bg-red-600 text-white text-[8px] font-semibold flex items-center justify-center shadow">
                                                     Sale!
@@ -728,7 +728,7 @@ window.meramotCartState = function(cfg) {
                                             $cartMaxInstallQty = (int) ($item['max_install_qty'] ?? 3);
                                         @endphp
                                         <h3 class="text-sm font-bold text-[var(--foreground)] break-words">{{ $item['base_title'] ?? $item['title'] }}</h3>
-                                        <p class="mt-1 text-sm font-bold {{ !empty($item['has_active_offer']) ? 'text-red-600' : 'text-[var(--accent-dark)]' }}">
+                                        <p class="mt-1 text-sm font-bold tabular-nums {{ !empty($item['has_active_offer']) ? 'text-red-600 dark:text-rose-400' : 'text-[var(--accent-dark)]' }}">
                                             @if($itemNormalUnit > $cartPartUnit)
                                                 <span class="text-xs font-semibold text-slate-400 line-through mr-1">৳{{ number_format($itemNormalUnit) }}</span>
                                             @endif
@@ -836,14 +836,14 @@ window.meramotCartState = function(cfg) {
                         <label class="block font-bold text-[var(--foreground)] mb-2" x-text="isPureSparePartCart ? (isCourierMode ? 'Delivery Schedule *' : 'Store Pickup Schedule *') : (isCourierMode ? '2. Pickup Schedule *' : '2. Workshop Visit Schedule *')">{{ $isPureSparePartCart ? ($initReturn === 'IN_SHOP' ? 'Store Pickup Schedule *' : 'Delivery Schedule *') : '2. Pickup Schedule *' }}</label>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <label class="cursor-pointer rounded-lg border-2 p-3.5 transition flex items-start gap-3" :class="scheduleType === 'NOW' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'">
-                                <input type="radio" name="schedule_type" value="NOW" x-model="scheduleType" class="mt-0.5 accent-[#244229]">
+                                <input type="radio" name="schedule_type" value="NOW" x-model="scheduleType" class="mt-0.5 accent-[var(--accent-dark)]">
                                 <div class="min-w-0">
                                     <span class="font-bold text-[var(--foreground)] block" x-text="isPureSparePartCart ? 'Dispatch Now' : (isCourierMode ? 'Pickup Now' : 'Walk In Today')">{{ $isPureSparePartCart ? 'Dispatch Now' : 'Pickup Now' }}</span>
                                     <span class="text-[11px] text-[var(--muted-foreground)]" x-text="isPureSparePartCart ? (isCourierMode ? 'Dispatch courier once store confirms stock' : 'Collect at store once confirmed') : (isCourierMode ? 'Dispatch courier once workshop confirms' : 'Drop off once workshop confirms your slot')">{{ $isPureSparePartCart ? ($initReturn === 'IN_SHOP' ? 'Collect at store once confirmed' : 'Dispatch courier once store confirms stock') : 'Dispatch courier once workshop confirms' }}</span>
                                 </div>
                             </label>
                             <label class="cursor-pointer rounded-lg border-2 p-3.5 transition flex items-start gap-3" :class="scheduleType === 'LATER' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'">
-                                <input type="radio" name="schedule_type" value="LATER" x-model="scheduleType" class="mt-0.5 accent-[#244229]">
+                                <input type="radio" name="schedule_type" value="LATER" x-model="scheduleType" class="mt-0.5 accent-[var(--accent-dark)]">
                                 <div class="min-w-0">
                                     <span class="font-bold text-[var(--foreground)] block" data-i18n="schedule_later">Schedule for Later</span>
                                     <span class="text-[11px] text-[var(--muted-foreground)]" data-i18n="select_datetime">Select a preferred date and time</span>
@@ -856,7 +856,7 @@ window.meramotCartState = function(cfg) {
                                 name="scheduled_at"
                                 :required="scheduleType === 'LATER'"
                                 value="{{ old('scheduled_at') }}"
-                                class="w-full sm:w-72 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-xs font-semibold text-[var(--foreground)] outline-none"
+                                class="meramot-input sm:w-72 font-semibold"
                             >
                             @error('scheduled_at')
                                 <p class="mt-1 text-rose-700 font-semibold">{{ $message }}</p>
@@ -890,10 +890,10 @@ window.meramotCartState = function(cfg) {
                                 </span>
                             @endif
                         </label>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
                             <label class="cursor-pointer rounded-lg border-2 p-3.5 transition flex items-center justify-between gap-3" :class="deliveryType === 'REGULAR' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'">
                                 <div class="flex items-start gap-2.5 min-w-0">
-                                    <input type="radio" name="delivery_type" value="REGULAR" x-model="deliveryType" :disabled="!isCourierMode" class="mt-0.5 accent-[#244229]">
+                                    <input type="radio" name="delivery_type" value="REGULAR" x-model="deliveryType" :disabled="!isCourierMode" class="mt-0.5 accent-[var(--accent-dark)]">
                                     <div class="min-w-0">
                                         <span class="font-bold text-[var(--foreground)] block">Standard Courier</span>
                                         <span class="text-[11px] text-[var(--muted-foreground)]">{{ !$isRepairMode ? ($deliveryQuote['eta_label'] ?? 'Standard insured dispatch') : '৳' . number_format($regLegFee, 0) . ' per courier leg' }}</span>
@@ -904,7 +904,7 @@ window.meramotCartState = function(cfg) {
 
                             <label class="cursor-pointer rounded-lg border-2 p-3.5 transition flex items-center justify-between gap-3" :class="deliveryType === 'EXPRESS' ? 'border-[var(--accent-dark)] bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--card)]'">
                                 <div class="flex items-start gap-2.5 min-w-0">
-                                    <input type="radio" name="delivery_type" value="EXPRESS" x-model="deliveryType" :disabled="!isCourierMode" class="mt-0.5 accent-[#244229]">
+                                    <input type="radio" name="delivery_type" value="EXPRESS" x-model="deliveryType" :disabled="!isCourierMode" class="mt-0.5 accent-[var(--accent-dark)]">
                                     <div class="min-w-0">
                                         <span class="font-bold text-[var(--foreground)] block">Express Courier</span>
                                         <span class="text-[11px] text-[var(--muted-foreground)]">{{ !$isRepairMode ? 'Priority direct dispatch' : '৳' . number_format($expLegFee, 0) . ' per courier leg' }}</span>
@@ -928,7 +928,7 @@ window.meramotCartState = function(cfg) {
                                 value="{{ old('phone', auth()->check() ? (auth()->user()->phone ?? '') : '') }}"
                                 required
                                 placeholder="017XXXXXXXX"
-                                class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-2.5 text-xs text-[var(--foreground)] outline-none"
+                                class="meramot-input"
                             >
                         </div>
                         <div x-show="isCourierMode" x-cloak>
@@ -941,7 +941,7 @@ window.meramotCartState = function(cfg) {
                                 x-model="selectedArea"
                                 list="meramot-area-suggestions"
                                 placeholder="e.g. Panthapath, Banani, Agrabad"
-                                class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-2.5 text-xs font-semibold text-[var(--foreground)] outline-none"
+                                class="meramot-input font-semibold"
                             >
                             <datalist id="meramot-area-suggestions">
                                 @foreach(['Panthapath', 'Banani', 'Gulshan', 'Dhanmondi', 'Mirpur', 'Uttara', 'Bashundhara', 'Mohammadpur', 'Farmgate', 'Tejgaon', 'Mohakhali', 'Badda', 'Wari', 'Agrabad', 'GEC Circle', 'Zindabazar', 'Shaheb Bazar', 'Shib Bari'] as $hub)
@@ -979,7 +979,7 @@ window.meramotCartState = function(cfg) {
                             <button
                                 type="button"
                                 @click="profileAddressNotice = ''; useSavedOrOpenMap()"
-                                class="min-w-0 rounded-xl border p-2.5 text-left transition"
+                                class="min-w-0 rounded-md border p-2.5 text-left transition"
                                 :class="addressMode === 'MAP' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)]/50'"
                             >
                                 <div class="font-bold text-xs text-[var(--foreground)]" data-i18n="map_pin">Map Pin</div>
@@ -988,7 +988,7 @@ window.meramotCartState = function(cfg) {
                             <button
                                 type="button"
                                 @click="profileAddressNotice = ''; addressMode = 'MANUAL'"
-                                class="min-w-0 rounded-xl border p-2.5 text-left transition"
+                                class="min-w-0 rounded-md border p-2.5 text-left transition"
                                 :class="addressMode === 'MANUAL' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)]/50'"
                             >
                                 <div class="font-bold text-xs text-[var(--foreground)]" data-i18n="manual_entry">Manual Entry</div>
@@ -997,7 +997,7 @@ window.meramotCartState = function(cfg) {
                             <button
                                 type="button"
                                 @click="useSavedProfileAddress()"
-                                class="min-w-0 rounded-xl border p-2.5 text-left transition"
+                                class="min-w-0 rounded-md border p-2.5 text-left transition"
                                 :class="addressMode === 'PROFILE' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)]/50'"
                             >
                                 <div class="font-bold text-xs text-[var(--foreground)]" data-i18n="saved_profile">Saved Profile</div>
@@ -1013,7 +1013,7 @@ window.meramotCartState = function(cfg) {
                         </template>
 
                         <template x-if="pinnedLocation">
-                            <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-xs">
+                            <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3 text-xs">
                                 <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] block">Pinned Map Address</span>
                                 <span class="font-bold text-[var(--foreground)] mt-0.5 block break-words" x-text="pinnedLocation.address"></span>
                             </div>
@@ -1026,7 +1026,7 @@ window.meramotCartState = function(cfg) {
                             rows="2"
                             :required="isCourierMode"
                             placeholder="House #, Road #, Floor/Apartment & Landmarks"
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-2.5 text-xs text-[var(--foreground)] outline-none"
+                            class="meramot-input"
                         ></textarea>
                     </div>
 
@@ -1038,7 +1038,7 @@ window.meramotCartState = function(cfg) {
                                 name="problem_note"
                                 rows="2"
                                 placeholder="e.g. Gate instructions, call on arrival, or packaging notes..."
-                                class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-2.5 text-xs text-[var(--foreground)] outline-none"
+                                class="meramot-input"
                             >{{ old('problem_note') }}</textarea>
                         @else
                             <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="device_notes_optional">Device Model &amp; Notes (Optional)</label>
@@ -1046,7 +1046,7 @@ window.meramotCartState = function(cfg) {
                                 name="problem_note"
                                 rows="2"
                                 placeholder="e.g. iPhone 13 Pro Max (Graphite), issue notes or testing instructions..."
-                                class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-2.5 text-xs text-[var(--foreground)] outline-none"
+                                class="meramot-input"
                             >{{ old('problem_note') }}</textarea>
                         @endif
                     </div>

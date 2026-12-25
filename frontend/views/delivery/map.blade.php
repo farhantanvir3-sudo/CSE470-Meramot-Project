@@ -4,14 +4,14 @@
 
 @section('content')
 <div
-    class="flex flex-col rounded-lg border border-[#d9e5d5] bg-white p-5 md:p-6 shadow-sm"
+    class="meramot-panel flex flex-col p-4 sm:p-6"
     x-data="meramotRiderMap()"
     x-init="initMap()"
 >
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h1 class="text-xl font-semibold text-[#163625]">Delivery Map</h1>
-            <p class="text-xs text-[#163625]/70">Route dispatch pins and turn-by-turn courier navigation</p>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">Delivery Map</h1>
+            <p class="text-xs text-[var(--muted-foreground)]">Route dispatch pins and turn-by-turn courier navigation</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             @if($activeDeliveries->count() > 0)
@@ -19,7 +19,7 @@
                     type="button"
                     @click="simulateNextWaypoint({{ $activeDeliveries->first()->id }})"
                     :disabled="updatingLocation"
-                    class="inline-flex items-center gap-2 rounded-xl border border-[#163625] bg-[#eef4ea] px-3.5 py-2.5 text-xs font-bold text-[#163625] transition hover:bg-[#d9e5d5] disabled:opacity-60"
+                    class="meramot-btn-secondary min-h-[40px] disabled:opacity-60"
                 >
                     <i class="fa-solid fa-satellite-dish"></i>
                     <span>Simulate GPS Step</span>
@@ -29,7 +29,7 @@
                 type="button"
                 @click="updateMyLocation()"
                 :disabled="updatingLocation"
-                class="inline-flex items-center gap-2 rounded-xl bg-[#163625] px-4 py-2.5 text-xs md:text-sm font-bold text-[#E4FCD5] transition hover:opacity-95 disabled:opacity-60"
+                class="meramot-btn-primary min-h-[40px] disabled:opacity-60"
             >
                 <i class="fa-solid fa-rotate" :class="updatingLocation ? 'fa-spin' : ''"></i>
                 <span x-text="updatingLocation ? 'Updating...' : 'Update my location'">Update my location</span>
@@ -38,26 +38,26 @@
     </div>
 
     <div class="mb-4 grid gap-3 md:grid-cols-3">
-        <div class="rounded-lg border border-[#d9e5d5] bg-[#eef4ea] p-4">
-            <p class="text-xs font-semibold text-[#163625]/70">Current coordinates</p>
-            <p class="mt-1 font-mono text-sm font-bold text-[#163625]" x-text="coordsText"></p>
+        <div class="meramot-inset p-4">
+            <p class="text-xs font-semibold text-[var(--muted-foreground)]">Current coordinates</p>
+            <p class="mt-1 font-mono text-sm font-bold text-[var(--foreground)] tabular-nums" x-text="coordsText"></p>
         </div>
-        <div class="rounded-lg border border-[#d9e5d5] bg-[#eef4ea] p-4">
-            <p class="text-xs font-semibold text-[#163625]/70">Active deliveries</p>
-            <p class="mt-1 text-sm font-bold text-[#163625]">{{ $activeDeliveries->count() }}</p>
+        <div class="meramot-inset p-4">
+            <p class="text-xs font-semibold text-[var(--muted-foreground)]">Active deliveries</p>
+            <p class="mt-1 text-sm font-bold text-[var(--foreground)] tabular-nums">{{ $activeDeliveries->count() }}</p>
         </div>
-        <div class="rounded-lg border border-[#d9e5d5] bg-[#eef4ea] p-4">
-            <p class="text-xs font-semibold text-[#163625]/70">Rider status</p>
-            <p class="mt-1 text-sm font-bold text-[#163625]">{{ $agent->status ?? 'AVAILABLE' }}</p>
+        <div class="meramot-inset p-4">
+            <p class="text-xs font-semibold text-[var(--muted-foreground)]">Rider status</p>
+            <p class="mt-1 text-sm font-bold text-[var(--foreground)]">{{ $agent->status ?? 'AVAILABLE' }}</p>
         </div>
     </div>
 
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#d9e5d5] bg-[#eef4ea] p-3">
-        <p class="text-xs font-semibold text-[#163625]/80">Direction view</p>
+    <div class="mb-4 meramot-inset flex flex-wrap items-center justify-between gap-3 p-3">
+        <p class="text-xs font-semibold text-[var(--muted-foreground)]">Direction view</p>
         <select
             x-model="directionFilter"
             @change="renderMarkers()"
-            class="rounded-lg border border-[#d9e5d5] bg-white px-3 py-2 text-xs font-bold text-[#163625] outline-none"
+            class="meramot-input w-full sm:w-auto font-bold min-h-[38px]"
         >
             <option value="ALL">All directions</option>
             <option value="TO_SHOP">To Shop</option>
@@ -65,28 +65,28 @@
         </select>
     </div>
 
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#d9e5d5] bg-[#eef4ea] p-3">
-        <p class="text-xs font-semibold text-[#163625]/80" x-text="selectedPoint ? ('Selected: ' + selectedPoint.label + ' — ' + selectedPoint.title + ' (' + selectedPoint.lat.toFixed(5) + ', ' + selectedPoint.lng.toFixed(5) + ')') : 'Select any pickup or delivery marker on the map to draw route'"></p>
+    <div class="mb-4 meramot-inset flex flex-wrap items-center justify-between gap-3 p-3">
+        <p class="text-xs font-semibold text-[var(--foreground)] min-w-0 break-words" x-text="selectedPoint ? ('Selected: ' + selectedPoint.label + ' — ' + selectedPoint.title + ' (' + selectedPoint.lat.toFixed(5) + ', ' + selectedPoint.lng.toFixed(5) + ')') : 'Select any pickup or delivery marker on the map to draw route'"></p>
         <button
             type="button"
             :disabled="!selectedPoint"
             @click="navigateToSelected()"
-            class="rounded-lg bg-[#163625] px-3.5 py-2 text-xs font-bold text-[#E4FCD5] transition hover:opacity-95 disabled:opacity-45"
+            class="meramot-btn-primary shrink-0 min-h-[38px] disabled:opacity-45"
         >
             Navigate to selected point
         </button>
     </div>
 
-    <div x-show="errorMsg" x-cloak class="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700" x-text="errorMsg"></div>
+    <div x-show="errorMsg" x-cloak class="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700" x-text="errorMsg"></div>
 
-    <div class="relative rounded-lg border border-[#d9e5d5] bg-white p-2">
-        <div id="rider-live-leaflet-map" style="height: 460px; width: 100%;" class="rounded-xl z-10"></div>
+    <div class="relative rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-2">
+        <div id="rider-live-leaflet-map" style="height: 460px; width: 100%;" class="rounded-md z-10"></div>
 
-        <div class="pointer-events-none absolute right-4 top-4 z-[400] rounded-lg bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#163625] shadow-sm border border-[#d9e5d5]">
-            Interactive Route Map
+        <div class="pointer-events-none absolute right-4 top-4 z-[400] rounded-md bg-[var(--card)]/95 px-2.5 py-1 text-[11px] font-semibold text-[var(--foreground)] shadow-sm border border-[var(--border)]">
+            Courier GPS
         </div>
 
-        <div class="pointer-events-none absolute left-4 bottom-4 z-[400] rounded-xl bg-white/95 px-3 py-2 text-[11px] font-semibold text-[#163625] shadow-sm border border-[#d9e5d5] flex flex-wrap gap-3">
+        <div class="pointer-events-none absolute left-4 bottom-4 right-4 sm:right-auto z-[400] rounded-lg bg-[var(--card)]/95 px-3 py-2 text-[11px] font-semibold text-[var(--foreground)] shadow-sm border border-[var(--border)] flex flex-wrap gap-3">
             <span class="inline-flex items-center gap-1.5">
                 <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#2563eb]"></span> Customer pickup
             </span>
@@ -100,7 +100,7 @@
                 <span class="inline-block h-2.5 w-2.5 rounded-[2px] bg-[#1e40af]"></span> Customer delivery
             </span>
             <span class="inline-flex items-center gap-1.5">
-                <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#163625]"></span> Rider
+                <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#163625] border border-white/60"></span> Rider
             </span>
         </div>
     </div>

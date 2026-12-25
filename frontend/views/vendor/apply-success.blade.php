@@ -3,27 +3,27 @@
 @section('title', 'Vendor Application Submitted | Meramot')
 
 @section('content')
-<div class="grid min-h-[75vh] place-items-center px-4 py-10">
-    <div class="w-full max-w-xl rounded-lg border border-white/60 bg-white/90 p-8 text-center shadow-2xl backdrop-blur">
-        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--mint-100)] text-2xl text-[#244229] shadow-sm">
+<div class="grid min-h-[75vh] place-items-center px-3 py-8 sm:px-4 sm:py-10">
+    <div class="w-full max-w-xl meramot-panel p-6 sm:p-8 text-center shadow-lg">
+        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-2xl text-[var(--accent-dark)] shadow-sm">
             <i class="fa-solid fa-circle-check"></i>
         </div>
 
-        <h1 class="text-3xl font-bold text-[#244229]">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)] leading-tight">
             Application submitted
         </h1>
 
-        <p class="mt-3 text-sm text-[#5e6d64]">
+        <p class="mt-3 text-sm text-[var(--muted-foreground)]">
             Your vendor account has been created successfully.
         </p>
 
-        <p class="mt-2 text-sm text-[#5e6d64] leading-relaxed">
+        <p class="mt-2 text-sm text-[var(--muted-foreground)] leading-relaxed">
             Your application has been queued for administrative verification. Sign in anytime using your registered account to verify your contact details and track your review status.
         </p>
 
         @if(!empty($applicationId))
-            <p class="mt-5 rounded-xl bg-[var(--mint-100)] px-4 py-3 text-xs text-slate-800">
-                Application ID: <span class="font-bold font-mono">#{{ $applicationId }}</span>
+            <p class="mt-5 meramot-inset px-4 py-3 text-xs text-[var(--foreground)]">
+                Application ID: <span class="font-bold font-mono tabular-nums">#{{ $applicationId }}</span>
             </p>
         @endif
 
@@ -31,14 +31,14 @@
             @auth
                 <a
                     href="{{ auth()->user()->role === 'vendor' ? '/vendor/onboarding' : '/' }}"
-                    class="rounded-lg bg-[#244229] px-6 py-3 text-sm font-semibold text-white shadow transition hover:opacity-95"
+                    class="meramot-btn-primary px-6 py-3 text-sm"
                 >
                     {{ auth()->user()->role === 'vendor' ? 'Check Application Status' : 'Go to Workspace' }}
                 </a>
             @else
                 <a
                     href="/login"
-                    class="rounded-lg bg-[#244229] px-6 py-3 text-sm font-semibold text-white shadow transition hover:opacity-95"
+                    class="meramot-btn-primary px-6 py-3 text-sm"
                 >
                     Go to Login
                 </a>
@@ -46,7 +46,7 @@
 
             <a
                 href="/"
-                class="rounded-lg border border-[var(--border)] bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-[var(--mint-100)]"
+                class="meramot-btn-secondary px-6 py-3 text-sm"
             >
                 Back to Home
             </a>

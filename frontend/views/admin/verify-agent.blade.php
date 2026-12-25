@@ -35,7 +35,7 @@
             href="/admin/delivery-agents/pending"
             title="Refresh Desk"
             aria-label="Refresh Desk"
-            class="group mt-1 inline-flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] shadow-sm transition-all duration-200 hover:border-[#163625] hover:bg-[#163625] hover:text-[#E4FCD5] hover:shadow-[0_8px_20px_-4px_rgba(22,54,37,0.35)]"
+            class="group mt-1 inline-flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)]"
         >
             <i class="fa-solid fa-rotate-right text-xs sm:text-sm transition-transform duration-300 group-hover:rotate-180"></i>
         </a>
@@ -49,7 +49,7 @@
 
     <!-- 6 Operations KPI StatCards (2x3 Matrix on Phone, 6-up on Desktop) -->
     @if(isset($stats))
-        <div class="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3.5">
+        <div class="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3.5 tabular-nums">
             <div class="rounded-xl sm:rounded-lg border border-amber-500/40 bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0 flex flex-col justify-between">
                 <p class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Pending</span>
@@ -98,7 +98,7 @@
     {{-- ======================================================================
          BLOCK 1: Pending Registration Approvals Table
          ====================================================================== --}}
-    <section class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+    <section class="meramot-panel overflow-hidden">
         <div class="px-4 sm:px-6 py-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--mint-100)]/60">
             <h2 class="text-sm font-bold text-[var(--foreground)] flex items-center gap-2">
                 <i class="fa-solid fa-id-card-clip text-[var(--accent-dark)]"></i>
@@ -108,8 +108,8 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-[var(--border)] text-xs">
-                <thead class="bg-[var(--mint-100)] text-[var(--muted-foreground)] text-[11px] uppercase font-bold tracking-wider">
+            <table class="meramot-table min-w-full">
+                <thead>
                     <tr>
                         <th class="px-5 py-3.5 text-left">Applicant &amp; Personal Email</th>
                         <th class="px-5 py-3.5 text-left">Vehicle</th>
@@ -118,7 +118,7 @@
                         <th class="px-5 py-3.5 text-right">Verify / Reject / Delete</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-[var(--border)]">
+                <tbody>
                     @forelse($pendingAgents ?? [] as $agent)
                         @php
                             $dispName = $agent->applicant_name ?: ($agent->user?->name ?? 'Delivery Applicant');
@@ -172,7 +172,7 @@
                                 <button
                                     type="button"
                                     @click='inspectAgent = @json($inspectorPayload)'
-                                    class="inline-flex items-center gap-1.5 rounded-md bg-white border border-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] shadow-sm transition-all duration-200 hover:bg-[var(--mint-100)] hover:shadow"
+                                    class="meramot-btn-secondary border-[var(--accent-dark)]/50 px-3.5 py-1.5 text-[11px] text-[var(--accent-dark)]"
                                 >
                                     <i class="fa-solid fa-magnifying-glass-plus"></i>
                                     <span>Inspect Info &amp; Docs</span>
@@ -260,8 +260,8 @@
                                 <div class="flex flex-wrap items-center justify-end gap-2">
                                     <form method="POST" action="/admin/delivery-agents/{{ $agent->id }}/approve" class="inline">
                                         @csrf
-                                        <button type="submit" class="px-3.5 py-1.5 bg-[var(--accent-dark)] text-[var(--accent-foreground)] rounded-md text-xs font-bold shadow-sm transition-all duration-200 hover:bg-[#1d4630] hover:shadow-md">
-                                            <i class="fa-solid fa-check mr-1"></i>Approve
+                                        <button type="submit" class="meramot-btn-primary px-3.5 py-1.5 text-xs">
+                                            <i class="fa-solid fa-check"></i>Approve
                                         </button>
                                     </form>
 
@@ -275,7 +275,7 @@
                                           class="inline">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="px-3 py-1.5 rounded-md border border-rose-300 bg-white text-rose-700 text-xs font-bold shadow-sm transition-all duration-200 hover:bg-rose-50 hover:shadow">
+                                        <button type="submit" class="px-3 py-1.5 rounded-md border border-rose-300 bg-rose-50 text-rose-700 text-xs font-bold shadow-sm transition-all duration-200 hover:bg-rose-100 hover:shadow">
                                             <i class="fa-solid fa-trash-can"></i> Delete
                                         </button>
                                     </form>
@@ -284,7 +284,7 @@
                                 <form method="POST" action="/admin/delivery-agents/{{ $agent->id }}/reject" class="flex flex-wrap items-center justify-end gap-2 pt-1">
                                     @csrf
                                     <input type="text" name="rejection_reason" placeholder="Required textual reason for rejection..." required
-                                           class="rounded-xl border border-[var(--border)] bg-white px-3 py-1.5 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] w-60 outline-none focus:border-rose-600">
+                                           class="meramot-input w-60 py-1.5 text-xs focus:border-rose-600">
                                     <button type="submit" class="px-3.5 py-1.5 bg-rose-700 text-white rounded-md text-xs font-bold shadow-sm transition-all duration-200 hover:bg-rose-800 hover:shadow-md">
                                         Reject
                                     </button>
@@ -307,7 +307,7 @@
          BLOCK 2: All Delivery Partners Directory
          ====================================================================== --}}
     @if(isset($allPartners) && $allPartners->count() > 0)
-        <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+        <section class="meramot-panel overflow-hidden">
             <div class="px-4 sm:px-6 py-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--mint-100)]/40">
                 <h2 class="text-sm font-bold text-[var(--foreground)] flex items-center gap-2">
                     <i class="fa-solid fa-motorcycle text-[var(--accent-dark)]"></i>
@@ -317,8 +317,8 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[var(--border)] text-xs">
-                    <thead class="bg-[var(--mint-100)] text-[var(--muted-foreground)] text-[11px] uppercase font-bold tracking-wider">
+                <table class="meramot-table min-w-full">
+                    <thead>
                         <tr>
                             <th class="px-5 py-3 text-left">Partner &amp; Emails</th>
                             <th class="px-5 py-3 text-left">Registration</th>
@@ -328,7 +328,7 @@
                             <th class="px-5 py-3 text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[var(--border)]">
+                    <tbody>
                         @foreach($allPartners as $partner)
                             @php
                                 $pName = $partner->applicant_name ?: ($partner->user?->name ?? ('Rider #' . $partner->id));
@@ -351,11 +351,11 @@
                                         <span class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">{{ $partner->registration_status }}</span>
                                     @endif
                                 </td>
-                                <td class="px-5 py-3.5 font-mono text-[11px] text-[var(--foreground)]">
+                                <td class="px-5 py-3.5 font-mono text-[11px] text-[var(--foreground)] tabular-nums">
                                     <div>NID: {{ $partner->nid_number ?? '-' }}</div>
                                     <div>License: {{ $partner->license_number ?? '-' }}</div>
                                 </td>
-                                <td class="px-5 py-3.5 font-mono font-bold text-[var(--foreground)]">
+                                <td class="px-5 py-3.5 font-mono font-bold text-[var(--foreground)] tabular-nums">
                                     {{ $partner->completed_deliveries_count ?? 0 }}
                                 </td>
                                 <td class="px-5 py-3.5 text-[var(--foreground)] max-w-xs">
@@ -401,7 +401,7 @@
                                               class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="px-2.5 py-1 rounded-md border border-rose-300 bg-white text-rose-700 text-[11px] font-bold hover:bg-rose-50 transition" title="Delete Application">
+                                            <button type="submit" class="px-2.5 py-1 rounded-md border border-rose-300 bg-rose-50 text-rose-700 text-[11px] font-bold hover:bg-rose-100 transition" title="Delete Application" aria-label="Delete Delivery Partner Application">
                                                 <i class="fa-solid fa-trash-can"></i>
                                             </button>
                                         </form>
@@ -415,53 +415,53 @@
         </section>
     @endif
 
-    <!-- ── Applicant Info & Document Verification Modal ── -->
+    <!-- Applicant Info & Document Verification Modal -->
     <div x-show="inspectAgent" x-cloak class="fixed inset-0 z-[140] flex items-center justify-center p-4">
-        <div class="fixed inset-0 bg-black/45 backdrop-blur-sm" @click="inspectAgent = null"></div>
-        <div class="relative z-[141] w-full max-w-2xl rounded-lg border border-[var(--border)] bg-white p-6 md:p-8 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-start justify-between gap-3 border-b border-[#e7efe2] pb-4">
+        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="inspectAgent = null"></div>
+        <div class="relative z-[141] w-full max-w-2xl rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 md:p-8 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#214c34]">Admin Verification Dossier</span>
-                    <h3 class="text-xl font-bold text-[#163625]" x-text="inspectAgent?.name"></h3>
-                    <p class="font-mono text-xs text-[#5e6d64]" x-text="'Personal Email: ' + (inspectAgent?.personal_email || '—')"></p>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">Admin Verification Dossier</span>
+                    <h3 class="text-xl font-bold text-[var(--foreground)]" x-text="inspectAgent?.name"></h3>
+                    <p class="font-mono text-xs text-[var(--muted-foreground)]" x-text="'Personal Email: ' + (inspectAgent?.personal_email || '—')"></p>
                 </div>
-                <button type="button" @click="inspectAgent = null" class="h-9 w-9 rounded-full bg-[#eef4ea] text-[#163625] font-bold">✕</button>
+                <button type="button" @click="inspectAgent = null" class="h-9 w-9 rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-[var(--foreground)] font-bold hover:bg-[var(--mint-200)] transition">✕</button>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-[#d9e5d5] bg-[#f8fbf6] p-4 text-xs">
+            <div class="meramot-inset grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 text-xs">
                 <div>
-                    <span class="text-[#5e6d64] block">Mobile Phone</span>
-                    <span class="font-bold text-[#163625]" x-text="inspectAgent?.phone || '—'"></span>
+                    <span class="text-[var(--muted-foreground)] block">Mobile Phone</span>
+                    <span class="font-bold text-[var(--foreground)] tabular-nums" x-text="inspectAgent?.phone || '—'"></span>
                 </div>
                 <div>
-                    <span class="text-[#5e6d64] block">Vehicle Type</span>
-                    <span class="font-bold capitalize text-[#163625]" x-text="inspectAgent?.vehicle_type || '—'"></span>
+                    <span class="text-[var(--muted-foreground)] block">Vehicle Type</span>
+                    <span class="font-bold capitalize text-[var(--foreground)]" x-text="inspectAgent?.vehicle_type || '—'"></span>
                 </div>
                 <div>
-                    <span class="text-[#5e6d64] block">National ID (NID)</span>
-                    <span class="font-mono font-bold text-[#163625]" x-text="inspectAgent?.nid_number || '—'"></span>
+                    <span class="text-[var(--muted-foreground)] block">National ID (NID)</span>
+                    <span class="font-mono font-bold text-[var(--foreground)] tabular-nums" x-text="inspectAgent?.nid_number || '—'"></span>
                 </div>
                 <div>
-                    <span class="text-[#5e6d64] block">BRTA Driving License</span>
-                    <span class="font-mono font-bold text-[#163625]" x-text="inspectAgent?.license_number || '—'"></span>
+                    <span class="text-[var(--muted-foreground)] block">BRTA Driving License</span>
+                    <span class="font-mono font-bold text-[var(--foreground)]" x-text="inspectAgent?.license_number || '—'"></span>
                 </div>
                 <div class="sm:col-span-2">
-                    <span class="text-[#5e6d64] block">Last Updated</span>
-                    <span class="font-semibold text-[#163625]" x-text="inspectAgent?.submitted_at || '—'"></span>
+                    <span class="text-[var(--muted-foreground)] block">Last Updated</span>
+                    <span class="font-semibold text-[var(--foreground)] tabular-nums" x-text="inspectAgent?.submitted_at || '—'"></span>
                 </div>
             </div>
 
             <div class="space-y-2.5">
                 <div class="flex items-center justify-between">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-[#163625]">Uploaded Verification Documents</h4>
-                    <span class="text-[11px] font-semibold text-[#5e6d64]">Click any card to zoom in Lightbox</span>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">Uploaded Verification Documents</h4>
+                    <span class="text-[11px] font-semibold text-[var(--muted-foreground)]">Click any card to zoom in Lightbox</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <template x-if="inspectAgent?.has_profile">
-                        <div class="rounded-lg border border-[#c8dac2] bg-[#f4f9f1] p-3 space-y-2">
+                        <div class="meramot-inset p-3 space-y-2">
                             <div
                                 @click="lightboxDoc = { url: '/admin/delivery-agents/' + inspectAgent.id + '/document/profile', title: inspectAgent.name + ' — Profile Photo', isPdf: inspectAgent.profile_is_pdf }"
-                                class="group relative h-32 w-full cursor-pointer overflow-hidden rounded-xl border border-[#d9e5d5] bg-white flex items-center justify-center"
+                                class="group relative h-32 w-full cursor-pointer overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)] flex items-center justify-center"
                             >
                                 <template x-if="!inspectAgent.profile_is_pdf">
                                     <img :src="'/admin/delivery-agents/' + inspectAgent.id + '/document/profile'" alt="Profile Photo" class="max-h-full max-w-full object-contain transition duration-200 group-hover:scale-105">
@@ -472,20 +472,20 @@
                                         <span class="text-[10px] font-bold mt-1">PDF Document</span>
                                     </div>
                                 </template>
-                                <span class="absolute bottom-2 right-2 rounded bg-[#163625]/85 px-2.5 py-0.5 text-[10px] font-bold text-white"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Zoom</span>
+                                <span class="absolute bottom-2 right-2 rounded bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)]"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Zoom</span>
                             </div>
-                            <div class="flex items-center justify-between font-bold text-[#163625]">
+                            <div class="flex items-center justify-between font-bold text-[var(--foreground)]">
                                 <span><i class="fa-solid fa-camera mr-1.5"></i>Profile Photo</span>
-                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/profile'" target="_blank" class="text-[11px] underline">New Tab &nearr;</a>
+                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/profile'" target="_blank" class="text-[11px] text-[var(--accent-dark)] underline">New Tab &nearr;</a>
                             </div>
                         </div>
                     </template>
 
                     <template x-if="inspectAgent?.has_nid">
-                        <div class="rounded-lg border border-[#c8dac2] bg-[#f4f9f1] p-3 space-y-2">
+                        <div class="meramot-inset p-3 space-y-2">
                             <div
                                 @click="lightboxDoc = { url: '/admin/delivery-agents/' + inspectAgent.id + '/document/nid', title: inspectAgent.name + ' — NID Scan', isPdf: inspectAgent.nid_is_pdf }"
-                                class="group relative h-32 w-full cursor-pointer overflow-hidden rounded-xl border border-[#d9e5d5] bg-white flex items-center justify-center"
+                                class="group relative h-32 w-full cursor-pointer overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)] flex items-center justify-center"
                             >
                                 <template x-if="!inspectAgent.nid_is_pdf">
                                     <img :src="'/admin/delivery-agents/' + inspectAgent.id + '/document/nid'" alt="NID Scan" class="max-h-full max-w-full object-contain transition duration-200 group-hover:scale-105">
@@ -496,20 +496,20 @@
                                         <span class="text-[10px] font-bold mt-1">PDF Document</span>
                                     </div>
                                 </template>
-                                <span class="absolute bottom-2 right-2 rounded bg-[#163625]/85 px-2.5 py-0.5 text-[10px] font-bold text-white"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Zoom</span>
+                                <span class="absolute bottom-2 right-2 rounded bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)]"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Zoom</span>
                             </div>
-                            <div class="flex items-center justify-between font-bold text-[#163625]">
+                            <div class="flex items-center justify-between font-bold text-[var(--foreground)]">
                                 <span><i class="fa-solid fa-id-card mr-1.5"></i>NID Scan</span>
-                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/nid'" target="_blank" class="text-[11px] underline">New Tab &nearr;</a>
+                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/nid'" target="_blank" class="text-[11px] text-[var(--accent-dark)] underline">New Tab &nearr;</a>
                             </div>
                         </div>
                     </template>
 
                     <template x-if="inspectAgent?.has_license">
-                        <div class="rounded-lg border border-[#c8dac2] bg-[#f4f9f1] p-3 space-y-2">
+                        <div class="meramot-inset p-3 space-y-2">
                             <div
                                 @click="lightboxDoc = { url: '/admin/delivery-agents/' + inspectAgent.id + '/document/license', title: inspectAgent.name + ' — Driving License Scan', isPdf: inspectAgent.license_is_pdf }"
-                                class="group relative h-32 w-full cursor-pointer overflow-hidden rounded-xl border border-[#d9e5d5] bg-white flex items-center justify-center"
+                                class="group relative h-32 w-full cursor-pointer overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)] flex items-center justify-center"
                             >
                                 <template x-if="!inspectAgent.license_is_pdf">
                                     <img :src="'/admin/delivery-agents/' + inspectAgent.id + '/document/license'" alt="Driving License Scan" class="max-h-full max-w-full object-contain transition duration-200 group-hover:scale-105">
@@ -520,20 +520,20 @@
                                         <span class="text-[10px] font-bold mt-1">PDF Document</span>
                                     </div>
                                 </template>
-                                <span class="absolute bottom-2 right-2 rounded bg-[#163625]/85 px-2.5 py-0.5 text-[10px] font-bold text-white"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Zoom</span>
+                                <span class="absolute bottom-2 right-2 rounded bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)]"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Zoom</span>
                             </div>
-                            <div class="flex items-center justify-between font-bold text-[#163625]">
+                            <div class="flex items-center justify-between font-bold text-[var(--foreground)]">
                                 <span><i class="fa-solid fa-id-badge mr-1.5"></i>Driving License Scan</span>
-                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/license'" target="_blank" class="text-[11px] underline">New Tab &nearr;</a>
+                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/license'" target="_blank" class="text-[11px] text-[var(--accent-dark)] underline">New Tab &nearr;</a>
                             </div>
                         </div>
                     </template>
 
                     <template x-if="inspectAgent?.has_education">
-                        <div class="rounded-lg border border-[#c8dac2] bg-[#f4f9f1] p-3 space-y-2">
+                        <div class="meramot-inset p-3 space-y-2">
                             <div
                                 @click="lightboxDoc = { url: '/admin/delivery-agents/' + inspectAgent.id + '/document/education', title: inspectAgent.name + ' — Education Certificate', isPdf: inspectAgent.education_is_pdf }"
-                                class="group relative h-32 w-full cursor-pointer overflow-hidden rounded-xl border border-[#d9e5d5] bg-white flex items-center justify-center"
+                                class="group relative h-32 w-full cursor-pointer overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)] flex items-center justify-center"
                             >
                                 <template x-if="!inspectAgent.education_is_pdf">
                                     <img :src="'/admin/delivery-agents/' + inspectAgent.id + '/document/education'" alt="Education Certificate" class="max-h-full max-w-full object-contain transition duration-200 group-hover:scale-105">
@@ -544,20 +544,20 @@
                                         <span class="text-[10px] font-bold mt-1">PDF Document</span>
                                     </div>
                                 </template>
-                                <span class="absolute bottom-2 right-2 rounded bg-[#163625]/85 px-2.5 py-0.5 text-[10px] font-bold text-white"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Zoom</span>
+                                <span class="absolute bottom-2 right-2 rounded bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)]"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Zoom</span>
                             </div>
-                            <div class="flex items-center justify-between font-bold text-[#163625]">
+                            <div class="flex items-center justify-between font-bold text-[var(--foreground)]">
                                 <span><i class="fa-solid fa-graduation-cap mr-1.5"></i>Education Certificate</span>
-                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/education'" target="_blank" class="text-[11px] underline">New Tab &nearr;</a>
+                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/education'" target="_blank" class="text-[11px] text-[var(--accent-dark)] underline">New Tab &nearr;</a>
                             </div>
                         </div>
                     </template>
 
                     <template x-if="inspectAgent?.has_cv">
-                        <div class="rounded-lg border border-[#c8dac2] bg-[#f4f9f1] p-3 space-y-2 sm:col-span-2">
+                        <div class="meramot-inset p-3 space-y-2 sm:col-span-2">
                             <div
                                 @click="lightboxDoc = { url: '/admin/delivery-agents/' + inspectAgent.id + '/document/cv', title: inspectAgent.name + ' — CV / Resume', isPdf: inspectAgent.cv_is_pdf }"
-                                class="group relative h-28 w-full cursor-pointer overflow-hidden rounded-xl border border-[#d9e5d5] bg-white flex items-center justify-center"
+                                class="group relative h-28 w-full cursor-pointer overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)] flex items-center justify-center"
                             >
                                 <template x-if="!inspectAgent.cv_is_pdf">
                                     <img :src="'/admin/delivery-agents/' + inspectAgent.id + '/document/cv'" alt="CV / Resume" class="max-h-full max-w-full object-contain transition duration-200 group-hover:scale-105">
@@ -568,23 +568,23 @@
                                         <span class="text-[10px] font-bold mt-1">Click to preview PDF Resume</span>
                                     </div>
                                 </template>
-                                <span class="absolute bottom-2 right-2 rounded bg-[#163625]/85 px-2.5 py-0.5 text-[10px] font-bold text-white"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Preview</span>
+                                <span class="absolute bottom-2 right-2 rounded bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)]"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Preview</span>
                             </div>
-                            <div class="flex items-center justify-between font-bold text-[#163625]">
+                            <div class="flex items-center justify-between font-bold text-[var(--foreground)]">
                                 <span><i class="fa-solid fa-file-lines mr-1.5"></i>CV / Resume</span>
-                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/cv'" target="_blank" class="text-[11px] underline">New Tab &nearr;</a>
+                                <a :href="'/admin/delivery-agents/' + inspectAgent.id + '/document/cv'" target="_blank" class="text-[11px] text-[var(--accent-dark)] underline">New Tab &nearr;</a>
                             </div>
                         </div>
                     </template>
                 </div>
                 <template x-if="inspectAgent && !inspectAgent.has_profile && !inspectAgent.has_nid && !inspectAgent.has_license && !inspectAgent.has_education && !inspectAgent.has_cv">
-                    <p class="rounded-xl border border-dashed border-[#d9e5d5] p-4 text-xs text-[#5e6d64]">No file scans attached — verify NID &amp; BRTA license numbers above or reject with a note requesting document scans.</p>
+                    <p class="rounded-lg border border-dashed border-[var(--border)] p-4 text-xs text-[var(--muted-foreground)]">No file scans attached — verify NID &amp; BRTA license numbers above or reject with a note requesting document scans.</p>
                 </template>
             </div>
         </div>
     </div>
 
-    <!-- ── Click-to-Zoom Document Lightbox Modal ── -->
+    <!-- Click-to-Zoom Document Lightbox Modal -->
     <div
         x-show="lightboxDoc"
         x-cloak
@@ -592,25 +592,25 @@
         class="fixed inset-0 z-[160] flex items-center justify-center p-4"
     >
         <div class="fixed inset-0 bg-black/80 backdrop-blur-sm" @click="lightboxDoc = null"></div>
-        <div class="relative z-[161] w-full max-w-4xl rounded-lg border border-[#c8dac2] bg-white p-4 md:p-6 shadow-2xl space-y-3">
-            <div class="flex items-center justify-between gap-3 border-b border-[#e7efe2] pb-3">
+        <div class="relative z-[161] w-full max-w-4xl rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 md:p-6 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#214c34]">Document Lightbox Preview</span>
-                    <h3 class="text-base font-bold text-[#163625]" x-text="lightboxDoc?.title"></h3>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">Document Lightbox Preview</span>
+                    <h3 class="text-base font-bold text-[var(--foreground)]" x-text="lightboxDoc?.title"></h3>
                 </div>
                 <div class="flex items-center gap-2">
-                    <a :href="lightboxDoc?.url" target="_blank" class="rounded-md border border-[#c8dac2] bg-[#eef5ea] px-3.5 py-1.5 text-xs font-bold text-[#163625] hover:bg-[#dcebd5]">
+                    <a :href="lightboxDoc?.url" target="_blank" class="meramot-btn-secondary px-3.5 py-1.5 text-xs">
                         Open Original &nearr;
                     </a>
-                    <button type="button" @click="lightboxDoc = null" class="h-9 w-9 rounded-full bg-[#163625] text-white font-bold">✕</button>
+                    <button type="button" @click="lightboxDoc = null" class="h-9 w-9 rounded-full bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold">✕</button>
                 </div>
             </div>
             <div class="flex max-h-[75vh] min-h-[320px] w-full items-center justify-center overflow-auto rounded-lg bg-[#0f1c12] p-3">
                 <template x-if="lightboxDoc && !lightboxDoc.isPdf">
-                    <img :src="lightboxDoc.url" :alt="lightboxDoc.title" class="max-h-[70vh] max-w-full rounded-xl object-contain shadow-lg">
+                    <img :src="lightboxDoc.url" :alt="lightboxDoc.title" class="max-h-[70vh] max-w-full rounded-md object-contain shadow-lg">
                 </template>
                 <template x-if="lightboxDoc && lightboxDoc.isPdf">
-                    <iframe :src="lightboxDoc.url" class="h-[70vh] w-full rounded-xl bg-white"></iframe>
+                    <iframe :src="lightboxDoc.url" class="h-[70vh] w-full rounded-md bg-white"></iframe>
                 </template>
             </div>
         </div>

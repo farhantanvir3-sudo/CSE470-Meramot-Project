@@ -6,23 +6,23 @@
 @php
     $isSignedInRider = auth()->check() && in_array(auth()->user()->role, ['delivery_agent', 'delivery'], true);
 @endphp
-<div class="mx-auto max-w-2xl px-4 py-8 md:px-6 space-y-6">
+<div class="mx-auto max-w-2xl px-4 py-6 sm:py-8 md:px-6 space-y-6">
 
     <div class="flex items-start justify-between gap-4">
-        <div>
+        <div class="min-w-0">
             <span class="inline-flex items-center gap-1.5 rounded bg-[var(--mint-100)] border border-[var(--border)] px-3 py-0.5 text-[11px] font-bold text-[var(--accent-dark)] mb-2 shadow-sm">
                 <i class="fa-solid fa-shield-halved"></i> OTP-Verified Applicant Portal
             </span>
-            <h1 class="text-2xl md:text-3xl font-bold text-[var(--foreground)]">Check Application Status</h1>
-            <p class="text-xs md:text-sm text-[var(--muted-foreground)] mt-1">
-                Verify your personal email via OTP to view status, edit documents, or resend <code class="font-mono">@meramotbd.com</code> credentials.
+            <h1 class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-[var(--foreground)]">Check Application Status</h1>
+            <p class="text-xs md:text-sm text-[var(--muted-foreground)] mt-1 leading-relaxed">
+                Verify your personal email via OTP to view status, edit documents, or resend <code class="font-mono font-semibold text-[var(--foreground)]">@meramotbd.com</code> credentials.
             </p>
         </div>
         <a
             href="{{ $isSignedInRider ? '/delivery' : '/delivery/login' }}"
             title="{{ $isSignedInRider ? 'Back to Rider Dashboard' : 'Back to Delivery Partner Login' }}"
             aria-label="{{ $isSignedInRider ? 'Back to Rider Dashboard' : 'Back to Delivery Partner Login' }}"
-            class="group mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] shadow-sm transition-all duration-200 hover:border-[#163625] hover:bg-[#163625] hover:text-[#E4FCD5] hover:shadow-[0_8px_20px_-4px_rgba(22,54,37,0.35)]"
+            class="group mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)]"
         >
             <i class="fa-solid fa-arrow-left text-sm transition-transform duration-200 group-hover:-translate-x-0.5"></i>
         </a>
@@ -37,23 +37,21 @@
     @endif
 
     @if(isset($agent) && $agent)
-        {{-- ==================================================================
-             STEP 3: OTP-VERIFIED APPLICATION STATUS & CREDENTIAL / EDIT PANEL
-             ================================================================== --}}
+        {{-- STEP 3: OTP-VERIFIED APPLICATION STATUS & CREDENTIAL / EDIT PANEL --}}
         @php
             $status = strtoupper((string) $agent->registration_status);
             $applicantName = $agent->applicant_name ?: ($agent->user?->name ?? 'Delivery Partner Applicant');
         @endphp
 
-        <div class="rounded-lg border border-[var(--border)] bg-white p-6 md:p-8 shadow-lg space-y-6">
+        <div class="meramot-panel p-6 md:p-8 shadow-lg space-y-6">
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
-                <div>
+                <div class="min-w-0">
                     <p class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Verified Personal Email</p>
-                    <h2 class="text-xl font-bold text-[#163625]">{{ $applicantName }}</h2>
-                    <p class="font-mono text-xs text-[#5e6d64]">{{ $agent->personal_email }}</p>
+                    <h2 class="text-xl font-bold text-[var(--foreground)]">{{ $applicantName }}</h2>
+                    <p class="font-mono text-xs text-[var(--muted-foreground)] break-all">{{ $agent->personal_email }}</p>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 shrink-0">
                     @if($status === 'APPROVED')
                         <span class="rounded-md bg-emerald-100 border border-emerald-300 px-4 py-1.5 text-xs font-bold text-emerald-900">
                             <i class="fa-solid fa-circle-check mr-1"></i> APPROVED
@@ -92,7 +90,7 @@
                     </h3>
                     <p class="text-xs text-emerald-900 leading-relaxed">
                         Company login email:
-                        <code class="font-mono font-bold bg-white px-2 py-0.5 rounded border border-emerald-300">{{ $agent->company_email }}</code>
+                        <code class="font-mono font-bold bg-[var(--card)] text-[var(--foreground)] px-2 py-0.5 rounded border border-emerald-300">{{ $agent->company_email }}</code>
                     </p>
                     <p class="text-[11px] text-emerald-800">
                         Your credentials were sent to <strong>{{ $agent->personal_email }}</strong>. Click below to resend them.
@@ -111,31 +109,31 @@
             @endif
 
             {{-- Submitted Details Summary --}}
-            <div class="rounded-lg border border-[#d9e5d5] bg-[#f8fbf6] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="meramot-inset p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                    <span class="text-[#5e6d64] block">Phone Number</span>
-                    <span class="font-bold text-[#163625]">{{ $agent->applicant_phone ?: ($agent->user?->phone ?? '—') }}</span>
+                    <span class="text-[var(--muted-foreground)] block">Phone Number</span>
+                    <span class="font-bold text-[var(--foreground)] tabular-nums">{{ $agent->applicant_phone ?: ($agent->user?->phone ?? '—') }}</span>
                 </div>
                 <div>
-                    <span class="text-[#5e6d64] block">Vehicle Type</span>
-                    <span class="font-bold capitalize text-[#163625]">{{ $agent->vehicle_type ?? '—' }}</span>
+                    <span class="text-[var(--muted-foreground)] block">Vehicle Type</span>
+                    <span class="font-bold capitalize text-[var(--foreground)]">{{ $agent->vehicle_type ?? '—' }}</span>
                 </div>
                 <div>
-                    <span class="text-[#5e6d64] block">NID Number</span>
-                    <span class="font-mono font-bold text-[#163625]">{{ $agent->nid_number ?? '—' }}</span>
+                    <span class="text-[var(--muted-foreground)] block">NID Number</span>
+                    <span class="font-mono font-bold text-[var(--foreground)] tabular-nums">{{ $agent->nid_number ?? '—' }}</span>
                 </div>
                 <div>
-                    <span class="text-[#5e6d64] block">Driving License Number</span>
-                    <span class="font-mono font-bold text-[#163625]">{{ $agent->license_number ?? '—' }}</span>
+                    <span class="text-[var(--muted-foreground)] block">Driving License Number</span>
+                    <span class="font-mono font-bold text-[var(--foreground)]">{{ $agent->license_number ?? '—' }}</span>
                 </div>
             </div>
 
-            {{-- Primary Action Buttons: Edit Application (Pending/Rejected) & Forgot Company Credentials --}}
+            {{-- Primary Action Buttons --}}
             <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 pt-2">
                 @if($status !== 'APPROVED')
                     <a
                         href="/delivery-agent/edit"
-                        class="group inline-flex items-center justify-center gap-2.5 rounded-lg bg-[var(--accent-dark)] px-6 py-3.5 text-xs md:text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-[#1d4630] hover:shadow-[0_12px_24px_-6px_rgba(22,54,37,0.4)]"
+                        class="meramot-btn-primary group px-6 py-3.5 text-xs md:text-sm min-h-[44px]"
                     >
                         <i class="fa-solid fa-pen-to-square transition-transform duration-200 group-hover:scale-110"></i>
                         <span>Edit Application</span>
@@ -143,7 +141,7 @@
                 @else
                     <a
                         href="{{ $isSignedInRider ? '/delivery' : '/delivery/login' }}"
-                        class="group inline-flex items-center justify-center gap-2.5 rounded-lg bg-[var(--accent-dark)] px-6 py-3.5 text-xs md:text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-[#1d4630] hover:shadow-[0_12px_24px_-6px_rgba(22,54,37,0.4)]"
+                        class="meramot-btn-primary group px-6 py-3.5 text-xs md:text-sm min-h-[44px]"
                     >
                         <i class="fa-solid {{ $isSignedInRider ? 'fa-motorcycle' : 'fa-right-to-bracket' }} transition-transform duration-200 group-hover:translate-x-0.5"></i>
                         <span>{{ $isSignedInRider ? 'Go to Rider Dashboard' : 'Go to Delivery Partner Login' }}</span>
@@ -155,7 +153,7 @@
                         @csrf
                         <button
                             type="submit"
-                            class="group w-full inline-flex items-center justify-center gap-2 rounded-lg border-2 border-[#214c34] bg-[#eef5ea] px-5 py-3 text-xs font-bold text-[#214c34] shadow-sm transition-all duration-200 hover:bg-[#dcebd5] hover:shadow-md"
+                            class="meramot-btn-secondary group w-full px-5 py-3 text-xs min-h-[44px] border-[var(--accent-dark)]/40"
                         >
                             <i class="fa-solid fa-key transition-transform duration-200 group-hover:rotate-12"></i>
                             <span>Forgot Company Credentials? Email Again</span>
@@ -165,7 +163,7 @@
 
                 <form method="POST" action="/delivery-agent/status/reset" class="inline-flex sm:ml-auto">
                     @csrf
-                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-md border border-[#d9e5d5] bg-[#f8fbf6] px-4 py-2 text-xs font-bold text-[#5e6d64] transition-all duration-200 hover:border-[#214c34] hover:bg-white hover:text-[#163625] hover:shadow-sm">
+                    <button type="submit" class="meramot-btn-secondary min-h-[40px] px-4">
                         <i class="fa-solid fa-rotate-left text-[11px]"></i>
                         <span>Check another email</span>
                     </button>
@@ -174,15 +172,13 @@
         </div>
 
     @elseif(!empty($pendingEmail))
-        {{-- ==================================================================
-             STEP 2: ENTER 6-DIGIT OTP SENT TO PERSONAL EMAIL
-             ================================================================== --}}
-        <div class="rounded-lg border border-[var(--border)] bg-white p-6 md:p-8 shadow-lg space-y-5">
+        {{-- STEP 2: ENTER 6-DIGIT OTP SENT TO PERSONAL EMAIL --}}
+        <div class="meramot-panel p-6 md:p-8 shadow-lg space-y-5">
             <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Step 2 of 2 &bull; Verify Identity</span>
-                <h2 class="text-xl font-bold text-[#163625] mt-1">Enter 6-Digit Verification OTP</h2>
-                <p class="text-xs text-[#5e6d64] mt-1">
-                    Enter the 6-digit verification code sent to <strong class="font-mono text-[#163625]">{{ $pendingEmail }}</strong>.
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">Step 2 of 2 &bull; Verify Identity</span>
+                <h2 class="text-xl font-bold text-[var(--foreground)] mt-1">Enter 6-Digit Verification OTP</h2>
+                <p class="text-xs text-[var(--muted-foreground)] mt-1">
+                    Enter the 6-digit verification code sent to <strong class="font-mono text-[var(--foreground)]">{{ $pendingEmail }}</strong>.
                 </p>
             </div>
 
@@ -190,7 +186,7 @@
                 @csrf
                 <input type="hidden" name="personal_email" value="{{ $pendingEmail }}">
                 <div>
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wider text-[#214c34]">6-Digit OTP Code</label>
+                    <label class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">6-Digit OTP Code</label>
                     <input
                         type="text"
                         name="otp"
@@ -201,24 +197,24 @@
                         required
                         autofocus
                         placeholder="000000"
-                        class="w-full rounded-lg border-2 border-[#c8dac2] bg-[#f8fbf6] px-4 py-3.5 text-center font-mono text-2xl font-bold tracking-[0.4em] text-[#163625] outline-none transition focus:border-[#214c34] focus:bg-white focus:ring-4 focus:ring-[#214c34]/10"
+                        class="meramot-input py-3.5 text-center font-mono text-2xl font-bold tracking-[0.4em] min-h-[52px]"
                     />
                 </div>
 
                 <button
                     type="submit"
-                    class="group w-full inline-flex items-center justify-center gap-2 rounded-full bg-[var(--accent-dark)] py-3.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-[#1d4630] hover:shadow-[0_12px_24px_-6px_rgba(22,54,37,0.4)]"
+                    class="meramot-btn-primary group w-full rounded-full py-3.5 text-sm min-h-[44px]"
                 >
                     <span>Verify OTP &amp; View Application Status</span>
                     <i class="fa-solid fa-arrow-right text-xs transition-transform duration-200 group-hover:translate-x-1"></i>
                 </button>
             </form>
 
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#e7efe2] text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border)] text-xs">
                 <form method="POST" action="/delivery-agent/status/send-otp">
                     @csrf
                     <input type="hidden" name="personal_email" value="{{ $pendingEmail }}">
-                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-md border border-[#c8dac2] bg-[#f3faf0] px-4 py-2 font-bold text-[#214c34] shadow-sm transition-all duration-200 hover:border-[#214c34] hover:bg-[#e4f5dc] hover:shadow">
+                    <button type="submit" class="meramot-btn-secondary min-h-[38px] px-4">
                         <i class="fa-solid fa-paper-plane text-[11px]"></i>
                         <span>Resend OTP</span>
                     </button>
@@ -226,7 +222,7 @@
 
                 <form method="POST" action="/delivery-agent/status/reset">
                     @csrf
-                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-md border border-[#d9e5d5] bg-white px-4 py-2 font-semibold text-[#5e6d64] transition-all duration-200 hover:border-[#214c34] hover:text-[#163625] hover:shadow-sm">
+                    <button type="submit" class="meramot-btn-secondary min-h-[38px] px-4 text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                         <i class="fa-solid fa-envelope text-[11px]"></i>
                         <span>Use a different personal email</span>
                     </button>
@@ -235,14 +231,12 @@
         </div>
 
     @else
-        {{-- ==================================================================
-             STEP 1: ENTER PERSONAL EMAIL TO RECEIVE OTP
-             ================================================================== --}}
-        <div class="rounded-lg border border-[var(--border)] bg-white p-6 md:p-8 shadow-lg space-y-5">
+        {{-- STEP 1: ENTER PERSONAL EMAIL TO RECEIVE OTP --}}
+        <div class="meramot-panel p-6 md:p-8 shadow-lg space-y-5">
             <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-[#214c34]">Step 1 of 2 &bull; Applicant Verification</span>
-                <h2 class="text-xl font-bold text-[#163625] mt-1">Verify Your Personal Email</h2>
-                <p class="text-xs text-[#5e6d64] mt-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">Step 1 of 2 &bull; Applicant Verification</span>
+                <h2 class="text-xl font-bold text-[var(--foreground)] mt-1">Verify Your Personal Email</h2>
+                <p class="text-xs text-[var(--muted-foreground)] mt-1">
                     Enter your application personal email to receive a 6-digit verification code.
                 </p>
             </div>
@@ -250,42 +244,42 @@
             <form method="POST" action="/delivery-agent/status/send-otp" class="space-y-4">
                 @csrf
                 <div>
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wider text-[#214c34]">Personal Email Address</label>
+                    <label class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">Personal Email Address</label>
                     <input
                         type="email"
                         name="personal_email"
                         value="{{ old('personal_email') }}"
                         required
                         placeholder="e.g. kamal.hossain@gmail.com"
-                        class="w-full rounded-lg border-2 border-[#c8dac2] bg-[#f8fbf6] px-4 py-3 text-sm text-[#163625] outline-none transition focus:border-[#214c34] focus:bg-white focus:ring-4 focus:ring-[#214c34]/10"
+                        class="meramot-input py-3 min-h-[44px]"
                     />
                 </div>
 
                 <button
                     type="submit"
-                    class="group w-full inline-flex items-center justify-center gap-2 rounded-full bg-[var(--accent-dark)] py-3.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-[#1d4630] hover:shadow-[0_12px_24px_-6px_rgba(22,54,37,0.4)]"
+                    class="meramot-btn-primary group w-full rounded-full py-3.5 text-sm min-h-[44px]"
                 >
                     <span>Send Verification OTP</span>
                     <i class="fa-solid fa-arrow-right text-xs transition-transform duration-200 group-hover:translate-x-1"></i>
                 </button>
             </form>
 
-            <div class="border-t border-[#e7efe2] pt-4">
+            <div class="border-t border-[var(--border)] pt-4">
                 <a
                     href="/delivery-agent/register"
-                    class="group flex items-center justify-between gap-4 rounded-lg border border-[#c8dac2] bg-gradient-to-br from-white via-[#f8fbf6] to-[#eef5ea] p-4 shadow-sm transition-all duration-250 hover:border-[#214c34] hover:shadow-[0_12px_24px_-8px_rgba(22,54,37,0.22)]"
+                    class="meramot-inset group flex items-center justify-between gap-4 p-4 shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]/60"
                 >
-                    <div class="flex items-center gap-3.5">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c8dac2] bg-[#eef5ea] text-[#163625] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                             <i class="fa-solid fa-id-card-clip text-sm"></i>
                         </div>
-                        <div>
-                            <span class="block text-[10px] font-bold uppercase tracking-wider text-[#5e6d64]">Haven't applied yet?</span>
-                            <span class="block text-xs md:text-sm font-semibold text-[#163625]">Apply as a delivery agent</span>
-                            <span class="block text-[11px] text-[#5e6d64]">Submit your personal email, NID &amp; license to get verified</span>
+                        <div class="min-w-0">
+                            <span class="block text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Haven't applied yet?</span>
+                            <span class="block text-xs md:text-sm font-semibold text-[var(--foreground)]">Apply as a delivery agent</span>
+                            <span class="block text-[11px] text-[var(--muted-foreground)]">Submit your personal email, NID &amp; license to get verified</span>
                         </div>
                     </div>
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[#163625] group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                         <i class="fa-solid fa-arrow-right text-xs"></i>
                     </span>
                 </a>
@@ -308,15 +302,15 @@
     >
         <div class="absolute inset-0 bg-[#0b1f14]/55 backdrop-blur-sm" @click="emailSentPopupOpen = false"></div>
 
-        <div class="relative z-[111] w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_64px_rgba(11,31,20,0.28)]">
+        <div class="relative z-[111] w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-2xl">
             <div class="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-[#214c34] to-emerald-400"></div>
 
-            <div class="p-7 sm:p-8 text-center">
+            <div class="p-6 sm:p-8 text-center">
                 <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 shadow-inner">
                     <i class="fa-solid fa-envelope-circle-check text-2xl"></i>
                 </div>
 
-                <h2 id="delivery-email-sent-title" class="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--foreground)]">
+                <h2 id="delivery-email-sent-title" class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">
                     Email Sent Successfully
                 </h2>
 
@@ -326,14 +320,14 @@
                 </div>
 
                 <p class="mt-3.5 text-sm leading-relaxed text-[var(--muted-foreground)]">
-                    Your <code class="font-mono font-bold">@meramotbd.com</code> company credentials have been sent to your personal inbox.
+                    Your <code class="font-mono font-bold text-[var(--foreground)]">@meramotbd.com</code> company credentials have been sent to your personal inbox.
                 </p>
 
                 <div class="mt-6">
                     <button
                         type="button"
                         @click="emailSentPopupOpen = false"
-                        class="w-full rounded-md bg-[#163625] px-6 py-3 text-sm font-bold text-white shadow-md hover:bg-[#1d4630] transition"
+                        class="meramot-btn-primary w-full py-3 text-sm min-h-[44px]"
                     >
                         Okay, Got It
                     </button>

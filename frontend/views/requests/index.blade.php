@@ -22,29 +22,29 @@ Controller: RepairRequestController@index
     <!-- Breadcrumb -->
     <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
         <a href="/" class="hover:underline">Home</a>
-        <span>›</span>
+        <span>/</span>
         <span class="font-semibold text-[var(--foreground)]">My Repair Requests &amp; Orders</span>
     </div>
 
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
         <div>
-            <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]">Track Your Repair Requests &amp; Orders</h1>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">Track Your Repair Requests &amp; Orders</h1>
         </div>
         @php
             $isBannedViewer = auth()->check() && auth()->user()->isBanned();
         @endphp
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <a href="/packages/catalog" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+            <a href="/packages/catalog" class="meramot-btn-secondary min-h-[40px] font-bold text-[var(--accent-dark)]">
                 Fixed Packages
             </a>
             @if($isBannedViewer)
-                <span class="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700">
+                <span class="inline-flex items-center gap-1.5 min-h-[40px] rounded-md border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700">
                     <i class="fa-solid fa-ban text-[11px]"></i>
                     <span>New Requests Restricted</span>
                 </span>
             @else
-                <a href="/requests/create" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                <a href="/requests/create" class="meramot-btn-primary min-h-[40px] px-5 font-bold">
                     + Post New Repair Request
                 </a>
             @endif
@@ -64,7 +64,7 @@ Controller: RepairRequestController@index
         ] as $filterKey => $filterLabel)
             <a
                 href="/requests?filter={{ $filterKey }}"
-                class="rounded-md px-4 py-2 font-bold transition {{ $statusFilter === $filterKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-100)]' }}"
+                class="inline-flex items-center min-h-[40px] rounded-md px-3.5 py-2 font-bold tabular-nums transition {{ $statusFilter === $filterKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-100)]' }}"
             >
                 {{ $filterLabel }}
             </a>
@@ -86,7 +86,7 @@ Controller: RepairRequestController@index
     @endif
 
     @if(in_array($statusFilter, ['COMPLETED', 'WARRANTY'], true))
-        <section id="warranty-period-section" class="rounded-lg border border-emerald-700/30 bg-[var(--mint-50)]/65 p-4 sm:p-5 space-y-4 shadow-xs">
+        <section id="warranty-period-section" class="rounded-lg border border-emerald-700/30 bg-[var(--mint-50)]/65 p-4 sm:p-5 space-y-4 shadow-sm">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div>
                     <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">
@@ -115,7 +115,7 @@ Controller: RepairRequestController@index
                     @endforeach
                 </div>
             @else
-                <div class="rounded-md border border-dashed border-[var(--border)] bg-white/80 p-5 text-center text-xs text-[var(--muted-foreground)]">
+                <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 p-5 text-center text-xs text-[var(--muted-foreground)]">
                     No active warranty periods on your completed orders right now. Completed orders carrying warranty coverage will appear here automatically.
                 </div>
             @endif
@@ -164,11 +164,11 @@ Controller: RepairRequestController@index
                     default => 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)]',
                 };
             @endphp
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 md:p-6 shadow-sm hover:border-[var(--accent-dark)]/50 transition">
+            <div class="meramot-panel p-4 sm:p-5 md:p-6 hover:border-[var(--accent-dark)]/50 transition">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div class="space-y-1.5 flex-1 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-mono text-xs font-bold text-[var(--muted-foreground)]">#{{ $req->id }}</span>
+                            <span class="font-mono text-xs font-bold text-[var(--muted-foreground)] tabular-nums">#{{ $req->id }}</span>
                             <span class="rounded px-3 py-0.5 text-[10px] font-semibold uppercase {{ $st === 'COMPLETED' ? 'bg-emerald-100 text-emerald-900' : ($st === 'WAITING_APPROVAL' ? 'bg-amber-200 text-amber-950' : ($st === 'BIDDING' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)]')) }}">
                                 {{ str_replace('_', ' ', $st) }}
                             </span>
@@ -233,7 +233,7 @@ Controller: RepairRequestController@index
                                 @if($req->review)
                                     <a
                                         href="{{ route('shops.show', $assignedShop->slug) }}?edit_review={{ $req->review->id }}#review-{{ $req->review->id }}"
-                                        class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-emerald-300 bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-900 shadow-sm hover:bg-emerald-200 transition"
+                                        class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-emerald-300 bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-900 shadow-sm hover:bg-emerald-200 dark:hover:bg-emerald-900/40 transition tabular-nums"
                                     >
                                         <i class="fa-solid fa-pen-to-square text-emerald-700 text-[11px]"></i>
                                         <span>Edit Review ({{ $req->review->rating }}★)</span>
@@ -253,7 +253,7 @@ Controller: RepairRequestController@index
                                         <input type="hidden" name="redirect_back" value="1">
                                         <button
                                             type="submit"
-                                            class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition"
+                                            class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition"
                                         >
                                             <i class="fa-solid fa-trash-can text-[11px]"></i>
                                             <span>Delete Review</span>
@@ -261,14 +261,14 @@ Controller: RepairRequestController@index
                                     </form>
                                 @else
                                     @if($isBannedViewer)
-                                        <span class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700">
+                                        <span class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700">
                                             <i class="fa-solid fa-ban text-[11px]"></i>
                                             <span>Reviews Restricted (Banned)</span>
                                         </span>
                                     @else
                                         <a
                                             href="{{ route('reviews.create', ['shopId' => $assignedShop->id, 'order_id' => $req->id]) }}"
-                                            class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-emerald-600/40 bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition"
+                                            class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-emerald-600/40 bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition"
                                         >
                                             <i class="fa-solid fa-certificate text-[11px]"></i>
                                             <span>{{ $wfMeta['review_cta_label'] }}</span>
@@ -285,7 +285,7 @@ Controller: RepairRequestController@index
                                 @endphp
                                 <a
                                     href="{{ route('requests.track', $req->id) }}#warranty-section"
-                                    class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border {{ $onlyPlatformActiveW ? 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100' : ($orderHasActiveW ? 'border-emerald-700/35 bg-[var(--mint-100)] text-[var(--accent-dark)] hover:bg-[var(--mint-200)]' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]') }} px-4 py-2 text-xs font-bold shadow-2xs transition"
+                                    class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border {{ $onlyPlatformActiveW ? 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100' : ($orderHasActiveW ? 'border-emerald-700/35 bg-[var(--mint-100)] text-[var(--accent-dark)] hover:bg-[var(--mint-200)]' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]') }} px-4 py-2 text-xs font-bold shadow-sm transition"
                                 >
                                     <i class="fa-solid fa-shield-halved text-[11px] {{ $onlyPlatformActiveW ? 'text-amber-600' : '' }}"></i>
                                     <span>{{ $onlyPlatformActiveW ? '7-Day Platform Claim' : ($orderHasActiveW ? 'Claim Warranty' : 'Warranty History') }}</span>
@@ -294,7 +294,7 @@ Controller: RepairRequestController@index
 
                             <a
                                 href="{{ route('requests.track', $req->id) }}"
-                                class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition"
+                                class="meramot-btn-primary w-full sm:w-auto min-h-[40px] whitespace-nowrap px-5 font-bold"
                             >
                                 <span>{{ $hasInstallQuoteAction ? 'Review Install Quote' : ($st === 'WAITING_APPROVAL' ? 'Review Quote 2' : ($st === 'BIDDING' && $activeBidsCount > 0 ? 'Compare Bids' : ($isPurePartReq ? 'Track Order' : 'Track Lifecycle'))) }}</span>
                                 <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -304,18 +304,18 @@ Controller: RepairRequestController@index
                 </div>
             </div>
         @empty
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-10 text-center shadow-sm">
-                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]">
+            <div class="meramot-panel p-10 text-center">
+                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-lg bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)]">
                     <i class="fa-solid fa-box-open text-xl"></i>
                 </div>
                 <h3 class="text-lg font-bold text-[var(--foreground)]">No orders or requests match this filter yet</h3>
                 <p class="mt-1 text-xs text-[var(--muted-foreground)]">Order spare parts, book a workshop service, or post a repair request to receive quotes.</p>
                 @if(!$isBannedViewer)
                     <div class="mt-5 flex flex-wrap justify-center gap-2.5">
-                        <a href="/requests/create" class="inline-flex items-center gap-2 rounded-md bg-[var(--accent-dark)] px-6 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                        <a href="/requests/create" class="meramot-btn-primary min-h-[40px] px-6 font-bold">
                             Post a Repair Request &rarr;
                         </a>
-                        <a href="/spare-parts" class="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-5 py-2.5 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                        <a href="/spare-parts" class="meramot-btn-secondary min-h-[40px] px-5 font-bold text-[var(--accent-dark)]">
                             Browse Spare Parts
                         </a>
                     </div>

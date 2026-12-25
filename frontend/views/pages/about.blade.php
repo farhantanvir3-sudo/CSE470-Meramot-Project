@@ -66,14 +66,14 @@
                 <div class="flex flex-wrap items-center gap-3 pt-2">
                     <a
                         href="/shops"
-                        class="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition shadow-sm"
+                        class="inline-flex items-center gap-2 rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition shadow-sm"
                     >
                         <span>Explore Workshops</span>
                         <span aria-hidden="true">&rarr;</span>
                     </a>
                     <a
                         href="#buyer-protection"
-                        class="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-5 py-2.5 text-xs font-bold text-[var(--foreground)] transition"
+                        class="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-5 py-2.5 text-xs font-bold text-[var(--foreground)] transition"
                     >
                         <span>Protection Architecture</span>
                         <span aria-hidden="true">&darr;</span>
@@ -83,7 +83,7 @@
 
             <!-- Interactive Editorial Plate 01: Bench CAD Blueprint + Hardware Specimen Switcher -->
             <div class="lg:col-span-5">
-                <figure x-data="{ activeSpec: 'logic' }" class="about-plate rounded-xl overflow-hidden shadow-sm">
+                <figure x-data="{ activeSpec: 'logic' }" class="about-plate rounded-lg overflow-hidden shadow-sm">
                     <div class="bg-[#101f15] overflow-hidden">
                         <img
                             src="/images/about/workbench-blueprint.svg"
@@ -125,7 +125,7 @@
                     <div class="p-3.5 bg-[var(--card)]">
                         <template x-if="activeSpec === 'logic'">
                             <div class="flex items-center gap-3.5">
-                                <div class="h-16 w-16 shrink-0 rounded-lg bg-[#f6f8f5] border border-black/10 p-1.5 flex items-center justify-center overflow-hidden">
+                                <div data-keep-light class="h-16 w-16 shrink-0 rounded-md bg-[#f6f8f5] border border-black/10 p-1.5 flex items-center justify-center overflow-hidden">
                                     <img src="/images/spare-parts/clean/laptop-motherboard.webp" alt="Laptop logic board specimen" class="h-full w-full object-contain mix-blend-multiply scale-110">
                                 </div>
                                 <div class="min-w-0 space-y-0.5">
@@ -137,7 +137,7 @@
 
                         <template x-if="activeSpec === 'display'">
                             <div class="flex items-center gap-3.5">
-                                <div class="h-16 w-16 shrink-0 rounded-lg bg-[#f6f8f5] border border-black/10 p-1.5 flex items-center justify-center overflow-hidden">
+                                <div data-keep-light class="h-16 w-16 shrink-0 rounded-md bg-[#f6f8f5] border border-black/10 p-1.5 flex items-center justify-center overflow-hidden">
                                     <img src="/images/spare-parts/clean/mobile-display-assembly.webp" alt="OLED smartphone display assembly specimen" class="h-full w-full object-contain mix-blend-multiply scale-110">
                                 </div>
                                 <div class="min-w-0 space-y-0.5">
@@ -149,7 +149,7 @@
 
                         <template x-if="activeSpec === 'probe'">
                             <div class="flex items-center gap-3.5">
-                                <div class="h-16 w-16 shrink-0 rounded-lg bg-[#f6f8f5] border border-black/10 p-1.5 flex items-center justify-center overflow-hidden">
+                                <div data-keep-light class="h-16 w-16 shrink-0 rounded-md bg-[#f6f8f5] border border-black/10 p-1.5 flex items-center justify-center overflow-hidden">
                                     <img src="/images/spare-parts/clean/tool-multimeter.webp" alt="Digital bench multimeter probe specimen" class="h-full w-full object-contain mix-blend-multiply scale-110">
                                 </div>
                                 <div class="min-w-0 space-y-0.5">
@@ -218,7 +218,7 @@
                 </p>
             </div>
 
-            <figure class="about-plate rounded-xl overflow-hidden shadow-sm">
+            <figure class="about-plate rounded-lg overflow-hidden shadow-sm">
                 <img
                     src="/images/about/knolling-calibration.svg"
                     alt=""
@@ -227,7 +227,7 @@
                 >
 
                 <!-- 2x3 Orthogonal Studio Knolling Specimen Grid -->
-                <div class="grid grid-cols-3 gap-px bg-[#cdd9c8]">
+                <div data-keep-light class="grid grid-cols-3 gap-px bg-[#cdd9c8]">
                     <div class="bg-[#f5f8f3] p-2.5 sm:p-3 flex flex-col justify-between min-h-[126px] sm:aspect-square group overflow-hidden">
                         <div class="text-[9px] about-mono text-[#48604e] flex justify-between items-center">
                             <span>A1</span>
@@ -395,13 +395,13 @@
     {{-- ===================================================================== --}}
     <section id="buyer-protection" class="space-y-12">
         <!-- Custom Architectural Inline SVG: End-to-End Custody & Escrow Chain -->
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7 space-y-4">
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase text-[var(--muted-foreground)] about-mono">
                 <span>SCHEMATIC 01 — END-TO-END CUSTODY &amp; ESCROW RELEASE FLOW</span>
                 <span>DOUBLE-ENTRY AUDIT TRAIL</span>
             </div>
 
-            <div class="overflow-x-auto pb-1">
+            <div class="overflow-x-auto max-w-full pb-1">
                 <svg viewBox="0 0 960 156" class="w-full min-w-[680px] h-auto text-[var(--foreground)]" role="img" aria-label="Meramot four-stage custody and escrow architecture: Itemized Quote, OTP Sealed Transit, Escrow Bench Hold, and Verified Release">
                     <defs>
                         <marker id="meramot-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -476,7 +476,7 @@
                     </p>
                 </div>
 
-                <figure class="about-plate rounded-xl overflow-hidden shadow-sm">
+                <figure class="about-plate rounded-lg overflow-hidden shadow-sm">
                     <div class="bg-[#132419] overflow-hidden">
                         <img
                             src="/images/about/custody-seal-dossier.svg"
@@ -578,7 +578,7 @@
         <!-- Two Serialized Certificate Tier Panels -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Green Vendor-Verified Extended Warranty -->
-            <article class="rounded-xl border border-emerald-700/30 dark:border-emerald-600/40 border-t-4 border-t-emerald-600 bg-emerald-50/75 dark:bg-emerald-950/30 p-6 sm:p-7 space-y-5">
+            <article class="rounded-lg border border-emerald-700/30 dark:border-emerald-600/40 border-t-4 border-t-emerald-600 bg-emerald-50/75 dark:bg-emerald-950/30 p-6 sm:p-7 space-y-5">
                 <div class="flex items-start justify-between gap-4">
                     <div class="flex items-center gap-3.5">
                         <!-- Custom Vector Emblem: Precision Calibrated Shield -->
@@ -607,7 +607,7 @@
             </article>
 
             <!-- Yellow 7-Day Platform Buyer Protection -->
-            <article class="rounded-xl border border-amber-500/50 dark:border-amber-500/40 border-t-4 border-t-amber-500 bg-amber-50/85 dark:bg-amber-950/25 p-6 sm:p-7 space-y-5">
+            <article class="rounded-lg border border-amber-500/50 dark:border-amber-500/40 border-t-4 border-t-amber-500 bg-amber-50/85 dark:bg-amber-950/25 p-6 sm:p-7 space-y-5">
                 <div class="flex items-start justify-between gap-4">
                     <div class="flex items-center gap-3.5">
                         <!-- Custom Vector Emblem: 7-Day Cycle Seal -->
@@ -636,8 +636,8 @@
         </div>
 
         <!-- Crisp Editorial Contractual Matrix -->
-        <div class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--card)]">
-            <table class="w-full text-left text-xs border-collapse">
+        <div class="meramot-table-wrap">
+            <table class="meramot-table">
                 <thead>
                     <tr class="border-b border-[var(--border)] bg-[var(--mint-100)]/70">
                         <th class="px-5 py-3.5 about-mono text-[10px] uppercase font-bold text-[var(--muted-foreground)]">Attribute</th>
@@ -674,7 +674,7 @@
     {{-- ===================================================================== --}}
     {{-- CHAPTER 05 · DARK BOTANICAL COLOPHON CTA                              --}}
     {{-- ===================================================================== --}}
-    <section class="about-colophon-grid rounded-2xl border border-[#2b4c33] bg-[#16291b] dark:bg-[#132017] text-[#f0fde8] p-7 sm:p-10 md:p-12 shadow-sm">
+    <section class="about-colophon-grid rounded-lg border border-[#2b4c33] bg-[#16291b] dark:bg-[#132017] text-[#f0fde8] p-7 sm:p-10 md:p-12 shadow-sm">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div class="lg:col-span-7 space-y-3">
                 <span class="about-mono text-[10px] uppercase text-[#b5e4a8] font-semibold">
@@ -690,16 +690,16 @@
             </div>
 
             <div class="lg:col-span-5 flex flex-wrap lg:justify-end gap-2.5 text-xs font-bold">
-                <a href="/shops" class="rounded-lg bg-[#b5e4a8] text-[#0f1c12] hover:opacity-90 px-4 py-2.5 transition">
+                <a href="/shops" class="rounded-md bg-[#b5e4a8] text-[#0f1c12] hover:opacity-90 px-4 py-2.5 transition">
                     Explore Workshops
                 </a>
-                <a href="/spare-parts" class="rounded-lg border border-[#b5e4a8]/35 bg-[#1e3524] hover:bg-[#274630] text-[#f0fde8] px-4 py-2.5 transition">
+                <a href="/spare-parts" class="rounded-md border border-[#b5e4a8]/35 bg-[#1e3524] hover:bg-[#274630] text-[#f0fde8] px-4 py-2.5 transition">
                     Spare Parts
                 </a>
-                <a href="/ai-consultant/chat" class="rounded-lg border border-[#b5e4a8]/35 bg-[#1e3524] hover:bg-[#274630] text-[#f0fde8] px-4 py-2.5 transition">
+                <a href="/ai-consultant/chat" class="rounded-md border border-[#b5e4a8]/35 bg-[#1e3524] hover:bg-[#274630] text-[#f0fde8] px-4 py-2.5 transition">
                     Mistri AI
                 </a>
-                <a href="/vendor/apply" class="rounded-lg border border-[#b5e4a8]/35 bg-transparent hover:bg-[#1e3524] text-[#b5e4a8] px-4 py-2.5 transition">
+                <a href="/vendor/apply" class="rounded-md border border-[#b5e4a8]/35 bg-transparent hover:bg-[#1e3524] text-[#b5e4a8] px-4 py-2.5 transition">
                     Partner With Us
                 </a>
             </div>

@@ -134,13 +134,13 @@
         </div>
 
         <!-- ── Meramot Sign-In Card ── -->
-        <div class="rounded-lg border border-white/60 dark:border-[var(--border)] bg-white/90 dark:bg-[var(--card)] px-8 py-6 shadow-2xl backdrop-blur">
+        <div class="rounded-lg border border-white/60 dark:border-[var(--border)] bg-white/90 dark:bg-[var(--card)] px-6 sm:px-8 py-6 shadow-2xl backdrop-blur">
             
             <div class="mb-4 text-center">
-                <h1 class="text-3xl font-bold leading-tight text-[#214c34]">
+                <h1 class="text-2xl sm:text-3xl font-bold leading-tight text-[#214c34] dark:text-[var(--foreground)]">
                     Welcome back
                 </h1>
-                <p class="mt-1 text-sm text-[#5e6d64]">
+                <p class="mt-1 text-sm text-[#5e6d64] dark:text-[var(--muted-foreground)]">
                     Sign in to continue to your dashboard.
                 </p>
             </div>
@@ -152,10 +152,10 @@
             @endif
 
             @if($errors->any())
-                <div class="mb-4 rounded-lg bg-red-50/90 border border-red-200 px-4 py-3 text-xs font-medium text-red-800 space-y-1.5 shadow-sm">
+                <div class="mb-4 rounded-lg bg-red-50/90 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 px-4 py-3 text-xs font-medium text-red-800 dark:text-red-200 space-y-1.5 shadow-sm">
                     @foreach($errors->all() as $err)
                         <div class="flex items-start gap-2 leading-relaxed">
-                            <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0 text-red-600"></i>
+                            <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0 text-red-600 dark:text-red-400"></i>
                             <span>{{ $err }}</span>
                         </div>
                     @endforeach
@@ -165,7 +165,7 @@
             <!-- ── Distinct "Sign in with Google" Button (Requires prior Google Sign-Up) ── -->
             <a
                 href="/auth/google?intent=login"
-                class="group relative mb-4 flex w-full items-center justify-center gap-3 overflow-hidden rounded-md border border-[var(--border)] bg-white px-4 py-3 text-sm font-semibold text-[#203126] transition-all duration-300 hover:border-[#214c34]/40 hover:shadow-[0_0_20px_-5px_rgba(33,76,52,0.3)]"
+                class="group relative mb-4 flex w-full items-center justify-center gap-3 overflow-hidden rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-4 py-3 text-sm font-semibold text-[#203126] dark:text-[var(--foreground)] transition-all duration-300 hover:border-[#214c34]/40 dark:hover:border-[var(--accent-dark)]/50 hover:shadow-[0_0_20px_-5px_rgba(33,76,52,0.3)]"
             >
                 <span class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-[#214c34]/[0.07] to-transparent transition-transform duration-500 group-hover:translate-x-full"></span>
                 <svg class="relative h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -179,7 +179,7 @@
 
             <div class="mb-4 flex items-center gap-3">
                 <div class="h-px flex-1 bg-[var(--border)] opacity-40"></div>
-                <span class="text-xs uppercase tracking-[0.2em] text-[#5e6d64]">
+                <span class="text-xs uppercase tracking-[0.2em] text-[#5e6d64] dark:text-[var(--muted-foreground)]">
                     or
                 </span>
                 <div class="h-px flex-1 bg-[var(--border)] opacity-40"></div>
@@ -188,7 +188,7 @@
             <form method="POST" action="/login" class="space-y-4">
                 @csrf
                 <div>
-                    <label class="mb-1 block text-sm font-medium text-[#214c34]">
+                    <label class="mb-1 block text-sm font-medium text-[#214c34] dark:text-[var(--foreground)]">
                         Username or Email
                     </label>
                     <input
@@ -196,13 +196,13 @@
                         name="identifier"
                         value="{{ old('identifier') }}"
                         required
-                        class="w-full rounded-lg border border-[var(--border)] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#214c34] focus:ring-2 focus:ring-[#214c34]/20"
+                        class="w-full rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-4 py-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition focus:border-[#214c34] dark:focus:border-[var(--accent-dark)] focus:ring-2 focus:ring-[#214c34]/20"
                         placeholder="Username or email"
                     />
                 </div>
 
                 <div x-data="{ show: false }">
-                    <label class="mb-1 block text-sm font-medium text-[#214c34]">
+                    <label class="mb-1 block text-sm font-medium text-[#214c34] dark:text-[var(--foreground)]">
                         Password
                     </label>
                     <div class="relative">
@@ -210,7 +210,7 @@
                             :type="show ? 'text' : 'password'"
                             name="password"
                             required
-                            class="w-full rounded-lg border border-[var(--border)] bg-white pl-4 pr-16 py-3 text-sm outline-none transition focus:border-[#214c34] focus:ring-2 focus:ring-[#214c34]/20"
+                            class="w-full rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] pl-4 pr-16 py-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition focus:border-[#214c34] dark:focus:border-[var(--accent-dark)] focus:ring-2 focus:ring-[#214c34]/20"
                             placeholder="Enter your password"
                         />
                         <button 
@@ -223,9 +223,9 @@
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between text-xs text-[#5e6d64]">
+                <div class="flex items-center justify-between text-xs text-[#5e6d64] dark:text-[var(--muted-foreground)]">
                     <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" name="remember" class="rounded accent-[#214c34]" checked>
+                        <input type="checkbox" name="remember" class="rounded accent-[#214c34] dark:accent-[#b5e4a8]" checked>
                         <span>Remember me</span>
                     </label>
                 </div>
@@ -242,17 +242,17 @@
                         href="/forgot-password"
                         @click.prevent="openForgotModal()"
                         data-forgot-credentials-trigger="main"
-                        class="text-xs font-semibold text-[#214c34] hover:text-[#163625] hover:underline transition-colors"
+                        class="text-xs font-semibold text-[#214c34] dark:text-[var(--accent-dark)] hover:text-[#163625] dark:hover:underline hover:underline transition-colors"
                     >
                         Forgot password?
                     </a>
                 </div>
             </form>
 
-            <div class="mt-5 text-center text-xs text-[#5e6d64] space-y-2.5 border-t border-[var(--border)]/40 pt-4">
+            <div class="mt-5 text-center text-xs text-[#5e6d64] dark:text-[var(--muted-foreground)] space-y-2.5 border-t border-[var(--border)]/40 pt-4">
                 <p class="pb-1">
                     Don't have an account?
-                    <a href="/register" class="font-bold text-[#214c34] hover:underline">
+                    <a href="/register" class="font-bold text-[#214c34] dark:text-[var(--accent-dark)] hover:underline">
                         Sign up
                     </a>
                 </p>
@@ -292,8 +292,8 @@
 
             <!-- Quick Dev Helper Chips -->
             <div class="mt-4 pt-3 border-t border-[var(--border)]/30 text-center">
-                <span class="text-[10px] uppercase font-bold text-[#5e6d64] block mb-2">1-Click Demo Login</span>
-                <div class="flex justify-center gap-1.5 text-[10px]">
+                <span class="text-[10px] uppercase font-bold text-[#5e6d64] dark:text-[var(--muted-foreground)] block mb-2">1-Click Demo Login</span>
+                <div class="flex flex-wrap justify-center gap-1.5 text-[10px]">
                     <a href="/auth/demo?role=customer" class="px-3 py-1 rounded-md bg-emerald-100 text-emerald-900 font-semibold shadow-sm transition-all duration-200 hover:bg-emerald-200 hover:shadow">Customer</a>
                     <a href="/auth/demo?role=vendor" class="px-3 py-1 rounded-md bg-amber-100 text-amber-900 font-semibold shadow-sm transition-all duration-200 hover:bg-amber-200 hover:shadow">Vendor</a>
                     <a href="/auth/demo?role=delivery" class="px-3 py-1 rounded-md bg-sky-100 text-sky-900 font-semibold shadow-sm transition-all duration-200 hover:bg-sky-200 hover:shadow">Rider</a>
@@ -369,13 +369,13 @@
                             required
                             autocomplete="username"
                             placeholder="name@example.com or username"
-                            class="w-full rounded-md border border-[#d7d7d7] bg-white px-5 py-3 text-sm text-[#163625] outline-none transition focus:border-[#214c34]"
+                            class="meramot-input px-5 py-3 text-sm"
                         />
                     </div>
 
                     <p class="text-[11px] leading-relaxed text-[var(--muted-foreground)]">
                         Delivery partner?
-                        <a href="/delivery/login?recover=1" class="font-bold text-[#214c34] hover:underline">Recover company credentials &rarr;</a>
+                        <a href="/delivery/login?recover=1" class="font-bold text-[#214c34] dark:text-[var(--accent-dark)] hover:underline">Recover company credentials &rarr;</a>
                     </p>
 
                     <div class="flex items-center justify-end gap-2.5 pt-1">
@@ -390,7 +390,7 @@
                         <button
                             type="submit"
                             :disabled="forgotSending"
-                            class="inline-flex items-center gap-2 rounded-md bg-[#163625] px-6 py-2.5 text-xs font-bold text-white shadow-md hover:bg-[#1d4630] transition disabled:opacity-60"
+                            class="inline-flex items-center gap-2 rounded-md bg-[#163625] dark:bg-[var(--accent-dark)] px-6 py-2.5 text-xs font-bold text-white dark:text-[var(--accent-foreground)] shadow-md hover:bg-[#1d4630] dark:hover:opacity-90 transition disabled:opacity-60"
                         >
                             <i class="fa-solid" :class="forgotSending ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
                             <span x-text="forgotSending ? 'Sending...' : 'Send Code'"></span>
@@ -447,7 +447,7 @@
                             autocomplete="one-time-code"
                             placeholder="000000"
                             data-forgot-otp-input
-                            class="w-full rounded-lg border border-[#c8dac2] bg-white px-4 py-3 text-center font-mono text-2xl font-semibold tracking-[0.4em] text-[#163625] outline-none transition focus:border-[#214c34] focus:ring-2 focus:ring-[#214c34]/20"
+                            class="w-full rounded-md border border-[#c8dac2] dark:border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-4 py-3 text-center font-mono text-2xl font-semibold tracking-[0.4em] text-[#163625] dark:text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition focus:border-[#214c34] dark:focus:border-[var(--accent-dark)] focus:ring-2 focus:ring-[#214c34]/20"
                         />
                     </div>
 
@@ -455,7 +455,7 @@
                         type="submit"
                         :disabled="forgotVerifying"
                         data-verify-forgot-otp-btn
-                        class="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#163625] px-6 py-3 text-sm font-bold text-white shadow-md hover:bg-[#1d4630] transition disabled:opacity-60"
+                        class="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#163625] dark:bg-[var(--accent-dark)] px-6 py-3 text-sm font-bold text-white dark:text-[var(--accent-foreground)] shadow-md hover:bg-[#1d4630] dark:hover:opacity-90 transition disabled:opacity-60"
                     >
                         <i class="fa-solid" :class="forgotVerifying ? 'fa-spinner fa-spin' : 'fa-shield-halved'"></i>
                         <span x-text="forgotVerifying ? 'Verifying...' : 'Verify Code'"></span>
@@ -467,7 +467,7 @@
                         type="button"
                         @click="forgotStep = 'form'; forgotError = ''; forgotNotice = '';"
                         :disabled="forgotSending || forgotVerifying"
-                        class="font-semibold text-[var(--muted-foreground)] hover:text-[#163625] transition"
+                        class="font-semibold text-[var(--muted-foreground)] hover:text-[#163625] dark:hover:text-[var(--foreground)] transition"
                     >
                         &larr; Change account
                     </button>
@@ -475,7 +475,7 @@
                         type="button"
                         @click="submitForgotPassword(true)"
                         :disabled="forgotSending || forgotVerifying"
-                        class="font-bold text-[#214c34] hover:underline disabled:opacity-50"
+                        class="font-bold text-[#214c34] dark:text-[var(--accent-dark)] hover:underline disabled:opacity-50"
                     >
                         <span x-text="forgotSending ? 'Sending...' : 'Resend code'"></span>
                     </button>
@@ -505,7 +505,7 @@
                     <a
                         :href="forgotResetUrl"
                         data-set-new-password-btn
-                        class="block w-full rounded-md bg-[#163625] px-6 py-3 text-sm font-bold text-white shadow-md hover:bg-[#1d4630] transition"
+                        class="block w-full rounded-md bg-[#163625] dark:bg-[var(--accent-dark)] px-6 py-3 text-sm font-bold text-white dark:text-[var(--accent-foreground)] shadow-md hover:bg-[#1d4630] dark:hover:opacity-90 transition"
                     >
                         Set New Password &rarr;
                     </a>

@@ -137,7 +137,7 @@
             x-effect="$nextTick(() => { if ({{ $cityExpr }}) $el.value = {{ $cityExpr }}; })"
             autocomplete="address-level2"
             data-district-select
-            class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+            class="meramot-input py-2 text-xs font-semibold"
         >
             @foreach(array_column(\App\Services\BangladeshLocationResolver::DISTRICTS, 'city') as $distOption)
                 <option value="{{ $distOption }}">{{ $distOption }}</option>
@@ -149,13 +149,13 @@
     <div>
         <label class="block text-[11px] font-bold text-[var(--muted-foreground)] mb-1">
             {{ $areaSelectLabel }}
-            <span class="font-normal text-[10px]" x-text="'(' + areasForSelectedCity.length + ' choices)'"></span>
+            <span class="font-normal text-[10px] tabular-nums" x-text="'(' + areasForSelectedCity.length + ' choices)'"></span>
         </label>
         <select
             @change="onAreaSelectChange($event.target.value)"
             x-effect="const _list = areasForSelectedCity; const _cur = String({{ $areaExpr }} || '').trim().toLowerCase(); const _hit = _list.find((p) => p.area.toLowerCase() === _cur); $nextTick(() => { $el.value = _hit ? _hit.area : (_cur === '' ? '' : '__custom__'); })"
             data-narrowed-location-select
-            class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+            class="meramot-input py-2 text-xs font-semibold"
         >
             <option value="">Select area / sector / hub...</option>
             <template x-for="place in areasForSelectedCity" :key="'{{ $contextKey }}-p-' + place.city + '-' + place.area">
@@ -186,7 +186,7 @@
                 autocomplete="address-level3"
                 data-area-typeahead-input
                 placeholder="Type place name for suggestions..."
-                class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 pr-7 text-xs font-medium text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                class="meramot-input py-2 pr-7 text-xs font-medium"
             >
             <i
                 class="fa-solid text-[10px] text-[var(--muted-foreground)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -204,8 +204,8 @@
                 <button
                     type="button"
                     @mousedown.prevent="applyPlaceChoice(item, true)"
-                    :class="highlightIdx === idx ? 'bg-[var(--mint-100)] text-[var(--accent-dark)]' : 'hover:bg-[var(--mint-50)] text-[var(--foreground)]'"
-                    class="flex w-full items-start justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition"
+                    :class="highlightIdx === idx ? 'bg-[var(--mint-100)] text-[var(--accent-dark)]' : 'hover:bg-[var(--mint-100)]/50 text-[var(--foreground)]'"
+                    class="flex w-full items-start justify-between gap-2 rounded-md px-2.5 py-2 text-left transition"
                 >
                     <div class="min-w-0">
                         <p class="truncate text-xs font-bold" x-text="item.area"></p>

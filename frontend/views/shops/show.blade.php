@@ -146,9 +146,9 @@
                     @endif
                 </div>
 
-                <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[var(--foreground)]">
+                <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[var(--foreground)] tabular-nums">
                     @if($totalReviewsCount > 0)
-                        <span class="font-bold flex items-center gap-1 text-amber-700">
+                        <span class="font-bold flex items-center gap-1 text-amber-700 dark:text-amber-300">
                             ⭐ {{ number_format($avgRating, 1) }}
                             <span class="text-[var(--muted-foreground)] font-normal">({{ $totalReviewsCount }} {{ \Illuminate\Support\Str::plural('review', $totalReviewsCount) }})</span>
                         </span>
@@ -231,7 +231,7 @@
                                     type="button"
                                     data-profile-voucher-badge="{{ $pv->code }}"
                                     @click="navigator.clipboard?.writeText(@js($pv->code)); copiedCode = @js($pv->code); setTimeout(() => { if (copiedCode === @js($pv->code)) copiedCode = null; }, 1800)"
-                                    class="group inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-white hover:bg-[var(--mint-100)]/60 px-3 py-1.5 text-left text-xs transition cursor-pointer shadow-2xs"
+                                    class="group inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] hover:bg-[var(--mint-100)]/70 dark:hover:bg-[var(--mint-200)] px-3 py-1.5 text-left text-xs transition cursor-pointer shadow-sm"
                                     title="Click to copy voucher code {{ $pv->code }}"
                                 >
                                     <i class="fa-solid fa-ticket text-[var(--accent-dark)] shrink-0"></i>
@@ -248,7 +248,7 @@
             </div>
 
             <!-- Right: Quick Quote / Booking Card (full-width row below lg, sidebar column on lg+) -->
-            <div class="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-5 shadow-sm space-y-4 sm:col-span-2 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] sm:items-center sm:gap-5 sm:space-y-0 lg:col-span-1 lg:block lg:space-y-4">
+            <div class="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-5 shadow-sm space-y-4 sm:col-span-2 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] sm:items-center sm:gap-5 sm:space-y-0 lg:col-span-1 lg:block lg:space-y-4 tabular-nums">
                 <div class="min-w-0">
                     @if($isPureWholesaler)
                         <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Spare Parts Inventory</span>
@@ -271,7 +271,7 @@
 
                 <div class="space-y-2">
                     @if($isShopOwner)
-                        <a href="{{ $isOperational ? '/vendor/dashboard?shop_id=' . $shop->id : ($verificationStatus === 'approved' ? '/vendor/setup-shop?shop_id=' . $shop->id : '/vendor/onboarding') }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-white shadow hover:opacity-90 transition">
+                        <a href="{{ $isOperational ? '/vendor/dashboard?shop_id=' . $shop->id : ($verificationStatus === 'approved' ? '/vendor/setup-shop?shop_id=' . $shop->id : '/vendor/onboarding') }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
                             <i class="fa-solid fa-gauge-high mr-1.5"></i> {{ $isOperational ? 'Manage in Vendor Dashboard' : ($verificationStatus === 'approved' ? 'Complete Shop Setup' : 'View Application Status') }}
                         </a>
                         @if($verificationStatus === 'approved')
@@ -280,14 +280,14 @@
                             </a>
                         @endif
                     @elseif($isAdminViewer)
-                        <a href="/admin" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-white shadow hover:opacity-90 transition">
+                        <a href="/admin" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
                             <i class="fa-solid fa-shield-halved mr-1.5"></i> Admin Console
                         </a>
                         <a href="/admin/moderation" class="inline-flex w-full items-center justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
                             <i class="fa-solid fa-gavel mr-1.5"></i> Review Moderation Desk
                         </a>
                     @elseif($isNonCustomerViewer)
-                        <a href="{{ auth()->user()->role === 'vendor' ? '/vendor/dashboard' : '/delivery' }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-white shadow hover:opacity-90 transition">
+                        <a href="{{ auth()->user()->role === 'vendor' ? '/vendor/dashboard' : '/delivery' }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
                             <i class="fa-solid fa-gauge-high mr-1.5"></i> {{ auth()->user()->role === 'vendor' ? 'Vendor Dashboard' : 'Rider Dashboard' }}
                         </a>
                     @elseif($isBannedCustomerViewer)
@@ -299,11 +299,11 @@
                         </a>
                     @else
                         @if($isPureWholesaler)
-                            <a href="{{ route('spare-parts.index', ['seller_shop_id' => $shop->id]) }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-white shadow hover:opacity-90 transition">
+                            <a href="{{ route('spare-parts.index', ['seller_shop_id' => $shop->id]) }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
                                 <i class="fa-solid fa-boxes-stacked mr-1.5"></i> Browse Stocked Parts
                             </a>
                         @elseif($isOperational)
-                            <a href="/requests/create?shop_id={{ $shop->id }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-white shadow hover:opacity-90 transition">
+                            <a href="/requests/create?shop_id={{ $shop->id }}" class="inline-flex w-full items-center justify-center rounded-md bg-[var(--accent-dark)] px-5 py-3 text-xs sm:text-sm font-semibold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
                                 Post Repair Request
                             </a>
                         @else
@@ -397,19 +397,19 @@
             <div x-data="{ catalogTab: @js(($isPureWholesaler || (empty($displayServices) && $shopSpareParts->isNotEmpty())) ? 'spare_parts' : 'services') }" id="shop-catalog" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm">
                 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <div class="inline-flex items-center p-1 rounded-full bg-[var(--mint-100)] border border-[var(--border)] mb-2">
+                        <div class="inline-flex items-center p-1 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] mb-2 gap-1">
                             @if(!$isPureWholesaler || !empty($displayServices))
                                 <button type="button"
                                         @click="catalogTab = 'services'"
-                                        :class="catalogTab === 'services' ? 'bg-[var(--accent-dark)] text-white shadow-xs' : 'text-[var(--foreground)] hover:bg-white/60'"
-                                        class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer">
+                                        :class="catalogTab === 'services' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
+                                        class="px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer">
                                     🛠️ Services ({{ count($displayServices) }})
                                 </button>
                             @endif
                             <button type="button"
                                     @click="catalogTab = 'spare_parts'"
-                                    :class="catalogTab === 'spare_parts' ? 'bg-[var(--accent-dark)] text-white shadow-xs' : 'text-[var(--foreground)] hover:bg-white/60'"
-                                    class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer">
+                                    :class="catalogTab === 'spare_parts' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
+                                    class="px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-bold transition cursor-pointer">
                                 🔩 Spare Parts ({{ number_format($shopSparePartsCount) }})
                             </button>
                         </div>
@@ -514,7 +514,7 @@
                                         x-model="serviceSearch"
                                         placeholder="Search services by issue, name, or device..."
                                         data-service-search-input
-                                        class="w-full rounded-md border border-[var(--border)] bg-white/95 px-9 py-2 text-xs sm:text-sm text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:border-[var(--accent-dark)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-dark)] shadow-2xs"
+                                        class="meramot-input pl-9 pr-9 shadow-sm"
                                     >
                                     <button
                                         type="button"
@@ -533,12 +533,12 @@
                                     type="button"
                                     @click="serviceFilter = 'all'"
                                     :class="serviceFilter === 'all'
-                                        ? 'bg-[var(--accent-dark)] text-white border-[var(--accent-dark)] shadow-2xs'
+                                        ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm'
                                         : 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                    class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                                    class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
                                 >
                                     <span>All Services</span>
-                                    <span :class="serviceFilter === 'all' ? 'bg-white/20 text-white' : 'bg-black/5 text-[var(--muted-foreground)]'" class="rounded-full px-1.5 py-0.2 text-[10px]">
+                                    <span :class="serviceFilter === 'all' ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded px-1.5 py-0.5 text-[10px] tabular-nums">
                                         {{ $servicesCount }}
                                     </span>
                                 </button>
@@ -548,14 +548,14 @@
                                         type="button"
                                         @click="serviceFilter = (serviceFilter === 'deals' ? 'all' : 'deals')"
                                         :class="serviceFilter === 'deals'
-                                            ? 'bg-rose-600 text-white border-rose-600 shadow-2xs ring-2 ring-rose-300'
+                                            ? 'bg-rose-600 text-white border-rose-600 shadow-sm ring-2 ring-rose-300'
                                             : 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'"
-                                        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                                        class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
                                         data-service-filter-deals
                                     >
                                         <i class="fa-solid fa-fire text-[10px]" :class="serviceFilter === 'deals' ? 'text-amber-200' : 'text-rose-600'"></i>
                                         <span>Active Deals</span>
-                                        <span :class="serviceFilter === 'deals' ? 'bg-white text-rose-700' : 'bg-rose-200 text-rose-900'" class="rounded-full px-1.5 py-0.2 text-[10px] font-bold">
+                                        <span :class="serviceFilter === 'deals' ? 'bg-white text-rose-700' : 'bg-rose-200 text-rose-900'" class="rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
                                             {{ $dealsCount }}
                                         </span>
                                     </button>
@@ -566,13 +566,13 @@
                                         type="button"
                                         @click="serviceFilter = (serviceFilter === 'packages' ? 'all' : 'packages')"
                                         :class="serviceFilter === 'packages'
-                                            ? 'bg-[var(--accent-dark)] text-white border-[var(--accent-dark)] shadow-2xs'
+                                            ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm'
                                             : 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+                                        class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
                                     >
                                         <i class="fa-solid fa-box-open text-[10px]"></i>
                                         <span>Fixed Packages</span>
-                                        <span :class="serviceFilter === 'packages' ? 'bg-white/20 text-white' : 'bg-black/5 text-[var(--muted-foreground)]'" class="rounded-full px-1.5 py-0.2 text-[10px]">
+                                        <span :class="serviceFilter === 'packages' ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded px-1.5 py-0.5 text-[10px] tabular-nums">
                                             {{ $packagesCount }}
                                         </span>
                                     </button>
@@ -583,13 +583,13 @@
                                         type="button"
                                         @click="serviceFilter = (serviceFilter === 'workshop' ? 'all' : 'workshop')"
                                         :class="serviceFilter === 'workshop'
-                                            ? 'bg-[var(--accent-dark)] text-white border-[var(--accent-dark)] shadow-2xs'
+                                            ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm'
                                             : 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+                                        class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
                                     >
                                         <i class="fa-solid fa-wrench text-[10px]"></i>
                                         <span>Workshop Services</span>
-                                        <span :class="serviceFilter === 'workshop' ? 'bg-white/20 text-white' : 'bg-black/5 text-[var(--muted-foreground)]'" class="rounded-full px-1.5 py-0.2 text-[10px]">
+                                        <span :class="serviceFilter === 'workshop' ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded px-1.5 py-0.5 text-[10px] tabular-nums">
                                             {{ $workshopCount }}
                                         </span>
                                     </button>
@@ -626,7 +626,7 @@
                                                 <div class="flex flex-wrap items-center gap-2">
                                                     <h3 class="text-base md:text-lg font-bold text-[var(--foreground)]">{{ $svcItem['name'] }}</h3>
                                                     @if(($svcItem['pricing_type'] ?? '') === 'FIXED_PACKAGE')
-                                                        <span class="inline-flex items-center gap-1 rounded border border-[#b9d3b6] bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#244229]">
+                                                        <span class="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">
                                                             <i class="fa-solid fa-box-open text-[9px]"></i>
                                                             Fixed Package &bull; {{ $svcItem['category'] ?? 'All Devices' }}
                                                         </span>
@@ -640,7 +640,7 @@
                                                 </div>
                                                 <p class="mt-1 text-xs md:text-sm leading-relaxed text-[var(--muted-foreground)]">{{ $svcItem['summary'] }}</p>
                                                 @if(($svcItem['pricing_type'] ?? '') === 'FIXED_PACKAGE')
-                                                    <p class="mt-1.5 text-[11px] font-semibold text-[#3f5946]">
+                                                    <p class="mt-1.5 text-[11px] font-semibold text-[var(--muted-foreground)] tabular-nums">
                                                         <i class="fa-regular fa-clock mr-1"></i>~{{ (int) ($svcItem['turnaround'] ?? 2) }}h turnaround
                                                         <span class="mx-1.5">&bull;</span>
                                                         <i class="fa-solid fa-shield-halved mr-1"></i>{{ (int) ($svcItem['warranty_months'] ?? 1) }}-mo warranty
@@ -648,7 +648,7 @@
                                                 @endif
                                             </div>
 
-                                            <div class="shrink-0 text-right">
+                                            <div class="shrink-0 text-right tabular-nums">
                                                 @if($svcItem['estimate'] !== null)
                                                     @if(!empty($svcItem['regular_price']))
                                                         <div class="text-xs line-through text-[var(--muted-foreground)] tabular-nums">
@@ -656,12 +656,12 @@
                                                         </div>
                                                     @endif
                                                     @if(($svcItem['pricing_type'] ?? '') === 'STARTING_FROM')
-                                                        <div class="text-base md:text-lg font-bold {{ !empty($svcItem['has_deal']) ? 'text-rose-800' : 'text-[var(--accent-dark)]' }}">
+                                                        <div class="text-base md:text-lg font-bold {{ !empty($svcItem['has_deal']) ? 'text-rose-700 dark:text-rose-300' : 'text-[var(--accent-dark)]' }}">
                                                             From ৳{{ number_format($svcItem['estimate']) }}
                                                         </div>
                                                         <div class="text-[10px] text-[var(--muted-foreground)]">{{ !empty($svcItem['has_deal']) ? ($svcItem['deal_window_label'] ?? 'limited-time deal') : 'base estimate' }}</div>
                                                     @else
-                                                        <div class="text-base md:text-lg font-bold {{ !empty($svcItem['has_deal']) ? 'text-rose-800' : 'text-[var(--accent-dark)]' }}">
+                                                        <div class="text-base md:text-lg font-bold {{ !empty($svcItem['has_deal']) ? 'text-rose-700 dark:text-rose-300' : 'text-[var(--accent-dark)]' }}">
                                                             ৳{{ number_format($svcItem['estimate']) }}
                                                         </div>
                                                         <div class="text-[10px] text-[var(--muted-foreground)]">{{ !empty($svcItem['has_deal']) ? ($svcItem['deal_window_label'] ?? 'limited-time deal') : 'fixed price' }}</div>
@@ -681,7 +681,7 @@
                                                     <button
                                                         type="button"
                                                         onclick="MeramotCart.addDirectPackage({{ $shop->id }}, {{ (int) $svcItem['package_id'] }}, this)"
-                                                        class="inline-flex h-10 flex-1 md:flex-none items-center justify-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-5 text-xs md:text-sm font-semibold text-white shadow-sm hover:opacity-90 transition whitespace-nowrap"
+                                                        class="inline-flex h-10 flex-1 md:flex-none items-center justify-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-5 text-xs md:text-sm font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition whitespace-nowrap"
                                                     >
                                                         <i class="fa-solid fa-cart-plus text-xs"></i>
                                                         <span>Add to Cart</span>
@@ -690,7 +690,7 @@
                                                     <button
                                                         type="button"
                                                         onclick="MeramotCart.addShopService({{ $shop->id }}, @js($svcItem['name']), @js($svcItem['summary']), {{ $svcItem['estimate'] }}, this)"
-                                                        class="inline-flex h-10 flex-1 md:flex-none items-center justify-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-5 text-xs md:text-sm font-semibold text-white shadow-sm hover:opacity-90 transition whitespace-nowrap"
+                                                        class="inline-flex h-10 flex-1 md:flex-none items-center justify-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-5 text-xs md:text-sm font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition whitespace-nowrap"
                                                     >
                                                         <i class="fa-solid fa-cart-plus text-xs"></i>
                                                         <span>Add to Cart</span>
@@ -726,7 +726,7 @@
                             <button
                                 type="button"
                                 @click="resetServiceFilters()"
-                                class="mt-3 inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:opacity-90 transition cursor-pointer"
+                                class="mt-3 inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition cursor-pointer"
                             >
                                 <i class="fa-solid fa-rotate-left text-[11px]"></i>
                                 <span>Reset Filters</span>
@@ -896,7 +896,7 @@
                                             @keydown.enter.prevent="fetchFilteredParts(true)"
                                             placeholder="Search parts by title, model, brand, or SKU..."
                                             data-parts-search-input
-                                            class="w-full rounded-md border border-[var(--border)] bg-white/95 px-9 py-2 text-xs sm:text-sm text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:border-[var(--accent-dark)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-dark)] shadow-2xs"
+                                            class="meramot-input pl-9 pr-9 shadow-sm"
                                         >
                                         <button
                                             type="button"
@@ -914,7 +914,7 @@
                                             id="parts-sort-select"
                                             x-model="selectedSort"
                                             @change="fetchFilteredParts(true)"
-                                            class="rounded-md border border-[var(--border)] bg-white/95 px-2.5 py-2 text-xs font-semibold text-[var(--foreground)] focus:border-[var(--accent-dark)] focus:outline-none cursor-pointer shadow-2xs"
+                                            class="rounded-md border border-[var(--border)] bg-white/95 dark:bg-[var(--mint-100)] px-2.5 py-2 text-xs font-semibold text-[var(--foreground)] focus:border-[var(--accent-dark)] focus:outline-none cursor-pointer shadow-sm"
                                         >
                                             <option value="title_asc">Title: A &rarr; Z</option>
                                             <option value="price_asc">Price: Low to High</option>
@@ -931,12 +931,12 @@
                                         type="button"
                                         @click="saleOnly = false; selectedCategory = 'all'; fetchFilteredParts(true)"
                                         :class="(!saleOnly && (selectedCategory === 'all' || !selectedCategory))
-                                            ? 'bg-[var(--accent-dark)] text-white border-[var(--accent-dark)] shadow-2xs'
+                                            ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm'
                                             : 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                                        class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
                                     >
                                         <span>All Parts</span>
-                                        <span :class="(!saleOnly && (selectedCategory === 'all' || !selectedCategory)) ? 'bg-white/20 text-white' : 'bg-black/5 text-[var(--muted-foreground)]'" class="rounded-full px-1.5 py-0.2 text-[10px]">
+                                        <span :class="(!saleOnly && (selectedCategory === 'all' || !selectedCategory)) ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded px-1.5 py-0.5 text-[10px] tabular-nums">
                                             {{ number_format($shopSparePartsCount) }}
                                         </span>
                                     </button>
@@ -947,14 +947,14 @@
                                             type="button"
                                             @click="toggleSaleFilter()"
                                             :class="saleOnly
-                                                ? 'bg-red-600 text-white border-red-600 shadow-2xs ring-2 ring-red-300'
+                                                ? 'bg-red-600 text-white border-red-600 shadow-sm ring-2 ring-red-300'
                                                 : 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'"
-                                            class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                                            class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition cursor-pointer"
                                             data-parts-filter-sale
                                         >
                                             <i class="fa-solid fa-bolt text-[10px]" :class="saleOnly ? 'text-amber-200' : 'text-red-600'"></i>
                                             <span>Sale Offers</span>
-                                            <span :class="saleOnly ? 'bg-white text-red-700' : 'bg-rose-200 text-rose-900'" class="rounded-full px-1.5 py-0.2 text-[10px] font-bold">
+                                            <span :class="saleOnly ? 'bg-white text-red-700' : 'bg-rose-200 text-rose-900'" class="rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
                                                 {{ number_format($shopSalePartsCount) }}
                                             </span>
                                         </button>
@@ -967,12 +967,12 @@
                                                 type="button"
                                                 @click="selectCategory(@js($catItem['name']))"
                                                 :class="selectedCategory === @js($catItem['name'])
-                                                    ? 'bg-[var(--accent-dark)] text-white border-[var(--accent-dark)] shadow-2xs'
+                                                    ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm'
                                                     : 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-200)]'"
-                                                class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                                                class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                                             >
                                                 <span>{{ $catItem['name'] }}</span>
-                                                <span :class="selectedCategory === @js($catItem['name']) ? 'bg-white/20 text-white' : 'bg-black/5 text-[var(--muted-foreground)]'" class="rounded-full px-1.5 py-0.2 text-[10px]">
+                                                <span :class="selectedCategory === @js($catItem['name']) ? 'bg-white/20 dark:bg-black/15' : 'bg-black/5 dark:bg-white/10 text-[var(--muted-foreground)]'" class="rounded px-1.5 py-0.5 text-[10px] tabular-nums">
                                                     {{ number_format($catItem['count']) }}
                                                 </span>
                                             </button>
@@ -982,7 +982,7 @@
                                             <select
                                                 x-model="selectedCategory"
                                                 @change="fetchFilteredParts(true)"
-                                                class="rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] focus:outline-none cursor-pointer shadow-2xs"
+                                                class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] focus:outline-none cursor-pointer shadow-sm"
                                             >
                                                 <option value="all">More categories...</option>
                                                 @foreach(array_slice($shopPartCategories, 6) as $catItem)
@@ -1026,10 +1026,10 @@
                                         $spOffer = $spItem->isOfferActive();
                                     @endphp
                                     <a href="{{ route('spare-parts.show', ['slug' => $spItem->slug]) }}"
-                                       class="group rounded-lg border border-[var(--border)] bg-white/95 dark:bg-[var(--mint-100)]/20 hover:border-emerald-700 hover:shadow-sm transition overflow-hidden {{ $spIdx >= 6 ? 'hidden sm:flex' : 'flex' }} flex-col">
-                                        <div class="relative aspect-square bg-white p-2.5 border-b border-slate-100">
+                                       class="group rounded-lg border border-[var(--border)] bg-white/95 dark:bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)] hover:shadow-sm transition overflow-hidden {{ $spIdx >= 6 ? 'hidden sm:flex' : 'flex' }} flex-col">
+                                        <div data-keep-light class="relative aspect-square bg-white dark:bg-[#edf5ed] p-2.5 border-b border-slate-100 dark:border-[var(--border)]/40">
                                             @if($spOffer)
-                                                <span class="absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center shadow-xs">
+                                                <span class="absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center shadow-sm">
                                                     Sale!
                                                 </span>
                                             @endif
@@ -1041,13 +1041,13 @@
                                                  class="w-full h-full object-contain group-hover:scale-105 transition">
                                         </div>
                                         <div class="p-3 flex-1 flex flex-col justify-between gap-1.5">
-                                            <div class="text-xs font-bold text-[var(--foreground)] line-clamp-2 group-hover:text-emerald-800">
+                                            <div class="text-xs font-bold text-[var(--foreground)] line-clamp-2 group-hover:text-[var(--accent-dark)]">
                                                 {{ $spItem->title }}
                                             </div>
-                                            <div class="flex items-baseline gap-1.5 flex-wrap">
+                                            <div class="flex items-baseline gap-1.5 flex-wrap tabular-nums">
                                                 @if($spOffer && $spNorm > $spEff)
                                                     <span class="text-[11px] text-slate-400 line-through">৳{{ number_format($spNorm, 0) }}</span>
-                                                    <span class="text-sm font-semibold text-red-600">৳{{ number_format($spEff, 0) }}</span>
+                                                    <span class="text-sm font-semibold text-red-600 dark:text-rose-400">৳{{ number_format($spEff, 0) }}</span>
                                                 @else
                                                     <span class="text-sm font-semibold text-[var(--foreground)]">৳{{ number_format($spEff, 0) }}</span>
                                                 @endif
@@ -1068,7 +1068,7 @@
                                         <button
                                             type="button"
                                             @click="resetFilters()"
-                                            class="mt-4 inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-white shadow-2xs hover:opacity-90 transition cursor-pointer"
+                                            class="mt-4 inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition cursor-pointer"
                                         >
                                             <i class="fa-solid fa-rotate-left text-[11px]"></i>
                                             <span>Clear all filters</span>
@@ -1080,10 +1080,10 @@
                                         <template x-for="sp in visibleParts" :key="sp.id">
                                             <a :href="sp.url"
                                                data-shop-spare-part-card
-                                               class="group rounded-lg border border-[var(--border)] bg-white/95 dark:bg-[var(--mint-100)]/20 hover:border-emerald-700 hover:shadow-sm transition overflow-hidden flex flex-col">
-                                                <div class="relative aspect-square bg-white p-2.5 border-b border-slate-100">
+                                               class="group rounded-lg border border-[var(--border)] bg-white/95 dark:bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)] hover:shadow-sm transition overflow-hidden flex flex-col">
+                                                <div data-keep-light class="relative aspect-square bg-white dark:bg-[#edf5ed] p-2.5 border-b border-slate-100 dark:border-[var(--border)]/40">
                                                     <template x-if="sp.is_offer">
-                                                        <span class="absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center shadow-xs">
+                                                        <span class="absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center shadow-sm">
                                                             Sale!
                                                         </span>
                                                     </template>
@@ -1095,12 +1095,12 @@
                                                          class="w-full h-full object-contain group-hover:scale-105 transition">
                                                 </div>
                                                 <div class="p-3 flex-1 flex flex-col justify-between gap-1.5">
-                                                    <div class="text-xs font-bold text-[var(--foreground)] line-clamp-2 group-hover:text-emerald-800" x-text="sp.title"></div>
-                                                    <div class="flex items-baseline gap-1.5 flex-wrap">
+                                                    <div class="text-xs font-bold text-[var(--foreground)] line-clamp-2 group-hover:text-[var(--accent-dark)]" x-text="sp.title"></div>
+                                                    <div class="flex items-baseline gap-1.5 flex-wrap tabular-nums">
                                                         <template x-if="sp.is_offer">
                                                             <span class="text-[11px] text-slate-400 line-through" x-text="'৳' + sp.normal_price_fmt"></span>
                                                         </template>
-                                                        <span class="text-sm font-semibold" :class="sp.is_offer ? 'text-red-600' : 'text-[var(--foreground)]'" x-text="'৳' + sp.effective_price_fmt"></span>
+                                                        <span class="text-sm font-semibold" :class="sp.is_offer ? 'text-red-600 dark:text-rose-400' : 'text-[var(--foreground)]'" x-text="'৳' + sp.effective_price_fmt"></span>
                                                     </div>
                                                 </div>
                                             </a>
@@ -1268,11 +1268,11 @@
                                     <a href="/requests?filter=COMPLETED" class="rounded-md border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 transition" title="Write a Verified Repair Review from your completed Past Orders">
                                         <i class="fa-solid fa-certificate mr-1 text-[10px] text-emerald-600"></i> Review Past Order
                                     </a>
-                                    <a href="/reviews/create/{{ $shop->id }}" class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-xs font-semibold text-white hover:opacity-90 transition">
+                                    <a href="/reviews/create/{{ $shop->id }}" class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-xs font-semibold text-[var(--accent-foreground)] hover:opacity-90 transition">
                                         <i class="fa-solid fa-pen-to-square mr-1 text-[10px]"></i> Write Review
                                     </a>
                                 @else
-                                    <a href="{{ route('reviews.create', $shop->id) }}" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-90 transition">
+                                    <a href="{{ route('reviews.create', $shop->id) }}" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
                                         <i class="fa-solid fa-right-to-bracket mr-1 text-[10px]"></i> Sign in to Review / Edit Your Reviews
                                     </a>
                                 @endauth
@@ -1300,7 +1300,7 @@
                                     @endphp
                                     <div class="inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-[11px] font-bold {{ $isStrongSkill ? 'border-emerald-300 bg-emerald-100/80 text-emerald-900' : ($isWeakSkill ? 'border-rose-300 bg-rose-100/80 text-rose-900' : 'border-amber-300 bg-amber-100/80 text-amber-900') }}">
                                         <span>{{ $skillItem['service'] }}</span>
-                                        <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-white/80">
+                                        <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/80 dark:bg-black/20 tabular-nums">
                                             ★ {{ number_format($skillItem['avg_rating'], 1) }} ({{ $skillItem['count'] }})
                                         </span>
                                     </div>
@@ -1327,7 +1327,7 @@
                                     x-show="selectedReviewIds.length === 1"
                                     x-cloak
                                     @click="editSelectedOwn()"
-                                    class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
+                                    class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition"
                                 >
                                     <i class="fa-solid fa-pen-to-square text-[11px]"></i>
                                     <span>Edit Selected</span>
@@ -1427,7 +1427,7 @@
                                                     <a
                                                         href="{{ route('spare-parts.show', ['slug' => $linkedPart->slug]) }}"
                                                         data-review-spare-part-link="{{ $linkedPart->slug }}"
-                                                        class="group/part inline-flex max-w-full items-center gap-2 rounded-lg border border-emerald-600/35 dark:border-emerald-400/35 bg-white/90 dark:bg-[#1c2d22] hover:bg-emerald-50 dark:hover:bg-[#233a2c] hover:border-emerald-700 px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs transition"
+                                                        class="group/part inline-flex max-w-full items-center gap-2 rounded-lg border border-emerald-600/35 dark:border-emerald-400/35 bg-white/90 dark:bg-[#1c2d22] hover:bg-emerald-50 dark:hover:bg-[#233a2c] hover:border-emerald-700 px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-sm transition"
                                                     >
                                                         <img
                                                             src="{{ $linkedPart->image_url }}"
@@ -1559,7 +1559,7 @@
                                             <button
                                                 type="button"
                                                 @click="editingReviewId = {{ (int) $rev->id }}"
-                                                class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
+                                                class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition"
                                             >
                                                 <i class="fa-solid fa-pen-to-square text-[11px]"></i>
                                                 <span>Edit Review</span>
@@ -1643,7 +1643,7 @@
                                             </button>
                                             <button
                                                 type="submit"
-                                                class="rounded-md bg-[var(--accent-dark)] px-4 py-1.5 text-[11px] font-bold text-white shadow-sm hover:opacity-90 transition"
+                                                class="rounded-md bg-[var(--accent-dark)] px-4 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition"
                                             >
                                                 Save Changes
                                             </button>
@@ -1705,11 +1705,11 @@
 
                 <div class="mt-5 pt-4 border-t border-[var(--border)]">
                     @if($isShopOwner)
-                        <a href="/vendor/dashboard" class="block w-full text-center rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-xs font-bold text-white shadow hover:opacity-90 transition">
+                        <a href="/vendor/dashboard" class="block w-full text-center rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
                             Open Vendor Dashboard &rarr;
                         </a>
                     @elseif($isOperational)
-                        <a href="/requests/create?shop_id={{ $shop->id }}" class="block w-full text-center rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-xs font-bold text-white shadow hover:opacity-90 transition">
+                        <a href="/requests/create?shop_id={{ $shop->id }}" class="block w-full text-center rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
                             Select This Shop &rarr;
                         </a>
                     @else
@@ -1734,14 +1734,14 @@
                     </div>
                     <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1 scrollbar-thin">
                         @foreach($siblingBranches as $branch)
-                            <a href="/shops/{{ $branch->slug }}" class="block rounded-[1.2rem] border border-[var(--border)] bg-[var(--mint-100)] p-3 text-xs hover:bg-[var(--mint-200)] transition group">
+                            <a href="/shops/{{ $branch->slug }}" class="block rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-3 text-xs hover:bg-[var(--mint-200)] transition group">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="inline-flex items-center gap-1 rounded bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)] truncate">
                                         <i class="fa-solid fa-code-branch text-[8px]"></i>
                                         <span>{{ $branch->display_branch_tag ?: $branch->area }}</span>
                                     </span>
                                     @if((int) ($branch->review_count ?? 0) > 0)
-                                        <span class="text-amber-700 font-bold shrink-0">⭐ {{ number_format($branch->rating, 1) }}</span>
+                                        <span class="text-amber-700 dark:text-amber-300 font-bold shrink-0 tabular-nums">⭐ {{ number_format($branch->rating, 1) }}</span>
                                     @else
                                         <span class="text-[var(--accent-dark)] font-bold text-[10px] shrink-0">New</span>
                                     @endif
@@ -1764,18 +1764,18 @@
                     </h3>
                     <div class="space-y-3">
                         @foreach($relatedShops as $rel)
-                            <a href="/shops/{{ $rel->slug }}" class="block rounded-[1.2rem] border border-[var(--border)] bg-[var(--mint-100)] p-3 text-xs hover:bg-[var(--mint-200)] transition group">
+                            <a href="/shops/{{ $rel->slug }}" class="block rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-3 text-xs hover:bg-[var(--mint-200)] transition group">
                                 <div class="flex items-center justify-between gap-1.5">
                                     <div class="font-bold text-[var(--foreground)] group-hover:text-[var(--accent-dark)] truncate">
                                         {{ $rel->name }}{{ $rel->display_branch_tag ? ' [' . $rel->display_branch_tag . ']' : '' }}
                                     </div>
                                     @if((int) ($rel->review_count ?? 0) > 0)
-                                        <span class="text-amber-700 font-bold shrink-0">⭐ {{ number_format($rel->rating, 1) }}</span>
+                                        <span class="text-amber-700 dark:text-amber-300 font-bold shrink-0 tabular-nums">⭐ {{ number_format($rel->rating, 1) }}</span>
                                     @else
                                         <span class="text-[var(--accent-dark)] font-bold text-[10px] shrink-0">New</span>
                                     @endif
                                 </div>
-                                <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+                                <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5 tabular-nums">
                                     Inspection: ৳{{ number_format($rel->inspection_fee ?? 200) }} · Labor: ৳{{ number_format($rel->base_labor_fee ?? 400) }}
                                 </div>
                             </a>

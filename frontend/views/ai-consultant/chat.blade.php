@@ -1419,25 +1419,25 @@
     </div>
 
     <!-- Header -->
-    <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-            <div class="h-12 w-12 rounded-2xl bg-[var(--mint-100)] border border-[var(--border)] shadow-sm p-1.5 flex items-center justify-center shrink-0">
+    <div class="mb-4 sm:mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="h-11 w-11 sm:h-12 sm:w-12 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] shadow-sm p-1.5 flex items-center justify-center shrink-0">
                 <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
             </div>
-            <div>
-                <h1 class="text-2xl md:text-3xl font-bold text-[var(--foreground)] leading-tight" data-i18n="ai_hw_consultant">
+            <div class="min-w-0">
+                <h1 class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-[var(--foreground)] leading-tight" data-i18n="ai_hw_consultant">
                     Mistri AI
                 </h1>
-                <p class="text-xs text-[var(--muted-foreground)] mt-0.5" data-i18n="ai_consultant_sub">
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5 line-clamp-2" data-i18n="ai_consultant_sub">
                     Diagnose hardware issues, match nearby verified workshops, and prepare your repair request draft.
                 </p>
             </div>
         </div>
-        <div class="flex items-center gap-2 self-start">
+        <div class="flex items-center gap-2 self-start sm:self-center shrink-0">
             <button
                 type="button"
                 @click="historyOpen = !historyOpen"
-                class="lg:hidden rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition"
+                class="lg:hidden rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition tabular-nums"
             >
                 <i class="fa-solid fa-clock-rotate-left mr-1"></i>
                 History (<span x-text="sessions.length"></span>)
@@ -1445,21 +1445,38 @@
             <span
                 :class="aiOnline ? 'bg-[var(--mint-100)] border-[var(--border)] text-[var(--accent-dark)]' : 'bg-rose-50 border-rose-200 text-rose-800'"
                 :title="aiOnline ? 'Mistri AI is ready' : (aiLocalResetTime ? 'Estimated return around ' + aiLocalResetTime : 'Token limit reached')"
-                class="rounded-md border px-3.5 py-1.5 text-xs font-bold flex items-center gap-2 transition-colors"
+                class="rounded-md border px-3 py-1.5 text-xs font-bold flex items-center gap-2 transition-colors whitespace-nowrap"
             >
-                <span :class="aiOnline ? 'bg-emerald-600' : 'bg-rose-500'" class="h-2 w-2 rounded-full"></span>
+                <span :class="aiOnline ? 'bg-emerald-600' : 'bg-rose-500'" class="h-2 w-2 rounded-full shrink-0"></span>
                 <span x-text="aiOnline ? 'Mistri AI Online' : (aiEtaText ? 'Mistri AI Offline • Back in ' + aiEtaText : 'Mistri AI Offline')">Mistri AI Online</span>
             </span>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)_280px] items-start min-w-0">
+    <div class="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[240px_minmax(0,1fr)_280px] items-start min-w-0">
 
-        <!-- Column 1: Persistent Multi-Session History Sidebar -->
+        <!-- Mobile Slide-Over Backdrop (< lg) -->
+        <div
+            x-show="historyOpen"
+            x-cloak
+            @click="historyOpen = false"
+            class="fixed inset-0 z-[135] bg-black/50 backdrop-blur-[1px] lg:hidden"
+        ></div>
+
+        <!-- Column 1: Persistent Multi-Session History Sidebar (Slide-over drawer on mobile, sticky column on lg+) -->
         <aside
-            :class="historyOpen ? 'block' : 'hidden lg:block'"
-            class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-sm space-y-3"
+            :class="historyOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+            class="fixed inset-y-0 left-0 z-[140] w-72 max-w-[82vw] overflow-y-auto bg-[var(--card)] border-r border-[var(--border)] p-4 shadow-2xl transition-transform duration-200 ease-out lg:static lg:z-auto lg:w-auto lg:max-w-none lg:rounded-lg lg:border lg:p-3.5 lg:shadow-sm lg:sticky lg:top-24 space-y-3"
         >
+            <div class="flex items-center justify-between gap-2 lg:hidden pb-2 border-b border-[var(--border)]">
+                <span class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Chat Sessions</span>
+                <button
+                    type="button"
+                    @click="historyOpen = false"
+                    aria-label="Close session drawer"
+                    class="h-7 w-7 rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-xs font-bold text-[var(--foreground)] flex items-center justify-center"
+                >✕</button>
+            </div>
             <button
                 type="button"
                 @click="createNewChat()"
@@ -1471,24 +1488,25 @@
 
             <p x-show="historyError" x-cloak x-text="historyError" class="text-[11px] text-rose-700 font-semibold"></p>
 
-            <div class="space-y-1.5 max-h-[480px] overflow-y-auto pr-0.5">
+            <div class="space-y-1.5 max-h-[65vh] lg:max-h-[480px] overflow-y-auto pr-0.5">
                 <template x-for="sess in sessions" :key="sess.id">
                     <div
                         :class="String(sess.id) === String(activeChatId)
                             ? 'bg-[var(--mint-200)] border-[var(--accent-dark)]/40 text-[var(--foreground)]'
                             : 'bg-[var(--mint-100)]/60 border-[var(--border)]/60 text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]'"
-                        class="group flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 transition cursor-pointer"
+                        class="group flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 transition cursor-pointer"
                         @click="selectSession(sess.id)"
                     >
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-xs font-bold text-[var(--foreground)]" x-text="sess.title || 'New Chat'"></p>
-                            <p class="text-[10px] text-[var(--muted-foreground)]" x-text="(sess.messages?.length || 1) + ' message(s)'"></p>
+                            <p class="text-[10px] text-[var(--muted-foreground)] tabular-nums" x-text="(sess.messages?.length || 1) + ' message(s)'"></p>
                         </div>
                         <button
                             type="button"
                             @click.stop="deleteSession(sess.id)"
                             title="Delete chat"
-                            class="opacity-70 hover:opacity-100 text-rose-700 px-1.5 py-0.5 rounded hover:bg-rose-100 transition text-[11px]"
+                            aria-label="Delete chat"
+                            class="opacity-70 hover:opacity-100 text-rose-700 dark:text-rose-400 px-1.5 py-0.5 rounded hover:bg-rose-100 transition text-[11px]"
                         >
                             <i class="fa-regular fa-trash-can"></i>
                         </button>
@@ -1511,7 +1529,7 @@
                 x-cloak
                 class="absolute inset-0 z-30 bg-[var(--mint-100)]/90 dark:bg-[#0f1c14]/90 backdrop-blur-[2px] border-2 border-dashed border-[var(--accent-dark)] rounded-lg flex flex-col items-center justify-center gap-2 pointer-events-none"
             >
-                <div class="h-12 w-12 rounded-2xl bg-[var(--mint-200)] border border-[var(--border)] flex items-center justify-center text-[var(--accent-dark)] text-xl">
+                <div class="h-12 w-12 rounded-lg bg-[var(--mint-200)] border border-[var(--border)] flex items-center justify-center text-[var(--accent-dark)] text-xl">
                     <i class="fa-regular fa-images"></i>
                 </div>
                 <p class="text-sm font-bold text-[var(--foreground)]">Drop up to 3 device photos</p>
@@ -1522,7 +1540,7 @@
             <div class="p-3 sm:p-3.5 border-b border-[var(--border)] bg-[var(--mint-100)] flex flex-wrap items-center justify-between gap-2 text-xs min-w-0 max-w-full">
                 <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                     <span class="font-bold text-[var(--foreground)] shrink-0" data-i18n="device_category_label">Device Category:</span>
-                    <select x-model="category" @change="onCategoryManualChange()" class="min-w-0 max-w-full rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs py-1.5 px-3 font-semibold text-[var(--foreground)] outline-none">
+                    <select x-model="category" @change="onCategoryManualChange()" class="min-w-0 max-w-full rounded-md border border-[var(--border)] bg-[var(--card)] text-xs py-1.5 px-3 font-semibold text-[var(--foreground)] outline-none">
                         <option value="Auto">Auto-detect</option>
                         <option value="Laptop">Laptop / MacBook</option>
                         <option value="Phone">Mobile Phone / iPhone</option>
@@ -1533,7 +1551,7 @@
                     <button
                         type="button"
                         @click="detectLocation()"
-                        class="rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5 transition"
+                        class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-200)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--foreground)] inline-flex items-center gap-1.5 transition"
                         title="Share location to rank nearby workshops accurately"
                     >
                         <i class="fa-solid fa-location-dot text-[var(--accent-dark)]"></i>
@@ -1603,6 +1621,7 @@
                                                 @click="openLightbox(imgSrc)"
                                                 class="group relative block h-20 w-20 rounded-lg overflow-hidden border border-white/25 dark:border-black/25 bg-black/10 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                                                 title="Click to inspect photo"
+                                                aria-label="Inspect attached device photo"
                                             >
                                                 <img :src="safeImgSrc(imgSrc)" alt="Attached device photo" class="h-full w-full object-cover group-hover:scale-105 transition">
                                             </button>
@@ -1630,7 +1649,7 @@
                                     <template x-if="m.store_search && m.store_search.url">
                                         <a
                                             :href="safeUrl(m.store_search.url, '/spare-parts')"
-                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3 py-1.5 text-[11px] font-bold text-white transition"
+                                            class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] transition"
                                         >
                                             <span>Browse Store Listings</span>
                                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -1669,7 +1688,7 @@
                                         <span class="font-semibold text-[var(--foreground)]">Sign in required to proceed.</span>
                                         <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                                             <a :href="safeUrl(m.assistant_action.register_url, '/register')" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)]">Create Account</a>
-                                            <a :href="safeUrl(m.assistant_action.login_url, '/login')" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-white">Sign In</a>
+                                            <a :href="safeUrl(m.assistant_action.login_url, '/login')" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)]">Sign In</a>
                                         </div>
                                     </div>
                                 </template>
@@ -1767,7 +1786,7 @@
                                         </template>
                                         <template x-if="!m.action_result">
                                             <div class="flex flex-wrap gap-2 pt-1">
-                                                <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white transition">
+                                                <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)] transition">
                                                     <span x-text="m._actionBusy ? 'Placing...' : (m.assistant_action.confirm_label || 'Confirm & Place Order')"></span>
                                                 </button>
                                                 <button type="button" @click="executeAssistantAction(idx, m.assistant_action.secondary_action_type || 'customer_add_to_cart')" :disabled="Boolean(m._actionBusy)" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] disabled:opacity-50 px-3 py-2 text-[11px] font-bold text-[var(--foreground)] transition">
@@ -1801,7 +1820,7 @@
                                             </div>
                                         </div>
                                         <template x-if="!m.action_result">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]">
                                                 <span x-text="m._actionBusy ? 'Submitting...' : (m.assistant_action.confirm_label || 'Confirm & Post Repair Request')"></span>
                                             </button>
                                         </template>
@@ -1831,7 +1850,7 @@
                                             <input type="text" x-model="m.assistant_action.updates.notes" placeholder="Order Note / Instructions" :disabled="Boolean(m.action_result)" class="sm:col-span-2 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none">
                                         </div>
                                         <template x-if="!m.action_result">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">Save Order Update</button>
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]">Save Order Update</button>
                                         </template>
                                     </div>
                                 </template>
@@ -1845,7 +1864,7 @@
                                             <div class="text-[var(--muted-foreground)]" x-text="(m.assistant_action.selected_bid?.warranty_summary || '') + ' • ' + (m.assistant_action.selected_bid?.estimated_days || 2) + 'd'"></div>
                                         </div>
                                         <template x-if="!m.action_result">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">Confirm &amp; Accept Bid</button>
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]">Confirm &amp; Accept Bid</button>
                                         </template>
                                     </div>
                                 </template>
@@ -1856,7 +1875,7 @@
                                         <div class="font-bold text-[var(--accent-dark)]" x-text="'Order #' + (m.assistant_action.order?.id || '') + ' • ' + (m.assistant_action.order?.shop_name || '')"></div>
                                         <template x-if="!m.action_result">
                                             <div class="flex flex-wrap gap-2">
-                                                <button x-show="m.assistant_action.primary_label" type="button" @click="executeAssistantAction(idx, null, { decision: m.assistant_action.primary_decision })" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white" x-text="m.assistant_action.primary_label"></button>
+                                                <button x-show="m.assistant_action.primary_label" type="button" @click="executeAssistantAction(idx, null, { decision: m.assistant_action.primary_decision })" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]" x-text="m.assistant_action.primary_label"></button>
                                                 <button type="button" @click="executeAssistantAction(idx, null, { decision: m.assistant_action.secondary_decision })" :disabled="Boolean(m._actionBusy)" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] disabled:opacity-50 px-3 py-2 text-[11px] font-bold text-[var(--foreground)]" x-text="m.assistant_action.secondary_label"></button>
                                             </div>
                                         </template>
@@ -1871,7 +1890,7 @@
                                         <textarea rows="2" x-model="m.assistant_action.message" :disabled="Boolean(m.action_result)" class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-xs outline-none"></textarea>
                                         <div x-show="m.assistant_action.offline_catalog_brief" class="rounded bg-[var(--mint-100)]/60 border border-[var(--border)] px-2.5 py-1.5 text-[10px] text-[var(--muted-foreground)]" x-text="m.assistant_action.offline_catalog_brief"></div>
                                         <template x-if="!m.action_result">
-                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-white">Send Message to Vendor</button>
+                                            <button type="button" @click="executeAssistantAction(idx)" :disabled="Boolean(m._actionBusy)" class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)]">Send Message to Vendor</button>
                                         </template>
                                     </div>
                                 </template>
@@ -2214,7 +2233,7 @@
                     class="hidden"
                     @change="handleDraftPhotoSelect($event)"
                 >
-                <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] focus-within:border-[var(--accent-dark)] shadow-sm transition overflow-hidden">
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] focus-within:border-[var(--accent-dark)] shadow-sm transition overflow-hidden">
                     <!-- Upload Validation Feedback -->
                     <div
                         x-show="uploadError"
@@ -2232,12 +2251,12 @@
                         class="px-3 pt-3 pb-1 flex flex-wrap items-center gap-2.5"
                     >
                         <template x-for="(img, iIdx) in pendingImages" :key="img.id">
-                            <div class="relative group h-14 w-14 rounded-xl border border-[var(--border)] bg-[var(--mint-100)] overflow-visible shrink-0">
+                            <div class="relative group h-14 w-14 rounded-md border border-[var(--border)] bg-[var(--mint-100)] overflow-visible shrink-0">
                                 <img
                                     :src="safeImgSrc(img.previewUrl)"
                                     :alt="img.name"
                                     @click="openLightbox(img.previewUrl)"
-                                    class="h-full w-full object-cover rounded-xl cursor-zoom-in"
+                                    class="h-full w-full object-cover rounded-md cursor-zoom-in"
                                 >
                                 <button
                                     type="button"
@@ -2270,17 +2289,17 @@
                                 @click="$refs.imageInput.click()"
                                 :disabled="loading || pendingImages.length >= maxImages"
                                 title="Attach device photos (up to 3)"
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] disabled:opacity-45 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--foreground)] transition"
+                                class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] disabled:opacity-45 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--foreground)] transition"
                             >
                                 <i class="fa-regular fa-image text-[var(--accent-dark)]"></i>
                                 <span>Attach Photo</span>
-                                <span x-show="pendingImages.length > 0" x-text="pendingImages.length + '/' + maxImages" class="text-[10px] font-bold text-[var(--accent-dark)]"></span>
+                                <span x-show="pendingImages.length > 0" x-text="pendingImages.length + '/' + maxImages" class="text-[10px] font-bold text-[var(--accent-dark)] tabular-nums"></span>
                             </button>
                         </div>
                         <button
                             type="submit"
                             :disabled="loading || (!userInput.trim() && pendingImages.length === 0)"
-                            class="rounded-xl bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-45 text-[var(--accent-foreground)] px-4 py-1.5 text-xs font-bold transition shadow-sm flex items-center gap-1.5 shrink-0"
+                            class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-45 text-[var(--accent-foreground)] px-4 py-1.5 text-xs font-bold transition shadow-sm flex items-center gap-1.5 shrink-0"
                         >
                             <span x-text="loading ? 'Analyzing...' : 'Diagnose'">Diagnose</span>
                             <i class="fa-solid fa-paper-plane text-[10px]"></i>
@@ -2338,7 +2357,7 @@
         >
             <div
                 @click.stop
-                class="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-2xl overflow-hidden text-xs"
+                class="w-full max-w-2xl rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-2xl overflow-hidden text-xs"
             >
                 <div class="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--mint-100)] flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2 font-bold text-sm">
@@ -2350,6 +2369,7 @@
                         @click="viewingDraft = null"
                         class="h-7 w-7 rounded-lg hover:bg-[var(--mint-200)] flex items-center justify-center text-base font-bold transition"
                         title="Close"
+                        aria-label="Close draft preview"
                     >&times;</button>
                 </div>
 
@@ -2426,14 +2446,14 @@
                     <button
                         type="button"
                         @click="viewingDraft = null"
-                        class="rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-4 py-2 font-bold transition"
+                        class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] px-4 py-2 font-bold transition"
                     >
                         Close
                     </button>
                     <button
                         type="button"
                         @click="openDraftForm(viewingDraft, null)"
-                        class="rounded-lg bg-[var(--accent-dark)] hover:opacity-90 px-4 py-2 font-bold text-[var(--accent-foreground)] inline-flex items-center gap-1.5 transition"
+                        class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-4 py-2 font-bold text-[var(--accent-foreground)] inline-flex items-center gap-1.5 transition"
                     >
                         <span>Continue to Pre-Filled Request Form</span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -2455,6 +2475,7 @@
             type="button"
             @click="lightboxImage = null"
             title="Close preview"
+            aria-label="Close photo preview"
             class="absolute top-4 right-4 h-9 w-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg flex items-center justify-center transition"
         >
             &times;

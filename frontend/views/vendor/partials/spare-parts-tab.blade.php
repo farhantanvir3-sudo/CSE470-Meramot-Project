@@ -20,9 +20,9 @@
 
 <div x-show="activeTab === 'spare_parts'" x-cloak class="space-y-4 sm:space-y-6">
     {{-- Top Summary Banner & Quick Actions --}}
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-sm">
+    <div class="meramot-panel p-4 sm:p-5">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
-            <div>
+            <div class="min-w-0">
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-emerald-900 text-white text-[10px] font-semibold uppercase tracking-wider mb-1">
                     🔩 Multi-Vendor Spare Parts Center
                 </div>
@@ -36,42 +36,42 @@
 
             <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <a href="{{ url('/spare-parts') }}"
-                   class="px-3.5 py-2 rounded-md border border-[var(--border)] bg-white hover:bg-[var(--mint-50)] text-[var(--foreground)] text-xs font-bold transition">
+                   class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0">
                     🛒 Buy Parts from Other Vendors
                 </a>
                 <a href="{{ url('/orders') }}"
-                   class="px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] text-[var(--accent-dark)] text-xs font-bold transition">
+                   class="meramot-btn-secondary text-[var(--accent-dark)] min-h-[40px] sm:min-h-0">
                     📦 My Spare Part Purchases
                 </a>
                 <button type="button"
                         onclick="window.vspOpenCreateForm()"
-                        class="px-4 py-2 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-xs font-semibold shadow-sm hover:opacity-90 transition">
+                        class="meramot-btn-primary min-h-[40px] sm:min-h-0">
                     + List New Spare Part
                 </button>
             </div>
         </div>
 
         {{-- 4 KPI Stat Cards --}}
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/70 p-3 sm:p-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 tabular-nums">
+            <div class="meramot-inset p-3 sm:p-4">
                 <div class="text-[10px] sm:text-xs font-bold uppercase text-[var(--muted-foreground)]">Total Spare Parts</div>
                 <div class="text-xl sm:text-2xl font-bold text-[var(--foreground)] mt-0.5">{{ number_format($spStats['total_count']) }}</div>
                 <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">In selected branch scope</div>
             </div>
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/70 p-3 sm:p-4">
+            <div class="meramot-inset p-3 sm:p-4">
                 <div class="text-[10px] sm:text-xs font-bold uppercase text-[var(--muted-foreground)]">Active in Marketplace</div>
-                <div class="text-xl sm:text-2xl font-bold text-emerald-800 mt-0.5">{{ number_format($spStats['active_count']) }}</div>
+                <div class="text-xl sm:text-2xl font-bold text-emerald-700 mt-0.5">{{ number_format($spStats['active_count']) }}</div>
                 <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">Listed on /spare-parts</div>
             </div>
-            <div class="rounded-lg border border-red-200 bg-red-50/60 p-3 sm:p-4">
-                <div class="text-[10px] sm:text-xs font-bold uppercase text-red-800">Active "Sale!" Offers</div>
-                <div class="text-xl sm:text-2xl font-bold text-red-600 mt-0.5">{{ number_format($spStats['offer_count']) }}</div>
-                <div class="text-[10px] text-red-800/80 mt-0.5">Circular Red Sale! banner</div>
+            <div class="rounded-lg border border-red-200 dark:border-red-800/60 bg-red-50/70 dark:bg-red-950/35 p-3 sm:p-4">
+                <div class="text-[10px] sm:text-xs font-bold uppercase text-red-900 dark:text-red-200">Active "Sale!" Offers</div>
+                <div class="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-300 mt-0.5 tabular-nums">{{ number_format($spStats['offer_count']) }}</div>
+                <div class="text-[10px] text-red-800/80 dark:text-red-200/80 mt-0.5">Circular Red Sale! banner</div>
             </div>
-            <div class="rounded-lg border border-amber-200 bg-amber-50/60 p-3 sm:p-4">
-                <div class="text-[10px] sm:text-xs font-bold uppercase text-amber-900">Wholesale Enabled</div>
-                <div class="text-xl sm:text-2xl font-bold text-amber-900 mt-0.5">{{ number_format($spStats['wholesale_count']) }}</div>
-                <div class="text-[10px] text-amber-900/80 mt-0.5">Progressive 100+ bulk tiers</div>
+            <div class="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/30 p-3 sm:p-4">
+                <div class="text-[10px] sm:text-xs font-bold uppercase text-amber-900 dark:text-amber-200">Wholesale Enabled</div>
+                <div class="text-xl sm:text-2xl font-bold text-amber-900 dark:text-amber-200 mt-0.5 tabular-nums">{{ number_format($spStats['wholesale_count']) }}</div>
+                <div class="text-[10px] text-amber-900/80 dark:text-amber-200/80 mt-0.5">Progressive 100+ bulk tiers</div>
             </div>
         </div>
     </div>
@@ -129,9 +129,9 @@
     @endif
 
     {{-- Create / Edit Spare Part Listing Builder Drawer --}}
-    <div id="vspFormWrapper" class="{{ $errors->any() ? '' : 'hidden' }} rounded-lg border-2 border-[var(--accent-dark)]/35 bg-[var(--card)] p-4 sm:p-6 shadow-md">
+    <div id="vspFormWrapper" class="{{ $errors->any() ? '' : 'hidden' }} meramot-panel border-2 border-[var(--accent-dark)]/35 p-4 sm:p-6 shadow-md">
         <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--border)]">
-            <div>
+            <div class="min-w-0">
                 <h3 id="vspFormTitle" class="text-base sm:text-lg font-bold text-[var(--foreground)]">
                     + Publish New Spare Part Listing
                 </h3>
@@ -141,7 +141,7 @@
             </div>
             <button type="button"
                     onclick="window.vspCloseForm()"
-                    class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-white text-xs font-bold text-[var(--foreground)] hover:bg-rose-50 hover:text-rose-700 transition">
+                    class="meramot-btn-secondary px-3 py-1.5 hover:bg-rose-50 hover:text-rose-700 shrink-0">
                 ✕ Close
             </button>
         </div>
@@ -162,7 +162,7 @@
                         Attached Seller Shop / Branch <span class="text-red-600">*</span>
                     </label>
                     <select name="shop_id" id="vspShopId" required
-                            class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-bold text-[var(--foreground)]">
+                            class="meramot-input py-2.5 font-bold">
                         @foreach($branches as $b)
                             <option value="{{ $b->id }}" {{ (int) old('shop_id', $defaultShopId) === (int) $b->id ? 'selected' : '' }}>
                                 {{ $b->name }}{{ $b->display_branch_tag ? (' [' . $b->display_branch_tag . ']') : '' }} — {{ $b->area }}, {{ $b->city }}
@@ -176,7 +176,7 @@
                         Part Category <span class="text-red-600">*</span>
                     </label>
                     <select name="part_category" id="vspCategory" required
-                            class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-bold text-[var(--foreground)]">
+                            class="meramot-input py-2.5 font-bold">
                         @foreach($sparePartCategories ?? [] as $cat)
                             <option value="{{ $cat }}" {{ old('part_category') === $cat ? 'selected' : '' }}>{{ $cat }}</option>
                         @endforeach
@@ -190,7 +190,7 @@
                     <input type="text" name="brand" id="vspBrand" list="vspBrandDatalist" required
                            value="{{ old('brand', 'Samsung') }}"
                            placeholder="e.g. Samsung, Apple, Asus, Dell, HP"
-                           class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-semibold text-[var(--foreground)]">
+                           class="meramot-input py-2.5 font-semibold">
                     <datalist id="vspBrandDatalist">
                         @foreach($sparePartBrands ?? [] as $br)
                             <option value="{{ $br }}"></option>
@@ -208,7 +208,7 @@
                     <input type="text" name="title" id="vspTitle" required
                            value="{{ old('title') }}"
                            placeholder="e.g. Samsung Galaxy S21 FE 5G Display or Dell 4GVMP Latitude Battery"
-                           class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-bold text-[var(--foreground)]">
+                           class="meramot-input py-2.5 font-bold">
                 </div>
                 <div class="md:col-span-3">
                     <label for="vspModel" class="block font-semibold text-[var(--foreground)] mb-1">
@@ -217,7 +217,7 @@
                     <input type="text" name="compatible_model" id="vspModel"
                            value="{{ old('compatible_model') }}"
                            placeholder="e.g. Galaxy S21 FE / X515EA"
-                           class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-[var(--foreground)]">
+                           class="meramot-input py-2.5">
                 </div>
                 <div class="md:col-span-3">
                     <label for="vspCondition" class="block font-semibold text-[var(--foreground)] mb-1">
@@ -226,7 +226,7 @@
                     <input type="text" name="condition_label" id="vspCondition"
                            value="{{ old('condition_label', 'Brand New') }}"
                            placeholder="Brand New / Original / OEM"
-                           class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-[var(--foreground)]">
+                           class="meramot-input py-2.5">
                 </div>
             </div>
 
@@ -238,7 +238,7 @@
                     </label>
                     <input type="number" name="stock_quantity" id="vspStock" min="0" max="100000" required
                            value="{{ old('stock_quantity', 250) }}"
-                           class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 font-bold text-[var(--foreground)]">
+                           class="meramot-input font-bold tabular-nums">
                 </div>
                 <div>
                     <label for="vspHandling" class="block font-semibold text-[var(--foreground)] mb-1">
@@ -246,7 +246,7 @@
                     </label>
                     <input type="number" name="handling_hours" id="vspHandling" min="1" max="72"
                            value="{{ old('handling_hours', 2) }}"
-                           class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[var(--foreground)]">
+                           class="meramot-input tabular-nums">
                 </div>
                 <div>
                     <label for="vspAssemblyFee" class="block font-semibold text-[var(--foreground)] mb-1">
@@ -254,7 +254,7 @@
                     </label>
                     <input type="number" step="0.01" name="assembly_fee" id="vspAssemblyFee" min="0"
                            value="{{ old('assembly_fee', 0) }}"
-                           class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[var(--foreground)]">
+                           class="meramot-input tabular-nums">
                 </div>
                 <div>
                     <label for="vspSku" class="block font-semibold text-[var(--foreground)] mb-1">
@@ -263,7 +263,7 @@
                     <input type="text" name="sku" id="vspSku"
                            value="{{ old('sku') }}"
                            placeholder="Auto if blank"
-                           class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 font-mono text-[var(--foreground)]">
+                           class="meramot-input font-mono">
                 </div>
             </div>
 
@@ -293,14 +293,14 @@
                         </label>
                         <input type="number" name="warranty_days" id="vspWarranty" min="1" max="1095"
                                value="{{ old('warranty_days', 90) }}"
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 font-bold text-[var(--foreground)]">
+                               class="meramot-input font-bold tabular-nums">
                     </div>
                     <div class="md:col-span-4">
                         <input type="hidden" name="warranty_remedies_submitted" value="1">
                         <span class="block font-semibold text-[var(--foreground)] mb-1">
                             Covered Remedies (Select at least one) <span class="text-red-600">*</span>
                         </span>
-                        <div class="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border)] bg-white px-2.5 py-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-2.5 py-2">
                             <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-[var(--foreground)]">
                                 <input type="checkbox" name="covers_replacement" id="vspCovReplacement" value="1"
                                        {{ old('covers_replacement', true) ? 'checked' : '' }}
@@ -335,7 +335,7 @@
                                value="{{ old('warranty_terms', \App\Services\WarrantyLifecycleService::DEFAULT_SPARE_PART_TERMS) }}"
                                maxlength="1000"
                                placeholder="e.g. Covers factory & functional faults within warranty window"
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[var(--foreground)]">
+                               class="meramot-input">
                     </div>
                 </div>
 
@@ -348,16 +348,16 @@
             {{-- ==============================================================
                  MODULE A: SINGLE PRICE vs SPECIFICATION OPTIONS (`has_specs`)
                  ============================================================== --}}
-            <div class="rounded-lg border border-emerald-900/20 bg-emerald-50/55 p-4 space-y-3">
+            <div class="rounded-lg border border-emerald-900/20 dark:border-emerald-800/50 bg-emerald-50/60 dark:bg-emerald-950/35 p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-sm text-emerald-950">
+                    <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-sm text-emerald-950 dark:text-emerald-200">
                         <input type="checkbox" name="has_specs" id="vspHasSpecs" value="1"
                                {{ old('has_specs') ? 'checked' : '' }}
                                onchange="window.vspSyncPricingMode()"
                                class="w-4 h-4 rounded text-emerald-900 focus:ring-emerald-800">
                         <span>🎛️ Item Requires Specification / Quality Options (Prices vary by selected spec)</span>
                     </label>
-                    <span class="text-[11px] font-semibold text-emerald-900/75">
+                    <span class="text-[11px] font-semibold text-emerald-900/75 dark:text-emerald-200/80">
                         e.g. IPS (৳1,749), OLED (৳5,399), Original Service Pack (৳11,099)
                     </span>
                 </div>
@@ -372,7 +372,7 @@
                                value="{{ old('base_price', 3000) }}"
                                oninput="window.vspUpdatePromoPreview()"
                                placeholder="3000"
-                               class="w-full rounded-xl border border-emerald-900/25 bg-white px-3 py-2.5 text-sm font-semibold text-emerald-950">
+                               class="meramot-input border-emerald-900/25 py-2.5 text-sm font-semibold text-emerald-950 tabular-nums">
                     </div>
                     <div>
                         <label for="vspGroupKey" class="block font-semibold text-emerald-950 mb-1">
@@ -381,7 +381,7 @@
                         <input type="text" name="product_group_key" id="vspGroupKey"
                                value="{{ old('product_group_key') }}"
                                placeholder="Auto-matched by title so buyers compare sellers"
-                               class="w-full rounded-xl border border-emerald-900/20 bg-white px-3 py-2.5 text-emerald-950">
+                               class="meramot-input border-emerald-900/20 py-2.5 text-emerald-950">
                     </div>
                 </div>
 
@@ -395,12 +395,12 @@
                             <input type="text" name="spec_label" id="vspSpecLabel"
                                    value="{{ old('spec_label', 'Quality') }}"
                                    placeholder="Quality / Specification / Capacity"
-                                   class="w-full rounded-xl border border-emerald-900/25 bg-white px-3 py-2 font-bold text-emerald-950">
+                                   class="meramot-input border-emerald-900/25 font-bold text-emerald-950">
                         </div>
                         <div class="flex items-end">
                             <button type="button"
                                     onclick="window.vspAddSpecRow()"
-                                    class="px-3.5 py-2 rounded-xl bg-emerald-900 text-white text-xs font-semibold hover:bg-emerald-800 transition">
+                                    class="meramot-btn-primary">
                                 + Add Specification Option
                             </button>
                         </div>
@@ -416,9 +416,9 @@
                  MODULE B: PROMOTIONAL OFFER PRICE & DATE-FIXING SYSTEM (`From ___ , To ___`)
                  Circular Red "Sale!" Banner + Strikethrough Normal Price
                  ============================================================== --}}
-            <div class="rounded-lg border border-red-300 bg-red-50/55 p-4 space-y-3.5">
+            <div class="rounded-lg border border-red-300 dark:border-red-800/60 bg-red-50/70 dark:bg-red-950/35 p-4 space-y-3.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-sm text-red-900">
+                    <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-sm text-red-900 dark:text-red-200">
                         <input type="checkbox" name="offer_enabled" id="vspOfferEnabled" value="1"
                                {{ old('offer_enabled') ? 'checked' : '' }}
                                onchange="window.vspSyncOfferBox()"
@@ -434,65 +434,65 @@
                     <div class="lg:col-span-8 space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div id="vspOfferPriceWrap">
-                                <label for="vspOfferPrice" class="block font-semibold text-red-950 mb-1">
+                                <label for="vspOfferPrice" class="block font-semibold text-red-900 dark:text-red-200 mb-1">
                                     Offer Sale Price (BDT ৳)
                                 </label>
                                 <input type="number" step="0.01" min="1" name="offer_price" id="vspOfferPrice"
                                        value="{{ old('offer_price', 2850) }}"
                                        oninput="window.vspUpdatePromoPreview()"
                                        placeholder="e.g. 2850 (cuts 3000 with a line)"
-                                       class="w-full rounded-xl border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700">
-                                <span class="text-[10px] text-red-800/80 block mt-0.5">Must be lower than normal price.</span>
+                                       class="meramot-input border-red-300 dark:border-red-700/60 text-sm font-semibold text-red-700 dark:text-red-300 tabular-nums">
+                                <span class="text-[10px] text-red-800/80 dark:text-red-200/80 block mt-0.5">Must be lower than normal price.</span>
                             </div>
 
                             <div>
-                                <label for="vspOfferPct" class="block font-semibold text-red-950 mb-1">
+                                <label for="vspOfferPct" class="block font-semibold text-red-900 dark:text-red-200 mb-1">
                                     Or Offer Discount % (Required for Multi-Spec)
                                 </label>
                                 <input type="number" step="0.5" min="0.5" max="90" name="offer_discount_pct" id="vspOfferPct"
                                        value="{{ old('offer_discount_pct') }}"
                                        oninput="window.vspUpdatePromoPreview()"
                                        placeholder="e.g. 10 (% off normal/spec prices)"
-                                       class="w-full rounded-xl border border-red-300 bg-white px-3 py-2 text-sm font-bold text-red-900">
+                                       class="meramot-input border-red-300 dark:border-red-700/60 text-sm font-bold text-red-900 dark:text-red-200 tabular-nums">
                             </div>
                         </div>
 
                         {{-- Date Fixing System: From ___ , To ___ (To can be empty for indefinite!) --}}
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label for="vspOfferStart" class="block font-semibold text-red-950 mb-1">
+                                <label for="vspOfferStart" class="block font-semibold text-red-900 dark:text-red-200 mb-1">
                                     Offer Period — From:
                                 </label>
                                 <input type="datetime-local" name="offer_starts_at" id="vspOfferStart"
                                        value="{{ old('offer_starts_at') }}"
                                        onchange="window.vspUpdatePromoPreview()"
-                                       class="w-full rounded-xl border border-red-300 bg-white px-3 py-2 text-red-950 font-semibold">
-                                <span class="text-[10px] text-red-800/80 block mt-0.5">Leave blank to activate immediately.</span>
+                                       class="meramot-input border-red-300 dark:border-red-700/60 font-semibold tabular-nums">
+                                <span class="text-[10px] text-red-800/80 dark:text-red-200/80 block mt-0.5">Leave blank to activate immediately.</span>
                             </div>
 
                             <div>
                                 <div class="flex items-center justify-between mb-1">
-                                    <label for="vspOfferEnd" class="font-semibold text-red-950">
+                                    <label for="vspOfferEnd" class="font-semibold text-red-900 dark:text-red-200">
                                         To (Optional — Empty = Indefinite):
                                     </label>
                                     <button type="button"
                                             onclick="document.getElementById('vspOfferEnd').value=''; window.vspUpdatePromoPreview();"
-                                            class="text-[10px] font-semibold text-red-700 underline">
+                                            class="text-[10px] font-semibold text-red-700 dark:text-red-300 underline">
                                         Keep Indefinite
                                     </button>
                                 </div>
                                 <input type="datetime-local" name="offer_ends_at" id="vspOfferEnd"
                                        value="{{ old('offer_ends_at') }}"
                                        onchange="window.vspUpdatePromoPreview()"
-                                       class="w-full rounded-xl border border-red-300 bg-white px-3 py-2 text-red-950 font-semibold">
-                                <span class="text-[10px] text-red-800/80 block mt-0.5">Leave empty so the Sale! offer stays active indefinitely.</span>
+                                       class="meramot-input border-red-300 dark:border-red-700/60 font-semibold tabular-nums">
+                                <span class="text-[10px] text-red-800/80 dark:text-red-200/80 block mt-0.5">Leave empty so the Sale! offer stays active indefinitely.</span>
                             </div>
                         </div>
                     </div>
 
                     {{-- Visual Preview of Circular Red "Sale!" Banner & Strikethrough Price --}}
-                    <div class="lg:col-span-4 rounded-lg bg-white border border-red-200 p-3 flex items-center gap-3 shadow-xs">
-                        <div class="relative w-20 h-20 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden">
+                    <div class="lg:col-span-4 rounded-lg bg-[var(--card)] border border-red-200 p-3 flex items-center gap-3 shadow-xs">
+                        <div class="relative w-20 h-20 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] flex items-center justify-center shrink-0 overflow-hidden">
                             <span class="absolute top-1.5 left-1.5 w-9 h-9 rounded-full bg-red-600 text-white text-[9px] font-semibold flex items-center justify-center shadow">
                                 Sale!
                             </span>
@@ -500,11 +500,11 @@
                         </div>
                         <div class="min-w-0">
                             <div class="text-[10px] font-semibold uppercase text-red-700">Card Preview</div>
-                            <div class="flex items-baseline gap-1.5 flex-wrap mt-0.5">
-                                <span id="vspPrevNormal" class="text-xs text-slate-400 line-through font-semibold">৳3,000</span>
+                            <div class="flex items-baseline gap-1.5 flex-wrap mt-0.5 tabular-nums">
+                                <span id="vspPrevNormal" class="text-xs text-[var(--muted-foreground)] line-through font-semibold">৳3,000</span>
                                 <span id="vspPrevOffer" class="text-base font-semibold text-red-600">৳2,850</span>
                             </div>
-                            <div id="vspPrevWindow" class="text-[10px] font-bold text-emerald-800 mt-1">
+                            <div id="vspPrevWindow" class="text-[10px] font-bold text-emerald-700 mt-1">
                                 Special Offer · Ongoing (Indefinite)
                             </div>
                         </div>
@@ -515,58 +515,58 @@
             {{-- ==============================================================
                  MODULE C: ALIEXPRESS PROGRESSIVE WHOLESALE TIERS (`wholesale_enabled`)
                  ============================================================== --}}
-            <div class="rounded-lg border border-amber-300 bg-amber-50/55 p-4 space-y-3">
+            <div class="rounded-lg border border-amber-300 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/30 p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-sm text-amber-950">
+                    <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-sm text-amber-950 dark:text-amber-200">
                         <input type="checkbox" name="wholesale_enabled" id="vspWholesaleEnabled" value="1"
                                {{ old('wholesale_enabled', true) ? 'checked' : '' }}
                                onchange="window.vspSyncWholesaleBox()"
                                class="w-4 h-4 rounded text-emerald-900 focus:ring-emerald-800">
                         <span>📦 Enable AliExpress-Style Progressive Wholesale Bulk Discount</span>
                     </label>
-                    <span class="text-[11px] font-bold text-amber-900">
+                    <span class="text-[11px] font-bold text-amber-900 dark:text-amber-200">
                         Default: 5% off at 100+ qty, +2% extra for every additional 100 qty
                     </span>
                 </div>
 
                 <div id="vspWholesaleConfigBox" class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1">
                     <div>
-                        <label class="block font-semibold text-amber-950 mb-1">Min Wholesale Qty</label>
+                        <label class="block font-semibold text-amber-950 dark:text-amber-200 mb-1">Min Wholesale Qty</label>
                         <input type="number" name="wholesale_min_qty" id="vspWsMin" min="2" max="10000"
                                value="{{ old('wholesale_min_qty', 100) }}"
                                oninput="window.vspRenderWholesalePreview()"
-                               class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-bold text-amber-950">
+                               class="meramot-input border-amber-300 dark:border-amber-700/60 font-bold tabular-nums">
                     </div>
                     <div>
-                        <label class="block font-semibold text-amber-950 mb-1">Base Discount %</label>
+                        <label class="block font-semibold text-amber-950 dark:text-amber-200 mb-1">Base Discount %</label>
                         <input type="number" step="0.5" name="wholesale_base_discount_pct" id="vspWsBasePct" min="0.5" max="75"
                                value="{{ old('wholesale_base_discount_pct', 5) }}"
                                oninput="window.vspRenderWholesalePreview()"
-                               class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-bold text-amber-950">
+                               class="meramot-input border-amber-300 dark:border-amber-700/60 font-bold tabular-nums">
                     </div>
                     <div>
-                        <label class="block font-semibold text-amber-950 mb-1">Step Every X Qty</label>
+                        <label class="block font-semibold text-amber-950 dark:text-amber-200 mb-1">Step Every X Qty</label>
                         <input type="number" name="wholesale_step_qty" id="vspWsStepQty" min="1" max="10000"
                                value="{{ old('wholesale_step_qty', 100) }}"
                                oninput="window.vspRenderWholesalePreview()"
-                               class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-bold text-amber-950">
+                               class="meramot-input border-amber-300 dark:border-amber-700/60 font-bold tabular-nums">
                     </div>
                     <div>
-                        <label class="block font-semibold text-amber-950 mb-1">+Extra % / Step</label>
+                        <label class="block font-semibold text-amber-950 dark:text-amber-200 mb-1">+Extra % / Step</label>
                         <input type="number" step="0.5" name="wholesale_step_discount_pct" id="vspWsStepPct" min="0" max="50"
                                value="{{ old('wholesale_step_discount_pct', 2) }}"
                                oninput="window.vspRenderWholesalePreview()"
-                               class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-bold text-amber-950">
+                               class="meramot-input border-amber-300 dark:border-amber-700/60 font-bold tabular-nums">
                     </div>
                     <div class="col-span-2 sm:col-span-1">
-                        <label class="block font-semibold text-amber-950 mb-1">Max Discount Cap %</label>
+                        <label class="block font-semibold text-amber-950 dark:text-amber-200 mb-1">Max Discount Cap %</label>
                         <input type="number" step="0.5" name="wholesale_max_discount_pct" id="vspWsMaxPct" min="1" max="80"
                                value="{{ old('wholesale_max_discount_pct', 25) }}"
                                oninput="window.vspRenderWholesalePreview()"
-                               class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 font-bold text-amber-950">
+                               class="meramot-input border-amber-300 dark:border-amber-700/60 font-bold tabular-nums">
                     </div>
                 </div>
-                <div id="vspWholesalePreviewText" class="text-[11px] font-bold text-emerald-900 pt-0.5"></div>
+                <div id="vspWholesalePreviewText" class="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 pt-0.5"></div>
             </div>
 
             {{-- Row 4: Image Upload / URL + Bullet Highlights + Description --}}
@@ -575,14 +575,14 @@
                     <div>
                         <label class="block font-semibold text-[var(--foreground)] mb-1">Upload Product Photo (JPG/PNG/WEBP)</label>
                         <input type="file" name="image_file" accept="image/*"
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[var(--foreground)]">
+                               class="meramot-input">
                     </div>
                     <div>
                         <label for="vspImageUrl" class="block font-semibold text-[var(--foreground)] mb-1">Or Direct Image URL</label>
                         <input type="text" name="image_url" id="vspImageUrl"
                                value="{{ old('image_url') }}"
                                placeholder="https://... or /images/spare-parts/..."
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[var(--foreground)]">
+                               class="meramot-input">
                     </div>
                 </div>
 
@@ -591,13 +591,13 @@
                         <label for="vspHighlights" class="block font-semibold text-[var(--foreground)] mb-1">Key Bullet Highlights (One per line)</label>
                         <textarea name="highlights_text" id="vspHighlights" rows="3"
                                   placeholder="Condition: Brand New&#10;Quality: Tested 100% Working&#10;Warranty: 180 Days"
-                                  class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[var(--foreground)]">{{ old('highlights_text') }}</textarea>
+                                  class="meramot-input">{{ old('highlights_text') }}</textarea>
                     </div>
                     <div>
                         <label for="vspDescription" class="block font-semibold text-[var(--foreground)] mb-1">Compatibility &amp; Technical Description</label>
                         <textarea name="description" id="vspDescription" rows="2"
                                   placeholder="Detailed part numbers, supported laptop/phone sub-models, connector pin count..."
-                                  class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[var(--foreground)]">{{ old('description') }}</textarea>
+                                  class="meramot-input">{{ old('description') }}</textarea>
                     </div>
                 </div>
             </div>
@@ -605,12 +605,12 @@
             <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-[var(--border)]">
                 <button type="button"
                         onclick="window.vspCloseForm()"
-                        class="px-5 py-2.5 rounded-md border border-[var(--border)] bg-white text-xs font-bold text-[var(--foreground)] hover:bg-slate-50 transition">
+                        class="meramot-btn-secondary px-5 py-2.5">
                     Cancel
                 </button>
                 <button type="submit"
                         id="vspSubmitBtn"
-                        class="px-6 py-2.5 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-xs font-bold shadow-sm hover:opacity-90 transition">
+                        class="meramot-btn-primary px-6 py-2.5">
                     Publish Spare Part Listing
                 </button>
             </div>
@@ -618,9 +618,9 @@
     </div>
 
     {{-- Search & Filter Bar for Vendor's Own Spare Part Inventory --}}
-    <div data-live-region="vendor-spare-parts" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-4 shadow-sm space-y-3">
+    <div data-live-region="vendor-spare-parts" class="meramot-panel p-3.5 sm:p-4 space-y-3">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <form action="{{ route('vendor.dashboard') }}" method="GET" class="flex-1 flex items-center gap-2">
+            <form action="{{ route('vendor.dashboard') }}" method="GET" class="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <input type="hidden" name="tab" value="spare_parts">
                 <input type="hidden" name="shop_id" value="{{ $selectedShopId }}">
                 @if($spFilterVal !== 'all')
@@ -628,15 +628,15 @@
                 @endif
                 <input type="text" name="sp_q" value="{{ $spSearchVal }}"
                        placeholder="Search your spare parts by title, SKU, brand, category..."
-                       class="flex-1 rounded-md border border-[var(--border)] bg-white px-4 py-2 text-xs font-semibold text-[var(--foreground)]">
+                       class="meramot-input flex-1 font-semibold">
                 <button type="submit"
-                        class="px-4 py-2 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-xs font-bold shrink-0">
+                        class="meramot-btn-primary min-h-[40px] sm:min-h-0 shrink-0">
                     Search Inventory
                 </button>
             </form>
 
             {{-- Filter Pills --}}
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs tabular-nums">
                 @foreach([
                     'all' => 'All (' . number_format($spStats['total_count']) . ')',
                     'on_sale' => '🔴 On Sale! (' . number_format($spStats['offer_count']) . ')',
@@ -645,7 +645,7 @@
                     'paused' => '⏸️ Paused',
                 ] as $fKey => $fLabel)
                     <a href="{{ route('vendor.dashboard', array_filter(['tab' => 'spare_parts', 'shop_id' => $selectedShopId, 'sp_q' => $spSearchVal ?: null, 'sp_filter' => $fKey === 'all' ? null : $fKey])) }}"
-                       class="shrink-0 px-3 py-1.5 rounded-md font-bold border transition {{ $spFilterVal === $fKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
+                       class="min-h-[36px] inline-flex items-center shrink-0 px-3 py-1.5 rounded-md font-bold border transition {{ $spFilterVal === $fKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
                         {{ $fLabel }}
                     </a>
                 @endforeach
@@ -717,10 +717,10 @@
                         ];
                     @endphp
 
-                    <div class="rounded-lg border {{ $vItem->is_active ? 'border-[var(--border)] bg-white' : 'border-slate-300 bg-slate-50 opacity-80' }} p-3.5 flex flex-col justify-between gap-3 shadow-xs">
+                    <div class="rounded-lg border {{ $vItem->is_active ? 'border-[var(--border)] bg-[var(--mint-100)]/35' : 'border-slate-300 bg-[var(--mint-100)]/20 opacity-80' }} p-3.5 flex flex-col justify-between gap-3 shadow-xs">
                         <div class="flex items-start gap-3">
                             {{-- Thumbnail with Circular Red "Sale!" Badge --}}
-                            <div class="relative w-20 h-20 rounded-xl border border-emerald-900/10 bg-white p-1.5 shrink-0 overflow-hidden">
+                            <div class="relative w-20 h-20 rounded-lg border border-[var(--border)] bg-white p-1.5 shrink-0 overflow-hidden" data-keep-light>
                                 @if($vOfferActive)
                                     <span class="absolute top-1 left-1 z-10 w-8 h-8 rounded-full bg-red-600 text-white text-[9px] font-semibold flex items-center justify-center shadow">
                                         Sale!
@@ -738,7 +738,7 @@
                                     <span class="px-2 py-0.5 rounded font-bold {{ $vItem->is_active ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700' }}">
                                         {{ $vItem->is_active ? 'Active' : 'Paused' }}
                                     </span>
-                                    <span class="font-bold text-emerald-800 truncate">{{ $vItem->part_category }}</span>
+                                    <span class="font-bold text-emerald-700 truncate">{{ $vItem->part_category }}</span>
                                     @if($vShop?->display_branch_tag)
                                         <span class="px-1.5 py-0.5 rounded bg-emerald-900 text-white font-bold">
                                             {{ $vShop->display_branch_tag }}
@@ -751,9 +751,9 @@
                                 </h4>
 
                                 {{-- Price & Offer Status --}}
-                                <div class="flex items-baseline gap-1.5 flex-wrap">
+                                <div class="flex items-baseline gap-1.5 flex-wrap tabular-nums">
                                     @if($vOfferActive && $vNormBase > $vEffBase)
-                                        <span class="text-[11px] text-slate-400 line-through font-semibold">৳{{ number_format($vNormBase, 0) }}</span>
+                                        <span class="text-[11px] text-[var(--muted-foreground)] line-through font-semibold">৳{{ number_format($vNormBase, 0) }}</span>
                                     @endif
                                     <span class="text-sm font-bold {{ $vOfferActive ? 'text-red-600' : 'text-[var(--foreground)]' }}">
                                         ৳{{ number_format($vEffBase, 0) }}{{ ($vItem->has_specs && $vEffMax && $vEffMax > $vEffBase) ? (' – ৳' . number_format($vEffMax, 0)) : '' }}
@@ -807,7 +807,7 @@
                                     @csrf
                                     <input type="hidden" name="return_shop_id" value="{{ $selectedShopId }}">
                                     <button type="submit"
-                                            class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-white hover:bg-slate-50 font-bold text-[var(--foreground)] transition">
+                                            class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--mint-100)] font-bold text-[var(--foreground)] transition">
                                         {{ $vItem->is_active ? 'Pause' : 'Activate' }}
                                     </button>
                                 </form>
@@ -816,7 +816,7 @@
                             <div class="flex items-center gap-1.5">
                                 @if($vItem->is_active)
                                     <a href="{{ route('spare-parts.show', ['slug' => $vItem->slug]) }}"
-                                       class="px-2.5 py-1 rounded-md text-emerald-900 font-bold hover:underline">
+                                       class="px-2.5 py-1 rounded-md text-[var(--accent-dark)] font-bold hover:underline">
                                         View ↗
                                     </a>
                                 @endif
@@ -858,27 +858,29 @@
         const sub = (opt.subtitle || '').replace(/"/g, '&quot;');
         const stock = opt.stock ?? '';
         return `
-            <div class="vsp-spec-row grid grid-cols-12 gap-2 items-center bg-white p-2 rounded-xl border border-emerald-900/15">
-                <div class="col-span-4">
+            <div class="vsp-spec-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-[var(--card)] p-2.5 rounded-lg border border-[var(--border)]">
+                <div class="sm:col-span-4">
                     <input type="text" name="spec_names[]" value="${name}" placeholder="Option Name (e.g. IPS / Original)"
-                           class="w-full rounded-lg border border-emerald-900/20 px-2.5 py-1.5 text-xs font-bold text-emerald-950">
+                           class="meramot-input px-2.5 py-1.5 text-xs font-bold">
                 </div>
-                <div class="col-span-3">
+                <div class="sm:col-span-3">
                     <input type="number" step="0.01" min="1" name="spec_prices[]" value="${price}" placeholder="Price ৳"
                            oninput="window.vspUpdatePromoPreview()"
-                           class="vsp-spec-price-input w-full rounded-lg border border-emerald-900/20 px-2.5 py-1.5 text-xs font-semibold text-emerald-950">
+                           class="vsp-spec-price-input meramot-input px-2.5 py-1.5 text-xs font-semibold tabular-nums">
                 </div>
-                <div class="col-span-3">
+                <div class="sm:col-span-3">
                     <input type="text" name="spec_subtitles[]" value="${sub}" placeholder="Note (e.g. 100% Genuine)"
-                           class="w-full rounded-lg border border-emerald-900/20 px-2.5 py-1.5 text-xs text-emerald-950">
+                           class="meramot-input px-2.5 py-1.5 text-xs">
                 </div>
-                <div class="col-span-1">
-                    <input type="number" min="0" name="spec_stocks[]" value="${stock}" placeholder="Qty"
-                           class="w-full rounded-lg border border-emerald-900/20 px-2 py-1.5 text-xs text-emerald-950">
-                </div>
-                <div class="col-span-1 text-right">
-                    <button type="button" onclick="this.closest('.vsp-spec-row').remove(); window.vspUpdatePromoPreview();"
-                            class="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 font-bold hover:bg-rose-100">✕</button>
+                <div class="flex items-center gap-2 sm:contents">
+                    <div class="flex-1 sm:col-span-1">
+                        <input type="number" min="0" name="spec_stocks[]" value="${stock}" placeholder="Qty"
+                               class="meramot-input px-2 py-1.5 text-xs tabular-nums">
+                    </div>
+                    <div class="sm:col-span-1 text-right">
+                        <button type="button" onclick="this.closest('.vsp-spec-row').remove(); window.vspUpdatePromoPreview();"
+                                class="w-8 h-8 rounded-md bg-rose-50 text-rose-700 font-bold hover:bg-rose-100">✕</button>
+                    </div>
                 </div>
             </div>
         `;

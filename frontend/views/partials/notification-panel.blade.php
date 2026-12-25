@@ -49,7 +49,7 @@
                     x-cloak
                     @click="clearAll()"
                     :disabled="busy"
-                    class="rounded-md px-2 py-1 text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition disabled:opacity-50"
+                    class="rounded-md px-2 py-1 text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition disabled:opacity-50"
                 >
                     Clear
                 </button>
@@ -122,7 +122,7 @@
                     @click="openItem(item)"
                     :class="[
                         item.severity === 'danger'
-                            ? 'bg-rose-50/85 hover:bg-rose-100/80 dark:bg-rose-950/35'
+                            ? 'bg-rose-50/85 hover:bg-rose-100/80 dark:bg-rose-950/35 dark:hover:bg-rose-900/50'
                             : (item.is_read
                                 ? 'bg-transparent hover:bg-[var(--mint-100)]/60'
                                 : 'bg-[var(--mint-100)]/90 hover:bg-[var(--mint-200)]/70'),
@@ -225,7 +225,7 @@
                                 <button
                                     type="button"
                                     @click="dismissItem(item.id)"
-                                    class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                                    class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
                                 >
                                     <i class="fa-regular fa-trash-can text-[10px] w-3.5"></i>
                                     <span>Remove</span>
@@ -287,7 +287,7 @@
                             @click="toggleSourceMute(src)"
                             :disabled="busy"
                             :class="src.muted
-                                ? 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200'
+                                ? 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-[var(--mint-200)]'
                                 : 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] hover:opacity-90'"
                             class="rounded-full px-3 py-1 text-[10px] font-bold transition shrink-0 disabled:opacity-50"
                             x-text="src.muted ? 'Muted' : 'On'"

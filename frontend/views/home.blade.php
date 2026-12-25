@@ -7,35 +7,35 @@
     <div class="space-y-4 sm:space-y-6 md:space-y-7">
 
         <!-- ── 1. Promotional Banners ── -->
-        <section class="grid {{ count($offerCards) > 1 ? 'grid-cols-2' : 'grid-cols-1' }} gap-2.5 sm:gap-3 md:gap-4" data-home-offer-grid data-offer-count="{{ count($offerCards) }}">
+        <section class="grid {{ count($offerCards) > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1' }} gap-3 md:gap-4" data-home-offer-grid data-offer-count="{{ count($offerCards) }}">
             @foreach($offerCards as $offer)
-                <article class="flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-2.5 sm:p-5 md:min-h-[168px] md:p-6 shadow-sm transition hover:border-[var(--accent-dark)]/45 min-w-0">
+                <article class="flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-3.5 sm:p-5 md:min-h-[168px] md:p-6 shadow-sm transition hover:border-[var(--accent-dark)]/45 hover:shadow-md min-w-0">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="inline-block rounded bg-[var(--mint-200)] px-1.5 sm:px-2 py-0.5 text-[8px] sm:text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-dark)] leading-none sm:leading-normal" data-i18n="offer_available">
+                            <span class="inline-block rounded bg-[var(--mint-200)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)] leading-tight" data-i18n="offer_available">
                                 Featured Offer
                             </span>
                             @if(!empty($offer['voucher_pill']))
-                                <span class="inline-flex items-center gap-1 rounded bg-white/85 dark:bg-[#102016]/90 border border-[var(--border)] dark:border-[#4ade80]/35 px-1.5 sm:px-2 py-0.5 text-[8px] sm:text-[10px] font-semibold text-[var(--accent-dark)] leading-none sm:leading-normal max-w-full truncate" data-home-offer-voucher-pill>
-                                    <i class="fa-solid fa-ticket text-[7px] sm:text-[9px] text-[var(--accent-dark)] shrink-0"></i>
+                                <span class="inline-flex items-center gap-1 rounded bg-white/90 dark:bg-[var(--card)] border border-[var(--border)] dark:border-[#4ade80]/35 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)] leading-tight max-w-full truncate" data-home-offer-voucher-pill>
+                                    <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
                                     <span class="truncate">{{ $offer['voucher_pill'] }}</span>
                                 </span>
                             @endif
                         </div>
-                        <h2 class="mt-1.5 sm:mt-2 text-xs sm:text-lg sm:leading-snug md:text-2xl font-bold leading-snug text-[var(--foreground)] line-clamp-2 sm:line-clamp-none" @if(!empty($offer['title_key'])) data-i18n="{{ $offer['title_key'] }}" @endif>
+                        <h2 class="mt-2 text-sm sm:text-lg sm:leading-snug md:text-2xl font-bold leading-snug text-[var(--foreground)] line-clamp-2 sm:line-clamp-none" @if(!empty($offer['title_key'])) data-i18n="{{ $offer['title_key'] }}" @endif>
                             {{ $offer['title'] }}
                         </h2>
-                        <p class="mt-1 sm:mt-1.5 line-clamp-2 text-[10px] sm:text-xs leading-snug sm:leading-relaxed md:max-w-xl md:text-sm text-[var(--muted-foreground)]" @if(!empty($offer['subtitle_key'])) data-i18n="{{ $offer['subtitle_key'] }}" @endif>
+                        <p class="mt-1 sm:mt-1.5 line-clamp-2 text-xs leading-relaxed md:max-w-xl md:text-sm text-[var(--muted-foreground)]" @if(!empty($offer['subtitle_key'])) data-i18n="{{ $offer['subtitle_key'] }}" @endif>
                             {{ $offer['subtitle'] }}
                         </p>
                     </div>
 
-                    <div class="mt-2.5 sm:mt-4 flex flex-wrap items-center justify-between gap-2">
-                        <a href="{{ $offer['href'] }}" class="inline-flex items-center justify-center rounded-md bg-[var(--accent-dark)] px-2.5 py-1 sm:px-4 sm:py-2 md:px-5 text-[11px] sm:text-xs md:text-sm font-semibold text-[var(--accent-foreground)] transition hover:opacity-90">
-                            <span data-i18n="explore_btn">Explore</span><span class="hidden md:inline" data-i18n="explore_shops_suffix">&nbsp;shops</span>
+                    <div class="mt-3 sm:mt-4 flex flex-wrap items-center justify-between gap-2">
+                        <a href="{{ $offer['href'] }}" class="meramot-btn-primary gap-1 px-3.5 py-2 sm:px-4 md:px-5 md:text-sm">
+                            <span data-i18n="explore_btn">Explore</span><span class="hidden sm:inline" data-i18n="explore_shops_suffix">shops</span>
                         </a>
                         @if(!empty($offer['expires_label']))
-                            <span class="hidden sm:inline-block text-[10px] font-medium text-[var(--muted-foreground)]">
+                            <span class="text-[10px] sm:text-[11px] font-medium text-[var(--muted-foreground)] tabular-nums">
                                 {{ $offer['expires_label'] }}
                             </span>
                         @endif
@@ -58,8 +58,8 @@
             <!-- Desktop Grid — 2 cols on md, 3 on lg -->
             <div class="hidden md:grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
                 @foreach($featuredShops->slice(0, 6) as $shop)
-                    <div class="h-full">
-                        <a href="/shops/{{ $shop->slug }}" class="flex h-full flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm transition hover:border-[var(--accent-dark)]/55 hover:shadow-md md:p-5">
+                    <div class="h-full min-w-0">
+                        <a href="/shops/{{ $shop->slug }}" class="meramot-panel flex h-full flex-col justify-between p-4 transition hover:border-[var(--accent-dark)]/55 hover:shadow-md md:p-5 min-w-0">
                             <div>
                                 <div class="flex items-start gap-3">
                                     @php $shopLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
@@ -115,16 +115,16 @@
                                 $homeShopVouchers = $shop->availableVouchers();
                                 $homeShowCount = $homeShopVouchers->count() > 2 ? 1 : 2;
                             @endphp
-                            <div class="mt-3.5 pt-3 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2">
-                                <div class="flex flex-wrap gap-1.5 min-w-0">
+                            <div class="mt-3.5 pt-3 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2 min-w-0 w-full">
+                                <div class="flex flex-wrap gap-1.5 min-w-0 max-w-full">
                                     @foreach($homeShopVouchers->take($homeShowCount) as $hv)
-                                        <span data-shop-voucher-badge="{{ $hv->code }}" class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs max-w-full">
+                                        <span data-shop-voucher-badge="{{ $hv->code }}" class="flex w-fit items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-sm min-w-0 max-w-full overflow-hidden">
                                             <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
-                                            <span class="truncate">{{ $hv->advertisedBadgeText() }}</span>
+                                            <span class="min-w-0 flex-1 truncate">{{ $hv->advertisedBadgeText() }}</span>
                                         </span>
                                     @endforeach
                                     @if($homeShopVouchers->count() > 2)
-                                        <span class="inline-flex items-center rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs">
+                                        <span class="inline-flex items-center rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-sm">
                                             +{{ $homeShopVouchers->count() - 1 }}
                                         </span>
                                     @elseif($homeShopVouchers->isEmpty() && !$shop->supportsCourierPickup() && $shop->supportsInShopRepair())
@@ -151,7 +151,7 @@
                         $mobVouchers = $shop->availableVouchers();
                         $topMobVoucher = $mobVouchers->first();
                     @endphp
-                    <a href="/shops/{{ $shop->slug }}" class="relative flex flex-col justify-between overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 shadow-sm transition hover:border-[var(--accent-dark)]/50 min-h-[144px]">
+                    <a href="/shops/{{ $shop->slug }}" class="meramot-panel relative flex flex-col justify-between overflow-hidden p-3 transition hover:border-[var(--accent-dark)]/50 min-h-[144px] min-w-0">
                         <!-- Top Row: Logo & Rating -->
                         @php $mobLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
                         <div class="flex items-start justify-between gap-2">
@@ -181,8 +181,8 @@
                         </div>
 
                         <!-- Bottom: Price & Alfresco Voucher Pill -->
-                        <div class="mt-auto pt-2 space-y-1.5 min-w-0 tabular-nums">
-                            <div class="flex items-end justify-between gap-1">
+                        <div class="mt-auto pt-2 space-y-1.5 min-w-0 w-full tabular-nums">
+                            <div class="flex items-end justify-between gap-1 min-w-0">
                                 <div class="flex flex-col min-w-0">
                                     <span class="text-[9px] font-medium uppercase text-[var(--muted-foreground)] leading-none truncate" data-i18n="starting_from">
                                         From
@@ -192,16 +192,16 @@
                                     </div>
                                 </div>
                                 @if($mobVouchers->count() > 1)
-                                    <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[8px] font-bold text-[var(--accent-dark)] leading-none shrink-0 shadow-2xs">
+                                    <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[8px] font-bold text-[var(--accent-dark)] leading-none shrink-0 shadow-sm">
                                         +{{ $mobVouchers->count() - 1 }}
                                     </span>
                                 @endif
                             </div>
 
                             @if($topMobVoucher)
-                                <div class="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2 py-0.5 text-[9px] font-bold text-[var(--accent-dark)] leading-tight shadow-2xs">
+                                <div class="flex w-fit min-w-0 max-w-full overflow-hidden items-center gap-1 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2 py-0.5 text-[9px] font-bold text-[var(--accent-dark)] leading-tight shadow-sm">
                                     <i class="fa-solid fa-ticket text-[8px] text-[var(--accent-dark)] shrink-0"></i>
-                                    <span class="truncate">{{ $topMobVoucher->advertisedBadgeText() }}</span>
+                                    <span class="min-w-0 flex-1 truncate">{{ $topMobVoucher->advertisedBadgeText() }}</span>
                                 </div>
                             @endif
                         </div>
@@ -224,10 +224,10 @@
                 Popular Categories
             </h2>
 
-            <div class="grid grid-cols-3 lg:grid-cols-6 gap-2.5 md:gap-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 md:gap-3">
                 @foreach($popularCategories as $item)
-                    <a href="{{ $item['href'] }}" class="flex min-w-0 flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 text-center shadow-sm transition hover:border-[var(--accent-dark)]/55 hover:shadow-md">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] md:h-11 md:w-11">
+                    <a href="{{ $item['href'] }}" class="meramot-panel flex min-w-0 flex-col items-center justify-center gap-2 p-3 text-center transition hover:border-[var(--accent-dark)]/55 hover:shadow-md">
+                        <div class="meramot-inset flex h-10 w-10 shrink-0 items-center justify-center text-[var(--accent-dark)] md:h-11 md:w-11">
                             @if(str_starts_with((string) ($item['sprite'] ?? ''), 'fa-'))
                                 <i class="fa-solid {{ $item['sprite'] }} text-base md:text-lg"></i>
                             @else
@@ -284,7 +284,7 @@
                         <button type="button"
                                 @click.prevent.stop="removeItem(item.label)"
                                 :aria-label="'Remove recent search ' + item.label"
-                                class="inline-flex h-6 w-6 mr-1 items-center justify-center rounded text-[11px] text-[var(--muted-foreground)] hover:bg-[var(--mint-100)] hover:text-[var(--foreground)] transition cursor-pointer">
+                                class="inline-flex h-6 w-6 mr-1 items-center justify-center rounded-full text-[11px] text-[var(--muted-foreground)] hover:bg-[var(--mint-100)] hover:text-[var(--foreground)] transition cursor-pointer">
                             ✕
                         </button>
                     </div>

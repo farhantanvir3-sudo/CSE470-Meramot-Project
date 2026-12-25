@@ -153,10 +153,10 @@
                     </span>
                 @endif
             </div>
-            <h1 class="text-lg sm:text-2xl font-bold text-[var(--foreground)] leading-tight flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)] leading-tight flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span><i class="fa-solid fa-store text-[var(--accent-dark)] mr-1.5 text-base sm:text-xl"></i>{{ $brandTitle }} — Operations Dashboard</span>
                 @if($vendorProfile->is_branched)
-                    <span class="hidden sm:inline-flex items-center gap-1 rounded bg-[var(--accent-dark)] px-3 py-0.5 text-xs font-bold text-[var(--accent-foreground)]">
+                    <span class="hidden sm:inline-flex items-center gap-1 rounded bg-[var(--accent-dark)] px-3 py-0.5 text-xs font-bold text-[var(--accent-foreground)] tabular-nums">
                         <i class="fa-solid fa-code-branch text-[10px]"></i>
                         <span>Multi-Branch Brand ({{ count($branches) }} Shops)</span>
                     </span>
@@ -183,7 +183,7 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
                 type="button"
                 @click="activeTab = 'branches'"
@@ -235,20 +235,20 @@
             <i class="fa-solid fa-mobile-screen-button text-amber-700 text-base"></i>
             <div>
                 <span class="font-bold">Phone number not verified</span>
-                <span class="text-amber-900/90 ml-1" x-text="vendorPhone ? '(' + vendorPhone + ')' : '(No number saved)'"></span>
+                <span class="text-amber-900/90 ml-1 tabular-nums" x-text="vendorPhone ? '(' + vendorPhone + ')' : '(No number saved)'"></span>
             </div>
         </div>
         <button
             type="button"
             @click="openPhoneVerifyModal()"
-            class="rounded-full bg-[var(--accent-dark)] px-4 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+            class="meramot-btn-primary px-4 py-1.5 text-[11px]"
         >
             Verify Phone Number
         </button>
     </div>
 
     <!-- ── Multi-Branch Switcher Bar ── -->
-    <div class="mb-3 sm:mb-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 sm:p-3.5 shadow-sm text-xs">
+    <div class="mb-3 sm:mb-5 meramot-panel p-2.5 sm:p-3.5 text-xs">
         <div class="flex items-center justify-between gap-2 mb-1.5 md:hidden">
             <span class="font-bold uppercase tracking-wider text-[10px] text-[var(--muted-foreground)]">
                 <i class="fa-solid fa-building-circle-check text-[var(--accent-dark)] mr-1"></i>Active Scope:
@@ -262,7 +262,7 @@
             </button>
         </div>
         <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto md:flex-wrap no-scrollbar max-w-full pb-0.5 md:pb-0">
+            <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto md:flex-wrap no-scrollbar max-w-full pb-0.5 md:pb-0 tabular-nums">
                 <span class="hidden md:inline-flex items-center font-bold uppercase tracking-wider text-[10px] text-[var(--muted-foreground)] shrink-0">
                     <i class="fa-solid fa-building-circle-check text-[var(--accent-dark)] mr-1"></i>Active Scope:
                 </span>
@@ -297,12 +297,12 @@
     </div>
 
     <!-- ── Dashboard Navigation Tabs ── -->
-    <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-1.5 lg:gap-2 border-b border-[var(--border)] pb-2.5 sm:pb-3 mb-3.5 sm:mb-6 text-[11px] sm:text-xs xl:text-sm min-w-0">
+    <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-1.5 lg:gap-2 border-b border-[var(--border)] pb-2.5 sm:pb-3 mb-3.5 sm:mb-6 text-[11px] sm:text-xs xl:text-sm min-w-0 tabular-nums">
         <button
             type="button"
             @click="activeTab = 'overview'"
-            :class="activeTab === 'overview' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            :class="activeTab === 'overview' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
+            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-chart-pie text-xs shrink-0"></i>
@@ -313,8 +313,8 @@
         <button
             type="button"
             @click="activeTab = 'branches'"
-            :class="activeTab === 'branches' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            :class="activeTab === 'branches' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
+            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-code-branch text-xs text-[var(--accent-dark)] shrink-0"></i>
@@ -327,8 +327,8 @@
         <button
             type="button"
             @click="activeTab = 'marketplace'"
-            :class="activeTab === 'marketplace' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            :class="activeTab === 'marketplace' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
+            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-gavel text-xs text-amber-600 shrink-0"></i>
@@ -341,8 +341,8 @@
         <button
             type="button"
             @click="activeTab = 'direct_orders'"
-            :class="activeTab === 'direct_orders' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            :class="activeTab === 'direct_orders' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
+            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-box text-xs text-emerald-700 shrink-0"></i>
@@ -354,8 +354,8 @@
         <button
             type="button"
             @click="activeTab = 'assigned_jobs'"
-            :class="activeTab === 'assigned_jobs' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            :class="activeTab === 'assigned_jobs' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
+            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-screwdriver-wrench text-xs text-[var(--accent-dark)] shrink-0"></i>
@@ -373,8 +373,8 @@
             type="button"
             @click="activeTab = 'services_deals'"
             data-vendor-services-deals-tab-btn
-            :class="activeTab === 'services_deals' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            :class="activeTab === 'services_deals' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
+            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-tags text-xs text-red-600 shrink-0"></i>
@@ -389,8 +389,8 @@
         <button
             type="button"
             @click="activeTab = 'spare_parts'"
-            :class="activeTab === 'spare_parts' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            :class="activeTab === 'spare_parts' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
+            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-microchip text-xs text-rose-600 shrink-0"></i>
@@ -403,8 +403,8 @@
             type="button"
             @click="activeTab = 'vouchers'"
             data-vendor-vouchers-tab-btn
-            :class="activeTab === 'vouchers' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            :class="activeTab === 'vouchers' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
+            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-ticket text-xs text-[var(--accent-dark)] shrink-0"></i>
@@ -416,8 +416,8 @@
         <button
             type="button"
             @click="activeTab = 'payouts'"
-            :class="activeTab === 'payouts' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            :class="activeTab === 'payouts' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
+            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-money-bill-transfer text-xs text-emerald-700 shrink-0"></i>
@@ -631,7 +631,7 @@
             </div>
 
             <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
-                <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-0.5 text-[11px]" role="group" aria-label="Analytics Period Filter">
+                <div class="inline-flex rounded-md border border-[var(--border)] bg-[var(--mint-100)] p-0.5 text-[11px]" role="group" aria-label="Analytics Period Filter">
                     <template x-for="p in periods" :key="p.key">
                         <button
                             type="button"
@@ -639,7 +639,7 @@
                             :disabled="loading"
                             :aria-pressed="period === p.key"
                             :class="period === p.key ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--mint-200)] font-semibold'"
-                            class="rounded-md px-2.5 py-1 transition whitespace-nowrap"
+                            class="min-h-[34px] sm:min-h-0 rounded-md px-2.5 py-1 transition whitespace-nowrap"
                             x-text="p.label"
                         ></button>
                     </template>
@@ -650,7 +650,7 @@
                     :href="exportUrl"
                     x-data="{ exporting: false }"
                     @click="exporting = true; setTimeout(() => { exporting = false; }, 1800)"
-                    class="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition whitespace-nowrap"
+                    class="meramot-btn-secondary min-h-[40px] sm:min-h-0 px-3 py-1.5 text-[11px] whitespace-nowrap"
                 >
                     <i class="fa-solid" :class="exporting ? 'fa-circle-notch fa-spin' : 'fa-file-csv'"></i>
                     <span x-text="exporting ? 'Exporting...' : 'Export CSV'">Export CSV</span>
@@ -660,34 +660,34 @@
 
         <!-- 4 Summary KPI Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 tabular-nums">
-            <div class="meramot-card p-3 sm:p-5 min-w-0 shadow-sm">
+            <div class="meramot-panel p-3 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Gross Inflow</span>
-                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-sack-dollar text-[10px] sm:text-xs"></i></span>
+                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-sack-dollar text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-[var(--accent-dark)] whitespace-nowrap">৳{{ number_format($branchMetrics['gross_inflow'] ?? 48500) }}</span>
                 <span class="text-[10px] text-[var(--muted-foreground)] block mt-0.5 sm:mt-1 truncate"><i class="fa-solid fa-arrow-trend-up text-[var(--accent-dark)]"></i> {{ $activeBranch ? ($activeBranch->display_branch_tag ?: $activeBranch->area) : 'Across ' . count($branches) . ' branches' }}</span>
             </div>
-            <div class="meramot-card p-3 sm:p-5 min-w-0 shadow-sm">
+            <div class="meramot-panel p-3 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Active Repair Jobs</span>
-                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-screwdriver-wrench text-[10px] sm:text-xs"></i></span>
+                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-screwdriver-wrench text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-[var(--foreground)]">{{ $branchMetrics['active_jobs_count'] ?? 8 }}</span>
                 <span class="text-[10px] text-[var(--muted-foreground)] block mt-0.5 sm:mt-1 truncate">Bench &amp; rider queue</span>
             </div>
-            <div class="meramot-card p-3 sm:p-5 min-w-0 shadow-sm">
+            <div class="meramot-panel p-3 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Active Shop Branches</span>
-                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-code-branch text-[10px] sm:text-xs"></i></span>
+                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-code-branch text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-[var(--foreground)]">{{ count($branches) }}</span>
                 <span class="text-[10px] text-[var(--accent-dark)] font-semibold block mt-0.5 sm:mt-1 truncate">{{ $vendorProfile->is_branched ? 'Branch Tags Active on Tiles' : 'Single Storefront Mode' }}</span>
             </div>
-            <div class="meramot-card p-3 sm:p-5 min-w-0 shadow-sm">
+            <div class="meramot-panel p-3 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Customer Rating</span>
-                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg sm:rounded-xl bg-amber-100 text-amber-700"><i class="fa-solid fa-star text-[10px] sm:text-xs"></i></span>
+                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><i class="fa-solid fa-star text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-amber-500 whitespace-nowrap">★ {{ number_format($branchMetrics['avg_rating'] ?? 4.9, 1) }}</span>
                 <span class="text-[10px] text-[var(--muted-foreground)] block mt-0.5 sm:mt-1 truncate">Based on {{ number_format($branchMetrics['total_reviews'] ?? 84) }} reviews</span>
@@ -695,9 +695,9 @@
         </div>
 
         <!-- R15 Detailed Performance KPI Cards (Win Rate, Net vs Offsets, Turnaround & SLA, Ratings Distribution) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 text-xs tabular-nums">
             <!-- Bid Win Rate -->
-            <div class="meramot-card p-3.5 sm:p-5 min-w-0 shadow-sm space-y-2">
+            <div class="meramot-panel p-3.5 sm:p-5 min-w-0 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Bid Win Rate</span>
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-gavel text-xs"></i></span>
@@ -881,7 +881,7 @@
                         <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Workshop Revenue Growth &amp; Performance Analytics</h2>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-1.5 text-xs shrink-0">
+                    <div class="grid grid-cols-1 min-[420px]:grid-cols-3 gap-1.5 text-xs shrink-0">
                         <div class="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-center" style="background-color: color-mix(in srgb, var(--mint-100) 55%, transparent);">
                             <span class="block text-[9px] font-bold uppercase text-[var(--muted-foreground)]">Earnings</span>
                             <span class="font-mono font-bold text-[var(--accent-dark)]" x-text="'৳' + formatMoney(analytics.earnings_trend?.total_earning ?? 0, 0)">৳{{ number_format($vaTrend['total_earning'] ?? 0, 0) }}</span>
@@ -1070,51 +1070,51 @@
             </div>
 
             <!-- Desktop / Tablet Horizontal Table -->
-            <div class="hidden md:block overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+            <div class="hidden md:block meramot-table-wrap shadow-none">
+                <table class="meramot-table tabular-nums">
                     <thead>
-                        <tr class="border-b border-[var(--border)] text-[10px] font-bold uppercase text-[var(--muted-foreground)]">
-                            <th class="py-2 pr-3">Branch</th>
-                            <th class="py-2 px-2 text-right whitespace-nowrap">Bids (Win %)</th>
-                            <th class="py-2 px-2 text-right whitespace-nowrap">Orders</th>
-                            <th class="py-2 px-2 text-right whitespace-nowrap">Gross Rev</th>
-                            <th class="py-2 px-2 text-right whitespace-nowrap">Cash Offset</th>
-                            <th class="py-2 px-2 text-right whitespace-nowrap">Unsettled</th>
-                            <th class="py-2 px-2 text-right whitespace-nowrap">Turnaround</th>
-                            <th class="py-2 px-2 text-right whitespace-nowrap">Rating</th>
-                            <th class="py-2 pl-2 text-right whitespace-nowrap">Scope</th>
+                        <tr>
+                            <th>Branch</th>
+                            <th class="text-right whitespace-nowrap">Bids (Win %)</th>
+                            <th class="text-right whitespace-nowrap">Orders</th>
+                            <th class="text-right whitespace-nowrap">Gross Rev</th>
+                            <th class="text-right whitespace-nowrap">Cash Offset</th>
+                            <th class="text-right whitespace-nowrap">Unsettled</th>
+                            <th class="text-right whitespace-nowrap">Turnaround</th>
+                            <th class="text-right whitespace-nowrap">Rating</th>
+                            <th class="text-right whitespace-nowrap">Scope</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[var(--border)]">
+                    <tbody>
                         @forelse($vaRollup as $bIdx => $bRow)
-                            <tr class="hover:bg-[var(--mint-100)] transition">
-                                <td class="py-2.5 pr-3">
+                            <tr class="hover:bg-[var(--mint-100)]/60 transition">
+                                <td>
                                     <div class="font-bold text-[var(--foreground)]">{{ $bRow['branch_tag'] ?: $bRow['name'] }}</div>
                                     <div class="text-[10px] text-[var(--muted-foreground)]">{{ $bRow['area'] ? $bRow['area'] . ', ' : '' }}{{ $bRow['city'] }}</div>
                                 </td>
-                                <td class="py-2.5 px-2 text-right font-mono whitespace-nowrap" x-text="formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.accepted_bids ?? 0) + '/' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.total_bids ?? 0) + ' (' + Number(analytics.branch_rollup?.[{{ $bIdx }}]?.win_rate_pct ?? 0).toFixed(1) + '%)'">
+                                <td class="text-right font-mono whitespace-nowrap" x-text="formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.accepted_bids ?? 0) + '/' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.total_bids ?? 0) + ' (' + Number(analytics.branch_rollup?.[{{ $bIdx }}]?.win_rate_pct ?? 0).toFixed(1) + '%)'">
                                     {{ $bRow['accepted_bids'] }}/{{ $bRow['total_bids'] }} ({{ number_format((float) $bRow['win_rate_pct'], 1) }}%)
                                 </td>
-                                <td class="py-2.5 px-2 text-right font-mono whitespace-nowrap" x-text="formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.completed_orders ?? 0) + '/' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.total_orders ?? 0)">
+                                <td class="text-right font-mono whitespace-nowrap" x-text="formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.completed_orders ?? 0) + '/' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.total_orders ?? 0)">
                                     {{ $bRow['completed_orders'] }}/{{ $bRow['total_orders'] }}
                                 </td>
-                                <td class="py-2.5 px-2 text-right font-mono font-semibold text-[var(--foreground)] whitespace-nowrap" x-text="'৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.gross_revenue ?? 0)">
+                                <td class="text-right font-mono font-semibold text-[var(--foreground)] whitespace-nowrap" x-text="'৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.gross_revenue ?? 0)">
                                     ৳{{ number_format((float) $bRow['gross_revenue'], 2) }}
                                 </td>
-                                <td class="py-2.5 px-2 text-right font-mono text-amber-700 whitespace-nowrap" x-text="'-৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.counter_cash_commission_offset ?? 0)">
+                                <td class="text-right font-mono text-amber-700 whitespace-nowrap" x-text="'-৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.counter_cash_commission_offset ?? 0)">
                                     -৳{{ number_format((float) $bRow['counter_cash_commission_offset'], 2) }}
                                 </td>
-                                <td class="py-2.5 px-2 text-right font-mono font-bold text-[var(--accent-dark)] whitespace-nowrap" x-text="'৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.unsettled_balance ?? 0)">
+                                <td class="text-right font-mono font-bold text-[var(--accent-dark)] whitespace-nowrap" x-text="'৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.unsettled_balance ?? 0)">
                                     ৳{{ number_format((float) $bRow['unsettled_balance'], 2) }}
                                 </td>
-                                <td class="py-2.5 px-2 text-right font-mono whitespace-nowrap" x-text="Number(analytics.branch_rollup?.[{{ $bIdx }}]?.avg_turnaround_hours ?? 0).toFixed(1) + 'h'">
+                                <td class="text-right font-mono whitespace-nowrap" x-text="Number(analytics.branch_rollup?.[{{ $bIdx }}]?.avg_turnaround_hours ?? 0).toFixed(1) + 'h'">
                                     {{ number_format((float) $bRow['avg_turnaround_hours'], 1) }}h
                                 </td>
-                                <td class="py-2.5 px-2 text-right font-mono whitespace-nowrap" x-text="'★ ' + Number(analytics.branch_rollup?.[{{ $bIdx }}]?.avg_rating ?? 0).toFixed(2) + ' (' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.review_count ?? 0) + ')'">
+                                <td class="text-right font-mono whitespace-nowrap" x-text="'★ ' + Number(analytics.branch_rollup?.[{{ $bIdx }}]?.avg_rating ?? 0).toFixed(2) + ' (' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.review_count ?? 0) + ')'">
                                     ★ {{ number_format((float) $bRow['avg_rating'], 2) }} ({{ $bRow['review_count'] }})
                                 </td>
-                                <td class="py-2.5 pl-2 text-right whitespace-nowrap">
-                                    <a href="/vendor/dashboard?shop_id={{ $bRow['shop_id'] }}" class="inline-flex items-center rounded border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                                <td class="text-right whitespace-nowrap">
+                                    <a href="/vendor/dashboard?shop_id={{ $bRow['shop_id'] }}" class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
                                         Open Branch
                                     </a>
                                 </td>
@@ -1551,9 +1551,9 @@
                             value="{{ ($branches->first()?->area ?? 'Main') . ' Flagship' }}"
                             placeholder="Primary Branch Tag (e.g. Banani HQ)"
                             required
-                            class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-xs font-semibold text-[var(--foreground)] outline-none"
+                            class="meramot-input px-3.5 py-2 text-xs font-semibold"
                         >
-                        <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition whitespace-nowrap">
+                        <button type="submit" class="meramot-btn-primary px-5 py-2.5 text-xs whitespace-nowrap">
                             <i class="fa-solid fa-code-branch mr-1"></i> Enable Branching Option
                         </button>
                     </form>
@@ -1681,7 +1681,7 @@
                                         name="branch_name"
                                         x-model="bName"
                                         required
-                                        class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-semibold outline-none"
+                                        class="meramot-input w-full px-3 py-2 text-xs font-semibold"
                                     >
                                 </div>
                             @endif
@@ -1692,7 +1692,7 @@
                                     <button
                                         type="button"
                                         @click="openMapFor({{ $branch->id }})"
-                                        class="rounded bg-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-foreground)]"
+                                        class="rounded-md bg-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-foreground)]"
                                     >
                                         <i class="fa-solid fa-map-location-dot mr-1"></i>Pick on Map
                                     </button>
@@ -1703,20 +1703,20 @@
                                     x-model="gpsAddr"
                                     @input="if (sameGps) pubAddr = gpsAddr"
                                     required
-                                    class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs outline-none"
+                                    class="meramot-input w-full px-3 py-2 text-xs"
                                 >
                                 <input type="hidden" name="latitude" :value="lat">
                                 <input type="hidden" name="longitude" :value="lng">
                             </div>
 
-                            <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 font-bold">
+                            <label class="flex items-center gap-2 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 font-bold text-[var(--foreground)]">
                                 <input
                                     type="checkbox"
                                     name="same_as_gps_location"
                                     value="1"
                                     x-model="sameGps"
                                     @change="if (sameGps) pubAddr = gpsAddr"
-                                    class="accent-[#244229]"
+                                    class="accent-[var(--accent-dark)]"
                                 >
                                 <span>Use pinned map coordinates as my public storefront address</span>
                             </label>
@@ -1729,7 +1729,7 @@
                                     x-model="pubAddr"
                                     :readonly="sameGps"
                                     required
-                                    class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-300)] px-3 py-2 text-xs outline-none"
+                                    class="meramot-input w-full px-3 py-2 text-xs"
                                 >
                             </div>
 
@@ -1757,12 +1757,12 @@
                                         inputmode="tel"
                                         maxlength="14"
                                         placeholder="01XXXXXXXXX"
-                                        class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs outline-none focus:border-[var(--accent-dark)]"
+                                        class="meramot-input w-full px-3 py-2 text-xs tabular-nums"
                                     >
                                 </div>
                             </div>
 
-                            <button type="submit" class="w-full rounded-full bg-[var(--accent-dark)] py-2 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                            <button type="submit" class="meramot-btn-primary w-full py-2.5 text-xs">
                                 Save Dual Locations &amp; Branch Info
                             </button>
                         </form>
@@ -1772,7 +1772,7 @@
         </div>
 
         <!-- Section C: Spread Business — Open a New Shop Branch Anywhere in Bangladesh -->
-        <div class="meramot-card p-3.5 sm:p-6 md:p-7 shadow-sm">
+        <div class="meramot-panel p-3.5 sm:p-6 md:p-7">
             <div class="mb-4 sm:mb-5 border-b border-[var(--border)] pb-3 sm:pb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-dark)]">Business Expansion</span>
@@ -1784,7 +1784,7 @@
                 <button
                     type="button"
                     @click="openMapFor('new')"
-                    class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition"
+                    class="meramot-btn-primary px-4 py-2 text-xs"
                 >
                     <i class="fa-solid fa-map-location-dot"></i>
                     <span>Pin New Branch on Map</span>
@@ -1802,7 +1802,7 @@
                             type="text"
                             value="{{ $brandTitle }}"
                             readonly
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-3 text-xs font-bold text-[var(--accent-dark)] cursor-not-allowed"
+                            class="w-full rounded-md border border-[var(--border)] bg-[var(--mint-100)] p-3 text-xs font-bold text-[var(--accent-dark)] cursor-not-allowed"
                         >
                     </div>
 
@@ -1814,14 +1814,14 @@
                             x-model="newBranch.branchName"
                             placeholder="e.g. Sylhet Zindabazar Hub or Dhanmondi 27"
                             required
-                            class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] p-3 text-xs outline-none"
+                            class="meramot-input w-full p-3 text-xs"
                         >
                     </div>
                 </div>
 
                 @if(!$vendorProfile->is_branched)
-                    <div class="rounded-lg border border-amber-300 bg-amber-50/80 p-3.5">
-                        <label class="block font-bold text-amber-950 mb-1">
+                    <div class="rounded-lg border border-amber-300 bg-amber-50/80 dark:bg-amber-950/30 p-3.5">
+                        <label class="block font-bold text-amber-950 dark:text-amber-200 mb-1">
                             Branch Tag for Your Existing First Shop ({{ $branches->first()?->area ?? 'HQ' }}) *
                         </label>
                         <input
@@ -1829,12 +1829,12 @@
                             name="primary_branch_name"
                             x-model="newBranch.primaryBranchName"
                             required
-                            class="w-full sm:w-96 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-[var(--foreground)] outline-none"
+                            class="meramot-input w-full sm:w-96 border-amber-300 px-3 py-2 text-xs font-semibold"
                         >
                     </div>
                 @endif
 
-                <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4 space-y-3">
+                <div class="meramot-inset rounded-lg p-4 space-y-3">
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">
                             1. Map Pin Address * <span class="font-normal text-[var(--muted-foreground)]">(Pin on map or enter street and neighborhood)</span>
@@ -1846,17 +1846,17 @@
                             @input="if (newBranch.sameAsGps) newBranch.vendorAddress = newBranch.gpsAddress"
                             placeholder="e.g. Zindabazar Point, Sylhet"
                             required
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 text-xs outline-none"
+                            class="meramot-input w-full p-3 text-xs"
                         >
                         <div class="mt-2.5 space-y-3">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">GPS Latitude *</label>
-                                    <input type="number" step="any" min="-90" max="90" name="latitude" x-model="newBranch.lat" required class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-mono">
+                                    <input type="number" step="any" min="-90" max="90" name="latitude" x-model="newBranch.lat" required class="meramot-input w-full px-3 py-1.5 text-xs font-mono tabular-nums">
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-0.5">GPS Longitude *</label>
-                                    <input type="number" step="any" min="-180" max="180" name="longitude" x-model="newBranch.lng" required class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-mono">
+                                    <input type="number" step="any" min="-180" max="180" name="longitude" x-model="newBranch.lng" required class="meramot-input w-full px-3 py-1.5 text-xs font-mono tabular-nums">
                                 </div>
                             </div>
                             @include('vendor.partials.branch-location-picker-fields', [
@@ -1872,14 +1872,14 @@
                         </div>
                     </div>
 
-                    <label class="flex items-center gap-2.5 cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 font-bold text-[var(--foreground)]">
+                    <label class="flex items-center gap-2.5 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 font-bold text-[var(--foreground)]">
                         <input
                             type="checkbox"
                             name="same_as_gps_location"
                             value="1"
                             x-model="newBranch.sameAsGps"
                             @change="if (newBranch.sameAsGps) newBranch.vendorAddress = newBranch.gpsAddress"
-                            class="h-4 w-4 accent-[#244229]"
+                            class="h-4 w-4 accent-[var(--accent-dark)]"
                         >
                         <span>Use GPS approximate location as Vendor-Provided Public Shop Address (1 &amp; 2 same)</span>
                     </label>
@@ -1893,30 +1893,30 @@
                             name="address"
                             x-model="newBranch.vendorAddress"
                             :readonly="newBranch.sameAsGps"
-                            :class="newBranch.sameAsGps ? 'opacity-75 cursor-not-allowed bg-[var(--card)]' : 'bg-[var(--mint-300)] focus:bg-[var(--mint-100)]'"
+                            :class="newBranch.sameAsGps ? 'opacity-75 cursor-not-allowed' : ''"
                             placeholder="e.g. Level 2, Shop 218, Al-Hamra Shopping City, Zindabazar, Sylhet"
                             required
-                            class="w-full rounded-lg border-2 border-[var(--border)] p-3 text-xs outline-none"
+                            class="meramot-input w-full p-3 text-xs"
                         >
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Branch Contact Phone</label>
-                        <input type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="14" placeholder="+88017XXXXXXXX" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] p-2.5 text-xs">
+                        <input type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="14" placeholder="+88017XXXXXXXX" class="meramot-input w-full p-2.5 text-xs">
                     </div>
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Inspection Fee (৳)</label>
-                        <input type="number" min="0" step="0.01" name="inspection_fee" value="250" onwheel="this.blur()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] p-2.5 text-xs">
+                        <input type="number" min="0" step="0.01" name="inspection_fee" value="250" onwheel="this.blur()" class="meramot-input w-full p-2.5 text-xs">
                     </div>
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Base Labor Fee (৳)</label>
-                        <input type="number" min="0" step="0.01" name="base_labor_fee" value="500" onwheel="this.blur()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] p-2.5 text-xs">
+                        <input type="number" min="0" step="0.01" name="base_labor_fee" value="500" onwheel="this.blur()" class="meramot-input w-full p-2.5 text-xs">
                     </div>
                 </div>
 
-                <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-7 py-3 text-xs font-bold text-[var(--accent-foreground)] shadow-md hover:opacity-90 transition">
+                <button type="submit" class="meramot-btn-primary px-7 py-3 text-xs">
                     <i class="fa-solid fa-plus mr-1.5"></i> Launch New Branch Under {{ $brandTitle }}
                 </button>
             </form>
@@ -1924,7 +1924,7 @@
 
         @if(isset($aiShop) && $aiShop)
         <!-- Mistri AI Service Suggestions Card -->
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
+        <div class="meramot-panel p-4 sm:p-6 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
                 <div>
                     <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)] flex items-center gap-2">
@@ -1959,7 +1959,7 @@
                         @disabled(!$aiShop->ai_suggestions_enabled)
                         class="rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] shadow transition inline-flex items-center gap-2"
                     >
-                        <i class="fa-solid fa-lightbulb text-amber-300"></i>
+                        <i class="fa-solid fa-lightbulb text-[var(--accent-foreground)]"></i>
                         <span>Get AI Suggestions</span>
                     </button>
                 </form>
@@ -2129,7 +2129,7 @@
                 </template>
             </div>
         </div>
-        <div class="meramot-card p-4 sm:p-6 shadow-sm" x-data="{ orderQ: '', orderMode: 'all' }">
+        <div class="meramot-panel p-4 sm:p-6" x-data="{ orderQ: '', orderMode: 'all' }">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
                     <h3 class="font-bold text-base text-[var(--foreground)]">Incoming Direct Orders</h3>
@@ -2138,13 +2138,13 @@
                 <a href="/packages/catalog" class="text-xs font-bold text-[var(--accent-dark)] hover:underline whitespace-nowrap">View Service Packages &rarr;</a>
             </div>
             @if(($directOrders ?? collect())->isNotEmpty())
-                <div class="mb-4 flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/70 p-2.5 text-xs">
+                <div class="meramot-inset mb-4 flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg p-2.5 text-xs">
                     <div class="relative flex-1 min-w-0">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--muted-foreground)]"></i>
                         <input type="text"
                                x-model="orderQ"
                                placeholder="Filter direct orders by #ID, title, or customer..."
-                               class="w-full min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                               class="meramot-input w-full min-h-[40px] sm:min-h-[34px] pl-8 pr-8 py-1.5 text-xs">
                         <button type="button"
                                 x-show="orderQ.trim().length > 0"
                                 x-cloak
@@ -2153,7 +2153,7 @@
                                 class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <select x-model="orderMode" class="min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none">
+                        <select x-model="orderMode" aria-label="Filter direct orders by handover mode" class="meramot-input min-h-[40px] sm:min-h-[34px] px-2.5 py-1.5 text-xs font-semibold">
                             <option value="all">All Handovers</option>
                             <option value="courier">Courier</option>
                             <option value="inshop">In-Shop / Pickup</option>
@@ -2328,7 +2328,7 @@
                                     </p>
                                 @endif
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $order->id) }}" class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                                    <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $order->id) }}" class="flex flex-wrap items-center gap-2 w-full sm:flex-1 sm:min-w-[260px]">
                                         @csrf
                                         <input type="hidden" name="quote_action" value="quote">
                                         <input
@@ -2339,16 +2339,16 @@
                                             required
                                             value="{{ $existingQuoteFeePerUnit !== null && $existingQuoteFeePerUnit > 0 ? $existingQuoteFeePerUnit : '' }}"
                                             placeholder="৳ per qty"
-                                            class="w-28 rounded border border-[var(--border)] bg-[var(--mint-50)] px-2.5 py-1.5 font-semibold text-[var(--foreground)] outline-none"
+                                            class="meramot-input w-28 px-2.5 py-1.5 font-semibold tabular-nums"
                                         >
                                         <input
                                             type="text"
                                             name="note"
                                             maxlength="400"
                                             placeholder="Optional note (e.g. includes thermal paste)"
-                                            class="flex-1 min-w-[160px] rounded border border-[var(--border)] bg-[var(--mint-50)] px-2.5 py-1.5 text-[var(--foreground)] outline-none"
+                                            class="meramot-input w-full sm:flex-1 sm:min-w-[160px] px-2.5 py-1.5"
                                         >
-                                        <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                        <button type="submit" class="meramot-btn-primary px-3.5 py-1.5 text-[11px] whitespace-nowrap">
                                             {{ $installQuoteStatus === 'QUOTED' ? 'Revise Quote' : 'Send Quote' }}
                                         </button>
                                     </form>
@@ -2396,13 +2396,13 @@
                 </span>
             </div>
             @if($spOrdersTotal > 0)
-                <div class="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/70 p-2.5 text-xs">
+                <div class="meramot-inset flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg p-2.5 text-xs">
                     <div class="relative flex-1 min-w-0">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--muted-foreground)]"></i>
                         <input type="text"
                                x-model="spOrderQ"
                                placeholder="Search spare parts orders by #ID, item, or customer..."
-                               class="w-full min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                               class="meramot-input w-full min-h-[40px] sm:min-h-[34px] pl-8 pr-8 py-1.5 text-xs">
                         <button type="button"
                                 x-show="spOrderQ.trim().length > 0"
                                 x-cloak
@@ -2411,7 +2411,7 @@
                                 class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <select x-model="spOrderStatus" class="min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none">
+                        <select x-model="spOrderStatus" aria-label="Filter spare parts orders by status" class="meramot-input min-h-[40px] sm:min-h-[34px] px-2.5 py-1.5 text-xs font-semibold">
                             <option value="all">All Statuses</option>
                             <option value="active">Active</option>
                             <option value="completed">Completed</option>
@@ -2638,13 +2638,13 @@
                 </div>
             </div>
             @if(($activeJobs ?? collect())->isNotEmpty())
-                <div class="mb-3 flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/70 p-2.5 text-xs">
+                <div class="meramot-inset mb-3 flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg p-2.5 text-xs">
                     <div class="relative flex-1 min-w-0">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--muted-foreground)]"></i>
                         <input type="text"
                                x-model="jobQ"
                                placeholder="Search bench jobs by #ID, device, or customer..."
-                               class="w-full min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                               class="meramot-input w-full min-h-[40px] sm:min-h-[34px] pl-8 pr-8 py-1.5 text-xs">
                         <button type="button"
                                 x-show="jobQ.trim().length > 0"
                                 x-cloak
@@ -2653,7 +2653,7 @@
                                 class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <select x-model="jobStatus" class="min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none">
+                        <select x-model="jobStatus" aria-label="Filter repair jobs by bench stage" class="meramot-input min-h-[40px] sm:min-h-[34px] px-2.5 py-1.5 text-xs font-semibold">
                             <option value="all">All Stages</option>
                             <option value="AT_SHOP">At Shop</option>
                             <option value="DIAGNOSING">Diagnosing</option>
@@ -2793,7 +2793,7 @@
 
                                 <div class="flex flex-col items-stretch gap-2 w-full lg:w-auto shrink-0">
                                     <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto shrink-0">
-                                        <select name="status" x-model="chosenStatus" class="w-full sm:w-auto min-w-0 max-w-full rounded-xl border border-[var(--border)] bg-[var(--mint-300)] p-2 font-bold text-xs outline-none">
+                                        <select name="status" x-model="chosenStatus" aria-label="Select repair job status" class="meramot-input w-full sm:w-auto min-w-0 max-w-full p-2 font-bold text-xs">
                                             <option value="AT_SHOP">At Shop (Received)</option>
                                             <option value="DIAGNOSING">Diagnosing Bench</option>
                                             @if($isCustomRepair)
@@ -2809,12 +2809,12 @@
                                                 type="button"
                                                 x-show="chosenStatus !== 'WAITING_APPROVAL'"
                                                 @click="toggleQuoteEditor()"
-                                                class="flex-1 sm:flex-initial rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition shrink-0 whitespace-nowrap"
+                                                class="meramot-btn-secondary flex-1 sm:flex-initial px-3.5 py-2 text-xs shrink-0 whitespace-nowrap"
                                                 x-text="editingQuote ? 'Hide Quote Editor' : 'Edit Final Quote'"
                                             ></button>
                                         @endif
 
-                                        <button type="submit" class="flex-1 sm:flex-initial rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-white hover:opacity-90 transition shrink-0 whitespace-nowrap">
+                                        <button type="submit" class="meramot-btn-primary flex-1 sm:flex-initial px-4 py-2 text-xs shrink-0 whitespace-nowrap">
                                             Save Status
                                         </button>
                                     </div>
@@ -2863,13 +2863,13 @@
                                                 type="text"
                                                 x-model="aiPrompt"
                                                 placeholder="Describe parts, prices, labor & warranty for AI to draft this quote..."
-                                                class="flex-1 min-w-[200px] rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/40 px-2.5 py-1.5 text-[11px] text-[var(--foreground)] outline-none"
+                                                class="meramot-input w-full sm:flex-1 sm:min-w-[200px] px-2.5 py-1.5 text-[11px]"
                                             >
                                             <button
                                                 type="button"
                                                 @click="generateAiQuote({{ (int) $job->id }}, {{ (int) ($job->repair_request_id ?? 0) }})"
                                                 :disabled="aiLoading"
-                                                class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] disabled:opacity-50 transition"
+                                                class="meramot-btn-secondary shrink-0 px-3 py-1.5 text-[11px] disabled:opacity-50"
                                                 x-text="aiLoading ? 'Drafting...' : 'Draft Quote with AI'"
                                             ></button>
                                         </div>
@@ -2893,7 +2893,7 @@
                                                 x-model="laborCost"
                                                 onwheel="this.blur()"
                                                 placeholder="900"
-                                                class="w-full rounded-xl border border-amber-400/70 bg-white dark:bg-[var(--mint-300)] px-3 py-2 text-xs font-bold text-[var(--foreground)] outline-none"
+                                                class="meramot-input w-full border-amber-400/70 px-3 py-2 text-xs font-bold tabular-nums"
                                             >
                                         </div>
                                         <div class="sm:col-span-2">
@@ -2903,7 +2903,7 @@
                                                 name="diagnosis_notes"
                                                 x-model="diagnosisNotes"
                                                 placeholder="Bench findings & component health summary..."
-                                                class="w-full rounded-xl border border-amber-400/70 bg-white dark:bg-[var(--mint-300)] px-3 py-2 text-xs text-[var(--foreground)] outline-none"
+                                                class="meramot-input w-full border-amber-400/70 px-3 py-2 text-xs"
                                             >
                                         </div>
                                     </div>
@@ -2970,45 +2970,45 @@
 
     <!-- ── TAB 6: EARNINGS & PAYOUTS (Feature R18) ── -->
     <div x-show="activeTab === 'payouts'" x-cloak class="space-y-4 sm:space-y-6">
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4 text-xs">
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4 text-xs tabular-nums">
+            <div class="meramot-panel p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-tight">Gross Customer Inflow</p>
                 <p class="text-base sm:text-xl font-bold text-[var(--foreground)] mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['gross_inflow'] ?? 0, 2) }}</p>
             </div>
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
+            <div class="meramot-panel p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-tight">Platform Service Fee</p>
-                <p class="text-base sm:text-xl font-bold text-amber-800 mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['commission_deducted'] ?? 0, 2) }}</p>
+                <p class="text-base sm:text-xl font-bold text-amber-800 dark:text-amber-300 mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['commission_deducted'] ?? 0, 2) }}</p>
             </div>
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
+            <div class="meramot-panel p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-tight">100% Vendor Escrow Allocated</p>
                 <p class="text-base sm:text-xl font-bold text-[var(--accent-dark)] mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['net_allocated'] ?? 0, 2) }}</p>
             </div>
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
+            <div class="meramot-panel p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-tight">Already Disbursed</p>
                 <p class="text-base sm:text-xl font-bold text-[var(--foreground)] mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['paid_out'] ?? 0, 2) }}</p>
             </div>
-            <div class="col-span-2 lg:col-span-1 rounded-lg border border-emerald-400 bg-emerald-50 p-3 sm:p-4 shadow-sm min-w-0">
-                <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-900 leading-tight">Available to Withdraw</p>
-                <p class="text-lg sm:text-xl font-bold text-emerald-800 mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['available_to_request'] ?? 0, 2) }}</p>
+            <div class="col-span-2 lg:col-span-1 rounded-lg border border-emerald-400/70 bg-emerald-50 dark:bg-emerald-950/30 p-3 sm:p-4 shadow-sm min-w-0">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-900 dark:text-emerald-200 leading-tight">Available to Withdraw</p>
+                <p class="text-lg sm:text-xl font-bold text-emerald-800 dark:text-emerald-300 mt-1 whitespace-nowrap">৳{{ number_format($branchMetrics['available_to_request'] ?? 0, 2) }}</p>
             </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 text-xs">
             <!-- Request Payout Form -->
-            <div class="lg:col-span-6 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
+            <div class="lg:col-span-6 meramot-panel p-4 sm:p-6 space-y-4">
                 <div class="flex items-center justify-between gap-2">
                     <div>
                         <h2 class="text-base font-bold text-[var(--foreground)]">Request Net Escrow Withdrawal</h2>
                         <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Withdraw 100% of your listed service &amp; spare part earnings to your registered MFS or bank account.</p>
                     </div>
-                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 text-[10px] font-bold text-[var(--accent-dark)]">100% Vendor Share</span>
+                    <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 text-[10px] font-bold text-[var(--accent-dark)] whitespace-nowrap">100% Vendor Share</span>
                 </div>
 
                 <form method="POST" action="{{ route('vendor.payouts.request') }}" class="space-y-3">
                     @csrf
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Workshop Branch</label>
-                        <select name="shop_id" class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-bold text-[var(--foreground)]">
+                        <select name="shop_id" class="meramot-input w-full px-3.5 py-2.5 font-bold">
                             @foreach($branches as $bShop)
                                 <option value="{{ $bShop->id }}" @selected($activeBranch && $activeBranch->id === $bShop->id)>
                                     {{ $bShop->name }} ({{ $bShop->area }}, {{ $bShop->city }})
@@ -3021,11 +3021,11 @@
                             <label class="block font-bold text-[var(--foreground)] mb-1">Withdrawal Amount (৳)</label>
                             <input type="number" step="0.01" min="100" name="amount"
                                    value="{{ number_format(max(100, (float) ($branchMetrics['available_to_request'] ?? 0)), 2, '.', '') }}"
-                                   class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-mono font-bold text-[var(--foreground)]">
+                                   class="meramot-input w-full px-3.5 py-2.5 font-mono font-bold tabular-nums">
                         </div>
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1">Channel</label>
-                            <select name="payout_method" class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-bold text-[var(--foreground)]">
+                            <select name="payout_method" class="meramot-input w-full px-3.5 py-2.5 font-bold">
                                 @foreach(['BKASH' => 'bKash Merchant/Personal', 'NAGAD' => 'Nagad', 'ROCKET' => 'Rocket', 'BANK' => 'BEFTN Bank Transfer'] as $mCode => $mLbl)
                                     <option value="{{ $mCode }}" @selected(($vendorProfile->payout_method ?? 'BKASH') === $mCode)>{{ $mLbl }}</option>
                                 @endforeach
@@ -3037,16 +3037,16 @@
                         <input type="text" name="payout_account_number" required
                                value="{{ $vendorProfile->payout_account_number ?? $vendorProfile->phone ?? auth()->user()?->phone ?? '' }}"
                                placeholder="017XXXXXXXX or Bank Account Number"
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-mono font-bold text-[var(--foreground)]">
+                               class="meramot-input w-full px-3.5 py-2.5 font-mono font-bold tabular-nums">
                     </div>
-                    <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] hover:opacity-90 text-[var(--accent-foreground)] py-3 px-5 font-bold transition shadow">
+                    <button type="submit" class="meramot-btn-primary w-full py-3 px-5">
                         <i class="fa-solid fa-paper-plane mr-1"></i> Submit Payout Withdrawal Request
                     </button>
                 </form>
             </div>
 
             <!-- Default Payout Account Settings -->
-            <div class="lg:col-span-6 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4">
+            <div class="lg:col-span-6 meramot-panel p-4 sm:p-6 space-y-4">
                 <div>
                     <h2 class="text-base font-bold text-[var(--foreground)]">Saved Settlement Destination</h2>
                     <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Used for automated batch settlements and direct withdrawals.</p>
@@ -3057,7 +3057,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1">Default Method</label>
-                            <select name="payout_method" class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-bold text-[var(--foreground)]">
+                            <select name="payout_method" class="meramot-input w-full px-3 py-2.5 font-bold">
                                 @foreach(['BKASH' => 'bKash', 'NAGAD' => 'Nagad', 'ROCKET' => 'Rocket', 'BANK' => 'Bank BEFTN'] as $mCode => $mLbl)
                                     <option value="{{ $mCode }}" @selected(($vendorProfile->payout_method ?? 'BKASH') === $mCode)>{{ $mLbl }}</option>
                                 @endforeach
@@ -3067,7 +3067,7 @@
                             <label class="block font-bold text-[var(--foreground)] mb-1">Account Holder Name</label>
                             <input type="text" name="payout_account_name"
                                    value="{{ $vendorProfile->payout_account_name ?? auth()->user()?->name ?? '' }}"
-                                   class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-semibold text-[var(--foreground)]">
+                                   class="meramot-input w-full px-3 py-2.5 font-semibold">
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -3075,20 +3075,20 @@
                             <label class="block font-bold text-[var(--foreground)] mb-1">Wallet / Account No.</label>
                             <input type="text" name="payout_account_number" required
                                    value="{{ $vendorProfile->payout_account_number ?? $vendorProfile->phone ?? '' }}"
-                                   class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-mono font-bold text-[var(--foreground)]">
+                                   class="meramot-input w-full px-3 py-2.5 font-mono font-bold tabular-nums">
                         </div>
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1">Bank Name (Optional)</label>
                             <input type="text" name="payout_bank_name" value="{{ $vendorProfile->payout_bank_name ?? '' }}" placeholder="BRAC / City Bank"
-                                   class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-[var(--foreground)]">
+                                   class="meramot-input w-full px-3 py-2.5">
                         </div>
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1">Branch (Optional)</label>
                             <input type="text" name="payout_branch_name" value="{{ $vendorProfile->payout_branch_name ?? '' }}" placeholder="Banani"
-                                   class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-[var(--foreground)]">
+                                   class="meramot-input w-full px-3 py-2.5">
                         </div>
                     </div>
-                    <button type="submit" class="w-full rounded-md border border-[var(--accent-dark)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] py-2.5 px-5 font-bold text-[var(--accent-dark)] transition">
+                    <button type="submit" class="meramot-btn-secondary w-full py-2.5 px-5">
                         Save Settlement Destination
                     </button>
                 </form>
@@ -3096,36 +3096,36 @@
         </div>
 
         <!-- Workshop Payout History -->
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-3 text-xs">
+        <div class="meramot-panel p-4 sm:p-6 space-y-3 text-xs">
             <h2 class="text-base font-bold text-[var(--foreground)]">Workshop Payout History</h2>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+            <div class="meramot-table-wrap overflow-x-auto">
+                <table class="meramot-table w-full text-left border-collapse tabular-nums">
                     <thead>
-                        <tr class="border-b border-[var(--border)] text-[10px] font-bold uppercase text-[var(--muted-foreground)]">
-                            <th class="py-2.5 pr-3">Reference</th>
-                            <th class="py-2.5 pr-3">Branch</th>
-                            <th class="py-2.5 pr-3">Destination</th>
-                            <th class="py-2.5 pr-3">Status</th>
-                            <th class="py-2.5 text-right">Net Amount</th>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Branch</th>
+                            <th>Destination</th>
+                            <th>Status</th>
+                            <th class="text-right">Net Amount</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[var(--border)]">
+                    <tbody>
                         @forelse($vendorPayoutHistory ?? [] as $vPyt)
                             <tr>
-                                <td class="py-3 pr-3 font-mono font-bold text-[var(--foreground)]">
+                                <td class="font-mono font-bold text-[var(--foreground)]">
                                     {{ $vPyt->reference_code }}
                                     @if($vPyt->transaction_ref)
-                                        <span class="block text-[10px] text-emerald-800">TXN: {{ $vPyt->transaction_ref }}</span>
+                                        <span class="block text-[10px] text-emerald-800 dark:text-emerald-300">TXN: {{ $vPyt->transaction_ref }}</span>
                                     @endif
                                 </td>
-                                <td class="py-3 pr-3 font-semibold">{{ $vPyt->shop?->name ?? 'Workshop' }}</td>
-                                <td class="py-3 pr-3">{{ $vPyt->payout_method ?? 'BKASH' }} • {{ $vPyt->payout_account ?? 'Default' }}</td>
-                                <td class="py-3 pr-3">
-                                    <span class="rounded px-2.5 py-0.5 text-[10px] font-semibold uppercase {{ strtoupper((string) $vPyt->status) === 'PAID' ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900' }}">
+                                <td class="font-semibold">{{ $vPyt->shop?->name ?? 'Workshop' }}</td>
+                                <td>{{ $vPyt->payout_method ?? 'BKASH' }} • {{ $vPyt->payout_account ?? 'Default' }}</td>
+                                <td>
+                                    <span class="rounded-md px-2.5 py-0.5 text-[10px] font-semibold uppercase {{ strtoupper((string) $vPyt->status) === 'PAID' ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200' : 'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200' }}">
                                         {{ $vPyt->status }}
                                     </span>
                                 </td>
-                                <td class="py-3 text-right font-mono font-bold text-[var(--accent-dark)]">৳{{ number_format((float) $vPyt->amount, 2) }}</td>
+                                <td class="text-right font-mono font-bold text-[var(--accent-dark)]">৳{{ number_format((float) $vPyt->amount, 2) }}</td>
                             </tr>
                         @empty
                             <tr>
@@ -3156,11 +3156,11 @@
     >
         <div
             @click.away="phoneModalOpen = false"
-            class="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl space-y-4"
+            class="meramot-panel w-full max-w-md p-6 shadow-2xl space-y-4"
         >
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-bold text-[var(--foreground)]">Verify Phone Number</h3>
-                <button type="button" @click="phoneModalOpen = false" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                <button type="button" @click="phoneModalOpen = false" aria-label="Close phone verification modal" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                     <i class="fa-solid fa-xmark text-base"></i>
                 </button>
             </div>
@@ -3171,16 +3171,16 @@
                     type="text"
                     x-model="vendorPhone"
                     placeholder="01XXXXXXXXX"
-                    class="w-full rounded-lg border border-[var(--border)] bg-white px-3.5 py-2.5 font-mono font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]"
+                    class="meramot-input w-full px-3.5 py-2.5 font-mono font-bold tabular-nums"
                 >
             </div>
 
             <template x-if="phoneOtpFeedback">
-                <div class="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900" x-text="phoneOtpFeedback"></div>
+                <div class="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200" x-text="phoneOtpFeedback"></div>
             </template>
 
             <template x-if="phoneOtpError">
-                <div class="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" x-text="phoneOtpError"></div>
+                <div class="rounded-md border border-rose-300 bg-rose-50 dark:bg-rose-950/30 px-3 py-2 text-xs font-semibold text-rose-800 dark:text-rose-200" x-text="phoneOtpError"></div>
             </template>
 
             <div x-show="!phoneOtpStepSent" class="pt-1">
@@ -3188,7 +3188,7 @@
                     type="button"
                     @click="sendPhoneOtp()"
                     :disabled="phoneOtpSending"
-                    class="w-full rounded-full bg-[var(--accent-dark)] py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 disabled:opacity-50 transition"
+                    class="meramot-btn-primary w-full py-2.5 text-xs disabled:opacity-50"
                 >
                     <span x-show="!phoneOtpSending">Send 6-Digit SMS Code</span>
                     <span x-show="phoneOtpSending">Sending SMS...</span>
@@ -3205,7 +3205,7 @@
                         maxlength="6"
                         x-model="phoneOtpCode"
                         placeholder="000000"
-                        class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-center font-mono text-base tracking-[0.35em] font-bold outline-none"
+                        class="meramot-input w-full px-4 py-2.5 text-center font-mono text-base tracking-[0.35em] font-bold tabular-nums"
                     >
                 </div>
                 <div class="flex items-center gap-2">
@@ -3213,7 +3213,7 @@
                         type="button"
                         @click="verifyPhoneOtp()"
                         :disabled="phoneOtpVerifying"
-                        class="flex-1 rounded-full bg-[var(--accent-dark)] py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 disabled:opacity-50 transition"
+                        class="meramot-btn-primary flex-1 py-2.5 text-xs disabled:opacity-50"
                     >
                         <span x-show="!phoneOtpVerifying">Verify Phone</span>
                         <span x-show="phoneOtpVerifying">Verifying...</span>
@@ -3222,7 +3222,7 @@
                         type="button"
                         @click="sendPhoneOtp()"
                         :disabled="phoneOtpSending"
-                        class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"
+                        class="meramot-btn-secondary px-4 py-2.5 text-xs"
                     >
                         Resend
                     </button>

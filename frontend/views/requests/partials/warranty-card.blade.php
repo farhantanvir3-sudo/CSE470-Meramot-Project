@@ -26,7 +26,7 @@
             });
         }
     }"
-    class="rounded-lg border {{ $isActive ? ($isPlatform ? 'border-amber-400/75 bg-amber-50/25' : 'border-emerald-600/35 bg-[var(--card)]') : 'border-[var(--border)] bg-[var(--card)]/85' }} p-4 sm:p-5 shadow-xs space-y-3.5"
+    class="rounded-lg border {{ $isActive ? ($isPlatform ? 'border-amber-400/75 bg-amber-50/25 dark:bg-amber-950/20' : 'border-emerald-600/35 bg-[var(--card)]') : 'border-[var(--border)] bg-[var(--card)]/85' }} p-4 sm:p-5 shadow-sm space-y-3.5"
     data-issued-warranty-id="{{ $w->id }}"
     data-warranty-tier="{{ $isPlatform ? 'platform' : 'vendor' }}"
 >
@@ -35,22 +35,22 @@
         <div class="space-y-1 min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
                 @if($isActive && $isPlatform)
-                    <span class="inline-flex items-center gap-1 rounded bg-amber-100 border border-amber-300 px-2.5 py-0.5 font-bold text-amber-950">
+                    <span class="inline-flex items-center gap-1 rounded bg-amber-100 border border-amber-300 px-2.5 py-0.5 font-bold text-amber-950 tabular-nums">
                         <i class="fa-solid fa-shield-halved text-amber-600 text-[10px]"></i>
                         7-DAY PLATFORM PROTECTION • {{ $daysLeft }} {{ \Illuminate\Support\Str::plural('Day', $daysLeft) }} Left
                     </span>
                 @elseif($isActive)
-                    <span class="inline-flex items-center gap-1 rounded bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 font-bold text-emerald-900">
+                    <span class="inline-flex items-center gap-1 rounded bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 font-bold text-emerald-900 tabular-nums">
                         <i class="fa-solid fa-shield-halved text-[10px]"></i>
                         ACTIVE WARRANTY • {{ $daysLeft }} {{ \Illuminate\Support\Str::plural('Day', $daysLeft) }} Left
                     </span>
                 @elseif($w->status === \App\Models\IssuedWarranty::STATUS_REFUNDED_CLOSED)
-                    <span class="inline-flex items-center gap-1 rounded bg-sky-100 border border-sky-300 px-2.5 py-0.5 font-bold text-sky-900">
+                    <span class="inline-flex items-center gap-1 rounded bg-sky-100 border border-sky-300 px-2.5 py-0.5 font-bold text-sky-900 tabular-nums">
                         <i class="fa-solid fa-rotate-left text-[10px]"></i>
                         CLOSED BY REFUND (৳{{ number_format((float) $w->refunded_amount, 0) }})
                     </span>
                 @else
-                    <span class="inline-flex items-center gap-1 rounded bg-slate-100 border border-slate-300 px-2.5 py-0.5 font-bold text-slate-700">
+                    <span class="inline-flex items-center gap-1 rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 font-bold text-[var(--muted-foreground)] tabular-nums">
                         {{ $isPlatform ? '7-DAY PROTECTION EXPIRED' : 'WARRANTY EXPIRED' }} ({{ $w->expires_at?->format('M j, Y') }})
                     </span>
                 @endif
@@ -60,7 +60,7 @@
                 </span>
 
                 @if($w->claims_count > 0)
-                    <span class="rounded bg-amber-100 border border-amber-300 px-2 py-0.5 font-bold text-amber-900">
+                    <span class="rounded bg-amber-100 border border-amber-300 px-2 py-0.5 font-bold text-amber-900 tabular-nums">
                         {{ $w->claims_count }} {{ \Illuminate\Support\Str::plural('Claim', $w->claims_count) }} Filed
                     </span>
                 @endif
@@ -69,13 +69,13 @@
             <h3 class="text-sm sm:text-base font-bold text-[var(--foreground)] break-words">
                 {{ $w->item_title }}
                 @if((int) $w->quantity > 1)
-                    <span class="text-xs font-semibold text-[var(--muted-foreground)]">(×{{ $w->quantity }} units)</span>
+                    <span class="text-xs font-semibold text-[var(--muted-foreground)] tabular-nums">(×{{ $w->quantity }} units)</span>
                 @endif
             </h3>
 
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--muted-foreground)]">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--muted-foreground)] tabular-nums">
                 @if($showOrderLink)
-                    <a href="{{ route('requests.track', $w->repair_request_id) }}#warranty-section" class="font-bold text-[var(--accent-dark)] hover:underline">
+                    <a href="{{ route('requests.track', $w->repair_request_id) }}#warranty-section" class="font-mono font-bold text-[var(--accent-dark)] hover:underline">
                         Order #{{ $w->repair_request_id }}
                     </a>
                 @endif
@@ -111,7 +111,7 @@
                 <button type="button"
                         @click="claimOpen = !claimOpen"
                         data-toggle-warranty-claim="{{ $w->id }}"
-                        class="inline-flex items-center justify-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition cursor-pointer whitespace-nowrap">
+                        class="meramot-btn-primary min-h-[40px] cursor-pointer whitespace-nowrap">
                     <i class="fa-solid fa-shield-halved text-[11px]"></i>
                     <span x-show="!claimOpen">
                         {{ $w->claims_count > 0 ? ('Submit Another Claim (#' . ($w->claims_count + 1) . ')') : ($isPlatform ? 'Submit Platform Claim' : 'Claim Warranty') }}
@@ -160,7 +160,7 @@
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Requested Resolution</label>
                     <select name="preferred_remedy"
-                            class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--foreground)]">
+                            class="meramot-input font-semibold">
                         <option value="AUTO">Let Admin Assess</option>
                         @if(in_array('REPLACEMENT', $allowedRemedies, true))
                             <option value="REPLACEMENT">Replacement Part</option>
@@ -178,7 +178,7 @@
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Affected Units (max {{ $w->quantity }})</label>
                         <input type="number" name="claimed_quantity" min="1" max="{{ $w->quantity }}" value="1"
-                               class="w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold text-[var(--foreground)]">
+                               class="meramot-input font-bold tabular-nums">
                     </div>
                 @else
                     <input type="hidden" name="claimed_quantity" value="1">
@@ -195,7 +195,7 @@
                           minlength="15"
                           maxlength="3000"
                           placeholder="Describe the exact defect or recurring fault observed (min 15 chars). You can submit another claim if a replaced part fails again within your warranty period."
-                          class="w-full rounded-md border border-[var(--border)] bg-white p-2.5 text-xs text-[var(--foreground)] focus:border-[var(--accent-dark)] outline-none">{{ old('explanation') }}</textarea>
+                          class="meramot-input">{{ old('explanation') }}</textarea>
             </div>
 
             <div>
@@ -214,12 +214,12 @@
                        multiple
                        @if($isPlatform) required @endif
                        @change="handleFiles($event)"
-                       class="block w-full rounded-md border border-dashed border-[var(--border)] bg-white px-3 py-2 text-xs text-[var(--foreground)] file:mr-3 file:rounded file:border-0 file:bg-[var(--mint-100)] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[var(--accent-dark)]">
+                       class="block w-full rounded-md border border-dashed border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-3 py-2 text-xs text-[var(--foreground)] file:mr-3 file:rounded file:border-0 file:bg-[var(--mint-100)] dark:file:bg-[var(--card)] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[var(--accent-dark)]">
 
                 <template x-if="previews.length > 0">
                     <div class="mt-2 flex flex-wrap gap-2">
                         <template x-for="(p, idx) in previews" :key="idx">
-                            <div class="relative w-16 h-16 rounded-md border border-[var(--border)] bg-white overflow-hidden">
+                            <div class="relative w-16 h-16 rounded-md border border-[var(--border)] bg-[var(--card)] overflow-hidden">
                                 <img :src="p.url" :alt="p.name" class="w-full h-full object-cover">
                             </div>
                         </template>
@@ -232,7 +232,7 @@
                     Admin checks each claim for repeated defects or policy misuse before ruling.
                 </span>
                 <button type="submit"
-                        class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition cursor-pointer">
+                        class="meramot-btn-primary min-h-[40px] cursor-pointer">
                     <i class="fa-solid fa-paper-plane text-[10px]"></i>
                     <span>Submit Warranty Claim</span>
                 </button>
@@ -258,7 +258,7 @@
                 <div class="rounded-md border border-[var(--border)] bg-[var(--mint-50)]/45 p-3 space-y-2 text-xs">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-bold text-[var(--foreground)]">Claim #{{ $cl->claim_number }} (ID #{{ $cl->id }})</span>
+                            <span class="font-bold text-[var(--foreground)] tabular-nums">Claim #{{ $cl->claim_number }} (ID #{{ $cl->id }})</span>
                             <span class="rounded border px-2 py-0.5 text-[10px] font-bold {{ $clBadgeCls }}">
                                 {{ $cl->statusBadgeLabel() }}
                             </span>
@@ -266,7 +266,7 @@
                                 <span class="text-[10px] text-[var(--muted-foreground)]">Requested: {{ str_replace('_', ' ', $cl->preferred_remedy) }}</span>
                             @endif
                         </div>
-                        <span class="text-[10px] text-[var(--muted-foreground)]">{{ $cl->created_at?->format('M j, Y H:i') }}</span>
+                        <span class="text-[10px] text-[var(--muted-foreground)] tabular-nums">{{ $cl->created_at?->format('M j, Y H:i') }}</span>
                     </div>
 
                     <p class="text-[var(--foreground)] whitespace-pre-line">{{ $cl->customer_explanation }}</p>
@@ -276,7 +276,8 @@
                             @foreach($cl->customer_image_urls as $cImg)
                                 <button type="button"
                                         @click="lightboxPhoto = @js($cImg)"
-                                        class="w-16 h-16 rounded border border-[var(--border)] overflow-hidden bg-white hover:opacity-90 transition cursor-pointer">
+                                        aria-label="Preview customer warranty evidence photo"
+                                        class="w-16 h-16 rounded-md border border-[var(--border)] overflow-hidden bg-[var(--card)] hover:opacity-90 transition cursor-pointer">
                                     <img src="{{ $cImg }}" alt="Customer warranty evidence" class="w-full h-full object-cover">
                                 </button>
                             @endforeach
@@ -284,18 +285,18 @@
                     @endif
 
                     @if($cl->admin_reply)
-                        <div class="rounded border {{ $clStatus === 'REJECTED' ? 'border-rose-300 bg-rose-50/70' : 'border-emerald-300 bg-emerald-50/70' }} p-2.5 space-y-1.5">
+                        <div class="rounded-md border {{ $clStatus === 'REJECTED' ? 'border-rose-300 bg-rose-50/85 dark:bg-rose-950/35' : 'border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/35' }} p-2.5 space-y-1.5">
                             <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] font-bold {{ $clStatus === 'REJECTED' ? 'text-rose-900' : 'text-emerald-900' }}">
                                 <span>
                                     <i class="fa-solid fa-gavel mr-1"></i>Admin Assessment{{ $cl->reviewer ? (' • ' . $cl->reviewer->name) : '' }}
                                 </span>
                                 @if($cl->reviewed_at)
-                                    <span>{{ $cl->reviewed_at->format('M j, Y H:i') }}</span>
+                                    <span class="tabular-nums">{{ $cl->reviewed_at->format('M j, Y H:i') }}</span>
                                 @endif
                             </div>
                             <p class="text-[11px] {{ $clStatus === 'REJECTED' ? 'text-rose-950' : 'text-emerald-950' }} whitespace-pre-line">{{ $cl->admin_reply }}</p>
                             @if($cl->refund_amount)
-                                <div class="text-[11px] font-bold text-emerald-900">Refund Issued: ৳{{ number_format((float) $cl->refund_amount, 2) }}</div>
+                                <div class="text-[11px] font-bold text-emerald-900 tabular-nums">Refund Issued: ৳{{ number_format((float) $cl->refund_amount, 2) }}</div>
                             @endif
                             @if($cl->followup_repair_request_id)
                                 <div>
@@ -309,7 +310,8 @@
                                     @foreach($cl->admin_image_urls as $aImg)
                                         <button type="button"
                                                 @click="lightboxPhoto = @js($aImg)"
-                                                class="w-16 h-16 rounded border border-[var(--border)] overflow-hidden bg-white hover:opacity-90 transition cursor-pointer">
+                                                aria-label="Preview admin assessment photo"
+                                                class="w-16 h-16 rounded-md border border-[var(--border)] overflow-hidden bg-[var(--card)] hover:opacity-90 transition cursor-pointer">
                                             <img src="{{ $aImg }}" alt="Admin assessment photo" class="w-full h-full object-cover">
                                         </button>
                                     @endforeach

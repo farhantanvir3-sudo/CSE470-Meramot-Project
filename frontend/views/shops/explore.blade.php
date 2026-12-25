@@ -32,7 +32,7 @@
 
         <!-- Quick Action: Make Request Button -->
         <div class="flex items-center shrink-0">
-            <a href="/requests/create" class="inline-flex items-center justify-center gap-1 sm:gap-2 rounded-md bg-[var(--accent-dark)] px-2.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-semibold text-white shadow-sm hover:opacity-90 transition whitespace-nowrap shrink-0" title="Post Device Repair Request">
+            <a href="/requests/create" class="meramot-btn-primary px-3 py-2 sm:px-4 text-[11px] sm:text-xs whitespace-nowrap shrink-0" title="Post Device Repair Request">
                 <i class="fa-solid fa-plus text-[10px] sm:text-xs"></i>
                 <span class="hidden sm:inline" data-i18n="post_repair_request">Post Device Repair Request</span>
                 <span class="inline sm:hidden btn-repair-text">Repair Request</span>
@@ -49,7 +49,7 @@
     </style>
 
     <!-- Main Layout: 2 Columns on Desktop (Matching SidebarFilters.tsx & shops-results-client.tsx) -->
-    <div data-live-region="shops-explore" class="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 sm:gap-6 items-start">
+    <div data-live-region="shops-explore" x-data="{ mobileFiltersOpen: false }" class="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-4 sm:gap-6 items-start">
 
         <!-- ── Left Column: Sticky Sidebar Filters (Exact match to SidebarFilters.tsx) ── -->
         <aside class="space-y-4 lg:sticky lg:top-24 hidden lg:block shrink-0">
@@ -89,7 +89,7 @@
                         <a href="/shops?{{ http_build_query($sParams) }}" data-sort-link="{{ $opt['value'] }}" class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-xs text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                             <span class="h-3.5 w-3.5 rounded-full border flex items-center justify-center shrink-0 {{ $isActive ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)]' : 'border-[var(--border)] bg-[var(--card)]' }}">
                                 @if($isActive)
-                                    <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                                    <span class="h-1.5 w-1.5 rounded-full bg-[var(--accent-foreground)]"></span>
                                 @endif
                             </span>
                             <span class="{{ $isActive ? 'font-semibold text-[var(--accent-dark)]' : '' }}">{{ $opt['label'] }}</span>
@@ -149,7 +149,7 @@
                         id="use-my-location-btn"
                         data-near-me-active="{{ $isDesktopNearMeActive ? 'true' : 'false' }}"
                         aria-pressed="{{ $isDesktopNearMeActive ? 'true' : 'false' }}"
-                        class="group w-full select-none inline-flex items-center {{ $isDesktopNearMeActive ? 'justify-between border-[var(--accent-dark)]/45 bg-[var(--mint-100)] font-semibold text-[var(--accent-dark)] shadow-2xs hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]/70' : 'justify-center border-[var(--border)] bg-[var(--mint-100)]/80 font-medium text-[var(--foreground)] hover:border-[var(--accent-dark)]/50 hover:bg-[var(--mint-100)]' }} gap-2 rounded-md border px-3 py-2 text-xs transition"
+                        class="group w-full select-none inline-flex items-center {{ $isDesktopNearMeActive ? 'justify-between border-[var(--accent-dark)]/45 bg-[var(--mint-100)] font-semibold text-[var(--accent-dark)] shadow-sm hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]/70' : 'justify-center border-[var(--border)] bg-[var(--mint-100)]/80 font-medium text-[var(--foreground)] hover:border-[var(--accent-dark)]/50 hover:bg-[var(--mint-100)]' }} gap-2 rounded-md border px-3 py-2 text-xs transition"
                     >
                         @if($isDesktopNearMeActive)
                             <span class="inline-flex items-center gap-2 min-w-0 truncate">
@@ -240,7 +240,7 @@
                             @endphp
                             <a href="/shops?{{ http_build_query(array_filter($cityParams)) }}"
                                @if($isCityActive) data-active-pill="true" @endif
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 sm:px-3 py-1 rounded-md text-[11px] sm:text-xs font-medium transition {{ $isCityActive ? 'bg-[var(--accent-dark)] text-white font-semibold shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
+                               class="shrink-0 whitespace-nowrap select-none px-2.5 sm:px-3 py-1 rounded-md text-[11px] sm:text-xs font-medium transition {{ $isCityActive ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
                                 {{ $cityItem }}
                             </a>
                         @endforeach
@@ -271,7 +271,7 @@
                             @endphp
                             <a href="/shops?{{ http_build_query(array_filter($areaParams)) }}"
                                @if($isAreaActive) data-active-pill="true" @endif
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 sm:px-3 py-1 rounded-md text-[11px] sm:text-xs font-medium transition {{ $isAreaActive ? 'bg-[var(--accent-dark)] text-white font-semibold shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
+                               class="shrink-0 whitespace-nowrap select-none px-2.5 sm:px-3 py-1 rounded-md text-[11px] sm:text-xs font-medium transition {{ $isAreaActive ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
                                 {{ $area }}
                             </a>
                         @endforeach
@@ -298,7 +298,7 @@
                                 @endphp
                                 <a href="/shops?{{ http_build_query($sortParams) }}"
                                    data-sort-link="{{ $st['value'] }}"
-                                   class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md text-[11px] sm:text-xs transition flex items-center gap-1.5 {{ $currSort === $st['value'] ? 'bg-[var(--accent-dark)] text-white font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-50)]' }}">
+                                   class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md text-[11px] sm:text-xs transition flex items-center gap-1.5 {{ $currSort === $st['value'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-50)]' }}">
                                     <i class="fa-solid {{ $st['icon'] }} text-[10px]"></i>
                                     <span>{{ $st['label'] }}</span>
                                 </a>
@@ -332,6 +332,15 @@
                         <div class="relative flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                             <button
                                 type="button"
+                                @click="mobileFiltersOpen = true"
+                                class="lg:hidden shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] font-semibold transition flex items-center gap-1.5 text-[11px] hover:bg-[var(--mint-200)]"
+                            >
+                                <i class="fa-solid fa-sliders text-[10px] text-[var(--accent-dark)]"></i>
+                                <span>Filters</span>
+                            </button>
+
+                            <button
+                                type="button"
                                 @click="$dispatch('meramot-open-location-modal')"
                                 class="lg:hidden shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--accent-dark)]/40 bg-[var(--mint-50)] text-[var(--accent-dark)] font-semibold transition flex items-center gap-1.5 text-[11px] hover:bg-[var(--mint-200)]"
                             >
@@ -344,40 +353,40 @@
                                 data-detect-location
                                 data-near-me-active="{{ $isNearMeActive ? 'true' : 'false' }}"
                                 aria-pressed="{{ $isNearMeActive ? 'true' : 'false' }}"
-                                class="lg:hidden shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border transition flex items-center gap-1.5 text-[11px] font-semibold {{ $isNearMeActive ? 'bg-[var(--accent-dark)] text-white shadow-sm border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--accent-dark)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
+                                class="lg:hidden shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border transition flex items-center gap-1.5 text-[11px] font-semibold {{ $isNearMeActive ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--accent-dark)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
                             >
                                 <i class="fa-solid fa-location-crosshairs text-[10px]"></i>
                                 <span data-i18n="near_me">Near Me</span>
                             </button>
 
                             <a href="/shops?{{ http_build_query(array_filter($branchedParams)) }}"
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasBranched ? 'bg-[var(--accent-dark)] text-white font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
-                                <i class="fa-solid fa-code-branch text-[10px] {{ $hasBranched ? 'text-emerald-200' : 'text-[var(--accent-dark)]' }}"></i>
+                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasBranched ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
+                                <i class="fa-solid fa-code-branch text-[10px] {{ $hasBranched ? 'text-emerald-200 dark:text-[var(--accent-foreground)]' : 'text-[var(--accent-dark)]' }}"></i>
                                 <span data-i18n="multi_branch">Multi-Branch</span>
                             </a>
 
                             <a href="/shops?{{ http_build_query(array_filter($voucherParams)) }}"
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasVoucher ? 'bg-[var(--accent-dark)] text-white font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
-                                <i class="fa-solid fa-ticket text-[10px] text-amber-600"></i>
+                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasVoucher ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
+                                <i class="fa-solid fa-ticket text-[10px] {{ $hasVoucher ? 'text-amber-200 dark:text-[var(--accent-foreground)]' : 'text-amber-600' }}"></i>
                                 <span>Shop Vouchers</span>
                             </a>
 
                             <a href="/shops?{{ http_build_query(array_filter($dealsParams)) }}"
                                data-filter-chip="deals"
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasDeals ? 'bg-[var(--accent-dark)] text-white font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
-                                <i class="fa-solid fa-fire text-[10px] {{ $hasDeals ? 'text-amber-200' : 'text-amber-600' }}"></i>
+                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasDeals ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
+                                <i class="fa-solid fa-fire text-[10px] {{ $hasDeals ? 'text-amber-200 dark:text-[var(--accent-foreground)]' : 'text-amber-600' }}"></i>
                                 <span>Service Deals</span>
                             </a>
 
                             <a href="/shops?{{ http_build_query(array_filter($saleParams)) }}"
                                data-filter-chip="sale"
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasSale ? 'bg-rose-700 text-white font-semibold shadow-xs border-rose-800' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
+                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasSale ? 'bg-rose-700 text-white font-semibold shadow-sm border-rose-800' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
                                 <i class="fa-solid fa-bolt text-[10px] {{ $hasSale ? 'text-rose-200' : 'text-rose-600' }}"></i>
                                 <span>Parts on Sale</span>
                             </a>
 
                             @if(request()->anyFilled(['q', 'city', 'area', 'branched', 'voucher', 'freeDelivery', 'deals', 'sale', 'has_sale', 'category', 'maxDistanceKm', 'lat']))
-                                <a href="/shops" class="shrink-0 whitespace-nowrap select-none text-[11px] text-rose-700 font-semibold hover:underline px-1.5" data-i18n="reset_short">
+                                <a href="/shops" class="shrink-0 whitespace-nowrap select-none text-[11px] text-rose-700 dark:text-rose-300 font-semibold hover:underline px-1.5" data-i18n="reset_short">
                                     Reset
                                 </a>
                             @endif
@@ -418,7 +427,7 @@
                             @click="applyDistanceFilter()"
                             data-mobile-distance-badge
                             :class="(active || dragging)
-                                ? 'bg-[var(--accent-dark)] text-white border-[var(--accent-dark)] font-semibold shadow-2xs'
+                                ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] font-semibold shadow-sm'
                                 : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)] font-medium hover:bg-[var(--mint-200)]'"
                             class="min-w-[54px] text-center select-none rounded-md border px-2 py-0.5 text-[11px] tabular-nums transition cursor-pointer"
                         >
@@ -498,10 +507,9 @@
                 <div class="flex items-center gap-2 shrink-0">
                     @if($hasAnyExploreFilter)
                         <a href="/shops"
-                           class="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition select-none"
-                           data-i18n="clear_all_filters">
+                           class="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition select-none">
                             <i class="fa-solid fa-rotate-left text-[10px]"></i>
-                            <span>Clear filters</span>
+                            <span data-i18n="clear_all_filters">Clear filters</span>
                         </a>
                     @endif
                 </div>
@@ -514,7 +522,7 @@
                         href="/shops/{{ $shop->slug }}"
                         data-shop-lat="{{ $shop->latitude }}"
                         data-shop-lng="{{ $shop->longitude }}"
-                        class="group flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-sm transition hover:border-[var(--accent-dark)]/55 hover:shadow-md md:p-4 min-w-0"
+                        class="meramot-panel group flex flex-col justify-between p-3.5 transition hover:border-[var(--accent-dark)]/55 hover:shadow-md md:p-4 min-w-0"
                     >
                         <!-- Top row: logo + name/rating + price -->
                         @php $exploreLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
@@ -647,10 +655,10 @@
                                     @php $pillsUsed++; @endphp
                                     <span
                                         data-shop-voucher-badge="{{ $tv->code }}"
-                                        class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-0.5 font-bold text-[var(--accent-dark)] shadow-2xs max-w-full"
+                                        class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-0.5 font-bold text-[var(--accent-dark)] shadow-sm min-w-0 max-w-full overflow-hidden"
                                     >
                                         <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
-                                        <span class="truncate">{{ $tv->advertisedBadgeText() }}</span>
+                                        <span class="min-w-0 truncate">{{ $tv->advertisedBadgeText() }}</span>
                                     </span>
                                 @endif
                             @endforeach
@@ -676,13 +684,13 @@
                         <h3 class="text-base font-bold text-[var(--foreground)]" data-i18n="no_workshops_found">No matching workshops found</h3>
                         <p class="text-xs text-[var(--muted-foreground)] mt-1">Adjust your filters or explore spare parts and fixed-price service packages.</p>
                         <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
-                            <a href="/shops" class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 transition" data-i18n="clear_all_filters">
+                            <a href="/shops" class="meramot-btn-primary" data-i18n="clear_all_filters">
                                 Clear Filters
                             </a>
-                            <a href="/spare-parts{{ request('q') ? '?q=' . urlencode(request('q')) : '' }}" class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                            <a href="/spare-parts{{ request('q') ? '?q=' . urlencode(request('q')) : '' }}" class="meramot-btn-secondary text-[var(--accent-dark)]">
                                 Browse Spare Parts
                             </a>
-                            <a href="/packages/catalog" class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                            <a href="/packages/catalog" class="meramot-btn-secondary text-[var(--accent-dark)]">
                                 Fixed Packages
                             </a>
                         </div>
@@ -696,6 +704,92 @@
             </div>
 
         </main>
+
+        <!-- Mobile / Tablet (< lg) Filter Drawer Sheet -->
+        <div
+            x-show="mobileFiltersOpen"
+            x-cloak
+            @keydown.escape.window="mobileFiltersOpen = false"
+            class="fixed inset-0 z-[140] lg:hidden flex items-end sm:items-center justify-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Filter and sort repair shops"
+        >
+            <div class="fixed inset-0 bg-black/55 backdrop-blur-[1px]" @click="mobileFiltersOpen = false"></div>
+            <div class="meramot-sheet relative z-10 w-full sm:max-w-md max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-2xl space-y-4">
+                <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-[var(--accent-dark)]"></i>
+                        <h3 class="text-sm font-bold text-[var(--foreground)]">Sort &amp; Filter Shops</h3>
+                    </div>
+                    <button
+                        type="button"
+                        @click="mobileFiltersOpen = false"
+                        aria-label="Close filters"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition"
+                    >✕</button>
+                </div>
+
+                <!-- Sort Options -->
+                <div class="space-y-2">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]" data-i18n="sort_shops">Sort shops</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach($sortOptions as $opt)
+                            @php
+                                $sParamsMob = array_merge(request()->query(), ['sort' => $opt['value'], 'page' => 1]);
+                                $isActiveMob = ($currSort === $opt['value']);
+                            @endphp
+                            <a href="/shops?{{ http_build_query($sParamsMob) }}"
+                               @click="mobileFiltersOpen = false"
+                               class="flex items-center gap-2 rounded-md border px-3 py-2 text-xs transition {{ $isActiveMob ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}">
+                                <span class="truncate">{{ $opt['label'] }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+
+                <!-- Offers & Capabilities -->
+                <div class="space-y-2">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]" data-i18n="offers_savings">Offers &amp; savings</p>
+                    <div class="space-y-1.5">
+                        @foreach($offers as $off)
+                            @php
+                                $isCheckMob = request()->boolean($off['key']) || request()->boolean($off['alt']);
+                                $offParamsMob = array_merge(request()->query(), [
+                                    $off['key'] => $isCheckMob ? null : 'true',
+                                    $off['alt'] => null,
+                                    'page' => 1,
+                                ]);
+                            @endphp
+                            <a href="/shops?{{ http_build_query(array_filter($offParamsMob)) }}"
+                               @click="mobileFiltersOpen = false"
+                               class="flex items-center justify-between rounded-md border px-3 py-2 text-xs transition {{ $isCheckMob ? 'border-[var(--accent-dark)] bg-[var(--mint-100)] font-semibold text-[var(--accent-dark)]' : 'border-[var(--border)] bg-[var(--mint-50)] text-[var(--foreground)]' }}">
+                                <span>{{ $off['label'] }}</span>
+                                <i class="fa-solid {{ $isCheckMob ? 'fa-square-check text-[var(--accent-dark)]' : 'fa-regular fa-square text-[var(--muted-foreground)]' }}"></i>
+                            </a>
+                        @endforeach
+                        <a href="/shops?{{ http_build_query(array_filter($delParams)) }}"
+                           @click="mobileFiltersOpen = false"
+                           class="flex items-center justify-between rounded-md border px-3 py-2 text-xs transition {{ $hasFreeDel ? 'border-[var(--accent-dark)] bg-[var(--mint-100)] font-semibold text-[var(--accent-dark)]' : 'border-[var(--border)] bg-[var(--mint-50)] text-[var(--foreground)]' }}">
+                            <span>Free Delivery</span>
+                            <i class="fa-solid {{ $hasFreeDel ? 'fa-square-check text-[var(--accent-dark)]' : 'fa-regular fa-square text-[var(--muted-foreground)]' }}"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Drawer Actions -->
+                <div class="flex items-center gap-2 pt-2 border-t border-[var(--border)]">
+                    @if($hasAnyExploreFilter)
+                        <a href="/shops" @click="mobileFiltersOpen = false" class="meramot-btn-secondary flex-1 text-rose-700 dark:text-rose-300">
+                            Reset All
+                        </a>
+                    @endif
+                    <button type="button" @click="mobileFiltersOpen = false" class="meramot-btn-primary flex-1">
+                        Done
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
 </div>

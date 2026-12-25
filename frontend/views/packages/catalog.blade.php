@@ -62,7 +62,7 @@
 
     <div data-live-region="packages-catalog" class="min-w-0 max-w-full overflow-x-clip">
     <!-- Search & Multi-Parameter Filter Bar -->
-    <div class="mb-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 md:p-4 shadow-sm">
+    <div class="mb-5 meramot-panel p-3.5 md:p-4">
         <form method="GET" action="{{ route('packages.catalog') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] gap-2.5 items-center text-xs">
             <input type="hidden" name="src" value="search">
             <div class="relative sm:col-span-2 lg:col-span-1" x-data="{ pkgQuery: @js((string) request('q', '')) }">
@@ -74,7 +74,7 @@
                     value="{{ request('q') }}"
                     placeholder="Search OS setup, cleaning, tune-up..."
                     data-i18n-placeholder="search_packages_placeholder"
-                    class="w-full rounded-md border border-[var(--border)] bg-white/85 dark:bg-[var(--mint-100)] pl-9 pr-8 py-2 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition"
+                    class="meramot-input pl-9 pr-8 py-2 text-xs"
                 >
                 <button type="button"
                         x-show="pkgQuery.trim().length > 0"
@@ -144,7 +144,7 @@
                 $pkgLabelsForShops = ($packageShopOptionLabels ?? [])[$pkgId] ?? [];
                 $pkgOtherDealCount = (int) ($pkg->active_deal_shop_count ?? 0);
             @endphp
-            <div data-package-card="{{ $pkgId }}" class="relative rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 min-w-0 shadow-sm hover:border-[var(--accent-dark)]/50 hover:shadow-md transition flex flex-col justify-between group">
+            <div data-package-card="{{ $pkgId }}" class="meramot-panel relative p-4 sm:p-5 min-w-0 hover:border-[var(--accent-dark)]/50 hover:shadow-md transition flex flex-col justify-between group">
                 <div>
                     <!-- Category Kicker & Max-2 Deal/Highlight Badges -->
                     <div class="flex items-center justify-between gap-2">
@@ -297,7 +297,7 @@
                         <button
                             type="button"
                             onclick="addToCart({{ $pkg->id }}, this)"
-                            class="w-full rounded-md bg-[var(--accent-dark)] hover:opacity-90 text-[var(--accent-foreground)] py-2 px-4 text-xs font-semibold shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap"
+                            class="meramot-btn-primary w-full py-2.5 px-4 whitespace-nowrap"
                         >
                             <i class="fa-solid fa-cart-plus"></i>
                             <span data-i18n="add_to_cart">Add to Cart</span>
@@ -306,18 +306,18 @@
                 </div>
             </div>
         @empty
-            <div class="col-span-full text-center py-12 rounded-lg border border-[var(--border)] bg-[var(--card)] p-8">
+            <div class="col-span-full text-center py-12 meramot-panel p-8">
                 <i class="fa-solid fa-box-open text-2xl text-[var(--muted-foreground)] mb-3"></i>
                 <p class="text-sm font-semibold text-[var(--foreground)]" data-i18n="no_packages_found">No service packages match your filters.</p>
                 <p class="mt-1 text-xs text-[var(--muted-foreground)]">Clear filters or browse spare parts and verified repair shops.</p>
                 <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
-                    <a href="{{ route('packages.catalog') }}" class="inline-flex rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)]" data-i18n="view_all_packages">
+                    <a href="{{ route('packages.catalog') }}" class="meramot-btn-primary" data-i18n="view_all_packages">
                         View All Packages
                     </a>
-                    <a href="/shops" class="inline-flex rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                    <a href="/shops" class="meramot-btn-secondary text-[var(--accent-dark)]">
                         Explore Workshops
                     </a>
-                    <a href="/spare-parts" class="inline-flex rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                    <a href="/spare-parts" class="meramot-btn-secondary text-[var(--accent-dark)]">
                         Browse Spare Parts
                     </a>
                 </div>

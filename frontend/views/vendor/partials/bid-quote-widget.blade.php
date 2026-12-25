@@ -32,7 +32,7 @@
             <select
                 x-model="selectedShopId"
                 @change="syncForShop(false)"
-                class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] p-2 text-xs font-semibold outline-none"
+                class="meramot-input py-2 text-xs font-semibold"
             >
                 @foreach($shopCollection as $vShop)
                     <option value="{{ $vShop->id }}">
@@ -50,14 +50,14 @@
                 <span class="inline-flex items-center gap-1 rounded bg-emerald-800 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
                     <i class="fa-solid fa-check"></i> Submitted Estimate
                 </span>
-                <p class="mt-1 text-[11px] font-semibold text-[var(--muted-foreground)]" x-text="(@js($shopNamesMap)[selectedShopId] || 'Your Branch') + ' • ' + estimatedDays + 'd turnaround'"></p>
+                <p class="mt-1 text-[11px] font-semibold text-[var(--muted-foreground)] tabular-nums" x-text="(@js($shopNamesMap)[selectedShopId] || 'Your Branch') + ' • ' + estimatedDays + 'd turnaround'"></p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <span class="text-base font-bold text-[var(--accent-dark)]">৳<span x-text="formatMoney(existingBid ? existingBid.proposed_cost : 0)">0.00</span></span>
+                <span class="text-base font-bold text-[var(--accent-dark)] tabular-nums">৳<span x-text="formatMoney(existingBid ? existingBid.proposed_cost : 0)">0.00</span></span>
                 <button
                     type="button"
                     @click="startEdit()"
-                    class="rounded-md border border-[var(--accent-dark)] bg-white px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-white transition"
+                    class="rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)] transition"
                 >
                     <i class="fa-solid fa-pen-to-square mr-1"></i>Edit Quote
                 </button>
@@ -78,21 +78,21 @@
             </div>
         </div>
 
-        <div class="rounded-xl border border-[var(--border)]/60 bg-[var(--card)] p-2.5 space-y-1.5">
+        <div class="rounded-lg border border-[var(--border)]/60 bg-[var(--card)] p-2.5 space-y-1.5">
             <span class="block text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">Parts Breakdown</span>
             <template x-for="(part, idx) in (existingBid ? existingBid.parts_items : [])" :key="idx">
                 <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px]">
                     <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                         <span class="text-[var(--foreground)] break-words" x-text="(idx + 1) + '. ' + part.name"></span>
                         <span
-                            class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold shrink-0"
+                            class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold shrink-0 tabular-nums"
                             :class="(part.has_warranty && Number(part.warranty_days) > 0) ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)] border border-[var(--border)]'"
                         >
                             <i :class="(part.has_warranty && Number(part.warranty_days) > 0) ? 'fa-solid fa-shield-halved text-[9px] text-emerald-700' : 'fa-regular fa-circle-xmark text-[9px]'"></i>
                             <span x-text="(part.has_warranty && Number(part.warranty_days) > 0) ? (part.warranty_days + 'd warranty') : 'No warranty'"></span>
                         </span>
                     </div>
-                    <span class="font-bold text-[var(--foreground)] shrink-0">৳<span x-text="formatMoney(part.cost)">0.00</span></span>
+                    <span class="font-bold text-[var(--foreground)] shrink-0 tabular-nums">৳<span x-text="formatMoney(part.cost)">0.00</span></span>
                 </div>
             </template>
             <div x-show="!(existingBid && existingBid.parts_items && existingBid.parts_items.length)" class="text-[11px] text-[var(--muted-foreground)]">
@@ -100,11 +100,11 @@
             </div>
             <div class="flex items-center justify-between border-t border-[var(--border)]/50 pt-1.5 text-[11px]">
                 <span class="text-[var(--muted-foreground)]">Parts Subtotal</span>
-                <span class="font-bold text-[var(--foreground)]">৳<span x-text="formatMoney(existingBid ? existingBid.parts_cost : 0)">0.00</span></span>
+                <span class="font-bold text-[var(--foreground)] tabular-nums">৳<span x-text="formatMoney(existingBid ? existingBid.parts_cost : 0)">0.00</span></span>
             </div>
             <div class="flex items-center justify-between text-[11px]">
                 <span class="text-[var(--muted-foreground)]">Bench Labor</span>
-                <span class="font-bold text-[var(--foreground)]">৳<span x-text="formatMoney(existingBid ? existingBid.labor_cost : 0)">0.00</span></span>
+                <span class="font-bold text-[var(--foreground)] tabular-nums">৳<span x-text="formatMoney(existingBid ? existingBid.labor_cost : 0)">0.00</span></span>
             </div>
         </div>
 
@@ -131,18 +131,18 @@
         <input type="hidden" name="shop_id" :value="selectedShopId">
 
         <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-2.5 space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
                 <input
                     type="text"
                     x-model="aiPrompt"
                     placeholder="Describe parts, prices, labor, warranty & days (AI fills quote below)..."
-                    class="flex-1 min-w-[180px] rounded-lg border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 text-[11px] text-[var(--foreground)] outline-none"
+                    class="meramot-input w-full sm:flex-1 py-1.5 text-[11px]"
                 >
                 <button
                     type="button"
                     @click="generateAiQuote({{ (int) $req->id }})"
                     :disabled="aiLoading"
-                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] disabled:opacity-50 transition"
+                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] disabled:opacity-50 transition"
                     x-text="aiLoading ? 'Drafting...' : 'Draft Quote with AI'"
                 ></button>
             </div>
@@ -152,7 +152,7 @@
 
         @include('vendor.partials.parts-and-warranty-fields')
 
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
                 <label class="block text-[10px] font-bold text-[var(--muted-foreground)] mb-1">Bench Labor (৳) *</label>
                 <input
@@ -163,7 +163,7 @@
                     x-model="laborCost"
                     onwheel="this.blur()"
                     placeholder="900"
-                    class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-300)] px-3 py-2 text-xs font-bold text-[var(--foreground)] outline-none"
+                    class="meramot-input py-2 text-xs font-bold tabular-nums"
                 >
             </div>
             <div>
@@ -178,7 +178,7 @@
                     onwheel="this.blur()"
                     min="1"
                     max="60"
-                    class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-300)] px-3 py-2 text-xs font-bold text-[var(--foreground)] outline-none"
+                    class="meramot-input py-2 text-xs font-bold tabular-nums"
                     required
                 >
             </div>
@@ -191,14 +191,14 @@
                 name="technician_note"
                 x-model="technicianNote"
                 placeholder="e.g. Genuine OEM assembly, thermal paste refresh & bench stress test"
-                class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs outline-none"
+                class="meramot-input py-2 text-xs"
             >
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)]/70 bg-[var(--mint-100)]/70 px-3 py-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)]/70 bg-[var(--mint-100)]/70 px-3 py-2">
             <div>
                 <span class="block text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Total Quote Estimate</span>
-                <span class="text-sm font-bold text-[var(--accent-dark)]">৳<span x-text="formatMoney(totalEstimate)">0.00</span></span>
+                <span class="text-sm font-bold text-[var(--accent-dark)] tabular-nums">৳<span x-text="formatMoney(totalEstimate)">0.00</span></span>
             </div>
             <div class="flex items-center gap-2">
                 <button
@@ -206,13 +206,13 @@
                     x-cloak
                     type="button"
                     @click="cancelEdit()"
-                    class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-[11px] font-bold text-[var(--foreground)] hover:opacity-80 transition"
+                    class="meramot-btn-secondary px-3.5 py-2 text-[11px]"
                 >
                     Cancel
                 </button>
                 <button
                     type="submit"
-                    class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-white shadow hover:opacity-90 transition"
+                    class="meramot-btn-primary px-4 py-2 text-xs"
                     x-text="existingBid ? 'Update Itemized Quote' : 'Submit Itemized Estimate →'"
                 ></button>
             </div>

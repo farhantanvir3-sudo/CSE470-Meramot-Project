@@ -214,14 +214,14 @@
         .dark textarea.bg-white:not([data-keep-light])::placeholder {
             color: var(--muted-foreground);
         }
-        .dark input[class*="bg-[#f"],
-        .dark select[class*="bg-[#f"],
-        .dark textarea[class*="bg-[#f"] {
-            color: #163625;
+        .dark input[class*="bg-[#f"]:where(:not([data-keep-light], [data-keep-light] *)),
+        .dark select[class*="bg-[#f"]:where(:not([data-keep-light], [data-keep-light] *)),
+        .dark textarea[class*="bg-[#f"]:where(:not([data-keep-light], [data-keep-light] *)) {
+            color: var(--foreground);
         }
-        .dark input[class*="bg-[#f"]::placeholder,
-        .dark textarea[class*="bg-[#f"]::placeholder {
-            color: #64748b;
+        .dark input[class*="bg-[#f"]:where(:not([data-keep-light], [data-keep-light] *))::placeholder,
+        .dark textarea[class*="bg-[#f"]:where(:not([data-keep-light], [data-keep-light] *))::placeholder {
+            color: var(--muted-foreground);
         }
 
         /* Tactile focus ring across all interactive form controls */
@@ -812,7 +812,7 @@
         >
             <i class="fa-solid shrink-0 text-sm" :class="toastType === 'error' ? 'fa-circle-exclamation text-rose-300' : (toastType === 'warning' ? 'fa-triangle-exclamation text-amber-300' : 'fa-circle-check text-emerald-300')"></i>
             <span x-text="toastMessage" class="flex-1 leading-snug"></span>
-            <a href="/cart" x-show="toastType === 'success' && toastMessage.toLowerCase().includes('cart')" class="shrink-0 rounded-md bg-[var(--mint-100)] px-2.5 py-1 text-[11px] font-semibold text-[#203126] hover:opacity-90 transition">
+            <a href="/cart" x-show="toastType === 'success' && toastMessage.toLowerCase().includes('cart')" class="shrink-0 rounded-md bg-[var(--mint-100)] px-2.5 py-1 text-[11px] font-semibold text-[var(--foreground)] hover:opacity-90 transition">
                 View Cart
             </a>
         </div>
@@ -1157,7 +1157,7 @@
                             @click.away="notifOpen = false; openMenuId = null"
                             @keydown.escape.window="if (notifOpen) { notifOpen = false; openMenuId = null; }"
                             x-cloak
-                            class="absolute right-0 z-40 mt-2 w-96 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xl text-xs"
+                            class="absolute right-0 z-40 mt-2 w-96 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-xl text-xs"
                         >
                             @include('partials.notification-panel', ['mode' => 'dropdown'])
                         </div>
@@ -1195,6 +1195,7 @@
                             @click="toggleDark()"
                             class="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mint-200)] text-[var(--foreground)] transition hover:bg-[var(--mint-300)]"
                             title="Toggle Light / Dark mode"
+                            aria-label="Toggle color theme"
                         >
                             <i :class="darkMode ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-[var(--foreground)]'"></i>
                         </button>
@@ -1203,7 +1204,7 @@
                         @if($isRiderAuth && !request()->is('delivery*'))
                             <a
                                 href="/delivery"
-                                class="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-[#c8dac2] bg-[var(--card)] px-3 lg:px-4 py-2 text-xs font-bold text-[var(--accent-dark)] shadow-sm transition hover:border-[var(--accent-dark)] hover:bg-[var(--mint-50)]"
+                                class="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--card)] px-3 lg:px-4 py-2 text-xs font-bold text-[var(--accent-dark)] shadow-sm transition hover:border-[var(--accent-dark)] hover:bg-[var(--mint-50)]"
                             >
                                 <i class="fa-solid fa-motorcycle text-[var(--accent-dark)]"></i>
                                 <span class="sr-only lg:not-sr-only">Rider Dashboard</span>
@@ -1211,7 +1212,7 @@
                         @elseif($isVendorAuth && !request()->is('vendor/dashboard*'))
                             <a
                                 href="{{ $vendorWorkspaceUrl }}"
-                                class="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-[#c8dac2] bg-[var(--card)] px-3 lg:px-4 py-2 text-xs font-bold text-[var(--accent-dark)] shadow-sm transition hover:border-[var(--accent-dark)] hover:bg-[var(--mint-50)]"
+                                class="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--card)] px-3 lg:px-4 py-2 text-xs font-bold text-[var(--accent-dark)] shadow-sm transition hover:border-[var(--accent-dark)] hover:bg-[var(--mint-50)]"
                             >
                                 <i class="fa-solid fa-store text-[var(--accent-dark)]"></i>
                                 <span class="sr-only lg:not-sr-only">{{ $vendorWorkspaceLabel }}</span>
@@ -1219,7 +1220,7 @@
                         @elseif($isAdminAuth && !request()->is('admin*'))
                             <a
                                 href="/admin"
-                                class="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-[#c8dac2] bg-[var(--card)] px-3 lg:px-4 py-2 text-xs font-bold text-[var(--accent-dark)] shadow-sm transition hover:border-[var(--accent-dark)] hover:bg-[var(--mint-50)]"
+                                class="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--card)] px-3 lg:px-4 py-2 text-xs font-bold text-[var(--accent-dark)] shadow-sm transition hover:border-[var(--accent-dark)] hover:bg-[var(--mint-50)]"
                             >
                                 <i class="fa-solid fa-shield-halved text-[var(--accent-dark)]"></i>
                                 <span class="sr-only lg:not-sr-only">Admin Console</span>
@@ -1356,7 +1357,7 @@
                                     <button
                                         type="button"
                                         @click="userMenuOpen = false; showLogoutConfirm = true"
-                                        class="block w-full rounded-lg px-4 py-2.5 text-left font-medium text-red-700 transition hover:bg-red-50"
+                                        class="block w-full rounded-md px-4 py-2.5 text-left font-medium text-rose-700 dark:text-rose-400 transition hover:bg-rose-50 dark:hover:bg-rose-950/40"
                                         data-i18n="log_out"
                                     >
                                         Log out
@@ -1713,38 +1714,38 @@
                         AI Diagnostic Help
                     </a>
                     <div class="my-1.5 border-t border-[var(--border)]"></div>
-                    <a href="/vendor/apply" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-2.5 text-sm font-bold text-emerald-800 hover:bg-[var(--mint-50)]">
+                    <a href="/vendor/apply" @click="mobileMenuOpen = false" class="block rounded-lg px-4 py-2.5 text-sm font-bold text-emerald-800 dark:text-emerald-300 hover:bg-[var(--mint-50)]">
                         {{ $isCustomerAuth ? 'Become a Partner Shop' : 'Apply as Partner Shop' }}
                     </a>
-                    <a href="{{ $isCustomerAuth ? '/delivery-agent/register' : '/delivery/login' }}" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-2.5 text-sm font-bold text-sky-900 hover:bg-[var(--mint-50)]">
+                    <a href="{{ $isCustomerAuth ? '/delivery-agent/register' : '/delivery/login' }}" @click="mobileMenuOpen = false" class="block rounded-lg px-4 py-2.5 text-sm font-bold text-sky-900 dark:text-sky-300 hover:bg-[var(--mint-50)]">
                         {{ $isCustomerAuth ? 'Become a Delivery Partner' : 'Delivery Partner Login' }}
                     </a>
                     @if($isDevMode)
-                        <a href="/admin" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-2.5 text-sm font-bold text-teal-800 hover:bg-[var(--mint-50)]">
+                        <a href="/admin" @click="mobileMenuOpen = false" class="block rounded-lg px-4 py-2.5 text-sm font-bold text-teal-800 dark:text-teal-300 hover:bg-[var(--mint-50)]">
                             <i class="fa-solid fa-shield-halved mr-2"></i> Admin Console
                         </a>
                     @endif
                 @endif
-                <a href="{{ route('about') }}" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                <a href="{{ route('about') }}" @click="mobileMenuOpen = false" class="block rounded-lg px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                     About Us
                 </a>
                 <div class="my-2 border-t border-[var(--border)]"></div>
                 @auth
                     @if(!$isRiderAuth)
-                        <a href="/profile" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)]">
+                        <a href="/profile" @click="mobileMenuOpen = false" class="block rounded-lg px-4 py-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                             <i class="fa-regular fa-user mr-2 text-[var(--accent-dark)]"></i> <span data-i18n="account_profile">Account Profile</span>
                         </a>
                     @endif
                     <button
                         type="button"
                         @click="mobileMenuOpen = false; showLogoutConfirm = true"
-                        class="block w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-red-700 hover:bg-red-50"
+                        class="block w-full rounded-lg px-4 py-3 text-left text-sm font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                         data-i18n="log_out"
                     >
                         Log out
                     </button>
                 @else
-                    <a href="/login" @click="mobileMenuOpen = false" class="block rounded-xl bg-[var(--accent-dark)] px-4 py-3 text-center text-sm font-semibold text-[var(--accent-foreground)]" data-i18n="sign_in_up">
+                    <a href="/login" @click="mobileMenuOpen = false" class="block rounded-md bg-[var(--accent-dark)] px-4 py-3 text-center text-sm font-semibold text-[var(--accent-foreground)]" data-i18n="sign_in_up">
                         Sign In / Sign Up
                     </a>
                 @endauth
@@ -2127,7 +2128,7 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="relative z-[111] w-full max-w-md overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-2xl text-xs"
+            class="relative z-[111] w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-2xl text-xs"
         >
             @include('partials.notification-panel', ['mode' => 'modal'])
         </div>
@@ -2357,7 +2358,7 @@
             $miniCartSubtotal = array_reduce($miniCartItems, fn ($s, $it) => $s + ((float) ($it['price'] ?? 0) * (int) ($it['quantity'] ?? 1)), 0.0);
         @endphp
         <div x-show="miniCartOpen" x-cloak class="fixed inset-0 z-[120]" @keydown.escape.window="miniCartOpen = false">
-            <div class="fixed inset-0 bg-black/45 backdrop-blur-xs" @click="miniCartOpen = false"></div>
+            <div class="fixed inset-0 bg-black/45 backdrop-blur-sm" @click="miniCartOpen = false"></div>
             <aside class="meramot-sheet fixed right-0 top-0 z-[121] flex h-full w-full max-w-md flex-col border-l border-[var(--border)] bg-[var(--background)] shadow-2xl">
                 <div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--card)] px-5 py-4">
                     <div class="flex items-center gap-2.5">
@@ -4520,11 +4521,11 @@
     >
         <div
             @click.away="close()"
-            class="w-full max-w-md rounded-2xl border border-amber-300/40 bg-white dark:bg-[var(--card)] text-[var(--foreground)] shadow-2xl overflow-hidden"
+            class="w-full max-w-md rounded-lg border border-amber-300/40 bg-white dark:bg-[var(--card)] text-[var(--foreground)] shadow-2xl overflow-hidden"
         >
             <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-5 py-4 text-white flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20 ring-1 ring-white/30">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20 ring-1 ring-white/30">
                         <i class="fa-solid fa-gauge-high text-lg"></i>
                     </div>
                     <div>
@@ -4536,20 +4537,20 @@
                     type="button"
                     @click="close()"
                     aria-label="Close quota alert"
-                    class="rounded-lg p-1.5 text-white/85 hover:text-white hover:bg-white/15 transition"
+                    class="rounded-md p-1.5 text-white/85 hover:text-white hover:bg-white/15 transition"
                 >
                     <i class="fa-solid fa-xmark text-base"></i>
                 </button>
             </div>
 
             <div class="p-5 space-y-4">
-                <div class="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 text-sm leading-relaxed text-amber-950 dark:text-amber-100 space-y-2">
-                    <p class="font-semibold" x-text="`${feature} could not reach live Gemini AI:`"></p>
+                <div class="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/40 p-3.5 text-sm leading-relaxed text-amber-950 dark:text-amber-100 space-y-2">
+                    <p class="font-semibold" x-text="`${feature} could not reach Gemini AI:`"></p>
                     <p x-text="message"></p>
                     <div
                         x-show="countdownText"
                         x-cloak
-                        class="inline-flex items-center gap-2 rounded-lg border border-amber-300/70 bg-white/80 dark:bg-[var(--mint-100)] px-2.5 py-1 text-xs font-bold text-amber-900 dark:text-amber-200"
+                        class="inline-flex items-center gap-2 rounded-md border border-amber-300/70 bg-white/80 dark:bg-[var(--mint-100)] px-2.5 py-1 text-xs font-bold text-amber-900 dark:text-amber-200"
                     >
                         <i class="fa-regular fa-clock"></i>
                         <span x-text="`Mistri AI will be back in ${countdownText}` + (localResetText ? ` (~${localResetText})` : '')"></span>
@@ -4558,8 +4559,8 @@
 
                 <ul class="text-xs text-[var(--muted-foreground)] space-y-1.5 list-disc pl-4">
                     <li>Google AI Studio Free Tier daily request quotas reset at <strong>Midnight Pacific Time</strong>.</li>
-                    <li>Automatic hardware triage &amp; catalog fallbacks continue keeping core booking flows usable while live Gemini is throttled.</li>
-                    <li>To resume live AI immediately for your demo, generate a fresh Free Tier key under a new Google Cloud project and update <code class="px-1 py-0.5 rounded bg-[var(--mint-100)] font-mono text-[11px] text-[var(--foreground)]">GEMINI_API_KEY</code>.</li>
+                    <li>Automatic hardware triage &amp; catalog fallbacks continue keeping core booking flows usable while Gemini is throttled.</li>
+                    <li>To restore Gemini AI requests immediately, configure a fresh API key under a Google Cloud project and update <code class="px-1 py-0.5 rounded bg-[var(--mint-100)] font-mono text-[11px] text-[var(--foreground)]">GEMINI_API_KEY</code>.</li>
                 </ul>
 
                 <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-1">
@@ -4567,7 +4568,7 @@
                         href="https://aistudio.google.com/rate-limit"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] px-3.5 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--border)] px-3.5 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition"
                     >
                         <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
                         View AI Studio Rate Limits
@@ -4575,7 +4576,7 @@
                     <button
                         type="button"
                         @click="close()"
-                        class="inline-flex items-center justify-center rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition"
+                        class="inline-flex items-center justify-center rounded-md bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition"
                     >
                         Got It, Continue
                     </button>

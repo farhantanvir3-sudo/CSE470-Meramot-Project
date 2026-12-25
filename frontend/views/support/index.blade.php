@@ -14,7 +14,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
 @section('content')
 <div class="mx-auto max-w-6xl px-4 py-6 md:px-6 space-y-6">
     <!-- Hero Banner -->
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 md:p-8 shadow-sm flex flex-wrap items-center justify-between gap-4">
+    <div class="meramot-panel p-6 md:p-8 flex flex-wrap items-center justify-between gap-4">
         <div class="max-w-2xl">
             <span class="inline-flex items-center gap-1.5 rounded bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">
                 <i class="fa-solid fa-headset"></i> Meramot Trust &amp; Resolution Center
@@ -25,7 +25,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
             </p>
         </div>
         @if(auth()->user()?->role === 'admin')
-            <a href="/admin/moderation" class="rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+            <a href="/admin/moderation" class="meramot-btn-primary min-h-[40px] px-5 font-bold">
                 Open Admin Governance Panel &rarr;
             </a>
         @endif
@@ -56,17 +56,17 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
         </div>
     @else
         @if(($activeCourierChats ?? collect())->isNotEmpty())
-            <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-sm space-y-3 text-xs">
+            <section class="meramot-panel p-5 sm:p-6 space-y-3 text-xs">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h2 class="text-base font-bold text-[var(--foreground)]">
                             <i class="fa-solid fa-motorcycle mr-1.5 text-[var(--accent-dark)]"></i>Active Courier Conversations
                         </h2>
                         <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">
-                            Direct real-time coordination with assigned couriers and platform dispatch.
+                            Direct coordination with assigned couriers and platform dispatch.
                         </p>
                     </div>
-                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">
+                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)] tabular-nums">
                         {{ $activeCourierChats->count() }} Active
                     </span>
                 </div>
@@ -75,8 +75,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                     @foreach($activeCourierChats as $chat)
                         <a
                             href="{{ $chat['url'] }}"
-                            style="background-color: color-mix(in srgb, var(--mint-100) 70%, transparent);"
-                            class="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3.5 transition hover:bg-[var(--mint-200)]"
+                            class="meramot-inset flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 transition hover:bg-[var(--mint-200)]"
                         >
                             <div class="min-w-0">
                                 <p class="font-bold text-[var(--foreground)] truncate">{{ $chat['title'] }}</p>
@@ -86,7 +85,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                                 <span class="rounded border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--foreground)]">
                                     {{ $chat['badge'] }}
                                 </span>
-                                <span class="rounded-md bg-[var(--accent-dark)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)]">
+                                <span class="inline-flex items-center min-h-[36px] rounded-md bg-[var(--accent-dark)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)]">
                                     Open Chat &rarr;
                                 </span>
                             </div>
@@ -98,9 +97,9 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
             <!-- Left: File Order Dispute -->
-            <div class="lg:col-span-6 rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+            <div class="lg:col-span-6 meramot-panel p-6 space-y-4">
                 <div>
-                    <h2 class="text-base font-bold text-[var(--foreground)]"><i class="fa-solid fa-scale-balanced mr-1.5 text-amber-700"></i> Open Order Dispute</h2>
+                    <h2 class="text-base font-bold text-[var(--foreground)]"><i class="fa-solid fa-scale-balanced mr-1.5 text-amber-700 dark:text-amber-400"></i> Open Order Dispute</h2>
                     <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Places workshop payout on hold while our resolution team reviews diagnostic notes and handover records.</p>
                 </div>
 
@@ -109,7 +108,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                         @csrf
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1">Select Order</label>
-                            <select name="repair_request_id" required class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-bold text-[var(--foreground)]">
+                            <select name="repair_request_id" required class="meramot-input py-2.5 font-bold">
                                 @foreach($myOrders as $ord)
                                     <option value="{{ $ord->id }}" @selected((string) ($preselectedOrderId ?? '') === (string) $ord->id)>
                                         Order #{{ $ord->id }} — {{ $ord->title }} ({{ $ord->status }})
@@ -121,21 +120,21 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                             <label class="block font-bold text-[var(--foreground)] mb-1">Dispute Evidence &amp; Claim Details</label>
                             <textarea name="reason" rows="3" required minlength="10"
                                       placeholder="Describe the issue with parts quality, warranty terms, or courier handover..."
-                                      class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 text-[var(--foreground)]"></textarea>
+                                      class="meramot-input py-2.5"></textarea>
                         </div>
-                        <button type="submit" class="w-full rounded-md bg-amber-700 hover:bg-amber-800 text-white font-bold py-3 px-5 transition shadow">
+                        <button type="submit" class="w-full min-h-[42px] rounded-md bg-amber-700 hover:bg-amber-800 text-white font-bold py-2.5 px-5 transition shadow-sm">
                             Submit Dispute Claim
                         </button>
                     </form>
                 @else
-                    <div style="background-color: color-mix(in srgb, var(--mint-100) 60%, transparent);" class="rounded-lg border border-dashed border-[var(--border)] p-6 text-center text-[var(--muted-foreground)]">
+                    <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 p-6 text-center text-[var(--muted-foreground)]">
                         You have no orders to attach to a dispute yet. Use the General Support form on the right for account or platform inquiries.
                     </div>
                 @endif
             </div>
 
             <!-- Right: General Support Ticket -->
-            <div class="lg:col-span-6 rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+            <div class="lg:col-span-6 meramot-panel p-6 space-y-4">
                 <div>
                     <h2 class="text-base font-bold text-[var(--foreground)]"><i class="fa-solid fa-life-ring mr-1.5 text-[var(--accent-dark)]"></i> Open Help &amp; Support Ticket</h2>
                     <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Ask about billing, courier scheduling, workshop onboarding, or technical assistance.</p>
@@ -147,11 +146,11 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                         <div class="sm:col-span-2">
                             <label class="block font-bold text-[var(--foreground)] mb-1">Subject</label>
                             <input type="text" name="subject" required placeholder="e.g., Courier reschedule or invoice question"
-                                   class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-semibold text-[var(--foreground)]">
+                                   class="meramot-input py-2.5 font-semibold">
                         </div>
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1">Priority</label>
-                            <select name="priority" class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-bold text-[var(--foreground)]">
+                            <select name="priority" class="meramot-input py-2.5 font-bold">
                                 <option value="normal">Normal</option>
                                 <option value="high">High</option>
                                 <option value="urgent">Urgent</option>
@@ -162,9 +161,9 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                         <label class="block font-bold text-[var(--foreground)] mb-1">Message</label>
                         <textarea name="message" rows="3" required minlength="8"
                                   placeholder="How can our support engineers help you today?"
-                                  class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 text-[var(--foreground)]"></textarea>
+                                  class="meramot-input py-2.5"></textarea>
                     </div>
-                    <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] hover:opacity-90 text-[var(--accent-foreground)] font-bold py-3 px-5 transition shadow">
+                    <button type="submit" class="meramot-btn-primary w-full min-h-[42px] py-2.5 px-5 font-bold">
                         Create Support Ticket
                     </button>
                 </form>
@@ -173,23 +172,23 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
 
         <!-- Active Disputes & Support Threads -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-3">
-                <h3 class="text-base font-bold text-[var(--foreground)]">My Dispute Cases ({{ ($myDisputes ?? collect())->count() }})</h3>
+            <div class="meramot-panel p-6 space-y-3">
+                <h3 class="text-base font-bold text-[var(--foreground)] tabular-nums">My Dispute Cases ({{ ($myDisputes ?? collect())->count() }})</h3>
                 @forelse($myDisputes ?? [] as $dc)
-                    <div style="background-color: color-mix(in srgb, var(--mint-100) 60%, transparent);" class="rounded-lg border border-[var(--border)] p-4 space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-[var(--foreground)]">Dispute #{{ $dc->id }} • Order #{{ $dc->repair_request_id }}</span>
-                            <span class="rounded bg-white border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold">{{ $dc->status }}</span>
+                    <div class="meramot-inset p-4 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-[var(--foreground)] tabular-nums">Dispute #{{ $dc->id }} • Order #{{ $dc->repair_request_id }}</span>
+                            <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">{{ $dc->status }}</span>
                         </div>
                         @foreach($dc->notes as $n)
-                            <p class="text-[11px] text-[var(--muted-foreground)]"><strong>{{ $n->author?->name ?? 'Participant' }}:</strong> {{ $n->note }}</p>
+                            <p class="text-[11px] text-[var(--muted-foreground)] break-words"><strong>{{ $n->author?->name ?? 'Participant' }}:</strong> {{ $n->note }}</p>
                         @endforeach
                         @if(in_array($dc->status, ['OPEN', 'INVESTIGATING', 'WAITING_EVIDENCE', 'WAITING_RESPONSE'], true))
-                            <form method="POST" action="{{ route('disputes.notes.store', $dc->id) }}" class="flex gap-2 pt-1">
+                            <form method="POST" action="{{ route('disputes.notes.store', $dc->id) }}" class="flex flex-wrap sm:flex-nowrap gap-2 pt-1">
                                 @csrf
                                 <input type="text" name="note" required placeholder="Add follow-up note..."
-                                       class="flex-1 rounded-xl border border-[var(--border)] bg-white px-3 py-1.5">
-                                <button type="submit" class="rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-3.5 py-1.5 font-bold">Post</button>
+                                       class="meramot-input flex-1 min-w-0 py-1.5">
+                                <button type="submit" class="meramot-btn-primary min-h-[38px] px-3.5 py-1.5 font-bold shrink-0">Post</button>
                             </form>
                         @endif
                     </div>
@@ -198,25 +197,25 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                 @endforelse
             </div>
 
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-3">
-                <h3 class="text-base font-bold text-[var(--foreground)]">My Support Tickets ({{ ($myTickets ?? collect())->count() }})</h3>
+            <div class="meramot-panel p-6 space-y-3">
+                <h3 class="text-base font-bold text-[var(--foreground)] tabular-nums">My Support Tickets ({{ ($myTickets ?? collect())->count() }})</h3>
                 @forelse($myTickets ?? [] as $tk)
-                    <div style="background-color: color-mix(in srgb, var(--mint-100) 60%, transparent);" class="rounded-lg border border-[var(--border)] p-4 space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-[var(--foreground)]">#{{ $tk->id }} — {{ $tk->subject }}</span>
-                            <span class="rounded bg-white border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold">{{ $tk->status }}</span>
+                    <div class="meramot-inset p-4 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-[var(--foreground)] tabular-nums">#{{ $tk->id }} — {{ $tk->subject }}</span>
+                            <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">{{ $tk->status }}</span>
                         </div>
                         @foreach($tk->messages as $msg)
-                            <p class="text-[11px] {{ $msg->sender_type === 'admin' ? 'text-emerald-900 font-semibold' : 'text-[var(--muted-foreground)]' }}">
+                            <p class="text-[11px] break-words {{ $msg->sender_type === 'admin' ? 'text-emerald-900 dark:text-emerald-300 font-semibold' : 'text-[var(--muted-foreground)]' }}">
                                 <strong>{{ $msg->sender_type === 'admin' ? 'Meramot Support' : ($msg->author?->name ?? 'You') }}:</strong> {{ $msg->message }}
                             </p>
                         @endforeach
                         @if($tk->status !== 'CLOSED')
-                            <form method="POST" action="{{ route('support.tickets.reply', $tk->id) }}" class="flex gap-2 pt-1">
+                            <form method="POST" action="{{ route('support.tickets.reply', $tk->id) }}" class="flex flex-wrap sm:flex-nowrap gap-2 pt-1">
                                 @csrf
                                 <input type="text" name="message" required placeholder="Write a reply..."
-                                       class="flex-1 rounded-xl border border-[var(--border)] bg-white px-3 py-1.5">
-                                <button type="submit" class="rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-3.5 py-1.5 font-bold">Reply</button>
+                                       class="meramot-input flex-1 min-w-0 py-1.5">
+                                <button type="submit" class="meramot-btn-primary min-h-[38px] px-3.5 py-1.5 font-bold shrink-0">Reply</button>
                             </form>
                         @endif
                     </div>

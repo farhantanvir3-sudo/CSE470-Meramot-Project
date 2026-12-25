@@ -14,7 +14,7 @@
         <span class="text-[var(--foreground)] font-semibold" data-i18n="post_repair_request">Post Repair Request</span>
     </div>
 
-    <div class="meramot-card p-4 sm:p-6 md:p-8 shadow-sm">
+    <div class="meramot-panel p-4 sm:p-6 md:p-8">
         
         <div class="mb-6 border-b border-[var(--border)] pb-4">
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]" data-i18n="post_device_request_heading">
@@ -25,7 +25,7 @@
         <!-- Mistri AI Banner Hook -->
         <div class="mb-6 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
             <div class="flex items-start sm:items-center gap-3 min-w-0">
-                <div class="h-11 w-11 rounded-xl bg-white border border-[var(--border)] flex items-center justify-center p-1 shadow-sm shrink-0">
+                <div class="h-11 w-11 rounded-lg bg-white dark:bg-[var(--card)] border border-[var(--border)] flex items-center justify-center p-1 shadow-sm shrink-0">
                     <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
                 </div>
                 <div class="min-w-0">
@@ -33,7 +33,7 @@
                     <p class="text-[11px] text-[var(--muted-foreground)]" data-i18n="unsure_device_sub">Describe your issue to Mistri AI to get a fault estimate and pre-fill this form.</p>
                 </div>
             </div>
-            <a href="/ai-consultant/chat" class="w-full sm:w-auto text-center rounded-md bg-[var(--accent-dark)] text-white text-[11px] font-semibold px-4 py-2 hover:opacity-90 transition shrink-0" data-i18n="open_ai_consultant">
+            <a href="/ai-consultant/chat" class="meramot-btn-primary w-full sm:w-auto min-h-[40px] shrink-0" data-i18n="open_ai_consultant">
                 Ask Mistri AI
             </a>
         </div>
@@ -487,15 +487,15 @@
                 <!-- 1. Device Type & Brand -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="device_category">Device Category *</label>
-                        <select name="device_type" x-model="deviceType" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 font-medium outline-none" required>
+                        <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="device_category">Device Category *</label>
+                        <select name="device_type" x-model="deviceType" class="meramot-input py-2.5 font-medium" required>
                             <template x-for="dtype in deviceTypes" :key="dtype">
                                 <option :value="dtype" x-text="dtype" :selected="deviceType === dtype"></option>
                             </template>
                         </select>
                     </div>
                     <div>
-                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="brand_name">Brand Name *</label>
+                        <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="brand_name">Brand Name *</label>
                         <div class="relative">
                             <input
                                 type="text"
@@ -507,7 +507,7 @@
                                 @keydown="onDeviceKeydown($event, 'brand')"
                                 placeholder="e.g. APPLE, DELL, LENOVO, ASUS, SAMSUNG, HP..."
                                 autocomplete="off"
-                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 uppercase outline-none"
+                                class="meramot-input py-2.5 uppercase"
                                 required
                             >
                             @include('partials.device-autocomplete-dropdown', ['field' => 'brand'])
@@ -518,7 +518,7 @@
                 <!-- 2. Model & Distinguishing Hardware Specs (From commit 695ec21 / 5d858e6) -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div class="sm:col-span-1">
-                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="model_name">Model Name / Number *</label>
+                        <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="model_name">Model Name / Number *</label>
                         <div class="relative">
                             <input
                                 type="text"
@@ -530,28 +530,28 @@
                                 @keydown="onDeviceKeydown($event, 'model')"
                                 placeholder="e.g. MACBOOK PRO, THINKPAD T14, GALAXY S23"
                                 autocomplete="off"
-                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 uppercase outline-none"
+                                class="meramot-input py-2.5 uppercase"
                                 required
                             >
                             @include('partials.device-autocomplete-dropdown', ['field' => 'model'])
                         </div>
                     </div>
                     <div>
-                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="release_year">Release / Purchase Year</label>
-                        <input type="text" name="year" x-model="year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" data-digits-only placeholder="e.g. 2023" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
+                        <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="release_year">Release / Purchase Year</label>
+                        <input type="text" name="year" x-model="year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" data-digits-only placeholder="e.g. 2023" class="meramot-input py-2.5 tabular-nums">
                     </div>
                     <div>
-                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="screen_chipset">Screen Size / Chipset</label>
-                        <input type="text" name="specs" x-model="specs" placeholder="e.g. 14-inch OLED, M1 Pro, Core i7" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
+                        <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="screen_chipset">Screen Size / Chipset</label>
+                        <input type="text" name="specs" x-model="specs" placeholder="e.g. 14-inch OLED, M1 Pro, Core i7" class="meramot-input py-2.5">
                     </div>
                 </div>
 
                 <!-- 3. Issue Category & Issue Title -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="problem_category">Primary Problem Category *</label>
+                        <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="problem_category">Primary Problem Category *</label>
                         <div class="relative">
-                            <select name="issue_category" x-model="issueCategory" @change="aiAutoClassify = false" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 font-medium outline-none" required>
+                            <select name="issue_category" x-model="issueCategory" @change="aiAutoClassify = false" class="meramot-input py-2.5 font-medium" required>
                                 <template x-for="icat in issueCategories" :key="icat">
                                     <option :value="icat" x-text="icat" :selected="issueCategory === icat"></option>
                                 </template>
@@ -559,21 +559,21 @@
                         </div>
                     </div>
                     <div>
-                        <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="issue_headline">Issue Headline *</label>
-                        <input type="text" name="issue_title" x-model="issueTitle" placeholder="e.g. Broken display glass, does not turn on" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none" required>
+                        <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="issue_headline">Issue Headline *</label>
+                        <input type="text" name="issue_title" x-model="issueTitle" placeholder="e.g. Broken display glass, does not turn on" class="meramot-input py-2.5" required>
                     </div>
                 </div>
 
                 <!-- 4. Detailed Description -->
                 <div>
-                    <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="detailed_symptoms">Detailed Symptoms &amp; Device History *</label>
+                    <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="detailed_symptoms">Detailed Symptoms &amp; Device History *</label>
                     <textarea
                         name="issue_description"
                         x-model="issueDescription"
                         @input="onProblemInput()"
                         rows="4"
                         placeholder="Describe symptoms in English, Bengali, or Banglish (e.g. screen ta bhengeche, charge hoy na, water spill)..."
-                        class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 leading-relaxed outline-none"
+                        class="meramot-input py-2.5 leading-relaxed"
                         required
                     ></textarea>
                 </div>
@@ -714,7 +714,7 @@
                         @click="$refs.photoPickerInput.click()"
                         class="group flex cursor-pointer flex-col items-center justify-center py-3 text-center"
                     >
-                        <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[#c8dac2] bg-white text-[#163625] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                        <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                             <i class="fa-solid fa-cloud-arrow-up text-base"></i>
                         </div>
                         <p class="text-xs font-semibold text-[var(--foreground)]">
@@ -727,33 +727,34 @@
 
                     <!-- Live Image Thumbnail Preview Grid -->
                     <template x-if="files.length > 0">
-                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 pt-2 border-t border-[#e2ece0]">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 pt-2.5 border-t border-[var(--border)]/60">
                             <template x-for="(item, idx) in files" :key="item.id">
-                                <div class="group relative overflow-hidden rounded-xl border border-[#c8dac2] bg-[#f8fbf6] p-1.5 shadow-sm">
+                                <div class="group relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-1.5 shadow-sm">
                                     <!-- Top-right ✕ Remove Button -->
                                     <button
                                         type="button"
                                         @click.stop="removePhoto(idx)"
                                         title="Remove photo"
+                                        aria-label="Remove photo"
                                         class="absolute right-2 top-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-[11px] font-bold text-white shadow transition hover:scale-105 hover:bg-rose-700"
                                     >
                                         ✕
                                     </button>
-                                    <div class="h-24 w-full overflow-hidden rounded-lg bg-white flex items-center justify-center">
+                                    <div class="h-24 w-full overflow-hidden rounded-md bg-[var(--card)] flex items-center justify-center">
                                         <img :src="item.url" :alt="item.name" class="h-full w-full object-cover">
                                     </div>
                                     <div class="mt-1.5 flex items-center justify-between gap-1 px-0.5">
-                                        <span class="shrink-0 rounded bg-[#eef5ea] border border-[#c8dac2] px-1.5 py-0.5 text-[9px] font-semibold text-[#163625]" x-text="item.type"></span>
-                                        <span class="truncate text-[10px] font-semibold text-[#163625]" x-text="item.name"></span>
+                                        <span class="shrink-0 rounded bg-[var(--card)] border border-[var(--border)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--foreground)]" x-text="item.type"></span>
+                                        <span class="truncate text-[10px] font-semibold text-[var(--foreground)]" x-text="item.name"></span>
                                     </div>
-                                    <div class="px-0.5 text-[9px] text-[#5e6d64]" x-text="item.size"></div>
+                                    <div class="px-0.5 text-[9px] text-[var(--muted-foreground)] tabular-nums" x-text="item.size"></div>
                                 </div>
                             </template>
                             <template x-if="files.length < 5">
                                 <button
                                     type="button"
                                     @click.stop="$refs.photoPickerInput.click()"
-                                    class="min-h-[136px] rounded-xl border-2 border-dashed border-[#c8dac2] bg-[#f8fbf6] hover:bg-[#eef5ea] flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold text-[#163625] transition"
+                                    class="min-h-[136px] rounded-lg border-2 border-dashed border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold text-[var(--foreground)] transition"
                                 >
                                     <i class="fa-solid fa-plus text-sm text-[var(--accent-dark)]"></i>
                                     <span>Add more</span>
@@ -813,7 +814,7 @@
                     <button
                         type="button"
                         @click="$dispatch('meramot-open-location-modal')"
-                        class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-[11px] font-bold text-[var(--accent-foreground)] shadow-sm transition hover:opacity-90"
+                        class="meramot-btn-primary min-h-[40px] text-[11px] font-bold"
                     >
                         <i class="fa-solid fa-map-location-dot"></i>
                         <span data-i18n="pin_interactive_map">Pin on Interactive Map</span>
@@ -825,7 +826,7 @@
                     <button
                         type="button"
                         @click="useSavedOrOpenMap()"
-                        class="rounded-lg border p-3 text-left transition"
+                        class="rounded-md border p-3 min-h-[44px] text-left transition"
                         :class="addressMode === 'MAP' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/50 hover:border-[var(--accent-dark)]/50'"
                     >
                         <div class="font-bold text-xs text-[var(--foreground)] flex items-center gap-1.5">
@@ -838,7 +839,7 @@
                     <button
                         type="button"
                         @click="addressMode = 'MANUAL'"
-                        class="rounded-lg border p-3 text-left transition"
+                        class="rounded-md border p-3 min-h-[44px] text-left transition"
                         :class="addressMode === 'MANUAL' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/50 hover:border-[var(--accent-dark)]/50'"
                     >
                         <div class="font-bold text-xs text-[var(--foreground)] flex items-center gap-1.5">
@@ -851,7 +852,7 @@
                     <button
                         type="button"
                         @click="addressMode = 'PROFILE'; pickupAddress = @js(auth()->user()->address ?? ''); selectedArea = @js(auth()->user()->area ?? ''); selectedCity = @js(auth()->user()->city ?? 'Dhaka')"
-                        class="rounded-lg border p-3 text-left transition"
+                        class="rounded-md border p-3 min-h-[44px] text-left transition"
                         :class="addressMode === 'PROFILE' ? 'border-[var(--accent-dark)] bg-[var(--card)] shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/50 hover:border-[var(--accent-dark)]/50'"
                     >
                         <div class="font-bold text-xs text-[var(--foreground)] flex items-center gap-1.5">
@@ -875,14 +876,14 @@
                             <p class="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
                                 <span x-text="[pinnedLocation.area, pinnedLocation.city].filter(Boolean).join(', ')"></span>
                                 <template x-if="typeof pinnedLocation.lat === 'number' && typeof pinnedLocation.lng === 'number'">
-                                    <span class="ml-1 font-mono text-[10px]" x-text="'(' + pinnedLocation.lat.toFixed(4) + ', ' + pinnedLocation.lng.toFixed(4) + ')'"></span>
+                                    <span class="ml-1 font-mono text-[10px] tabular-nums" x-text="'(' + pinnedLocation.lat.toFixed(4) + ', ' + pinnedLocation.lng.toFixed(4) + ')'"></span>
                                 </template>
                             </p>
                         </div>
                         <button
                             type="button"
                             @click="$dispatch('meramot-open-location-modal')"
-                            class="shrink-0 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition"
+                            class="meramot-btn-secondary shrink-0 min-h-[38px] text-[11px] font-bold text-[var(--accent-dark)]"
                         >
                             Change Pin
                         </button>
@@ -920,44 +921,44 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1.5">Device Drop-Off *</label>
-                            <div class="grid grid-cols-2 gap-2">
-                                <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopWalkInOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
-                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (pickupMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <label class="rounded-md border p-2.5 min-h-[42px] text-xs transition flex items-center justify-between gap-2 {{ !$shopWalkInOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
+                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (pickupMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
                                     <span class="flex items-center gap-1.5 min-w-0">
                                         <input type="radio" name="pickup_method" value="IN_SHOP" x-model="pickupMethod" @change="onSiteMode = false" :disabled="onSiteMode || {{ !$shopWalkInOk ? 'true' : 'false' }}" class="accent-[#244229]">
                                         <span class="truncate">Drop off at shop</span>
                                     </span>
-                                    <span class="text-emerald-700 font-bold shrink-0">৳0</span>
+                                    <span class="text-emerald-700 font-bold shrink-0 tabular-nums">৳0</span>
                                 </label>
-                                <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopCourierOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
-                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (pickupMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
+                                <label class="rounded-md border p-2.5 min-h-[42px] text-xs transition flex items-center justify-between gap-2 {{ !$shopCourierOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
+                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (pickupMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
                                     <span class="flex items-center gap-1.5 min-w-0">
                                         <input type="radio" name="pickup_method" value="COURIER" x-model="pickupMethod" @change="onSiteMode = false" :disabled="onSiteMode || {{ !$shopCourierOk ? 'true' : 'false' }}" class="accent-[#244229]">
                                         <span class="truncate">Courier pickup</span>
                                     </span>
-                                    <span class="text-[var(--accent-dark)] font-bold shrink-0">+৳40</span>
+                                    <span class="text-[var(--accent-dark)] font-bold shrink-0 tabular-nums">+৳40</span>
                                 </label>
                             </div>
                         </div>
 
                         <div>
                             <label class="block font-bold text-[var(--foreground)] mb-1.5">Device Return *</label>
-                            <div class="grid grid-cols-2 gap-2">
-                                <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopWalkInOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
-                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (returnMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <label class="rounded-md border p-2.5 min-h-[42px] text-xs transition flex items-center justify-between gap-2 {{ !$shopWalkInOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
+                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (returnMethod === 'IN_SHOP' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
                                     <span class="flex items-center gap-1.5 min-w-0">
                                         <input type="radio" name="return_method" value="IN_SHOP" x-model="returnMethod" @change="onSiteMode = false" :disabled="onSiteMode || {{ !$shopWalkInOk ? 'true' : 'false' }}" class="accent-[#244229]">
                                         <span class="truncate">Pick up at shop</span>
                                     </span>
-                                    <span class="text-emerald-700 font-bold shrink-0">৳0</span>
+                                    <span class="text-emerald-700 font-bold shrink-0 tabular-nums">৳0</span>
                                 </label>
-                                <label class="rounded-lg border-2 p-2.5 text-xs transition flex items-center justify-between gap-2 {{ !$shopCourierOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
-                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (returnMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
+                                <label class="rounded-md border p-2.5 min-h-[42px] text-xs transition flex items-center justify-between gap-2 {{ !$shopCourierOk ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }}"
+                                       :class="onSiteMode ? 'opacity-45 cursor-not-allowed border-[var(--border)] bg-[var(--mint-100)]/30' : (returnMethod === 'COURIER' ? 'border-[var(--accent-dark)] bg-[var(--card)] font-bold shadow-sm' : 'border-[var(--border)] bg-[var(--mint-100)]/40')">
                                     <span class="flex items-center gap-1.5 min-w-0">
                                         <input type="radio" name="return_method" value="COURIER" x-model="returnMethod" @change="onSiteMode = false" :disabled="onSiteMode || {{ !$shopCourierOk ? 'true' : 'false' }}" class="accent-[#244229]">
                                         <span class="truncate">Courier delivery</span>
                                     </span>
-                                    <span class="text-[var(--accent-dark)] font-bold shrink-0">+৳40</span>
+                                    <span class="text-[var(--accent-dark)] font-bold shrink-0 tabular-nums">+৳40</span>
                                 </label>
                             </div>
                         </div>
@@ -980,7 +981,7 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="area_pickup">Area / Neighborhood *</label>
+                            <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="area_pickup">Area / Neighborhood *</label>
                             <input
                                 type="text"
                                 name="area"
@@ -988,7 +989,7 @@
                                 list="meramot-bangladesh-areas"
                                 x-model="selectedArea"
                                 placeholder="Enter neighborhood or area (e.g. Hatirpool, Agrabad, Zindabazar)"
-                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 font-medium outline-none"
+                                class="meramot-input py-2.5 font-medium"
                                 required
                             >
                             <input type="hidden" name="city" :value="selectedCity">
@@ -1004,8 +1005,8 @@
                             </datalist>
                         </div>
                         <div x-show="needsCourier || onSiteMode" x-cloak>
-                            <label class="block font-bold text-[var(--foreground)] mb-1" x-text="addressFieldLabel">Pickup &amp; Delivery Address *</label>
-                            <input type="text" name="pickup_address" autocomplete="street-address" x-model="pickupAddress" :required="needsCourier || onSiteMode" placeholder="House #, Road #, Block/Sector, Landmarks" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
+                            <label class="block font-bold text-[var(--foreground)] mb-1.5" x-text="addressFieldLabel">Pickup &amp; Delivery Address *</label>
+                            <input type="text" name="pickup_address" autocomplete="street-address" x-model="pickupAddress" :required="needsCourier || onSiteMode" placeholder="House #, Road #, Block/Sector, Landmarks" class="meramot-input py-2.5">
                         </div>
                     </div>
 
@@ -1018,7 +1019,7 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <div class="flex items-center justify-between mb-1">
+                            <div class="flex items-center justify-between mb-1.5">
                                 <label class="block font-bold text-[var(--foreground)]" data-i18n="contact_phone">Contact Phone *</label>
                                 @auth
                                     @if(empty(auth()->user()->phone))
@@ -1035,12 +1036,12 @@
                                 value="{{ old('contact_phone', auth()->user()->phone ?? '') }}"
                                 placeholder="01XXXXXXXXX"
                                 @auth required @endauth
-                                class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none"
+                                class="meramot-input py-2.5 tabular-nums"
                             >
                         </div>
                         <div>
-                            <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="estimated_budget">Estimated Budget (৳)</label>
-                            <input type="number" min="0" max="1000000" step="1" data-numeric-mode="integer" onwheel="this.blur()" name="estimated_budget" value="{{ old('estimated_budget') }}" placeholder="e.g. 2500" class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] text-xs p-3 outline-none">
+                            <label class="block font-bold text-[var(--foreground)] mb-1.5" data-i18n="estimated_budget">Estimated Budget (৳)</label>
+                            <input type="number" min="0" max="1000000" step="1" data-numeric-mode="integer" onwheel="this.blur()" name="estimated_budget" value="{{ old('estimated_budget') }}" placeholder="e.g. 2500" class="meramot-input py-2.5 tabular-nums">
                         </div>
                     </div>
                 </div>
@@ -1048,10 +1049,10 @@
 
             <!-- Submit Button -->
             <div class="pt-4 border-t border-[var(--border)] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-                <a href="/shops" class="w-full sm:w-auto text-center text-xs font-semibold text-[var(--muted-foreground)] hover:underline py-2" data-i18n="cancel_return">
+                <a href="/shops" class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center text-xs font-semibold text-[var(--muted-foreground)] hover:underline px-3 py-2" data-i18n="cancel_return">
                     Cancel & Return
                 </a>
-                <button type="submit" class="w-full sm:w-auto text-center rounded-md bg-[var(--accent-dark)] px-8 py-3 text-xs font-bold text-white shadow-lg hover:opacity-90 transition" data-i18n="publish_request_btn">
+                <button type="submit" class="meramot-btn-primary w-full sm:w-auto min-h-[44px] px-8 py-3 font-bold" data-i18n="publish_request_btn">
                     Publish Request to Bidding Marketplace &rarr;
                 </button>
             </div>

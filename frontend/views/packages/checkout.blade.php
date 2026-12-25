@@ -326,7 +326,7 @@ window.meramotCheckoutState = function(cfg) {
         gap: 0.625rem;
         width: 100%;
         padding: 0.7rem 0.8rem;
-        border-radius: 0.75rem;
+        border-radius: 0.5rem;
         border: 1.5px solid var(--border);
         background-color: #ffffff;
         text-align: left;
@@ -596,7 +596,7 @@ window.meramotCheckoutState = function(cfg) {
                             required
                             placeholder="01XXXXXXXXX"
                             value="{{ old('phone', auth()->check() ? (auth()->user()->phone ?? '') : '') }}"
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] px-4 py-2.5 text-[var(--foreground)] outline-none"
+                            class="meramot-input"
                         >
                     </div>
                     <div x-show="isCourierMode" x-cloak>
@@ -607,7 +607,7 @@ window.meramotCheckoutState = function(cfg) {
                             autocomplete="address-level3"
                             x-model="checkoutArea"
                             placeholder="e.g. Banani, Panthapath"
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] px-4 py-2.5 text-[var(--foreground)] outline-none"
+                            class="meramot-input"
                         >
                     </div>
                 </div>
@@ -619,14 +619,14 @@ window.meramotCheckoutState = function(cfg) {
                             <button
                                 type="button"
                                 @click="useSavedProfileAddress()"
-                                class="rounded border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 text-[10px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] whitespace-nowrap"
+                                class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 text-[10px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] whitespace-nowrap"
                             >
                                 Saved Profile
                             </button>
                             <button
                                 type="button"
                                 @click="profileAddressNotice = ''; $dispatch('meramot-open-location-modal')"
-                                class="rounded bg-[var(--accent-dark)] px-3 py-1 text-[10px] font-bold text-white hover:opacity-90 whitespace-nowrap"
+                                class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[10px] font-bold text-[var(--accent-foreground)] hover:opacity-90 whitespace-nowrap"
                             >
                                 <i class="fa-solid fa-location-dot mr-1"></i>Pick on Map
                             </button>
@@ -638,23 +638,23 @@ window.meramotCheckoutState = function(cfg) {
                             <a href="/profile?edit=1" class="underline font-bold text-amber-900 whitespace-nowrap">Manage Profile</a>
                         </div>
                     </template>
-                    <textarea name="address" x-model="checkoutAddress" rows="3" :required="isCourierMode" placeholder="House or Flat #, Road #, Area, City" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] px-4 py-2.5 text-[var(--foreground)] outline-none"></textarea>
+                    <textarea name="address" x-model="checkoutAddress" rows="3" :required="isCourierMode" placeholder="House or Flat #, Road #, Area, City" class="meramot-input"></textarea>
                 </div>
 
                 <div>
                     @if($isPureSparePartCart)
                         <label class="block font-bold text-[var(--foreground)] mb-1">Delivery Notes (Optional)</label>
-                        <textarea name="problem_note" rows="2" placeholder="Gate instructions, call on arrival, or packaging notes..." class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] px-4 py-2.5 text-[var(--foreground)] outline-none">{{ old('problem_note') }}</textarea>
+                        <textarea name="problem_note" rows="2" placeholder="Gate instructions, call on arrival, or packaging notes..." class="meramot-input">{{ old('problem_note') }}</textarea>
                     @else
                         <label class="block font-bold text-[var(--foreground)] mb-1" data-i18n="device_notes_optional">Device Model &amp; Notes (Optional)</label>
-                        <textarea name="problem_note" rows="2" placeholder="Device model or bench handling notes..." class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-300)] px-4 py-2.5 text-[var(--foreground)] outline-none">{{ old('problem_note') }}</textarea>
+                        <textarea name="problem_note" rows="2" placeholder="Device model or bench handling notes..." class="meramot-input">{{ old('problem_note') }}</textarea>
                     @endif
                 </div>
             </div>
         </div>
 
         <!-- Right: Summary & Payment -->
-        <div class="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm space-y-4">
+        <div class="min-w-0 meramot-panel p-5 md:p-6 lg:sticky lg:top-24 space-y-4">
             <h2 class="text-base font-bold text-[var(--foreground)]" data-i18n="order_summary">Order Summary</h2>
 
             <div class="space-y-3 border-b border-[var(--border)] pb-3">

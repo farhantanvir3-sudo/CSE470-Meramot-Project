@@ -25,18 +25,18 @@
 <div class="mx-auto max-w-5xl px-4 py-6 md:px-6" x-data="{ lightboxPhoto: null }">
 
     <!-- Breadcrumb -->
-    <div class="mb-4 flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+    <div class="mb-4 flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
         <a href="/" class="hover:underline">Home</a>
-        <span>›</span>
+        <span>/</span>
         <a href="/requests" class="hover:underline">{{ $wfMeta['breadcrumb_parent'] }}</a>
-        <span>›</span>
-        <span class="text-[var(--foreground)] font-semibold">Track {{ $wfMeta['entity_label'] }} #{{ $repairRequest->id }}</span>
+        <span>/</span>
+        <span class="text-[var(--foreground)] font-semibold tabular-nums">Track {{ $wfMeta['entity_label'] }} #{{ $repairRequest->id }}</span>
     </div>
 
     <!-- Page Header -->
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
         <div>
-            <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">
                 {{ $wfMeta['page_title'] }}
             </h1>
         </div>
@@ -64,54 +64,54 @@
         <div class="flex flex-wrap items-center gap-2">
             @if($viewer && $canActAsCustomer)
                 @if($payCtx['is_paid'] && $orderInvoice)
-                    <a href="{{ route('invoices.show', $orderInvoice->id) }}" class="rounded-md bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 transition shadow-sm">
-                        <i class="fa-solid fa-file-invoice mr-1"></i> Official Invoice ({{ $payCtx['payment_badge_text'] }})
+                    <a href="{{ route('invoices.show', $orderInvoice->id) }}" class="inline-flex items-center justify-center min-h-[40px] rounded-md bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 transition shadow-sm">
+                        <i class="fa-solid fa-file-invoice mr-1.5"></i> Official Invoice ({{ $payCtx['payment_badge_text'] }})
                     </a>
                 @elseif($payCtx['show_pay_online_as_secondary'])
-                    <span class="rounded-md border px-3 py-2 text-xs font-bold {{ $payBadgeToneClass }}">
+                    <span class="inline-flex items-center min-h-[40px] rounded-md border px-3 py-2 text-xs font-bold {{ $payBadgeToneClass }}">
                         {{ $payCtx['payment_badge_text'] }}
                     </span>
-                    <a href="{{ route('payment.checkout', $repairRequest->id) }}" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] transition">
+                    <a href="{{ route('payment.checkout', $repairRequest->id) }}" class="meramot-btn-secondary min-h-[40px] font-bold text-[var(--accent-dark)]">
                         Pay Online Instead
                     </a>
                 @elseif($payCtx['can_pay_online'])
-                    <a href="{{ route('payment.checkout', $repairRequest->id) }}" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition shadow-sm">
+                    <a href="{{ route('payment.checkout', $repairRequest->id) }}" class="meramot-btn-primary min-h-[40px] font-bold">
                         <i class="fa-solid fa-shield-halved mr-1"></i> Pay Online Securely
                     </a>
                 @endif
                 @if(!$isTerminalCancelled && $wfMeta['show_live_gps'] && $activeDeliveryJob)
-                    <a href="{{ route('tracking.show', $activeDeliveryJob->id) }}" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
-                        <i class="fa-solid fa-location-dot mr-1 text-[var(--accent-dark)]"></i> Courier Map
+                    <a href="{{ route('tracking.show', $activeDeliveryJob->id) }}" class="inline-flex items-center justify-center min-h-[40px] rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
+                        <i class="fa-solid fa-location-dot mr-1.5 text-[var(--accent-dark)]"></i> Courier Map
                     </a>
                     @if($activeDeliveryJob->delivery_agent_id)
-                        <a href="{{ route('support.rider-chat.show', ['riderId' => $activeDeliveryJob->delivery_agent_id, 'delivery_job_id' => $activeDeliveryJob->id]) }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                        <a href="{{ route('support.rider-chat.show', ['riderId' => $activeDeliveryJob->delivery_agent_id, 'delivery_job_id' => $activeDeliveryJob->id]) }}" class="meramot-btn-secondary min-h-[40px] font-bold text-[var(--accent-dark)]">
                             <i class="fa-solid fa-comments mr-1"></i> Chat with Courier
                         </a>
                     @endif
                 @endif
-                <a href="{{ url('/support?order_id=' . $repairRequest->id) }}" class="rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 transition">
-                    <i class="fa-solid fa-scale-balanced mr-1"></i> Dispute / Help
+                <a href="{{ url('/support?order_id=' . $repairRequest->id) }}" class="inline-flex items-center justify-center min-h-[40px] rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 transition">
+                    <i class="fa-solid fa-scale-balanced mr-1.5"></i> Dispute / Help
                 </a>
             @endif
 
             @if($canActAsCustomer && in_array($currentStatus, ['PENDING', 'BIDDING', 'ASSIGNED', 'PICKUP_SCHEDULED'], true))
                 <form method="POST" action="{{ route('requests.cancel', $repairRequest->id) }}">
                     @csrf
-                    <button type="submit" class="rounded-md border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 transition">
+                    <button type="submit" class="inline-flex items-center justify-center min-h-[40px] rounded-md border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 transition">
                         {{ $wfMeta['cancel_cta_label'] }}
                     </button>
                 </form>
             @elseif($viewer && $viewerRole === 'vendor')
                 @if($orderInvoice)
-                    <a href="{{ route('invoices.show', $orderInvoice->id) }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                    <a href="{{ route('invoices.show', $orderInvoice->id) }}" class="meramot-btn-secondary min-h-[40px] font-bold text-[var(--accent-dark)]">
                         <i class="fa-solid fa-file-pdf mr-1"></i> View Invoice
                     </a>
                 @endif
-                <a href="/vendor/dashboard" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] transition">
+                <a href="/vendor/dashboard" class="inline-flex items-center justify-center min-h-[40px] rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] transition">
                     <i class="fa-solid fa-store mr-1.5"></i>Back to Vendor Dashboard
                 </a>
             @elseif($viewer && in_array($viewerRole, ['delivery_agent', 'delivery'], true))
-                <a href="/delivery" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] transition">
+                <a href="/delivery" class="inline-flex items-center justify-center min-h-[40px] rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] transition">
                     <i class="fa-solid fa-motorcycle mr-1.5"></i>Back to Rider Dashboard
                 </a>
             @endif
@@ -263,26 +263,26 @@
                         </div>
                         <p class="text-[var(--muted-foreground)]">Set a quote price per quantity if you offer installation for this part, or decline installation so the customer can proceed part-only.</p>
                         <div class="flex flex-wrap items-center gap-2">
-                            <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $repairRequest->id) }}" class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                            <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $repairRequest->id) }}" class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
                                 @csrf
                                 <input type="hidden" name="quote_action" value="quote">
-                                <input type="number" name="fee_per_unit" min="1" step="1" required placeholder="৳ per qty" class="w-28 rounded border border-amber-300 bg-white px-3 py-2 font-bold text-[var(--foreground)] outline-none">
-                                <input type="text" name="note" maxlength="400" placeholder="Optional note" class="flex-1 min-w-[160px] rounded border border-amber-300 bg-white px-3 py-2 text-[var(--foreground)] outline-none">
-                                <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                <input type="number" name="fee_per_unit" min="1" step="1" required placeholder="৳ per qty" class="meramot-input w-28 font-bold tabular-nums">
+                                <input type="text" name="note" maxlength="400" placeholder="Optional note" class="meramot-input flex-1 min-w-[140px]">
+                                <button type="submit" class="meramot-btn-primary min-h-[40px] font-bold">
                                     Send Quote
                                 </button>
                             </form>
                             <form method="POST" action="{{ route('vendor.direct-orders.installation-quote', $repairRequest->id) }}">
                                 @csrf
                                 <input type="hidden" name="quote_action" value="unavailable">
-                                <button type="submit" class="rounded-md border border-amber-400 bg-white px-3.5 py-2 font-bold text-amber-950 hover:bg-amber-100 transition">
+                                <button type="submit" class="inline-flex items-center justify-center min-h-[40px] rounded-md border border-amber-400 bg-white dark:bg-[var(--mint-100)] px-3.5 py-2 font-bold text-amber-950 dark:text-amber-200 hover:bg-amber-100 transition">
                                     Don't Offer Installation
                                 </button>
                             </form>
                         </div>
                     </div>
                 @elseif($ownsRequestedShop && in_array($installQuoteStatus, ['QUOTED', 'UNAVAILABLE'], true))
-                    <div class="rounded-lg border border-amber-300 bg-amber-50/90 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div class="rounded-lg border border-amber-300 bg-amber-50/90 dark:bg-amber-950/25 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
                         <div>
                             <p class="font-bold text-amber-950">
                                 <i class="fa-solid fa-hourglass-half mr-1.5 text-amber-700"></i>Awaiting customer decision
@@ -313,16 +313,16 @@
                                 ({{ max(1, $quotedQtyTotal) }} × ৳{{ number_format($quotedPerUnitFee, 0) }} = <strong>+৳{{ number_format($quotedPerUnitFee * max(1, $quotedQtyTotal), 2) }}</strong>) for installation.
                             </p>
                             @if($quotedInstallNote !== '')
-                                <p class="rounded border border-[var(--border)] bg-white/80 px-3 py-2 text-[11px] text-[var(--foreground)]">
+                                <p class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[11px] text-[var(--foreground)]">
                                     Workshop Note: {{ $quotedInstallNote }}
                                 </p>
                             @endif
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div class="rounded-lg border border-[var(--accent-dark)] bg-white p-3.5 space-y-1">
+                                <div class="rounded-lg border border-[var(--accent-dark)] bg-[var(--card)] p-3.5 space-y-1">
                                     <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">With Installation Quote</span>
                                     <p class="text-lg font-bold text-[var(--accent-dark)] tabular-nums">৳{{ number_format($withQuoteTotalPreview ?? 0, 2) }}</p>
                                 </div>
-                                <div class="rounded-lg border border-[var(--border)] bg-white/80 p-3.5 space-y-1">
+                                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)]/85 p-3.5 space-y-1">
                                     <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Without Installation (Part Only)</span>
                                     <p class="text-lg font-bold text-[var(--foreground)] tabular-nums">৳{{ number_format($withoutQuoteTotalPreview ?? 0, 2) }}</p>
                                 </div>
@@ -331,19 +331,19 @@
                                 <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}">
                                     @csrf
                                     <input type="hidden" name="decision" value="with_quote">
-                                    <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-4 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition shadow-sm">
+                                    <button type="submit" class="meramot-btn-primary min-h-[40px] font-bold tabular-nums">
                                         Proceed With Quote (৳{{ number_format($withQuoteTotalPreview ?? 0, 2) }})
                                     </button>
                                 </form>
                             </div>
-                            <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}" class="rounded-lg border border-[var(--border)] bg-white/85 p-3.5 space-y-3">
+                            <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-3">
                                 @csrf
                                 <input type="hidden" name="decision" value="without_quote">
                                 <p class="text-[11px] font-bold text-[var(--foreground)]">Or Proceed Without Quote (Part Only)</p>
                                 <div class="flex flex-wrap gap-3">
                                     <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
                                         <input type="radio" name="part_only_return_method" value="COURIER" x-model="partOnlyReturn" class="accent-[#244229]">
-                                        <span>Courier Delivery (+৳{{ number_format($partOnlyCourierFeePreview, 0) }})</span>
+                                        <span class="tabular-nums">Courier Delivery (+৳{{ number_format($partOnlyCourierFeePreview, 0) }})</span>
                                     </label>
                                     @if($canStorePickupPreview)
                                         <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
@@ -354,15 +354,15 @@
                                 </div>
                                 <div x-show="partOnlyReturn === 'COURIER'" x-cloak>
                                     <label class="block text-[11px] font-semibold text-[var(--foreground)] mb-1">Delivery Address {{ $needsDeliveryAddrForPartOnly ? '*' : '(optional update)' }}</label>
-                                    <input type="text" name="delivery_address" x-model="deliveryAddr" :required="partOnlyReturn === 'COURIER' && {{ $needsDeliveryAddrForPartOnly ? 'true' : 'false' }}" placeholder="House #, Road #, Area, City" class="w-full rounded border border-[var(--border)] bg-white px-3 py-2 text-xs text-[var(--foreground)] outline-none">
+                                    <input type="text" name="delivery_address" x-model="deliveryAddr" :required="partOnlyReturn === 'COURIER' && {{ $needsDeliveryAddrForPartOnly ? 'true' : 'false' }}" placeholder="House #, Road #, Area, City" class="meramot-input">
                                 </div>
-                                <button type="submit" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
+                                <button type="submit" class="meramot-btn-secondary min-h-[40px] font-bold tabular-nums">
                                     Proceed Without Quote (Part Only — Est. ৳{{ number_format($withoutQuoteTotalPreview ?? 0, 2) }})
                                 </button>
                             </form>
                         </div>
                     @elseif($installQuoteStatus === 'UNAVAILABLE')
-                        <div class="rounded-lg border-2 border-amber-400 bg-amber-50 p-5 shadow-sm space-y-3 text-xs"
+                        <div class="rounded-lg border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/25 p-5 shadow-sm space-y-3 text-xs"
                              x-data="{ partOnlyReturn: '{{ $partOnlyReturnMethod }}', deliveryAddr: @js(old('delivery_address', (string) ($repairRequest->pickup_address ?? ''))) }">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <h2 class="text-base font-bold text-amber-950">
@@ -374,11 +374,11 @@
                                 <strong>{{ $repairRequest->requestedShop?->name ?? 'The workshop' }}</strong> does not offer installation for this part. You can still proceed without installation (part-only) or cancel the order.
                             </p>
                             @if($quotedInstallNote !== '')
-                                <p class="rounded border border-amber-300 bg-white px-3 py-2 text-[11px] text-amber-950">
+                                <p class="rounded-md border border-amber-300 bg-white dark:bg-[var(--card)] px-3 py-2 text-[11px] text-amber-950">
                                     Note: {{ $quotedInstallNote }}
                                 </p>
                             @endif
-                            <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}" class="rounded-lg border border-amber-300 bg-white p-3.5 space-y-3">
+                            <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}" class="rounded-lg border border-amber-300 bg-white dark:bg-[var(--card)] p-3.5 space-y-3">
                                 @csrf
                                 <input type="hidden" name="decision" value="without_quote">
                                 <div class="flex flex-wrap gap-3">
@@ -395,23 +395,23 @@
                                 </div>
                                 <div x-show="partOnlyReturn === 'COURIER'" x-cloak>
                                     <label class="block text-[11px] font-semibold text-amber-950 mb-1">Delivery Address {{ $needsDeliveryAddrForPartOnly ? '*' : '(optional update)' }}</label>
-                                    <input type="text" name="delivery_address" x-model="deliveryAddr" :required="partOnlyReturn === 'COURIER' && {{ $needsDeliveryAddrForPartOnly ? 'true' : 'false' }}" placeholder="House #, Road #, Area, City" class="w-full rounded border border-amber-300 bg-white px-3 py-2 text-xs text-[var(--foreground)] outline-none">
+                                    <input type="text" name="delivery_address" x-model="deliveryAddr" :required="partOnlyReturn === 'COURIER' && {{ $needsDeliveryAddrForPartOnly ? 'true' : 'false' }}" placeholder="House #, Road #, Area, City" class="meramot-input">
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2.5">
-                                    <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                    <button type="submit" class="meramot-btn-primary min-h-[40px] font-bold">
                                         Proceed Without Installation (Est. ৳{{ number_format($withoutQuoteTotalPreview ?? 0, 2) }})
                                     </button>
                                 </div>
                             </form>
                             <form method="POST" action="{{ route('requests.cancel', $repairRequest->id) }}">
                                 @csrf
-                                <button type="submit" class="rounded-md border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-50 transition">
+                                <button type="submit" class="inline-flex items-center justify-center min-h-[40px] rounded-md border border-rose-300 bg-white dark:bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-50 transition">
                                     {{ $wfMeta['cancel_cta_label'] }}
                                 </button>
                             </form>
                         </div>
                     @elseif($installQuoteStatus === 'REQUESTED')
-                        <div class="rounded-lg border border-amber-300 bg-amber-50/80 p-4 shadow-sm space-y-3 text-xs"
+                        <div class="rounded-lg border border-amber-300 bg-amber-50/80 dark:bg-amber-950/25 p-4 shadow-sm space-y-3 text-xs"
                              x-data="{ partOnlyReturn: '{{ $partOnlyReturnMethod }}', deliveryAddr: @js(old('delivery_address', (string) ($repairRequest->pickup_address ?? ''))) }">
                             <div>
                                 <p class="font-bold text-amber-950">Installation Quote Requested</p>
@@ -419,7 +419,7 @@
                                     Waiting for {{ $repairRequest->requestedShop?->name ?? 'the workshop' }} to quote an installation price per unit. We will notify you as soon as there is an update.
                                 </p>
                             </div>
-                            <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}" class="rounded-lg border border-amber-200 bg-white p-3 space-y-2.5">
+                            <form method="POST" action="{{ route('requests.respond-installation-quote', $repairRequest->id) }}" class="rounded-lg border border-amber-200 bg-white dark:bg-[var(--card)] p-3 space-y-2.5">
                                 @csrf
                                 <input type="hidden" name="decision" value="without_quote">
                                 <div class="flex flex-wrap gap-3">
@@ -436,9 +436,9 @@
                                 </div>
                                 <div x-show="partOnlyReturn === 'COURIER'" x-cloak>
                                     <label class="block text-[11px] font-semibold text-amber-950 mb-1">Delivery Address {{ $needsDeliveryAddrForPartOnly ? '*' : '(optional update)' }}</label>
-                                    <input type="text" name="delivery_address" x-model="deliveryAddr" :required="partOnlyReturn === 'COURIER' && {{ $needsDeliveryAddrForPartOnly ? 'true' : 'false' }}" placeholder="House #, Road #, Area, City" class="w-full rounded border border-amber-300 bg-white px-3 py-2 text-xs text-[var(--foreground)] outline-none">
+                                    <input type="text" name="delivery_address" x-model="deliveryAddr" :required="partOnlyReturn === 'COURIER' && {{ $needsDeliveryAddrForPartOnly ? 'true' : 'false' }}" placeholder="House #, Road #, Area, City" class="meramot-input">
                                 </div>
-                                <button type="submit" class="rounded-md border border-amber-400 bg-amber-50 px-3.5 py-2 text-[11px] font-bold text-amber-950 hover:bg-amber-100 transition whitespace-nowrap">
+                                <button type="submit" class="inline-flex items-center justify-center min-h-[40px] rounded-md border border-amber-400 bg-amber-50 px-3.5 py-2 text-[11px] font-bold text-amber-950 hover:bg-amber-100 transition whitespace-nowrap">
                                     Switch to Part Only (No Installation)
                                 </button>
                             </form>
@@ -492,8 +492,8 @@
                                     </div>
                                 </div>
                                 <div class="text-left sm:text-right shrink-0">
-                                    <p class="font-bold text-sm text-[var(--accent-dark)]">৳{{ number_format($bUnit * $bQty, 2) }}</p>
-                                    <p class="text-[11px] text-[var(--muted-foreground)]">৳{{ number_format($bUnit, 0) }} × {{ $bQty }}</p>
+                                    <p class="font-bold text-sm text-[var(--accent-dark)] tabular-nums">৳{{ number_format($bUnit * $bQty, 2) }}</p>
+                                    <p class="text-[11px] text-[var(--muted-foreground)] tabular-nums">৳{{ number_format($bUnit, 0) }} × {{ $bQty }}</p>
                                 </div>
                             </div>
                         @endforeach
@@ -551,20 +551,20 @@
                 @php
                     $pendingQuoteJob = $repairRequest->repairJob;
                 @endphp
-                <div class="rounded-lg border-2 border-amber-400 bg-amber-50/90 p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="rounded-lg border-2 border-amber-400 bg-amber-50/90 dark:bg-amber-950/25 p-5 sm:p-6 shadow-sm space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div>
                             <span class="rounded bg-amber-200 px-3 py-0.5 text-[10px] font-semibold uppercase text-amber-900">
                                 Final Estimate • Action Required
                             </span>
-                            <h3 class="mt-1 text-lg font-bold text-[#203126]">Bench Inspection Complete — Approve Final Quote</h3>
-                            <p class="mt-1 text-xs text-amber-950/80 leading-relaxed">
+                            <h3 class="mt-1.5 text-lg font-bold text-[var(--foreground)]">Bench Inspection Complete — Approve Final Quote</h3>
+                            <p class="mt-1 text-xs text-amber-950/80 dark:text-amber-200/85 leading-relaxed">
                                 {{ $pendingQuoteJob->diagnosis_notes ?? 'Physical bench inspection is complete. Review the itemized final parts and labor quote below before repair work begins.' }}
                             </p>
                         </div>
-                        <div class="text-right shrink-0">
-                            <span class="text-[10px] uppercase font-bold text-amber-900 block">Final Quote</span>
-                            <span class="text-2xl font-bold text-[#244229]">
+                        <div class="text-left sm:text-right shrink-0">
+                            <span class="text-[10px] uppercase font-bold text-amber-900 dark:text-amber-200 block">Final Quote</span>
+                            <span class="text-2xl font-bold text-[var(--accent-dark)] tabular-nums">
                                 ৳{{ number_format($pendingQuoteJob->final_quoted_amount ?? $repairRequest->quoted_final_amount ?? 0, 2) }}
                             </span>
                         </div>
@@ -586,14 +586,14 @@
                             <form method="POST" action="{{ route('requests.respond-final-quote', $repairRequest->id) }}">
                                 @csrf
                                 <input type="hidden" name="decision" value="approve">
-                                <button type="submit" class="rounded-md bg-[#244229] px-5 py-2.5 text-xs font-bold text-white shadow hover:opacity-90 transition">
+                                <button type="submit" class="meramot-btn-primary min-h-[40px] px-5 font-bold">
                                     Approve Quote & Start Repair
                                 </button>
                             </form>
                             <form method="POST" action="{{ route('requests.respond-final-quote', $repairRequest->id) }}">
                                 @csrf
                                 <input type="hidden" name="decision" value="decline">
-                                <button type="submit" class="rounded-md border border-rose-300 bg-white px-5 py-2.5 text-xs font-bold text-rose-800 hover:bg-rose-50 transition">
+                                <button type="submit" class="inline-flex items-center justify-center min-h-[40px] rounded-md border border-rose-300 bg-white dark:bg-[var(--mint-100)] px-5 py-2 text-xs font-bold text-rose-800 dark:text-rose-300 hover:bg-rose-50 transition">
                                     Decline Quote & Schedule Device Return
                                 </button>
                             </form>
@@ -642,7 +642,7 @@
                 <!-- Current Status Badge -->
                 <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg bg-[var(--mint-100)] border border-[var(--border)]">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="h-12 w-12 rounded-xl bg-[var(--accent-dark)] flex items-center justify-center text-[var(--accent-foreground)] shrink-0">
+                        <div class="h-12 w-12 rounded-lg bg-[var(--accent-dark)] flex items-center justify-center text-[var(--accent-foreground)] shrink-0">
                             <i class="fa-solid {{ $currentStatusIcon }} text-lg"></i>
                         </div>
                         <div class="min-w-0">
@@ -663,7 +663,7 @@
                             @if($repairRequest->review)
                                 <a
                                     href="{{ route('shops.show', $completedShop->slug) }}?edit_review={{ $repairRequest->review->id }}#review-{{ $repairRequest->review->id }}"
-                                    class="w-full sm:w-auto inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-emerald-300 bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-900 shadow-sm hover:bg-emerald-200 transition"
+                                    class="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center whitespace-nowrap gap-1.5 rounded-md border border-emerald-300 bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-900 shadow-sm hover:bg-emerald-200 dark:hover:bg-emerald-900/40 transition"
                                 >
                                     <i class="fa-solid fa-pen-to-square text-emerald-700"></i>
                                     <span>Edit Review ({{ $repairRequest->review->rating }}★)</span>
@@ -820,18 +820,18 @@
                                 @if(!$isCancelledTrip)
                                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                                         @foreach($tripStages as $st)
-                                            <div class="rounded-lg border px-2 py-1.5 text-center {{ $st['state'] === 'done' ? 'bg-emerald-100/80 border-emerald-300 text-emerald-900' : ($st['state'] === 'current' ? 'bg-[var(--accent-dark)] border-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)]') }}">
+                                            <div class="rounded-md border px-2 py-1.5 text-center {{ $st['state'] === 'done' ? 'bg-emerald-100/80 border-emerald-300 text-emerald-900' : ($st['state'] === 'current' ? 'bg-[var(--accent-dark)] border-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)]') }}">
                                                 <p class="text-[10px] font-bold truncate">{{ $st['label'] }}</p>
                                             </div>
                                         @endforeach
                                     </div>
 
                                     @if($canActAsCustomer && $customerHandoverCode)
-                                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs">
+                                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs">
                                             <span class="font-medium text-amber-950">
                                                 {{ $isReturnTrip ? ('Share this delivery confirmation code when receiving ' . ($isPureSparePart ? 'your order:' : 'your device:')) : 'Share this pickup code with the courier at handover:' }}
                                             </span>
-                                            <span class="rounded-lg bg-white border border-amber-300 px-3 py-1 font-mono text-sm font-bold tracking-widest text-[#163625]">
+                                            <span class="rounded-md bg-white dark:bg-[var(--mint-100)] border border-amber-300 px-3 py-1 font-mono text-sm font-bold tracking-widest text-[var(--foreground)] tabular-nums">
                                                 {{ $customerHandoverCode }}
                                             </span>
                                         </div>
@@ -865,7 +865,7 @@
                         </p>
                     </div>
                 @else
-                <div class="meramot-card p-5 sm:p-6 shadow-sm border border-emerald-300 bg-emerald-50/60 space-y-2.5">
+                <div class="meramot-card p-5 sm:p-6 shadow-sm border border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/35 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-950">
                             <i class="fa-solid fa-store mr-1.5 text-emerald-700"></i>{{ $isPureSparePart ? 'Store Pickup' : 'In-Shop Walk-In Service' }}
@@ -900,15 +900,15 @@
                         @endif
                     </p>
                     @if($canActAsCustomer && !$repairRequest->hasReturnCourierLeg() && !empty($repairRequest->pickup_code))
-                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs">
                             <span class="font-medium text-amber-950">Counter Pickup Code — show at {{ $walkInShopName }} when collecting {{ $isPureSparePart ? 'your items' : 'your device' }}:</span>
-                            <span class="rounded-lg bg-white border border-amber-300 px-3 py-1 font-mono text-sm font-bold tracking-widest text-[#163625]">
+                            <span class="rounded-md bg-white dark:bg-[var(--mint-100)] border border-amber-300 px-3 py-1 font-mono text-sm font-bold tracking-widest text-[var(--foreground)] tabular-nums">
                                 {{ $repairRequest->pickup_code }}
                             </span>
                         </div>
                     @endif
                     @if($walkInShop)
-                        <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-xs">
+                        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-xs">
                             <span class="font-bold text-[var(--foreground)]">{{ $walkInShop->name }}{{ $walkInShop->display_branch_tag ? ' [' . $walkInShop->display_branch_tag . ']' : '' }}</span>
                             <span class="block text-[var(--muted-foreground)] mt-0.5">{{ $walkInShop->public_address }}</span>
                         </div>
@@ -978,7 +978,7 @@
                             <button
                                 type="button"
                                 @click="lightboxPhoto = @js($photoUrl)"
-                                class="group relative block overflow-hidden rounded-xl border border-[var(--border)] focus:outline-none"
+                                class="group relative block overflow-hidden rounded-lg border border-[var(--border)] focus:outline-none"
                             >
                                 <img src="{{ $photoUrl }}" alt="Device photo" class="w-full h-24 object-cover transition group-hover:scale-105 group-hover:opacity-90">
                                 <span class="absolute bottom-1.5 right-1.5 rounded bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white">
@@ -1114,10 +1114,10 @@
                                         </p>
                                     </div>
                                     <div class="text-right shrink-0">
-                                        <p class="text-lg font-bold text-[var(--accent-dark)]">
+                                        <p class="text-lg font-bold text-[var(--accent-dark)] tabular-nums">
                                             ৳{{ number_format($bid->proposed_cost, 2) }}<span class="sr-only">{{ (int) $bid->proposed_cost }}</span>
                                         </p>
-                                        <p class="text-xs text-[var(--muted-foreground)]">
+                                        <p class="text-xs text-[var(--muted-foreground)] tabular-nums">
                                             {{ $bid->estimated_days }} days
                                         </p>
                                     </div>
@@ -1180,7 +1180,7 @@
                                     <form method="POST" action="{{ route('requests.accept-bid', $repairRequest->id) }}" class="mt-3">
                                         @csrf
                                         <input type="hidden" name="bid_id" value="{{ $bid->id }}">
-                                        <button type="submit" class="w-full py-2.5 rounded-full bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-xs font-bold hover:opacity-90 transition shadow-sm">
+                                        <button type="submit" class="meramot-btn-primary w-full min-h-[40px] font-bold">
                                             Accept This Bid &rarr;
                                         </button>
                                     </form>
@@ -1215,24 +1215,24 @@
 
                 <div class="space-y-2.5">
                     @if($canActAsCustomer && $payCtx['can_pay_online'])
-                        <a href="{{ route('payment.checkout', $repairRequest->id) }}" class="block w-full py-2.5 rounded-full {{ $payCtx['show_pay_online_as_secondary'] ? 'border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] hover:bg-[var(--mint-100)]' : 'bg-emerald-700 text-white hover:opacity-90' }} text-center text-xs font-bold transition">
+                        <a href="{{ route('payment.checkout', $repairRequest->id) }}" class="flex items-center justify-center w-full min-h-[40px] py-2.5 px-4 rounded-md {{ $payCtx['show_pay_online_as_secondary'] ? 'border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] hover:bg-[var(--mint-100)]' : 'bg-emerald-700 text-white hover:opacity-90' }} text-center text-xs font-bold transition">
                             <i class="fa-solid fa-credit-card mr-2"></i>{{ $payCtx['show_pay_online_as_secondary'] ? 'Pay Online Instead' : 'Secure Online Checkout' }}
                         </a>
                     @endif
 
                     @if(!$isTerminalCancelled && $wfMeta['show_live_gps'] && $activeDeliveryJob)
-                        <a href="{{ route('tracking.show', $activeDeliveryJob->id) }}" class="block w-full py-2.5 rounded-full bg-[var(--accent-dark)] text-center text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
-                            <i class="fa-solid fa-location-dot mr-2"></i>Track Rider Route
+                        <a href="{{ route('tracking.show', $activeDeliveryJob->id) }}" class="meramot-btn-primary flex w-full min-h-[40px] font-bold">
+                            <i class="fa-solid fa-location-dot mr-1"></i>Track Rider Route
                         </a>
                         @if($activeDeliveryJob->delivery_agent_id)
-                            <a href="{{ route('support.rider-chat.show', ['riderId' => $activeDeliveryJob->delivery_agent_id, 'delivery_job_id' => $activeDeliveryJob->id]) }}" class="block w-full py-2.5 rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-center text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
-                                <i class="fa-solid fa-comments mr-2"></i>Chat with Courier
+                            <a href="{{ route('support.rider-chat.show', ['riderId' => $activeDeliveryJob->delivery_agent_id, 'delivery_job_id' => $activeDeliveryJob->id]) }}" class="meramot-btn-secondary flex w-full min-h-[40px] font-bold text-[var(--accent-dark)]">
+                                <i class="fa-solid fa-comments mr-1"></i>Chat with Courier
                             </a>
                         @endif
                     @endif
 
                     @if($canActAsCustomer && in_array($currentStatus, ['COMPLETED', 'RETURNED_TO_CUSTOMER'], true) && $quickReviewShopId && !$repairRequest->review)
-                        <a href="{{ route('reviews.create', ['shopId' => $quickReviewShopId, 'order_id' => $repairRequest->id]) }}" class="block w-full py-2.5 rounded-full bg-amber-500 text-center text-xs font-bold text-white hover:opacity-90 transition">
+                        <a href="{{ route('reviews.create', ['shopId' => $quickReviewShopId, 'order_id' => $repairRequest->id]) }}" class="flex items-center justify-center w-full min-h-[40px] py-2.5 px-4 rounded-md bg-amber-600 text-center text-xs font-bold text-white hover:bg-amber-700 transition">
                             <i class="fa-solid fa-star mr-2"></i>{{ $wfMeta['review_cta_label'] }}
                         </a>
                     @endif
@@ -1241,23 +1241,23 @@
                         <form method="POST" action="{{ route('requests.return-parts', $repairRequest->id) }}"
                               onsubmit="return confirm('Return spare parts from this order and restore store stock?');">
                             @csrf
-                            <button type="submit" class="block w-full py-2.5 rounded-md bg-rose-700 text-center text-xs font-bold text-white hover:bg-rose-800 transition">
+                            <button type="submit" class="flex items-center justify-center w-full min-h-[40px] py-2.5 px-4 rounded-md bg-rose-700 text-center text-xs font-bold text-white hover:bg-rose-800 transition">
                                 <i class="fa-solid fa-rotate-left mr-2"></i>Return Spare Parts
                             </button>
                         </form>
                     @endif
 
-                    <a href="/requests" class="block w-full py-2.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-center text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
-                        <i class="fa-solid fa-list-check mr-2 text-[var(--accent-dark)]"></i>All {{ $wfMeta['breadcrumb_parent'] }}
+                    <a href="/requests" class="meramot-btn-secondary flex w-full min-h-[40px] font-bold">
+                        <i class="fa-solid fa-list-check mr-1 text-[var(--accent-dark)]"></i>All {{ $wfMeta['breadcrumb_parent'] }}
                     </a>
 
-                    <a href="/ai-consultant/chat" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-center text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                    <a href="/ai-consultant/chat" class="meramot-btn-secondary flex w-full min-h-[40px] font-bold text-[var(--accent-dark)]">
                         <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-5 w-5 object-contain shrink-0">
                         <span>Ask Mistri AI</span>
                     </a>
 
-                    <a href="/shops/explore" class="block w-full py-2.5 rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-center text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
-                        <i class="fa-solid fa-store mr-2"></i>Browse Verified Shops
+                    <a href="/shops/explore" class="meramot-btn-secondary flex w-full min-h-[40px] font-bold">
+                        <i class="fa-solid fa-store mr-1"></i>Browse Verified Shops
                     </a>
                 </div>
             </div>
@@ -1271,7 +1271,7 @@
                 <div class="space-y-3 text-xs">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[var(--muted-foreground)]">Order ID</span>
-                        <span class="font-bold text-[var(--foreground)]">#{{ $repairRequest->id }}</span>
+                        <span class="font-mono font-bold text-[var(--foreground)] tabular-nums">#{{ $repairRequest->id }}</span>
                     </div>
 
                     <div class="flex items-center justify-between gap-2">
@@ -1281,7 +1281,7 @@
 
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[var(--muted-foreground)]">Submitted</span>
-                        <span class="font-bold text-[var(--foreground)]">{{ $repairRequest->created_at?->format('M d, Y') }}</span>
+                        <span class="font-bold text-[var(--foreground)] tabular-nums">{{ $repairRequest->created_at?->format('M d, Y') }}</span>
                     </div>
 
                     <div class="flex items-center justify-between gap-2">
@@ -1326,7 +1326,7 @@
                     @if(!$isTerminalCancelled && $canActAsCustomer && !$repairRequest->hasReturnCourierLeg() && !empty($repairRequest->pickup_code))
                         <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
                             <span class="text-[var(--muted-foreground)]">Counter Pickup Code</span>
-                            <span class="rounded border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono text-sm font-bold tracking-widest text-[#163625]">
+                            <span class="rounded-md border border-amber-300 bg-amber-50 dark:bg-[var(--mint-100)] px-2.5 py-0.5 font-mono text-sm font-bold tracking-widest text-[var(--foreground)] tabular-nums">
                                 {{ $repairRequest->pickup_code }}
                             </span>
                         </div>
@@ -1356,7 +1356,7 @@
                 <p class="text-xs text-[var(--muted-foreground)] mb-3">
                     Our dedicated operations and dispute resolution team monitors every verified order.
                 </p>
-                <a href="{{ url('/support?order_id=' . $repairRequest->id) }}" class="block w-full py-2.5 rounded-full bg-[var(--accent-dark)] text-center text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                <a href="{{ url('/support?order_id=' . $repairRequest->id) }}" class="meramot-btn-primary flex w-full min-h-[40px] font-bold">
                     Open Support Desk
                 </a>
             </div>
@@ -1384,7 +1384,7 @@
                 </div>
             </div>
             <div class="flex max-h-[75vh] items-center justify-center overflow-auto rounded-lg bg-black/90 p-2">
-                <img :src="lightboxPhoto" alt="Zoomed device photo" class="max-h-[70vh] max-w-full rounded-xl object-contain">
+                <img :src="lightboxPhoto" alt="Zoomed device photo" class="max-h-[70vh] max-w-full rounded-md object-contain">
             </div>
         </div>
     </div>

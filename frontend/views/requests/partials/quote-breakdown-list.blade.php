@@ -6,22 +6,24 @@
     $warrantyPeriod = $warrantyActive ? (int) ($warrantyDays ?? 0) : 0;
     $warrantySummary = \App\Models\Bid::formatPartsWarrantySummary($partsList, $warrantyActive, $warrantyPeriod);
     $theme = $theme ?? 'mint';
-    $boxBorder = $theme === 'amber' ? 'border-amber-300/90 bg-white/80 dark:bg-[var(--card)]' : 'border-[var(--border)] bg-[var(--card)]/90';
+    $boxBorder = $theme === 'amber'
+        ? 'border-amber-300/90 dark:border-amber-700/50 bg-white/85 dark:bg-[var(--card)]'
+        : 'border-[var(--border)] bg-[var(--card)]/90';
     $compact = (bool) ($compact ?? false);
 @endphp
 
-<div class="rounded-xl border {{ $boxBorder }} {{ $compact ? 'p-2.5 space-y-1.5' : 'p-3.5 space-y-2' }} text-xs">
-    <div class="flex items-center justify-between gap-2">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">
+<div class="rounded-lg border {{ $boxBorder }} {{ $compact ? 'p-3 space-y-2' : 'p-4 space-y-2.5' }} text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent-dark)]">
             Parts Pricing Breakdown
         </span>
-        <span class="text-[11px] font-bold text-[var(--foreground)]">
+        <span class="text-[11px] font-bold text-[var(--foreground)] tabular-nums">
             Parts Subtotal: ৳{{ number_format($partsTotal, 2) }}
         </span>
     </div>
 
     @if(count($partsList) > 0)
-        <ol class="space-y-1.5">
+        <ol class="space-y-2">
             @foreach($partsList as $index => $part)
                 @php
                     $partDays = array_key_exists('warranty_days', $part)
@@ -34,14 +36,14 @@
                 <li class="flex flex-wrap items-start justify-between gap-2 text-[11px]">
                     <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                         <span class="text-[var(--foreground)] min-w-0 break-words">
-                            <span class="font-bold text-[var(--accent-dark)] mr-1">{{ $index + 1 }}.</span>{{ $part['name'] ?? ('Part #' . ($index + 1)) }}
+                            <span class="font-bold text-[var(--accent-dark)] tabular-nums mr-1">{{ $index + 1 }}.</span>{{ $part['name'] ?? ('Part #' . ($index + 1)) }}
                         </span>
-                        <span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold shrink-0 {{ $partWarranty ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)] border border-[var(--border)]' }}">
+                        <span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold shrink-0 tabular-nums {{ $partWarranty ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)] border border-[var(--border)]' }}">
                             <i class="{{ $partWarranty ? 'fa-solid fa-shield-halved text-[9px] text-emerald-700' : 'fa-regular fa-circle-xmark text-[9px]' }}"></i>
                             {{ $partWarranty ? "{$partDays}d warranty" : 'No warranty' }}
                         </span>
                     </div>
-                    <span class="font-semibold text-[var(--foreground)] shrink-0">
+                    <span class="font-semibold text-[var(--foreground)] shrink-0 tabular-nums">
                         ৳{{ number_format((float) ($part['cost'] ?? 0), 2) }}
                     </span>
                 </li>
@@ -53,11 +55,11 @@
         </p>
     @endif
 
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]/50 pt-1.5 text-[11px]">
-        <span class="text-[var(--muted-foreground)]">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]/60 pt-2 text-[11px]">
+        <span class="text-[var(--muted-foreground)] tabular-nums">
             Bench Labor: <strong class="text-[var(--foreground)]">৳{{ number_format($laborTotal, 2) }}</strong>
         </span>
-        <span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold {{ $warrantyActive ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)] border border-[var(--border)]' }}">
+        <span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold tabular-nums {{ $warrantyActive ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)] border border-[var(--border)]' }}">
             <i class="{{ $warrantyActive ? 'fa-solid fa-circle-check text-emerald-700' : 'fa-regular fa-circle-xmark' }}"></i>
             {{ $warrantySummary }}
         </span>

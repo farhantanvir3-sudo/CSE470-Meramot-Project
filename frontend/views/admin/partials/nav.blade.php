@@ -102,7 +102,7 @@
             'active' => str_starts_with($currentAdminPath, '/admin/audit-logs'),
             'icon' => 'fa-clipboard-list',
             'badge' => 'Soon',
-            'badge_color' => 'bg-[var(--mint-200)] text-[var(--accent-dark)] opacity-90',
+            'badge_color' => 'bg-[var(--mint-200)] text-[var(--foreground)]',
         ],
     ];
 @endphp
@@ -158,7 +158,7 @@
         x-transition:leave="transition ease-in duration-100"
         x-transition:leave-start="opacity-100 scale-100"
         x-transition:leave-end="opacity-0 scale-90"
-        class="shrink-0 h-8 w-8 rounded-md bg-[var(--mint-50)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--accent-dark)] flex items-center justify-center transition shadow-2xs cursor-pointer"
+        class="shrink-0 h-8 w-8 rounded-md bg-[var(--mint-50)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--accent-dark)] flex items-center justify-center transition shadow-sm cursor-pointer"
         aria-label="Scroll admin navigation left"
     >
         <i class="fa-solid fa-chevron-left text-[10px]"></i>
@@ -174,12 +174,12 @@
             <a
                 href="{{ $item['href'] }}"
                 @if($item['active']) data-active="true" @endif
-                class="shrink-0 whitespace-nowrap select-none inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition {{ $item['active'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-xs' : 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]/80 hover:border-[var(--accent-dark)]/50' }}"
+                class="shrink-0 whitespace-nowrap select-none inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition {{ $item['active'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]/80 hover:border-[var(--accent-dark)]/50' }}"
             >
                 <i class="fa-solid {{ $item['icon'] }} text-[11px] {{ $item['active'] ? 'text-[var(--accent-foreground)]' : 'text-[var(--accent-dark)]' }}"></i>
                 <span>{{ $item['title'] }}</span>
                 @if($item['badge'])
-                    <span class="rounded px-1.5 py-0.2 text-[9.5px] font-extrabold leading-none {{ $item['badge_color'] }}">
+                    <span class="rounded px-1.5 py-0.5 text-[9.5px] font-bold leading-none tabular-nums {{ $item['badge_color'] }}">
                         {{ $item['badge'] }}
                     </span>
                 @endif
@@ -199,7 +199,7 @@
         x-transition:leave="transition ease-in duration-100"
         x-transition:leave-start="opacity-100 scale-100"
         x-transition:leave-end="opacity-0 scale-90"
-        class="shrink-0 h-8 w-8 rounded-md bg-[var(--mint-50)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--accent-dark)] flex items-center justify-center transition shadow-2xs cursor-pointer"
+        class="shrink-0 h-8 w-8 rounded-md bg-[var(--mint-50)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--accent-dark)] flex items-center justify-center transition shadow-sm cursor-pointer"
         aria-label="Scroll admin navigation right"
     >
         <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -213,7 +213,7 @@
         <button
             type="button"
             @click="dropdownOpen = !dropdownOpen"
-            class="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-[var(--card)] border border-[var(--border)] px-2.5 sm:px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)]/80 hover:border-[var(--accent-dark)]/50 transition shadow-2xs cursor-pointer"
+            class="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-[var(--card)] border border-[var(--border)] px-2.5 sm:px-3 py-1.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)]/80 hover:border-[var(--accent-dark)]/50 transition shadow-sm cursor-pointer"
             :class="dropdownOpen ? 'ring-2 ring-[var(--accent-dark)]/30 border-[var(--accent-dark)]' : ''"
             aria-label="Admin quick jump dropdown menu"
             aria-haspopup="true"
@@ -251,7 +251,7 @@
                             <span class="truncate">{{ $item['title'] }}</span>
                         </span>
                         @if($item['badge'])
-                            <span class="shrink-0 rounded px-1.5 py-0.2 text-[9px] font-extrabold leading-none {{ $item['badge_color'] }}">
+                            <span class="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold leading-none tabular-nums {{ $item['badge_color'] }}">
                                 {{ $item['badge'] }}
                             </span>
                         @endif

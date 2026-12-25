@@ -33,14 +33,14 @@ Models Touched: VendorProfile, RepairShop, User
             href="/admin/vendors/pending"
             title="Refresh Queue"
             aria-label="Refresh Queue"
-            class="group mt-1 inline-flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] shadow-sm transition-all duration-200 hover:border-[#163625] hover:bg-[#163625] hover:text-[#E4FCD5] hover:shadow-[0_8px_20px_-4px_rgba(22,54,37,0.35)]"
+            class="group mt-1 inline-flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)]"
         >
             <i class="fa-solid fa-rotate-right text-xs sm:text-sm transition-transform duration-300 group-hover:rotate-180"></i>
         </a>
     </div>
 
     <!-- KPI Cards (Balanced 2 + 3 Bento on Mobile) -->
-    <div class="grid grid-cols-6 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
+    <div class="grid grid-cols-6 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 tabular-nums">
         <div class="col-span-3 sm:col-span-1 rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm min-w-0">
             <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)] block">Pending Audits</span>
             <span class="text-xl sm:text-2xl font-bold text-amber-700 mt-1 block">{{ $stats['pendingCount'] }}</span>
@@ -118,7 +118,7 @@ Models Touched: VendorProfile, RepairShop, User
                     'submitted_at' => optional($vendor->updated_at)->format('M d, Y h:i A'),
                 ];
             @endphp
-            <div class="rounded-lg border-2 {{ $isUnderReview ? 'border-sky-300 bg-sky-50/40' : 'border-amber-300 bg-[var(--mint-100)]/50' }} p-4 sm:p-5 space-y-4" x-data="{ rejectOpen: false }">
+            <div class="rounded-lg border-2 {{ $isUnderReview ? 'border-sky-300 bg-sky-50/40 dark:bg-sky-950/35 dark:border-sky-700/50' : 'border-amber-300 bg-[var(--mint-100)]/50' }} p-4 sm:p-5 space-y-4" x-data="{ rejectOpen: false }">
                 <div class="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
                     <div class="space-y-2 flex-1 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ Models Touched: VendorProfile, RepairShop, User
                             <form method="POST" action="{{ route('admin.vendors.status', $vendor->id) }}">
                                 @csrf
                                 <input type="hidden" name="status" value="under_review">
-                                <button type="submit" class="rounded-md border border-sky-300 bg-sky-50 hover:bg-sky-100 px-3.5 py-2 text-xs font-bold text-sky-800 transition">
+                                <button type="submit" class="rounded-md border border-sky-300 bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:border-sky-700/60 dark:text-sky-200 dark:hover:bg-sky-900/50 px-3.5 py-2 text-xs font-bold text-sky-800 transition">
                                     <i class="fa-solid fa-eye mr-1"></i> Mark Under Review
                                 </button>
                             </form>
@@ -268,7 +268,7 @@ Models Touched: VendorProfile, RepairShop, User
                               data-confirm-cta="Delete Application">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" title="Delete Application" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-rose-50 hover:text-rose-700 px-3 py-2 text-xs font-bold text-[var(--muted-foreground)] transition">
+                            <button type="submit" title="Delete Application" aria-label="Delete Application" class="rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-rose-50 hover:text-rose-700 px-3 py-2 text-xs font-bold text-[var(--muted-foreground)] transition">
                                 <i class="fa-solid fa-trash-can"></i>
                             </button>
                         </form>
@@ -284,9 +284,9 @@ Models Touched: VendorProfile, RepairShop, User
                             name="rejection_reason"
                             required
                             placeholder="Enter rejection reason (e.g. Expired DNCC trade license or mismatched storefront address)..."
-                            class="flex-1 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs outline-none focus:border-rose-600"
+                            class="meramot-input flex-1 text-xs focus:border-rose-600"
                         >
-                        <button type="submit" class="rounded-xl bg-rose-700 hover:bg-rose-800 px-5 py-2 text-xs font-bold text-white transition shrink-0">
+                        <button type="submit" class="rounded-md bg-rose-700 hover:bg-rose-800 px-5 py-2 text-xs font-bold text-white transition shrink-0">
                             Confirm Rejection
                         </button>
                     </form>
@@ -383,7 +383,7 @@ Models Touched: VendorProfile, RepairShop, User
                                   data-confirm-cta="Delete Permanently">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" title="Delete Application" class="rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 transition">
+                                <button type="submit" title="Delete Application" aria-label="Delete Rejected Application" class="rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 transition">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </form>
@@ -401,8 +401,8 @@ Models Touched: VendorProfile, RepairShop, User
                 <i class="fa-solid fa-tower-broadcast text-emerald-700"></i>
                 <span>SMS Lead Pro Subscriptions ({{ ($pendingSmsSubscriptions ?? collect())->count() }} Pending)</span>
             </h2>
-            <span class="inline-flex items-center gap-2 rounded-md bg-white border border-pink-200 px-3 py-1 text-[11px] font-bold text-[var(--foreground)]">
-                <img src="/images/bkash-logo.svg" alt="bKash" class="h-4 w-auto object-contain">
+            <span class="inline-flex items-center gap-2 rounded-md bg-[var(--mint-100)] border border-pink-200 dark:border-pink-700/40 px-3 py-1 text-[11px] font-bold text-[var(--foreground)]">
+                <img src="/images/bkash-logo.svg" alt="bKash" data-keep-light class="h-4 w-auto object-contain bg-white rounded px-1.5 py-0.5">
                 <span>Verify TrxID (01903514278)</span>
             </span>
         </div>
@@ -424,7 +424,7 @@ Models Touched: VendorProfile, RepairShop, User
                             </span>
                         </div>
 
-                        <div class="rounded border border-[var(--border)] bg-white px-3 py-2 flex items-center justify-between gap-2">
+                        <div class="rounded border border-[var(--border)] bg-[var(--card)] px-3 py-2 flex items-center justify-between gap-2">
                             <span>bKash TrxID: <strong class="font-mono text-sm text-[var(--accent-dark)]">{{ $subReq->transaction_id }}</strong></span>
                             <span class="text-[11px] text-[var(--muted-foreground)]">{{ optional($subReq->created_at)->diffForHumans() }}</span>
                         </div>
@@ -432,7 +432,7 @@ Models Touched: VendorProfile, RepairShop, User
                         <div class="flex flex-wrap items-center gap-2">
                             <form method="POST" action="{{ route('admin.vendor-subscriptions.approve', $subReq->id) }}" data-live-post="true" data-live-sync="admin-sms-pro,admin-vendors-directory" class="inline">
                                 @csrf
-                                <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                <button type="submit" class="meramot-btn-primary px-3.5 py-1.5 text-[11px]">
                                     Approve (30 Days)
                                 </button>
                             </form>
@@ -443,7 +443,7 @@ Models Touched: VendorProfile, RepairShop, User
                                     type="text"
                                     name="admin_note"
                                     placeholder="Rejection reason (optional)"
-                                    class="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-[11px]"
+                                    class="meramot-input min-w-0 flex-1 px-2.5 py-1.5 text-[11px]"
                                 >
                                 <button type="submit" class="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-800 hover:bg-rose-100 transition">
                                     Reject
@@ -462,9 +462,9 @@ Models Touched: VendorProfile, RepairShop, User
         @if(isset($recentSmsSubscriptions) && $recentSmsSubscriptions->count() > 0)
             <div class="pt-2 space-y-2">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Recent Subscription Applications &amp; Admin Grants</h3>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-[var(--border)] text-xs">
-                        <thead class="bg-[var(--mint-100)] text-[var(--muted-foreground)] uppercase font-bold text-[10px]">
+                <div class="meramot-table-wrap shadow-none">
+                    <table class="meramot-table min-w-full">
+                        <thead>
                             <tr>
                                 <th class="px-3.5 py-2.5 text-left">Workshop</th>
                                 <th class="px-3.5 py-2.5 text-left">Channel</th>
@@ -475,7 +475,7 @@ Models Touched: VendorProfile, RepairShop, User
                                 <th class="px-3.5 py-2.5 text-left">Reviewed By</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-[var(--border)]">
+                        <tbody>
                             @foreach($recentSmsSubscriptions as $histSub)
                                 <tr>
                                     <td class="px-3.5 py-2.5 font-bold text-[var(--foreground)]">{{ $histSub->vendorProfile?->canonical_brand_name ?? ('Vendor #' . $histSub->vendor_profile_id) }}</td>
@@ -518,15 +518,15 @@ Models Touched: VendorProfile, RepairShop, User
                     name="q"
                     value="{{ $search }}"
                     placeholder="Search brand, city, license..."
-                    class="flex-1 sm:w-56 min-w-0 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs outline-none focus:border-[var(--accent-dark)]"
+                    class="meramot-input flex-1 sm:w-56 min-w-0 px-4 py-2 text-xs"
                 >
-                <button type="submit" class="shrink-0 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)]">
+                <button type="submit" class="meramot-btn-primary shrink-0 px-4 py-2 text-xs">
                     Search
                 </button>
             </form>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="meramot-table-wrap shadow-none">
             @php
                 $vOpts = $vendorFilterOptions ?? [];
                 $vAct = $activeVendorFilters ?? [];
@@ -534,9 +534,9 @@ Models Touched: VendorProfile, RepairShop, User
             <table
                 data-server-filter-table="true"
                 data-filter-action="{{ route('admin.vendors.pending') }}"
-                class="min-w-full divide-y divide-[var(--border)] text-xs"
+                class="meramot-table min-w-full"
             >
-                <thead class="bg-[var(--mint-100)] text-[var(--muted-foreground)] uppercase font-bold text-[10px]">
+                <thead>
                     <tr>
                         <th
                             class="px-4 py-3 text-left"
@@ -642,8 +642,8 @@ Models Touched: VendorProfile, RepairShop, User
                                 </div>
                             </td>
                             <td class="px-4 py-3 text-[var(--muted-foreground)]">{{ $vp->area }}, {{ $vp->city }}</td>
-                            <td class="px-4 py-3 text-center font-bold">{{ $vp->shops->count() }}</td>
-                            <td class="px-4 py-3 font-mono text-[11px]">{{ $vp->business_license_no }}</td>
+                            <td class="px-4 py-3 text-center font-bold tabular-nums">{{ $vp->shops->count() }}</td>
+                            <td class="px-4 py-3 font-mono text-[11px] tabular-nums">{{ $vp->business_license_no }}</td>
                             <td class="px-4 py-3 text-center">
                                 @php $vpSmsPro = $vp->hasActiveSmsLeadSubscription(); @endphp
                                 <form method="POST" action="{{ route('admin.vendors.sms-pro-toggle', $vp->id) }}" data-live-post="true" data-live-sync="admin-vendors-directory,admin-sms-pro" class="inline-flex items-center gap-1.5">
@@ -820,22 +820,22 @@ Models Touched: VendorProfile, RepairShop, User
                 </div>
 
                 <div x-show="targetStatus === 'rejected'" x-cloak>
-                    <label class="block text-[11px] font-bold text-rose-800 mb-1">Mandatory Rejection / Revocation Reason</label>
+                    <label class="block text-[11px] font-bold text-rose-800 dark:text-rose-300 mb-1">Mandatory Rejection / Revocation Reason</label>
                     <input
                         type="text"
                         name="rejection_reason"
                         :required="targetStatus === 'rejected'"
                         :value="inspectVendor?.rejection_reason || ''"
                         placeholder="Provide clear remediation reason for the vendor..."
-                        class="w-full rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs text-slate-900 outline-none focus:border-rose-600"
+                        class="meramot-input border-rose-300 focus:border-rose-600 text-xs"
                     >
                 </div>
 
                 <div class="flex items-center justify-end gap-2 pt-1">
-                    <button type="button" @click="inspectVendor = null" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--foreground)]">
+                    <button type="button" @click="inspectVendor = null" class="meramot-btn-secondary px-4 py-2 text-xs">
                         Cancel
                     </button>
-                    <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-5 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-95">
+                    <button type="submit" class="meramot-btn-primary px-5 py-2 text-xs shadow">
                         Update Application Status
                     </button>
                 </div>
@@ -851,25 +851,25 @@ Models Touched: VendorProfile, RepairShop, User
         class="fixed inset-0 z-[160] flex items-center justify-center p-4"
     >
         <div class="fixed inset-0 bg-black/80 backdrop-blur-sm" @click="lightboxDoc = null"></div>
-        <div class="relative z-[161] w-full max-w-4xl rounded-lg border border-[#c8dac2] bg-white p-4 md:p-6 shadow-2xl space-y-3">
-            <div class="flex items-center justify-between gap-3 border-b border-[#e7efe2] pb-3">
+        <div class="relative z-[161] w-full max-w-4xl rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 md:p-6 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#214c34]">Vendor Verification Lightbox</span>
-                    <h3 class="text-base font-bold text-[#163625]" x-text="lightboxDoc?.title"></h3>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)]">Vendor Verification Lightbox</span>
+                    <h3 class="text-base font-bold text-[var(--foreground)]" x-text="lightboxDoc?.title"></h3>
                 </div>
                 <div class="flex items-center gap-2">
-                    <a :href="lightboxDoc?.url" target="_blank" class="rounded-md border border-[#c8dac2] bg-[#eef5ea] px-3.5 py-1.5 text-xs font-bold text-[#163625] hover:bg-[#dcebd5]">
+                    <a :href="lightboxDoc?.url" target="_blank" class="meramot-btn-secondary px-3.5 py-1.5 text-xs">
                         Open Original &nearr;
                     </a>
-                    <button type="button" @click="lightboxDoc = null" class="h-9 w-9 rounded-full bg-[#163625] text-white font-bold">✕</button>
+                    <button type="button" @click="lightboxDoc = null" class="h-9 w-9 rounded-full bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold">✕</button>
                 </div>
             </div>
             <div class="flex max-h-[75vh] min-h-[320px] w-full items-center justify-center overflow-auto rounded-lg bg-[#0f1c12] p-3">
                 <template x-if="lightboxDoc && !lightboxDoc.isPdf">
-                    <img :src="lightboxDoc.url" :alt="lightboxDoc.title" class="max-h-[70vh] max-w-full rounded-xl object-contain shadow-lg">
+                    <img :src="lightboxDoc.url" :alt="lightboxDoc.title" class="max-h-[70vh] max-w-full rounded-md object-contain shadow-lg">
                 </template>
                 <template x-if="lightboxDoc && lightboxDoc.isPdf">
-                    <iframe :src="lightboxDoc.url" class="h-[70vh] w-full rounded-xl bg-white"></iframe>
+                    <iframe :src="lightboxDoc.url" class="h-[70vh] w-full rounded-md bg-white"></iframe>
                 </template>
             </div>
         </div>

@@ -39,23 +39,23 @@
                     class="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 backdrop-blur-[1px] p-4"
                     @click.self="emptyPopupOpen = false"
                 >
-                    <div class="w-full max-w-md rounded-xl border border-rose-300 bg-white p-6 shadow-2xl space-y-4 text-xs">
+                    <div class="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-2xl space-y-4 text-xs">
                         <div class="flex items-start gap-3">
-                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700 border border-rose-200">
                                 <i class="fa-solid fa-ticket text-base"></i>
                             </span>
                             <div>
-                                <h3 class="text-base font-bold text-rose-950">{{ $fvHealth['alert_title'] ?? 'All Featured Vouchers Have Ended' }}</h3>
-                                <p class="mt-1 text-xs text-slate-700 leading-relaxed">
+                                <h3 class="text-base font-bold text-[var(--foreground)]">{{ $fvHealth['alert_title'] ?? 'All Featured Vouchers Have Ended' }}</h3>
+                                <p class="mt-1 text-xs text-[var(--muted-foreground)] leading-relaxed">
                                     {{ $fvHealth['alert_message'] }}
                                 </p>
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200">
-                            <button type="button" @click="emptyPopupOpen = false" class="rounded-md border border-slate-300 bg-white px-3.5 py-2 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
+                            <button type="button" @click="emptyPopupOpen = false" class="meramot-btn-secondary px-3.5 py-2 cursor-pointer">
                                 Dismiss
                             </button>
-                            <a href="/admin/vouchers" class="rounded-md bg-[var(--accent-dark)] px-4 py-2 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                            <a href="/admin/vouchers" class="meramot-btn-primary px-4 py-2">
                                 Add Featured Voucher &rarr;
                             </a>
                         </div>
@@ -94,19 +94,19 @@
             </p>
         </div>
         <div class="grid grid-cols-2 sm:flex md:flex-col items-stretch md:items-end justify-start md:justify-end gap-2 w-full sm:w-auto shrink-0 md:ml-auto md:text-right">
-            <a href="/shops" class="min-h-[40px] sm:min-h-0 whitespace-nowrap inline-flex items-center justify-center rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
+            <a href="/shops" class="meramot-btn-secondary min-h-[40px] sm:min-h-0 whitespace-nowrap px-3 py-2 sm:px-4 text-[11px] sm:text-xs text-center tabular-nums">
                 <span class="sm:hidden">Directory ({{ number_format($kpis['public_shops']) }})</span>
                 <span class="hidden sm:inline">Workshop Directory ({{ number_format($kpis['public_shops']) }} Shops)</span>
             </a>
-            <a href="/admin/warranties" class="min-h-[40px] sm:min-h-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
+            <a href="/admin/warranties" class="meramot-btn-secondary min-h-[40px] sm:min-h-0 whitespace-nowrap px-3 py-2 sm:px-4 text-[11px] sm:text-xs text-center tabular-nums">
                 <i class="fa-solid fa-shield-halved text-[11px] text-[var(--accent-dark)]"></i>
                 <span>Warranties ({{ (int) ($kpis['pending_warranty_claims'] ?? 0) }})</span>
             </a>
-            <a href="/admin/vendors/pending#sms-pro-subscriptions" class="min-h-[40px] sm:min-h-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
-                <i class="fa-solid fa-tower-broadcast text-[11px] text-emerald-700"></i>
+            <a href="/admin/vendors/pending#sms-pro-subscriptions" class="meramot-btn-secondary min-h-[40px] sm:min-h-0 whitespace-nowrap px-3 py-2 sm:px-4 text-[11px] sm:text-xs text-center tabular-nums">
+                <i class="fa-solid fa-tower-broadcast text-[11px] text-emerald-700 dark:text-emerald-400"></i>
                 <span>SMS Pro ({{ (int) ($kpis['pending_sms_subscriptions'] ?? 0) }})</span>
             </a>
-            <a href="/admin/financial-overview" class="min-h-[40px] sm:min-h-0 whitespace-nowrap inline-flex items-center justify-center rounded-md bg-[var(--accent-dark)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--accent-foreground)] shadow-sm transition-all duration-200 hover:opacity-90 hover:shadow-md text-center">
+            <a href="/admin/financial-overview" class="meramot-btn-primary min-h-[40px] sm:min-h-0 whitespace-nowrap px-3 py-2 sm:px-4 text-[11px] sm:text-xs text-center">
                 <span class="sm:hidden">Ledger &rarr;</span>
                 <span class="hidden sm:inline">Open Financial Ledger &rarr;</span>
             </a>
@@ -124,8 +124,8 @@
                 <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-xl sm:rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-store"></i></span>
             </div>
             <div>
-                <div class="mt-2 sm:mt-3 text-2xl sm:text-3xl font-bold leading-none text-[var(--foreground)]">{{ $kpis['pending_vendors'] }}</div>
-                <p class="mt-1.5 sm:mt-1 text-[10px] sm:text-xs leading-snug text-[var(--accent-dark)] font-semibold">
+                <div class="mt-2 sm:mt-3 text-2xl sm:text-3xl font-bold leading-none text-[var(--foreground)] tabular-nums">{{ $kpis['pending_vendors'] }}</div>
+                <p class="mt-1.5 sm:mt-1 text-[10px] sm:text-xs leading-snug text-[var(--accent-dark)] font-semibold tabular-nums">
                     <span class="sm:hidden">{{ number_format($kpis['public_shops']) }} shops &bull; {{ $kpis['branched_brands'] }} branched &rarr;</span>
                     <span class="hidden sm:inline">{{ number_format($kpis['public_shops']) }} public storefronts &bull; {{ $kpis['branched_brands'] }} branched brands &rarr;</span>
                 </p>
@@ -141,8 +141,8 @@
                 <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-xl sm:rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-motorcycle"></i></span>
             </div>
             <div>
-                <div class="mt-2 sm:mt-3 text-2xl sm:text-3xl font-bold leading-none text-[var(--foreground)]">{{ $kpis['pending_riders'] }}</div>
-                <p class="mt-1.5 sm:mt-1 text-[10px] sm:text-xs leading-snug text-[var(--accent-dark)] font-semibold">
+                <div class="mt-2 sm:mt-3 text-2xl sm:text-3xl font-bold leading-none text-[var(--foreground)] tabular-nums">{{ $kpis['pending_riders'] }}</div>
+                <p class="mt-1.5 sm:mt-1 text-[10px] sm:text-xs leading-snug text-[var(--accent-dark)] font-semibold tabular-nums">
                     <span class="sm:hidden">{{ $kpis['approved_riders'] }} active riders &rarr;</span>
                     <span class="hidden sm:inline">{{ $kpis['approved_riders'] }} approved riders active &rarr;</span>
                 </p>
@@ -158,7 +158,7 @@
                 <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-xl sm:rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-scale-balanced"></i></span>
             </div>
             <div>
-                <div class="mt-2 sm:mt-3 text-base sm:text-2xl font-bold leading-tight tracking-tight break-words text-[var(--foreground)]">
+                <div class="mt-2 sm:mt-3 text-base sm:text-2xl font-bold leading-tight tracking-tight break-words text-[var(--foreground)] font-mono tabular-nums">
                     <span class="sm:hidden">৳{{ number_format($kpis['platform_volume'], 0) }}</span>
                     <span class="hidden sm:inline">৳{{ number_format($kpis['platform_volume'], 2) }}</span>
                 </div>
@@ -166,7 +166,7 @@
                     $dashAvgRate = rtrim(rtrim(number_format((float) ($avgCommissionRatePct ?? 8.0), 2), '0'), '.');
                     $dashTrend = $platformIncomeTrend ?? [];
                 @endphp
-                <p class="mt-1.5 sm:mt-1 text-[10px] sm:text-xs leading-snug text-emerald-800 font-semibold">
+                <p class="mt-1.5 sm:mt-1 text-[10px] sm:text-xs leading-snug text-emerald-800 font-semibold tabular-nums">
                     <span class="sm:hidden">Fee (~{{ $dashAvgRate }}%): ৳{{ number_format($kpis['platform_commission'], 0) }} &rarr;</span>
                     <span class="hidden sm:inline">Platform Fee (~{{ $dashAvgRate }}%): ৳{{ number_format($kpis['platform_commission'], 2) }} ({{ $kpis['unsettled_tx_count'] }} unsettled) &rarr;</span>
                 </p>
@@ -179,11 +179,11 @@
                     <span class="sm:hidden">Active Tickets</span>
                     <span class="hidden sm:inline">Active Repair Tickets</span>
                 </span>
-                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-xl sm:rounded-lg bg-[#e4f3df] text-[#244229] flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)] flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-screwdriver-wrench"></i></span>
             </div>
             <div>
-                <div class="mt-2 sm:mt-3 text-2xl sm:text-3xl font-bold leading-none text-[var(--foreground)]">{{ $kpis['open_requests'] }}</div>
-                <p class="mt-1.5 sm:mt-1 text-[10px] sm:text-xs leading-snug text-[var(--muted-foreground)] font-semibold">
+                <div class="mt-2 sm:mt-3 text-2xl sm:text-3xl font-bold leading-none text-[var(--foreground)] tabular-nums">{{ $kpis['open_requests'] }}</div>
+                <p class="mt-1.5 sm:mt-1 text-[10px] sm:text-xs leading-snug text-[var(--muted-foreground)] font-semibold tabular-nums">
                     <span class="sm:hidden">{{ number_format($kpis['total_users']) }} total users &rarr;</span>
                     <span class="hidden sm:inline">{{ number_format($kpis['total_users']) }} registered accounts across roles &rarr;</span>
                 </p>
@@ -387,38 +387,38 @@
                 <a href="/admin/financial-overview" class="text-xs font-bold text-[var(--accent-dark)] hover:underline whitespace-nowrap">Full Ledger &rarr;</a>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border-collapse">
+            <div class="meramot-table-wrap shadow-none">
+                <table class="meramot-table">
                     <thead>
-                        <tr class="border-b border-[var(--border)] text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-                            <th class="py-2 pr-3">Workshop</th>
-                            <th class="py-2 pr-3">Rating &amp; Jobs</th>
-                            <th class="py-2 pr-3">Vendor Earnings</th>
-                            <th class="py-2 text-right" data-col-filter="off">Base Rate</th>
+                        <tr>
+                            <th>Workshop</th>
+                            <th>Rating &amp; Jobs</th>
+                            <th>Vendor Earnings</th>
+                            <th class="text-right" data-col-filter="off">Base Rate</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[var(--border)]/60">
+                    <tbody>
                         @forelse(($bestPerformingShops ?? collect())->take(5) as $rankIdx => $perfShop)
                             <tr class="hover:bg-[var(--mint-100)]/40 transition">
-                                <td class="py-2.5 pr-3" data-filter-value="{{ $perfShop['name'] }}" data-filter-tokens="{{ $perfShop['name'] }}|{{ $perfShop['tier_badge'] }}|{{ $perfShop['city'] }}">
+                                <td data-filter-value="{{ $perfShop['name'] }}" data-filter-tokens="{{ $perfShop['name'] }}|{{ $perfShop['tier_badge'] }}|{{ $perfShop['city'] }}">
                                     <div class="font-bold text-[var(--foreground)]">#{{ $rankIdx + 1 }} {{ $perfShop['name'] }}</div>
                                     <div class="text-[10px] text-[var(--muted-foreground)]">{{ $perfShop['tier_badge'] }} &bull; {{ $perfShop['city'] }}</div>
                                 </td>
-                                <td class="py-2.5 pr-3 whitespace-nowrap">
-                                    <span class="font-bold text-amber-600">★ {{ number_format($perfShop['rating'], 1) }}</span>
+                                <td class="whitespace-nowrap tabular-nums">
+                                    <span class="font-bold text-amber-600 dark:text-amber-400">★ {{ number_format($perfShop['rating'], 1) }}</span>
                                     <span class="text-[10px] text-[var(--muted-foreground)]">({{ $perfShop['completed_orders'] }} jobs)</span>
                                 </td>
-                                <td class="py-2.5 pr-3 font-mono font-bold text-[var(--foreground)] whitespace-nowrap">
+                                <td class="font-mono font-bold text-[var(--foreground)] whitespace-nowrap tabular-nums">
                                     ৳{{ number_format($perfShop['vendor_earning'], 0) }}
                                 </td>
-                                <td class="py-2.5 text-right whitespace-nowrap">
+                                <td class="text-right whitespace-nowrap">
                                     <form method="POST" action="{{ route('admin.shops.commission-rate', $perfShop['shop_id']) }}" class="inline-flex items-center justify-end gap-1.5">
                                         @csrf
                                         <input type="number" name="commission_rate" min="5" max="10" step="0.5" onwheel="this.blur()"
                                                value="{{ rtrim(rtrim(number_format($perfShop['commission_rate_pct'], 2), '0'), '.') }}"
                                                aria-label="Fee rate for {{ $perfShop['name'] }}"
-                                               class="w-16 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] px-2 py-1 text-right font-mono text-xs font-bold text-[var(--foreground)] outline-none">
-                                        <button type="submit" class="rounded bg-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                               class="meramot-input w-16 px-2 py-1 text-right font-mono text-xs font-bold tabular-nums">
+                                        <button type="submit" class="meramot-btn-primary px-2.5 py-1 text-[10px]">
                                             Save
                                         </button>
                                     </form>
@@ -456,7 +456,7 @@
                     <input type="text"
                            x-model="ticketQ"
                            placeholder="Filter tickets by #ID, device, customer, or shop..."
-                           class="w-full min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                           class="meramot-input min-h-[40px] sm:min-h-[34px] pl-8 pr-8 py-1.5 text-xs">
                     <button type="button"
                             x-show="ticketQ.trim().length > 0"
                             x-cloak
@@ -465,7 +465,7 @@
                             class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <select x-model="ticketStatus" class="min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none">
+                    <select x-model="ticketStatus" aria-label="Filter tickets by status" class="meramot-input w-auto min-h-[40px] sm:min-h-[34px] px-2.5 py-1.5 text-xs font-semibold">
                         <option value="ALL">All Statuses</option>
                         <option value="OPEN">Open</option>
                         <option value="ASSIGNED">Assigned</option>
@@ -524,18 +524,18 @@
         </div>
 
         <!-- Tablet & Desktop Full Table -->
-        <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
+        <div class="hidden md:block meramot-table-wrap shadow-none">
+            <table class="meramot-table">
                 <thead>
-                    <tr class="border-b border-[var(--border)] text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-                        <th class="py-2.5 pr-4">Ticket</th>
-                        <th class="py-2.5 pr-4">Customer</th>
-                        <th class="py-2.5 pr-4">Assigned Workshop</th>
-                        <th class="py-2.5 pr-4">Status</th>
-                        <th class="py-2.5">Updated</th>
+                    <tr>
+                        <th>Ticket</th>
+                        <th>Customer</th>
+                        <th>Assigned Workshop</th>
+                        <th>Status</th>
+                        <th>Updated</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-[var(--border)]/60">
+                <tbody>
                     @forelse($recentRequests as $ticket)
                         @php
                             $ticketSearchBlob = strtolower('#' . $ticket->id . ' ' . ($ticket->title ?? $ticket->device_model ?? '') . ' ' . ($ticket->customer->name ?? '') . ' ' . ($ticket->requestedShop?->name ?? 'Marketplace Bidding'));
@@ -543,15 +543,15 @@
                         @endphp
                         <tr x-show="(!ticketQ.trim() || @js($ticketSearchBlob).includes(ticketQ.trim().toLowerCase())) && (ticketStatus === 'ALL' || ticketStatus === @js($ticketStatusUpper))"
                             class="hover:bg-[var(--mint-100)]/40 transition">
-                            <td class="py-3 pr-4 min-w-[200px]" data-filter-value="#{{ $ticket->id }} {{ $ticket->title ?? $ticket->device_model ?? 'Repair Ticket' }}" data-filter-tokens="{{ $ticket->device_type ?? 'Device' }}|#{{ $ticket->id }} {{ $ticket->title ?? '' }}">
-                                <div class="font-bold text-[var(--foreground)]">#{{ $ticket->id }} — {{ \Illuminate\Support\Str::limit($ticket->title ?? $ticket->device_model ?? 'Repair Ticket', 52) }}</div>
+                            <td class="min-w-[200px]" data-filter-value="#{{ $ticket->id }} {{ $ticket->title ?? $ticket->device_model ?? 'Repair Ticket' }}" data-filter-tokens="{{ $ticket->device_type ?? 'Device' }}|#{{ $ticket->id }} {{ $ticket->title ?? '' }}">
+                                <div class="font-bold text-[var(--foreground)] tabular-nums">#{{ $ticket->id }} — {{ \Illuminate\Support\Str::limit($ticket->title ?? $ticket->device_model ?? 'Repair Ticket', 52) }}</div>
                                 <div class="text-[11px] text-[var(--muted-foreground)]">{{ $ticket->device_type ?? 'Device' }}</div>
                             </td>
-                            <td class="py-3 pr-4 font-semibold text-[var(--foreground)] whitespace-nowrap" data-filter-value="{{ $ticket->customer->name ?? 'Customer' }}" data-filter-tokens="{{ $ticket->customer->name ?? 'Customer' }}|{{ $ticket->customer->email ?? '' }}">
+                            <td class="font-semibold text-[var(--foreground)] whitespace-nowrap" data-filter-value="{{ $ticket->customer->name ?? 'Customer' }}" data-filter-tokens="{{ $ticket->customer->name ?? 'Customer' }}|{{ $ticket->customer->email ?? '' }}">
                                 {{ $ticket->customer->name ?? 'Customer' }}
                                 <div class="text-[10px] font-normal text-[var(--muted-foreground)]">{{ $ticket->customer->email ?? '' }}</div>
                             </td>
-                            <td class="py-3 pr-4 whitespace-nowrap" data-filter-value="{{ $ticket->requestedShop?->name ?? 'Marketplace Bidding' }}">
+                            <td class="whitespace-nowrap" data-filter-value="{{ $ticket->requestedShop?->name ?? 'Marketplace Bidding' }}">
                                 @if($ticket->requestedShop)
                                     <a href="{{ route('shops.show', $ticket->requestedShop->slug) }}" class="font-bold text-[var(--accent-dark)] hover:underline">
                                         {{ $ticket->requestedShop->name }}
@@ -560,12 +560,12 @@
                                     <span class="text-[var(--muted-foreground)]">Marketplace Bidding</span>
                                 @endif
                             </td>
-                            <td class="py-3 pr-4 whitespace-nowrap" data-filter-value="{{ str_replace('_', ' ', $ticket->status) }}">
+                            <td class="whitespace-nowrap" data-filter-value="{{ str_replace('_', ' ', $ticket->status) }}">
                                 <span class="rounded bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--accent-dark)]">
                                     {{ str_replace('_', ' ', $ticket->status) }}
                                 </span>
                             </td>
-                            <td class="py-3 text-[var(--muted-foreground)] whitespace-nowrap">
+                            <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">
                                 {{ $ticket->updated_at?->diffForHumans() ?? 'Recently' }}
                             </td>
                         </tr>

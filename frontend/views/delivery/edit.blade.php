@@ -9,14 +9,14 @@
     $isRejected = strtoupper((string) $agent->registration_status) === 'REJECTED';
 @endphp
 
-<div class="mx-auto max-w-3xl px-4 py-8 md:px-6 space-y-6">
+<div class="mx-auto max-w-3xl px-4 py-6 sm:py-8 md:px-6 space-y-6">
     <div class="flex items-start justify-between gap-4">
-        <div>
+        <div class="min-w-0">
             <span class="inline-flex items-center gap-1.5 rounded bg-[var(--mint-100)] border border-[var(--border)] px-3 py-0.5 text-[11px] font-bold text-[var(--accent-dark)] mb-2 shadow-sm">
                 <i class="fa-solid fa-pen-to-square"></i> Verified Edit Mode &bull; {{ $agent->personal_email }}
             </span>
-            <h1 class="text-2xl md:text-3xl font-bold text-[var(--foreground)]">Edit Delivery Agent Application</h1>
-            <p class="text-xs md:text-sm text-[var(--muted-foreground)] mt-1">
+            <h1 class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-[var(--foreground)]">Edit Delivery Agent Application</h1>
+            <p class="text-xs md:text-sm text-[var(--muted-foreground)] mt-1 leading-relaxed">
                 You may update your information and replace any verification documents as many times as needed prior to approval.
             </p>
         </div>
@@ -24,7 +24,7 @@
             href="/delivery-agent/status"
             title="Back to Application Status"
             aria-label="Back to Application Status"
-            class="group mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] shadow-sm transition-all duration-200 hover:border-[#163625] hover:bg-[#163625] hover:text-[#E4FCD5] hover:shadow-[0_8px_20px_-4px_rgba(22,54,37,0.35)]"
+            class="group mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)]"
         >
             <i class="fa-solid fa-arrow-left text-sm transition-transform duration-200 group-hover:-translate-x-0.5"></i>
         </a>
@@ -52,7 +52,7 @@
     <form method="POST" action="/delivery-agent/edit" enctype="multipart/form-data" class="space-y-6 text-xs">
         @csrf
 
-        <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+        <section class="meramot-panel p-5 sm:p-6 space-y-4">
             <h2 class="text-sm font-bold text-[var(--foreground)] border-b border-[var(--border)] pb-2.5">
                 1. Personal &amp; Contact Information
             </h2>
@@ -61,22 +61,22 @@
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Full Legal Name *</label>
                     <input type="text" name="name" value="{{ old('name', $applicantName) }}" required
-                           class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-2.5 text-[var(--foreground)] outline-none">
+                           class="meramot-input py-2.5 min-h-[42px]">
                 </div>
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Mobile Phone *</label>
                     <input type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="14" value="{{ old('phone', $applicantPhone) }}" required
-                           class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-2.5 text-[var(--foreground)] outline-none">
+                           class="meramot-input py-2.5 min-h-[42px]">
                 </div>
                 <div class="sm:col-span-2">
                     <label class="block font-bold text-[var(--foreground)] mb-1">Verified Personal Email (Locked)</label>
                     <input type="email" value="{{ $agent->personal_email }}" disabled
-                           class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2.5 font-mono text-[var(--muted-foreground)] cursor-not-allowed">
+                           class="w-full rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2.5 font-mono text-[var(--muted-foreground)] cursor-not-allowed min-h-[42px]">
                 </div>
             </div>
         </section>
 
-        <section class="rounded-lg border-2 border-[var(--accent-dark)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+        <section class="meramot-panel border-2 border-[var(--accent-dark)] p-5 sm:p-6 space-y-4">
             <h2 class="text-sm font-bold text-[var(--foreground)] border-b border-[var(--border)] pb-2.5">
                 2. Identity &amp; Vehicle Credentials
             </h2>
@@ -85,13 +85,13 @@
                 <div class="sm:col-span-2">
                     <label class="block font-bold text-[var(--foreground)] mb-1">NID Number *</label>
                     <input type="text" name="nid_number" inputmode="numeric" pattern="[0-9]*" maxlength="17" data-digits-only value="{{ old('nid_number', $agent->nid_number) }}" required
-                           class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-3 text-[var(--foreground)] outline-none">
+                           class="meramot-input py-3 font-mono min-h-[44px]">
                 </div>
 
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Vehicle Type *</label>
                     <select name="vehicle_type"
-                            class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-3 font-semibold text-[var(--foreground)] outline-none" required>
+                            class="meramot-input py-3 font-semibold min-h-[44px]" required>
                         @php $selectedVehicle = old('vehicle_type', $agent->vehicle_type ?? 'motorcycle'); @endphp
                         <option value="motorcycle" {{ $selectedVehicle === 'motorcycle' ? 'selected' : '' }}>Motorcycle</option>
                         <option value="bicycle" {{ $selectedVehicle === 'bicycle' ? 'selected' : '' }}>Bicycle</option>
@@ -103,12 +103,12 @@
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">License Number *</label>
                     <input type="text" name="license_number" value="{{ old('license_number', $agent->license_number) }}" required
-                           class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-3 text-[var(--foreground)] outline-none">
+                           class="meramot-input py-3 font-mono min-h-[44px]">
                 </div>
             </div>
         </section>
 
-        <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
+        <section class="meramot-panel p-5 sm:p-6 space-y-4">
             <div>
                 <h2 class="text-sm font-bold text-[var(--foreground)]">3. Replace or Attach Verification Documents</h2>
                 <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Preview your existing scans or drag &amp; drop a new file to replace them. Leave untouched to keep your previously uploaded document.</p>
@@ -227,8 +227,8 @@
                                 </span>
                             </template>
                             <template x-if="!previewUrl && existingUrl">
-                                <span class="inline-flex items-center gap-1 rounded bg-[#e4f3df] border border-[#c8dac2] px-2.5 py-0.5 text-[10px] font-semibold text-[#163625]">
-                                    <i class="fa-solid fa-circle-check text-emerald-700"></i> Uploaded ✓
+                                <span class="inline-flex items-center gap-1 rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--foreground)]">
+                                    <i class="fa-solid fa-circle-check text-emerald-700 dark:text-emerald-400"></i> Uploaded ✓
                                 </span>
                             </template>
                         </div>
@@ -237,7 +237,7 @@
                             @dragover.prevent="dragging = true"
                             @dragleave.prevent="dragging = false"
                             @drop.prevent="onDrop($event)"
-                            :class="dragging ? 'border-[#163625] bg-[#e4f3df] scale-[1.01]' : ((previewUrl || existingUrl) ? 'border-emerald-600/60 bg-white' : 'border-[#b9cfb2] bg-[var(--mint-100)]/60 hover:border-[#163625] hover:bg-white/80')"
+                            :class="dragging ? 'border-[var(--accent-dark)] bg-[var(--mint-200)] scale-[1.01]' : ((previewUrl || existingUrl) ? 'border-emerald-600/60 bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--mint-100)]/60 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)]')"
                             class="relative overflow-hidden rounded-lg border-2 border-dashed p-3.5 transition-all duration-200 shadow-sm"
                         >
                             <input
@@ -262,19 +262,19 @@
                                     </button>
 
                                     <template x-if="!isPdf">
-                                        <div class="flex items-center justify-center overflow-hidden rounded-xl border border-[#d9e5d5] bg-[#f8fbf6] p-2">
-                                            <img :src="previewUrl" :alt="fileName" class="max-h-36 w-auto rounded-lg object-contain shadow-sm">
+                                        <div class="flex items-center justify-center overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)] p-2">
+                                            <img :src="previewUrl" :alt="fileName" class="max-h-36 w-auto rounded-md object-contain shadow-sm">
                                         </div>
                                     </template>
 
                                     <template x-if="isPdf">
-                                        <div class="flex items-center gap-3 rounded-xl border border-[#d9e5d5] bg-[#f8fbf6] p-3.5">
-                                            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                                        <div class="flex items-center gap-3 rounded-md border border-[var(--border)] bg-[var(--card)] p-3.5">
+                                            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
                                                 <i class="fa-solid fa-file-pdf text-2xl"></i>
                                             </div>
                                             <div class="min-w-0 flex-1">
-                                                <p class="truncate text-xs font-semibold text-[#163625]" x-text="fileName"></p>
-                                                <a :href="previewUrl" target="_blank" class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 hover:underline">
+                                                <p class="truncate text-xs font-semibold text-[var(--foreground)]" x-text="fileName"></p>
+                                                <a :href="previewUrl" target="_blank" class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline">
                                                     <span>Preview new PDF</span>
                                                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
                                                 </a>
@@ -284,14 +284,14 @@
 
                                     <div class="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
                                         <div class="flex items-center gap-1.5 min-w-0">
-                                            <span class="shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-900" x-text="fileType"></span>
-                                            <span class="truncate font-semibold text-[#163625]" x-text="fileName"></span>
-                                            <span class="shrink-0 text-[10px] text-[#5e6d64]" x-text="'(' + fileSize + ')'"></span>
+                                            <span class="shrink-0 rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-900" x-text="fileType"></span>
+                                            <span class="truncate font-semibold text-[var(--foreground)]" x-text="fileName"></span>
+                                            <span class="shrink-0 text-[10px] text-[var(--muted-foreground)] tabular-nums" x-text="'(' + fileSize + ')'"></span>
                                         </div>
                                         <button
                                             type="button"
                                             @click="$refs.fileInput.click()"
-                                            class="shrink-0 rounded border border-[#c8dac2] bg-[#eef5ea] px-2.5 py-1 text-[10px] font-bold text-[#163625] hover:bg-[#163625] hover:text-[#E4FCD5] transition"
+                                            class="meramot-btn-secondary shrink-0 px-2.5 py-1 text-[10px]"
                                         >
                                             Change
                                         </button>
@@ -303,31 +303,31 @@
                             <template x-if="!previewUrl && existingUrl">
                                 <div class="space-y-2.5">
                                     <template x-if="!existingIsPdf">
-                                        <div class="flex items-center justify-center overflow-hidden rounded-xl border border-[#d9e5d5] bg-[#f8fbf6] p-2">
-                                            <img :src="existingUrl" alt="{{ $card['label'] }}" class="max-h-36 w-auto rounded-lg object-contain shadow-sm">
+                                        <div class="flex items-center justify-center overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)] p-2">
+                                            <img :src="existingUrl" alt="{{ $card['label'] }}" class="max-h-36 w-auto rounded-md object-contain shadow-sm">
                                         </div>
                                     </template>
 
                                     <template x-if="existingIsPdf">
-                                        <div class="flex items-center gap-3 rounded-xl border border-[#d9e5d5] bg-[#f8fbf6] p-3.5">
-                                            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                                        <div class="flex items-center gap-3 rounded-md border border-[var(--border)] bg-[var(--card)] p-3.5">
+                                            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
                                                 <i class="fa-solid fa-file-pdf text-2xl"></i>
                                             </div>
                                             <div class="min-w-0 flex-1">
-                                                <p class="text-xs font-semibold text-[#163625]">Saved PDF Document</p>
-                                                <p class="text-[10px] text-[#5e6d64]">Currently attached to your application</p>
+                                                <p class="text-xs font-semibold text-[var(--foreground)]">Saved PDF Document</p>
+                                                <p class="text-[10px] text-[var(--muted-foreground)]">Currently attached to your application</p>
                                             </div>
                                         </div>
                                     </template>
 
                                     <div class="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
-                                        <span class="text-[11px] font-semibold text-emerald-800">
+                                        <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                                             <i class="fa-solid fa-check-double mr-1"></i>Saved on file
                                         </span>
                                         <button
                                             type="button"
                                             @click="$refs.fileInput.click()"
-                                            class="rounded border border-[#c8dac2] bg-[#eef5ea] px-3 py-1 text-[10px] font-bold text-[#163625] hover:bg-[#163625] hover:text-[#E4FCD5] transition"
+                                            class="meramot-btn-secondary px-3 py-1 text-[10px]"
                                         >
                                             <i class="fa-solid fa-upload mr-1"></i>Replace File
                                         </button>
@@ -341,7 +341,7 @@
                                     @click="$refs.fileInput.click()"
                                     class="group flex cursor-pointer flex-col items-center justify-center py-4 text-center"
                                 >
-                                    <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[#c8dac2] bg-white text-[#163625] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                                    <div class="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                                         <i class="fa-solid fa-cloud-arrow-up text-base"></i>
                                     </div>
                                     <p class="text-xs font-semibold text-[var(--foreground)]">
@@ -357,10 +357,10 @@
         </section>
 
         <div class="flex flex-col sm:flex-row items-center justify-end gap-3">
-            <a href="/delivery-agent/status" class="w-full sm:w-auto text-center rounded-md border border-[#c8dac2] bg-white px-6 py-3 text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[#163625] hover:bg-[var(--mint-100)] hover:shadow">
+            <a href="/delivery-agent/status" class="meramot-btn-secondary w-full sm:w-auto px-6 py-3 min-h-[44px]">
                 Cancel
             </a>
-            <button type="submit" class="group w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-7 py-3.5 text-xs font-bold shadow-md transition-all duration-200 hover:bg-[#1d4630] hover:shadow-[0_12px_24px_-6px_rgba(22,54,37,0.4)]">
+            <button type="submit" class="meramot-btn-primary group w-full sm:w-auto px-7 py-3.5 min-h-[44px] shadow-md">
                 <span>{{ $isRejected ? 'Save &amp; Re-Submit for Review' : 'Save Updated Application' }}</span>
                 <i class="fa-solid fa-arrow-right text-xs transition-transform duration-200 group-hover:translate-x-1"></i>
             </button>

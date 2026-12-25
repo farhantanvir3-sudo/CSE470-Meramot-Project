@@ -74,7 +74,7 @@
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 sm:gap-y-5">
 
         <!-- Cumulative Credits -->
-        <div class="meramot-card rounded-lg sm:rounded-lg p-3.5 sm:p-5 shadow-sm transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
+        <div class="meramot-panel p-3.5 sm:p-5 transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Inflow (Credits)</span>
@@ -85,7 +85,7 @@
                 </div>
             </div>
             <div>
-                <p class="text-sm sm:text-2xl xl:text-3xl font-bold text-emerald-700 dark:text-emerald-400 mt-2 sm:mt-3 font-mono tracking-tight break-all sm:break-normal">
+                <p class="text-sm sm:text-2xl xl:text-3xl font-bold text-emerald-700 dark:text-emerald-400 mt-2 sm:mt-3 font-mono tracking-tight break-all sm:break-normal tabular-nums">
                     ৳{{ number_format($totalCredits, 2) }}
                 </p>
                 <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1 flex items-center leading-snug">
@@ -97,7 +97,7 @@
         </div>
 
         <!-- Cumulative Debits -->
-        <div class="meramot-card rounded-lg sm:rounded-lg p-3.5 sm:p-5 shadow-sm transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
+        <div class="meramot-panel p-3.5 sm:p-5 transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Outflow (Debits)</span>
@@ -108,7 +108,7 @@
                 </div>
             </div>
             <div>
-                <p class="text-sm sm:text-2xl xl:text-3xl font-bold text-rose-700 dark:text-rose-400 mt-2 sm:mt-3 font-mono tracking-tight break-all sm:break-normal">
+                <p class="text-sm sm:text-2xl xl:text-3xl font-bold text-rose-700 dark:text-rose-400 mt-2 sm:mt-3 font-mono tracking-tight break-all sm:break-normal tabular-nums">
                     ৳{{ number_format($totalDebits, 2) }}
                 </p>
                 <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1 flex items-center leading-snug">
@@ -128,7 +128,7 @@
         @endphp
 
         <!-- Dynamic Platform Commission Revenue (5%–10% Excl. Delivery) -->
-        <div class="meramot-card rounded-lg sm:rounded-lg p-3.5 sm:p-5 shadow-sm transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
+        <div class="meramot-panel p-3.5 sm:p-5 transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Platform Fee</span>
@@ -139,7 +139,7 @@
                 </div>
             </div>
             <div>
-                <p class="text-sm sm:text-2xl xl:text-3xl font-bold text-teal-700 dark:text-teal-400 mt-2 sm:mt-3 font-mono tracking-tight break-all sm:break-normal">
+                <p class="text-sm sm:text-2xl xl:text-3xl font-bold text-teal-700 dark:text-teal-400 mt-2 sm:mt-3 font-mono tracking-tight break-all sm:break-normal tabular-nums">
                     ৳{{ number_format($totalCommissionRevenue, 2) }}
                 </p>
                 <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1 flex items-center leading-snug">
@@ -162,7 +162,7 @@
                 </div>
             </div>
             <div>
-                <p class="text-sm sm:text-2xl xl:text-3xl font-bold text-emerald-300 mt-2 sm:mt-3 font-mono tracking-tight break-all sm:break-normal">
+                <p class="text-sm sm:text-2xl xl:text-3xl font-bold text-emerald-300 mt-2 sm:mt-3 font-mono tracking-tight break-all sm:break-normal tabular-nums">
                     ৳{{ number_format($netPlatformBalance, 2) }}
                 </p>
                 <p class="text-[10px] sm:text-[11px] text-slate-300 mt-1 flex items-center leading-snug">
@@ -177,7 +177,7 @@
     {{-- ======================================================================
          RELOCATED BLOCK 2: Dynamic 5%–10% Platform Commission Accounting Breakdown
          ====================================================================== --}}
-    <div class="meramot-card rounded-lg sm:rounded-lg p-4 sm:p-6 shadow-sm bg-[var(--mint-100)] border border-[var(--border)] space-y-4 sm:space-y-5">
+    <div class="meramot-panel p-4 sm:p-6 bg-[var(--mint-100)] space-y-4 sm:space-y-5">
         <div class="space-y-3 sm:space-y-4">
             <div class="max-w-3xl">
                 <div class="flex flex-wrap items-center gap-2">
@@ -191,28 +191,28 @@
                 </p>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 text-center">
-                <div class="meramot-card px-2.5 py-2.5 sm:px-4 sm:py-3 shadow-none border border-[var(--border)] bg-[var(--card)] min-w-0">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 text-center tabular-nums">
+                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Total Volume</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-[var(--foreground)] font-mono whitespace-nowrap">৳{{ number_format($totalCustomerInflow, 2) }}</span>
                 </div>
-                <div class="meramot-card px-2.5 py-2.5 sm:px-4 sm:py-3 shadow-none border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Platform Fee (5–10%)</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-teal-700 dark:text-teal-400 font-mono whitespace-nowrap">৳{{ number_format($totalCommissionRevenue, 2) }}</span>
                 </div>
-                <div class="meramot-card px-2.5 py-2.5 sm:px-4 sm:py-3 shadow-none border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Vendor Payouts</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-[var(--foreground)] font-mono whitespace-nowrap">৳{{ number_format($totalVendorDisbursed ?? 0, 2) }}</span>
                 </div>
-                <div class="meramot-card px-2.5 py-2.5 sm:px-4 sm:py-3 shadow-none border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Refunds Issued</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-400 font-mono whitespace-nowrap">৳{{ number_format($totalRefunds ?? 0, 2) }}</span>
                 </div>
-                <div class="meramot-card px-2.5 py-2.5 sm:px-4 sm:py-3 shadow-none border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Escrow Balance</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-400 font-mono whitespace-nowrap">৳{{ number_format($pendingEscrowReserve, 2) }}</span>
                 </div>
-                <div class="meramot-card px-2.5 py-2.5 sm:px-4 sm:py-3 shadow-none border border-[var(--border)] bg-[var(--card)] min-w-0">
+                <div class="rounded-md px-2.5 py-2.5 sm:px-4 sm:py-3 border border-[var(--border)] bg-[var(--card)] min-w-0">
                     <span class="text-[9px] sm:text-[10px] font-bold text-[var(--muted-foreground)] uppercase block tracking-wide">Open Settlements</span>
                     <span class="mt-1 block text-xs sm:text-sm font-bold text-[var(--accent-dark)] font-mono whitespace-nowrap">{{ $pendingSettlementCount ?? 0 }}</span>
                 </div>
@@ -225,7 +225,7 @@
          ====================================================================== --}}
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <!-- Platform Income Rate Trend Graph -->
-        <div class="xl:col-span-5 meramot-card rounded-lg sm:rounded-lg p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-4">
+        <div class="xl:col-span-5 meramot-panel p-5 sm:p-6 flex flex-col justify-between space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <p class="text-[10px] font-bold uppercase tracking-widest text-[var(--muted-foreground)]">{{ $trendData['granularity'] ?? 'Weekly' }} Income Trajectory</p>
@@ -296,7 +296,7 @@
         </div>
 
         <!-- Best Performing Workshops & Admin Commission Rate Control (5%–10%) -->
-        <div class="xl:col-span-7 meramot-card rounded-lg sm:rounded-lg p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-4">
+        <div class="xl:col-span-7 meramot-panel p-5 sm:p-6 flex flex-col justify-between space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div>
                     <p class="text-[10px] font-bold uppercase tracking-widest text-[var(--accent-dark)]">Vendor Performance Tiers</p>
@@ -308,49 +308,49 @@
                 </span>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border-collapse">
+            <div class="meramot-table-wrap shadow-none">
+                <table class="meramot-table">
                     <thead>
-                        <tr class="border-b border-[var(--border)] text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-                            <th class="py-2 pr-3">Rank &amp; Workshop</th>
-                            <th class="py-2 pr-3">Performance</th>
-                            <th class="py-2 pr-3">100% Vendor / Fee</th>
-                            <th class="py-2 text-right" data-col-filter="off">Fee Rate (5–10%)</th>
+                        <tr>
+                            <th>Rank &amp; Workshop</th>
+                            <th>Performance</th>
+                            <th>100% Vendor / Fee</th>
+                            <th class="text-right" data-col-filter="off">Fee Rate (5–10%)</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[var(--border)]/60">
+                    <tbody>
                         @forelse($bestPerformingShops ?? [] as $idx => $perfShop)
                             <tr class="hover:bg-[var(--mint-100)]/40 transition">
-                                <td class="py-2.5 pr-3" data-filter-value="{{ $perfShop['name'] }}" data-filter-tokens="{{ $perfShop['name'] }}|{{ $perfShop['tier_badge'] }}|{{ $perfShop['city'] }}">
+                                <td data-filter-value="{{ $perfShop['name'] }}" data-filter-tokens="{{ $perfShop['name'] }}|{{ $perfShop['tier_badge'] }}|{{ $perfShop['city'] }}">
                                     <div class="flex items-center gap-2">
-                                        <span class="h-6 w-6 shrink-0 rounded-full bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center text-[10px] font-bold text-[var(--accent-dark)]">#{{ $idx + 1 }}</span>
+                                        <span class="h-6 w-6 shrink-0 rounded-full bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center text-[10px] font-bold text-[var(--accent-dark)] tabular-nums">#{{ $idx + 1 }}</span>
                                         <div class="min-w-0">
                                             <div class="font-bold text-[var(--foreground)] truncate max-w-[175px]">{{ $perfShop['name'] }}</div>
                                             <div class="text-[10px] text-[var(--muted-foreground)]">{{ $perfShop['tier_badge'] }} &bull; {{ $perfShop['city'] }}</div>
                                         </div>
                                     </div>
                                 </td>
-                                <td class="py-2.5 pr-3 whitespace-nowrap">
-                                    <div class="font-bold text-amber-600">★ {{ number_format($perfShop['rating'], 1) }} <span class="text-[10px] font-normal text-[var(--muted-foreground)]">({{ $perfShop['review_count'] }})</span></div>
+                                <td class="whitespace-nowrap tabular-nums">
+                                    <div class="font-bold text-amber-600 dark:text-amber-400">★ {{ number_format($perfShop['rating'], 1) }} <span class="text-[10px] font-normal text-[var(--muted-foreground)]">({{ $perfShop['review_count'] }})</span></div>
                                     <div class="text-[10px] text-[var(--muted-foreground)]">{{ $perfShop['completed_orders'] }} completed jobs</div>
                                 </td>
-                                <td class="py-2.5 pr-3 whitespace-nowrap font-mono">
+                                <td class="whitespace-nowrap font-mono tabular-nums">
                                     <div class="font-bold text-[var(--foreground)]">৳{{ number_format($perfShop['vendor_earning'], 0) }}</div>
                                     <div class="text-[10px] text-teal-700 dark:text-teal-400">Fee: ৳{{ number_format($perfShop['platform_commission'], 0) }}</div>
                                 </td>
-                                <td class="py-2.5 text-right whitespace-nowrap">
+                                <td class="text-right whitespace-nowrap">
                                     <form method="POST" action="{{ route('admin.shops.commission-rate', $perfShop['shop_id']) }}" class="inline-flex items-center justify-end gap-1.5">
                                         @csrf
                                         <input type="number" name="commission_rate" min="5" max="10" step="0.5" onwheel="this.blur()"
                                                value="{{ rtrim(rtrim(number_format($perfShop['commission_rate_pct'], 2), '0'), '.') }}"
                                                aria-label="Commission percentage for {{ $perfShop['name'] }}"
-                                               class="w-16 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] px-2 py-1 text-right font-mono text-xs font-bold text-[var(--foreground)] outline-none">
+                                               class="meramot-input w-16 px-2 py-1 text-right font-mono text-xs font-bold tabular-nums">
                                         <span class="text-[10px] font-bold text-[var(--muted-foreground)]">%</span>
-                                        <button type="submit" class="rounded bg-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                        <button type="submit" class="meramot-btn-primary px-2.5 py-1 text-[10px]">
                                             Save
                                         </button>
                                     </form>
-                                    <div class="text-[9px] text-[var(--muted-foreground)] mt-0.5">Suggested: {{ rtrim(rtrim(number_format($perfShop['suggested_rate_pct'], 2), '0'), '.') }}%</div>
+                                    <div class="text-[9px] text-[var(--muted-foreground)] mt-0.5 tabular-nums">Suggested: {{ rtrim(rtrim(number_format($perfShop['suggested_rate_pct'], 2), '0'), '.') }}%</div>
                                 </td>
                             </tr>
                         @empty
@@ -368,7 +368,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
         <!-- Fund Distribution Breakdown -->
-        <div class="meramot-card p-6 shadow-sm space-y-4">
+        <div class="meramot-panel p-5 sm:p-6 space-y-4">
             <div>
                 <h3 class="text-sm font-bold text-[var(--foreground)]">Fund Distribution by Flow</h3>
                 <p class="text-[11px] text-[var(--muted-foreground)]">Transaction volume & count across ledger categories</p>
@@ -391,7 +391,7 @@
         </div>
 
         <!-- Manual Settlement Card (Uses Nawshad's `AdminLedgerController::settleOrderWithCommission`) -->
-        <form method="POST" action="{{ route('admin.financial-overview.settle') }}" class="meramot-card p-6 shadow-sm flex flex-col justify-between space-y-4 text-xs">
+        <form method="POST" action="{{ route('admin.financial-overview.settle') }}" class="meramot-panel p-5 sm:p-6 flex flex-col justify-between space-y-4 text-xs">
             @csrf
             <div class="space-y-3">
                 <div>
@@ -403,7 +403,7 @@
 
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Select Verified Workshop *</label>
-                    <select name="shop_id" required class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] outline-none">
+                    <select name="shop_id" required class="meramot-input font-semibold min-h-[40px]">
                         @foreach($shops as $shopOption)
                             <option value="{{ $shopOption->id }}">{{ $shopOption->name }}</option>
                         @endforeach
@@ -414,23 +414,23 @@
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Vendor Subtotal (৳) *</label>
                         <input type="number" step="0.01" min="50" onwheel="this.blur()" name="gross_amount" placeholder="e.g. 4500" required
-                               class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs text-[var(--foreground)] outline-none">
+                               class="meramot-input font-mono min-h-[40px]">
                     </div>
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Audit Note</label>
                         <input type="text" name="note" placeholder="Optional reference"
-                               class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs text-[var(--foreground)] outline-none">
+                               class="meramot-input min-h-[40px]">
                     </div>
                 </div>
             </div>
 
-            <button type="submit" class="w-full rounded-full bg-[var(--accent-dark)] text-[var(--accent-foreground)] py-2.5 text-xs font-bold shadow-sm hover:opacity-90 transition">
+            <button type="submit" class="meramot-btn-primary w-full rounded-full py-2.5 min-h-[40px]">
                 Confirm Dynamic Fee Settlement
             </button>
         </form>
 
         <!-- Batch Operations Card (Ported from Original Meramot `AdminFinancePage`) -->
-        <form method="POST" action="{{ route('admin.financial-overview.auto-settle') }}" class="meramot-card p-6 shadow-sm flex flex-col justify-between space-y-4 text-xs">
+        <form method="POST" action="{{ route('admin.financial-overview.auto-settle') }}" class="meramot-panel p-5 sm:p-6 flex flex-col justify-between space-y-4 text-xs">
             @csrf
             <div class="space-y-3">
                 <div>
@@ -443,16 +443,16 @@
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Batch Settlement Limit</label>
                     <input type="number" name="limit" value="20" min="1" max="50" step="1" inputmode="numeric" data-numeric-mode="integer" onwheel="this.blur()"
-                           class="w-full rounded-xl border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2.5 text-xs font-semibold text-[var(--foreground)] outline-none">
+                           class="meramot-input font-mono font-semibold min-h-[40px]">
                 </div>
 
-                <div class="rounded-xl bg-[var(--mint-100)]/70 border border-[var(--border)] p-3 text-[11px] text-[var(--muted-foreground)]">
+                <div class="meramot-inset p-3 text-[11px] text-[var(--muted-foreground)]">
                     <i class="fa-solid fa-bolt text-amber-600 mr-1"></i>
                     Converts unsettled vendor earnings into disbursed payout debit entries in the ledger.
                 </div>
             </div>
 
-            <button type="submit" class="w-full rounded-full border-2 border-[var(--accent-dark)] py-2.5 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-100)] transition">
+            <button type="submit" class="meramot-btn-secondary w-full rounded-full border-2 border-[var(--accent-dark)] py-2.5 text-[var(--accent-dark)] min-h-[40px]">
                 Run Batch Settlement
             </button>
         </form>
@@ -460,7 +460,7 @@
 
     <!-- Rider COD Remittance Queue -->
     @php $codRemittanceList = $pendingCodRemittances ?? collect(); @endphp
-    <div class="meramot-card p-6 shadow-sm space-y-4 border border-[var(--border)]">
+    <div class="meramot-panel p-5 sm:p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
             <div>
                 <h3 class="text-sm font-bold text-[var(--foreground)] flex items-center gap-2">
@@ -477,34 +477,34 @@
         </div>
 
         @if($codRemittanceList->isNotEmpty())
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border-collapse">
+            <div class="meramot-table-wrap shadow-none">
+                <table class="meramot-table">
                     <thead>
-                        <tr class="border-b border-[var(--border)] text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-                            <th class="py-2 pr-3">Rider</th>
-                            <th class="py-2 pr-3">Order</th>
-                            <th class="py-2 pr-3">Tracking Code</th>
-                            <th class="py-2 pr-3">Collected</th>
-                            <th class="py-2 pr-3 text-right">COD Amount</th>
-                            <th class="py-2 text-right">Action</th>
+                        <tr>
+                            <th>Rider</th>
+                            <th>Order</th>
+                            <th>Tracking Code</th>
+                            <th>Collected</th>
+                            <th class="text-right">COD Amount</th>
+                            <th class="text-right">Action</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-[var(--border)]/60">
+                    <tbody>
                         @foreach($codRemittanceList as $codJob)
                             @php
                                 $riderName = $codJob->deliveryAgent?->user?->name ?? $codJob->rider_name ?? ('Rider #' . $codJob->delivery_agent_id);
                                 $orderId = $codJob->repairRequest?->id ?? $codJob->repair_request_id;
                             @endphp
                             <tr class="hover:bg-[var(--mint-100)]/40 transition">
-                                <td class="py-3 pr-3 font-semibold text-[var(--foreground)] whitespace-nowrap">{{ $riderName }}</td>
-                                <td class="py-3 pr-3 font-mono text-[var(--foreground)] whitespace-nowrap">#{{ $orderId }}</td>
-                                <td class="py-3 pr-3 font-mono text-[var(--muted-foreground)] whitespace-nowrap">{{ $codJob->tracking_code ?: ('Trip #' . $codJob->id) }}</td>
-                                <td class="py-3 pr-3 text-[var(--muted-foreground)] whitespace-nowrap">{{ optional($codJob->cod_collected_at)->format('d M Y, h:i A') ?? '—' }}</td>
-                                <td class="py-3 pr-3 text-right font-mono font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap">৳{{ number_format((float) ($codJob->cod_amount ?? 0), 2) }}</td>
-                                <td class="py-3 text-right whitespace-nowrap">
+                                <td class="font-semibold text-[var(--foreground)] whitespace-nowrap">{{ $riderName }}</td>
+                                <td class="font-mono text-[var(--foreground)] whitespace-nowrap tabular-nums">#{{ $orderId }}</td>
+                                <td class="font-mono text-[var(--muted-foreground)] whitespace-nowrap">{{ $codJob->tracking_code ?: ('Trip #' . $codJob->id) }}</td>
+                                <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">{{ optional($codJob->cod_collected_at)->format('d M Y, h:i A') ?? '—' }}</td>
+                                <td class="text-right font-mono font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap tabular-nums">৳{{ number_format((float) ($codJob->cod_amount ?? 0), 2) }}</td>
+                                <td class="text-right whitespace-nowrap">
                                     <form method="POST" action="{{ route('admin.financial-overview.remit-cod', $codJob->id) }}" class="inline">
                                         @csrf
-                                        <button type="submit" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                        <button type="submit" class="meramot-btn-primary px-3.5 py-1.5 text-[11px]">
                                             Confirm COD Remitted
                                         </button>
                                     </form>
@@ -520,7 +520,7 @@
     </div>
 
     <!-- Customer Refund & Post-Settlement Dispute Resolution Desk -->
-    <div class="meramot-card p-6 shadow-sm space-y-5 border border-[var(--border)]">
+    <div class="meramot-panel p-5 sm:p-6 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
             <div>
                 <h3 class="text-sm font-bold text-[var(--foreground)] flex items-center gap-2">
@@ -593,11 +593,11 @@
         @endif
 
         @if(($settledPayments ?? collect())->isNotEmpty())
-            <form method="POST" action="{{ route('admin.financial-overview.issue-refund') }}" class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end text-xs">
+            <form method="POST" action="{{ route('admin.financial-overview.issue-refund') }}" class="meramot-inset p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end text-xs">
                 @csrf
                 <div class="lg:col-span-2">
                     <label class="block font-bold text-[var(--foreground)] mb-1">Manual Refund on Any Settled Payment</label>
-                    <select name="payment_id" required class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] outline-none">
+                    <select name="payment_id" required class="meramot-input font-semibold min-h-[40px]">
                         @foreach($settledPayments as $sp)
                             <option value="{{ $sp->id }}">
                                 {{ $sp->transaction_reference }} — {{ $sp->shop_name ?? 'Workshop' }} (৳{{ number_format($sp->amount, 2) }})
@@ -608,14 +608,14 @@
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Refund Amount (৳)</label>
                     <input type="number" step="0.01" min="1" name="refund_amount" placeholder="e.g. 1500" required
-                           class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-mono text-[var(--foreground)] outline-none">
+                           class="meramot-input font-mono min-h-[40px]">
                 </div>
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Reason</label>
                     <input type="text" name="reason" placeholder="Vendor issue / customer claim" required
-                           class="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--foreground)] outline-none">
+                           class="meramot-input min-h-[40px]">
                 </div>
-                <button type="submit" class="rounded-md bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition">
+                <button type="submit" class="rounded-md bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition min-h-[40px]">
                     Issue Refund
                 </button>
             </form>
@@ -627,7 +627,7 @@
          Original Author: Md. Nawshad Zaman Khan [23301622] (Commit 4742c9c)
          ====================================================================== --}}
     <div data-live-region="admin-ledger-journal" class="space-y-4">
-    <div class="meramot-card p-4 sm:p-5 shadow-sm">
+    <div class="meramot-panel p-4 sm:p-5">
         <form method="GET" action="{{ url('/admin/financial-overview') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
 
             <!-- Search -->
@@ -640,13 +640,13 @@
                     name="search"
                     value="{{ $searchTerm }}"
                     placeholder="Search by entry ID, shop, or description..."
-                    class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:ring-2 focus:ring-[var(--accent-dark)] focus:outline-none transition"
+                    class="meramot-input pl-9 pr-3 py-2 text-xs min-h-[40px]"
                 >
             </div>
 
             <!-- Entry Type Filter -->
             <div>
-                <select name="entry_type" class="w-full py-2 px-3 text-xs rounded-xl border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] focus:ring-2 focus:ring-[var(--accent-dark)] focus:outline-none transition">
+                <select name="entry_type" aria-label="Filter by ledger category" class="meramot-input py-2 px-3 text-xs min-h-[40px]">
                     <option value="">All Categories</option>
                     @foreach(\App\Models\FinancialLedger::ENTRY_TYPES as $key => $label)
                         <option value="{{ $key }}" {{ $selectedEntryType === $key ? 'selected' : '' }}>{{ $label }}</option>
@@ -656,7 +656,7 @@
 
             <!-- Direction Filter -->
             <div>
-                <select name="direction" class="w-full py-2 px-3 text-xs rounded-xl border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] focus:ring-2 focus:ring-[var(--accent-dark)] focus:outline-none transition">
+                <select name="direction" aria-label="Filter by flow direction" class="meramot-input py-2 px-3 text-xs min-h-[40px]">
                     <option value="">All Flow Types (Credit/Debit)</option>
                     <option value="CREDIT" {{ $selectedDirection === 'CREDIT' ? 'selected' : '' }}>CREDIT (Inflow +)</option>
                     <option value="DEBIT" {{ $selectedDirection === 'DEBIT' ? 'selected' : '' }}>DEBIT (Outflow -)</option>
@@ -665,7 +665,7 @@
 
             <!-- Shop Filter -->
             <div>
-                <select name="shop_id" class="w-full py-2 px-3 text-xs rounded-xl border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] focus:ring-2 focus:ring-[var(--accent-dark)] focus:outline-none transition">
+                <select name="shop_id" aria-label="Filter by repair shop" class="meramot-input py-2 px-3 text-xs min-h-[40px]">
                     <option value="">All Repair Shops</option>
                     @foreach($shops as $shopItem)
                         <option value="{{ $shopItem->id }}" {{ (string) $selectedShop === (string) $shopItem->id ? 'selected' : '' }}>
@@ -677,11 +677,11 @@
 
             <!-- Action Buttons -->
             <div class="flex items-center gap-2">
-                <button type="submit" class="flex-1 bg-[var(--accent-dark)] text-[var(--accent-foreground)] hover:opacity-90 font-bold text-xs py-2 px-4 rounded-xl transition shadow-sm flex items-center justify-center gap-1.5">
+                <button type="submit" class="meramot-btn-primary flex-1 py-2 px-4 min-h-[40px]">
                     <i class="fa-solid fa-filter text-[10px]"></i> Filter
                 </button>
                 @if($searchTerm || $selectedEntryType || $selectedDirection || $selectedShop)
-                    <a href="{{ url('/admin/financial-overview') }}" class="text-xs bg-[var(--mint-200)] hover:bg-[var(--mint-300)] text-[var(--foreground)] font-semibold px-3 py-2 rounded-xl transition">
+                    <a href="{{ url('/admin/financial-overview') }}" class="meramot-btn-secondary px-3 py-2 min-h-[40px]">
                         Reset
                     </a>
                 @endif
@@ -694,7 +694,7 @@
          Original Author: Md. Nawshad Zaman Khan [23301622] (Commit 4742c9c)
          ====================================================================== --}}
     <div
-        class="meramot-card overflow-hidden shadow-sm"
+        class="meramot-panel overflow-hidden"
         x-data="{
             pageIds: @js($entries->getCollection()->filter(fn ($e) => !empty($e->is_deletable_manual_audit))->pluck('id')->map(fn ($id) => (int) $id)->values()),
             selectedIds: [],
@@ -866,12 +866,12 @@
                             </td>
 
                             <!-- Entry ID -->
-                            <td class="px-5 py-3.5 font-mono font-bold text-[var(--foreground)]">
+                            <td class="px-5 py-3.5 font-mono font-bold text-[var(--foreground)] tabular-nums">
                                 #{{ str_pad($entry->id, 5, '0', STR_PAD_LEFT) }}
                             </td>
 
                             <!-- Effective Date -->
-                            <td class="px-5 py-3.5 text-[var(--muted-foreground)] font-mono text-[11px] whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-[var(--muted-foreground)] font-mono text-[11px] whitespace-nowrap tabular-nums">
                                 {{ optional($entry->effective_at ?? $entry->created_at)->format('Y-m-d H:i') }}
                             </td>
 
@@ -916,7 +916,7 @@
                             </td>
 
                             <!-- Amount -->
-                            <td class="px-5 py-3.5 text-right font-mono font-bold whitespace-nowrap text-xs {{ !empty($entry->is_allocation) ? 'text-slate-700 dark:text-slate-300' : ($entry->direction === 'CREDIT' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400') }}">
+                            <td class="px-5 py-3.5 text-right font-mono font-bold whitespace-nowrap text-xs tabular-nums {{ !empty($entry->is_allocation) ? 'text-slate-700 dark:text-slate-300' : ($entry->direction === 'CREDIT' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400') }}">
                                 @if(!empty($entry->is_allocation))
                                     ৳{{ number_format($entry->amount, 2) }}
                                 @else
@@ -925,7 +925,7 @@
                             </td>
 
                             <!-- Running Balance -->
-                            <td class="px-5 py-3.5 text-right font-mono font-bold text-[var(--foreground)] whitespace-nowrap text-xs">
+                            <td class="px-5 py-3.5 text-right font-mono font-bold text-[var(--foreground)] whitespace-nowrap text-xs tabular-nums">
                                 ৳{{ number_format($entry->running_balance ?? 0, 2) }}
                             </td>
 
@@ -975,7 +975,7 @@
         </div>
 
         @if($entries->hasPages())
-            <div class="px-6 py-4 border-t border-[var(--border)] bg-[var(--mint-50)]">
+            <div class="px-6 py-4 border-t border-[var(--border)] bg-[var(--mint-100)]/50">
                 {{ $entries->links() }}
             </div>
         @endif
@@ -1010,7 +1010,7 @@
                 x-transition:leave="transition ease-in duration-150"
                 x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                 x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-                class="relative z-[111] w-full max-w-lg overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
+                class="relative z-[111] w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
             >
                 <div class="h-1.5 w-full bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500"></div>
 
@@ -1058,7 +1058,7 @@
                         <button
                             type="button"
                             @click="deleteMode = 'undo_effects'"
-                            :class="deleteMode === 'undo_effects' ? 'border-rose-600 bg-rose-50/70 ring-2 ring-rose-500/20' : 'border-[var(--border)] bg-[var(--background)] hover:bg-rose-50/30'"
+                            :class="deleteMode === 'undo_effects' ? 'border-rose-600 bg-rose-50/70 dark:bg-rose-950/40 ring-2 ring-rose-500/20' : 'border-[var(--border)] bg-[var(--background)] hover:bg-rose-50/30 dark:hover:bg-rose-950/25'"
                             class="w-full rounded-lg border p-4 text-left transition flex items-start gap-3"
                         >
                             <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2" :class="deleteMode === 'undo_effects' ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300'">
@@ -1085,8 +1085,8 @@
                         <button
                             type="submit"
                             :disabled="submittingDelete"
-                            :class="deleteMode === 'undo_effects' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#163625] hover:bg-[#1d4630]'"
-                            class="inline-flex items-center justify-center gap-2 rounded-md px-5 py-2.5 text-xs font-bold text-white shadow-md transition disabled:opacity-60"
+                            :class="deleteMode === 'undo_effects' ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] hover:opacity-90'"
+                            class="inline-flex items-center justify-center gap-2 rounded-md px-5 py-2.5 text-xs font-bold shadow-md transition disabled:opacity-60"
                         >
                             <i class="fa-solid" :class="submittingDelete ? 'fa-spinner fa-spin' : 'fa-trash-can'"></i>
                             <span x-text="submittingDelete ? 'Processing...' : (deleteMode === 'undo_effects' ? 'Delete & Undo Effects' : 'Delete Records Only')"></span>

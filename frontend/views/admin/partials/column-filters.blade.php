@@ -154,7 +154,7 @@
         padding: 7px 10px;
         border-radius: 8px;
         border: 1px solid var(--border, #d7e2d2);
-        background: var(--mint-50, #f6faf4);
+        background: var(--mint-100, #e4f3df);
         font-size: 11px;
     }
 </style>
@@ -593,7 +593,7 @@
 
             chips.forEach((chip) => {
                 const span = document.createElement('span');
-                span.className = 'inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--foreground)]';
+                span.className = 'inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[11px] font-semibold text-[var(--foreground)]';
                 const labelEl = document.createElement('span');
                 labelEl.textContent = chip.text;
                 const xBtn = document.createElement('button');
@@ -672,17 +672,17 @@
                                 data-pop-search
                                 value="${escapeHtml(draftSearch)}"
                                 placeholder="${escapeHtml(isServerMode && !searchParam ? 'Filter options...' : 'Search ' + label.toLowerCase() + '...')}"
-                                class="w-full rounded-md border border-[var(--border)] bg-white pl-7 pr-2.5 py-1.5 text-xs text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                                class="w-full rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] pl-7 pr-2.5 py-1.5 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[var(--accent-dark)]"
                             >
                             <i class="fa-solid fa-magnifying-glass text-[10px] text-[var(--muted-foreground)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                         </div>
                     ` : ''}
                     ${showSort ? `
                         <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                            <button type="button" data-pop-sort="asc" class="rounded border px-2 py-1 font-bold transition cursor-pointer ${draftSortDir === 'asc' ? 'bg-[var(--accent-dark)] text-white border-[var(--accent-dark)]' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]'}">
+                            <button type="button" data-pop-sort="asc" class="rounded border px-2 py-1 font-bold transition cursor-pointer ${draftSortDir === 'asc' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-200)]'}">
                                 <i class="fa-solid fa-arrow-up-a-z mr-1"></i>Asc
                             </button>
-                            <button type="button" data-pop-sort="desc" class="rounded border px-2 py-1 font-bold transition cursor-pointer ${draftSortDir === 'desc' ? 'bg-[var(--accent-dark)] text-white border-[var(--accent-dark)]' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]'}">
+                            <button type="button" data-pop-sort="desc" class="rounded border px-2 py-1 font-bold transition cursor-pointer ${draftSortDir === 'desc' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-200)]'}">
                                 <i class="fa-solid fa-arrow-down-z-a mr-1"></i>Desc
                             </button>
                         </div>
@@ -693,17 +693,17 @@
                                 <span class="text-[var(--muted-foreground)] uppercase tracking-wider">Values</span>
                                 <span class="flex items-center gap-2">
                                     <button type="button" data-pop-select-all class="text-[var(--accent-dark)] hover:underline cursor-pointer">Select all</button>
-                                    <button type="button" data-pop-clear-checks class="text-rose-700 hover:underline cursor-pointer">Clear</button>
+                                    <button type="button" data-pop-clear-checks class="text-rose-700 dark:text-rose-400 hover:underline cursor-pointer">Clear</button>
                                 </span>
                             </div>
                             <div data-pop-list class="max-h-44 overflow-y-auto space-y-0.5 pr-0.5"></div>
                         </div>
                     ` : ''}
                     <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]">
-                        <button type="button" data-pop-reset class="rounded border border-[var(--border)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Clear</button>
+                        <button type="button" data-pop-reset class="rounded border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Clear</button>
                         ${isServerMode
-                            ? '<button type="button" data-pop-apply class="rounded bg-[var(--accent-dark)] px-3.5 py-1 text-[11px] font-bold text-white hover:opacity-90 cursor-pointer">Apply</button>'
-                            : '<button type="button" data-pop-done class="rounded bg-[var(--accent-dark)] px-3.5 py-1 text-[11px] font-bold text-white hover:opacity-90 cursor-pointer">Done</button>'
+                            ? '<button type="button" data-pop-apply class="rounded bg-[var(--accent-dark)] px-3.5 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 cursor-pointer">Apply</button>'
+                            : '<button type="button" data-pop-done class="rounded bg-[var(--accent-dark)] px-3.5 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 cursor-pointer">Done</button>'
                         }
                     </div>
                 </div>

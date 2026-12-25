@@ -22,9 +22,9 @@
     </div>
 
     <!-- Shop Summary Banner -->
-    <div class="mb-6 flex items-center justify-between gap-4 rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4 meramot-panel p-5">
         <div class="flex items-center gap-3.5 min-w-0">
-            <div class="h-12 w-12 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center font-bold text-xl text-[var(--accent-dark)] shrink-0">
+            <div class="h-12 w-12 rounded-md bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center font-bold text-xl text-[var(--accent-dark)] shrink-0">
                 {{ strtoupper(substr($shop->name, 0, 1)) }}
             </div>
             <div class="min-w-0">
@@ -35,7 +35,7 @@
                 <p class="text-xs text-[var(--muted-foreground)] truncate">{{ $shop->area }} • {{ $shop->address }}</p>
             </div>
         </div>
-        <div class="text-right shrink-0 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] px-4 py-2">
+        <div class="text-right shrink-0 meramot-inset px-4 py-2 tabular-nums">
             @if((int) ($shop->review_count ?? 0) > 0)
                 <div class="text-xl font-bold text-[var(--accent-dark)]">★ {{ number_format($shop->rating, 1) }}</div>
                 <div class="text-[10px] text-[var(--muted-foreground)]">{{ $shop->review_count }} {{ \Illuminate\Support\Str::plural('review', $shop->review_count) }}</div>
@@ -47,8 +47,8 @@
     </div>
 
     <!-- Review Submission Card -->
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 md:p-8 shadow-sm">
-        <h1 class="mb-6 text-2xl font-bold text-[var(--foreground)]">Share Your Repair Experience</h1>
+    <div class="meramot-panel p-5 sm:p-6 md:p-8">
+        <h1 class="mb-6 text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">Share Your Repair Experience</h1>
 
         <form action="/reviews" method="POST" class="space-y-6 text-xs">
             @csrf
@@ -59,7 +59,7 @@
                 <input type="hidden" name="from_past_orders" value="1">
 
                 <div class="rounded-lg border border-emerald-400/60 bg-emerald-50/80 dark:bg-emerald-950/40 p-4 flex items-start gap-3">
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white shadow-sm">
                         <i class="fa-solid fa-certificate text-sm"></i>
                     </div>
                     <div class="min-w-0 flex-1">
@@ -93,7 +93,7 @@
                     </div>
                     <a
                         href="/requests?filter=COMPLETED"
-                        class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-[11px] font-bold text-white shadow-sm hover:opacity-90 transition shrink-0"
+                        class="meramot-btn-primary shrink-0"
                     >
                         <i class="fa-solid fa-clock-rotate-left text-[10px]"></i>
                         <span>Review from Past Orders</span>
@@ -114,7 +114,7 @@
                     {{ !empty($isFromPastOrders) ? 'required' : '' }}
                     maxlength="180"
                     placeholder="e.g. OLED Screen Replacement, Logic Board Micro-Soldering, Battery Swap"
-                    class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-2.5 text-xs font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition"
+                    class="meramot-input font-semibold py-2.5"
                 >
                 <p class="mt-1 text-[11px] text-[var(--muted-foreground)]">
                     Helps future customers identify the specific repair services {{ $shop->name }} performed for your order.
@@ -141,12 +141,12 @@
             <!-- Interactive Star Selector (Powered by frontend/js/marketplace-client.js) -->
             <div>
                 <label class="mb-2 block font-bold text-[var(--foreground)]">Overall Repair Rating *</label>
-                <div class="flex items-center gap-2" id="star-rating">
+                <div class="flex items-center gap-1.5" id="star-rating">
                     @for($i = 1; $i <= 5; $i++)
                         <button
                             type="button"
                             onclick="setRating({{ $i }})"
-                            class="star text-4xl text-[var(--muted)] opacity-50 transition transform hover:scale-110 hover:text-amber-500 hover:opacity-100"
+                            class="star inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-md text-3xl sm:text-4xl text-[var(--muted)] opacity-50 transition transform hover:scale-110 hover:text-amber-500 hover:opacity-100"
                             data-rating="{{ $i }}"
                         >★</button>
                     @endfor
@@ -169,7 +169,7 @@
                     minlength="10"
                     maxlength="1000"
                     placeholder="How was the diagnostic accuracy, spare part quality, pricing transparency, and doorstep courier turnaround?"
-                    class="w-full rounded-lg border-2 border-[var(--border)] bg-[var(--mint-300)] focus:bg-[var(--mint-100)] px-4 py-3 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none leading-relaxed transition"
+                    class="meramot-input py-3 leading-relaxed"
                 >{{ old('review_comment') }}</textarea>
                 <p class="mt-1 text-[11px] text-[var(--muted-foreground)]">Minimum 10 characters • Verified repair review</p>
                 @error('review_comment')

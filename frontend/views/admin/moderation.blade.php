@@ -16,20 +16,20 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 w-full md:w-auto md:flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <div class="rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/70 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
+        <div class="grid grid-cols-2 sm:grid-cols-4 w-full md:w-auto md:flex items-center gap-2.5 sm:gap-3 shrink-0 tabular-nums">
+            <div class="meramot-inset px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
                 <div class="text-base sm:text-lg font-bold text-[var(--foreground)]">{{ $reviews->count() }}</div>
                 <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Active Reviews</div>
             </div>
-            <div class="rounded-xl sm:rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
+            <div class="rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
                 <div class="text-base sm:text-lg font-bold text-amber-800">{{ isset($disputes) ? $disputes->whereIn('status', ['OPEN', 'INVESTIGATING', 'WAITING_EVIDENCE', 'WAITING_RESPONSE'])->count() : 0 }}</div>
                 <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-900">Open Disputes</div>
             </div>
-            <div class="rounded-xl sm:rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
+            <div class="rounded-md border border-sky-300 bg-sky-50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
                 <div class="text-base sm:text-lg font-bold text-sky-800">{{ isset($supportTickets) ? $supportTickets->whereIn('status', ['OPEN', 'IN_PROGRESS', 'ESCALATED'])->count() : 0 }}</div>
                 <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-sky-900">Open Tickets</div>
             </div>
-            <div class="rounded-xl sm:rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
+            <div class="rounded-md border border-rose-300 bg-rose-50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
                 <div class="text-base sm:text-lg font-bold text-rose-700">{{ $bannedUsers->count() }}</div>
                 <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-rose-800">Banned Users</div>
             </div>
@@ -66,7 +66,7 @@
                     @php
                         $isOpenCase = in_array($dc->status, ['OPEN', 'INVESTIGATING', 'WAITING_EVIDENCE', 'WAITING_RESPONSE'], true);
                     @endphp
-                    <div class="rounded-lg border p-4 space-y-2.5 {{ $isOpenCase ? 'border-amber-300 bg-amber-50/60' : 'border-[var(--border)] bg-[var(--mint-100)]/45' }}">
+                    <div class="rounded-lg border p-4 space-y-2.5 {{ $isOpenCase ? 'border-amber-300 bg-amber-50/60 dark:bg-amber-950/30 dark:border-amber-700/60' : 'border-[var(--border)] bg-[var(--mint-100)]/45' }}">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-bold text-sm text-[var(--foreground)]">
                                 Dispute #{{ $dc->id }} • Order #{{ $dc->repair_request_id }} ({{ $dc->repairRequest?->title ?? 'Repair Order' }})
@@ -92,15 +92,15 @@
                         @if($isOpenCase)
                             <form method="POST" action="{{ route('admin.disputes.resolve', $dc->id) }}" class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
                                 @csrf
-                                <select name="decision" class="sm:col-span-4 rounded-xl border border-[var(--border)] bg-white px-2.5 py-2 font-bold text-[var(--foreground)]">
+                                <select name="decision" aria-label="Arbitration decision for dispute #{{ $dc->id }}" class="meramot-input sm:col-span-4 px-2.5 py-2 font-bold min-h-[38px]">
                                     <option value="resolve">Resolve (Release to Shop)</option>
                                     <option value="full_refund">Full Escrow Refund</option>
                                     <option value="partial_refund">Partial Refund (50%)</option>
                                     <option value="reject">Reject Claim</option>
                                 </select>
                                 <input type="text" name="resolution" required placeholder="Arbitration ruling & settlement note..."
-                                       class="sm:col-span-5 rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[var(--foreground)]">
-                                <button type="submit" class="sm:col-span-3 rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold px-3 py-2 hover:opacity-90 transition">
+                                       class="meramot-input sm:col-span-5 px-3 py-2 min-h-[38px]">
+                                <button type="submit" class="meramot-btn-primary sm:col-span-3 px-3 py-2 min-h-[38px]">
                                     Rule Case
                                 </button>
                             </form>
@@ -128,7 +128,7 @@
                 @csrf
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Target Entity Type</label>
-                    <select name="target_type" x-model="targetType" class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-bold">
+                    <select name="target_type" x-model="targetType" class="meramot-input py-2.5 font-bold min-h-[40px]">
                         <option value="user">Platform User Account</option>
                         <option value="shop">Partner Repair Workshop</option>
                     </select>
@@ -136,7 +136,7 @@
 
                 <div x-show="targetType === 'user'">
                     <label class="block font-bold text-[var(--foreground)] mb-1">Select User</label>
-                    <select :name="targetType === 'user' ? 'target_id' : ''" class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-semibold">
+                    <select :name="targetType === 'user' ? 'target_id' : ''" class="meramot-input py-2.5 font-semibold min-h-[40px]">
                         @foreach($sanctionableUsers ?? [] as $su)
                             <option value="{{ $su->id }}">{{ $su->name }} ({{ $su->email }} • {{ $su->role }})</option>
                         @endforeach
@@ -145,7 +145,7 @@
 
                 <div x-show="targetType === 'shop'" x-cloak>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Select Workshop</label>
-                    <select :name="targetType === 'shop' ? 'target_id' : ''" class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-semibold">
+                    <select :name="targetType === 'shop' ? 'target_id' : ''" class="meramot-input py-2.5 font-semibold min-h-[40px]">
                         @foreach($sanctionableShops ?? [] as $ss)
                             <option value="{{ $ss->id }}">{{ $ss->name }} ({{ $ss->area }}, {{ $ss->city }} • {{ $ss->is_public ? 'Public' : 'Delisted' }})</option>
                         @endforeach
@@ -155,7 +155,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Governance Action</label>
-                        <select name="action" class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-bold">
+                        <select name="action" class="meramot-input py-2.5 font-bold min-h-[40px]">
                             <option value="warn">Issue Official Warning</option>
                             <option value="suspend">Suspend Ordering Privileges</option>
                             <option value="ban">Ban Account</option>
@@ -167,17 +167,17 @@
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Violation Category</label>
                         <input type="text" name="violation_type" value="fraudulent_quote_or_policy"
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 font-mono">
+                               class="meramot-input py-2.5 font-mono min-h-[40px]">
                     </div>
                 </div>
 
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Reason &amp; Notice Sent to Party</label>
                     <textarea name="reason" rows="2" required placeholder="State clear policy basis for the audit log and recipient notification..."
-                              class="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2"></textarea>
+                              class="meramot-input py-2"></textarea>
                 </div>
 
-                <button type="submit" class="w-full rounded-md bg-rose-700 hover:bg-rose-800 py-2.5 px-5 font-bold text-white transition shadow">
+                <button type="submit" class="w-full rounded-md bg-rose-700 hover:bg-rose-800 py-2.5 px-5 font-bold text-white transition shadow min-h-[40px]">
                     <i class="fa-solid fa-gavel mr-1"></i> Execute Governance Action
                 </button>
             </form>
@@ -199,16 +199,16 @@
                     <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-4 space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-[var(--foreground)]">#{{ $st->id }} — {{ $st->subject }}</span>
-                            <span class="rounded bg-white border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold">{{ $st->status }}</span>
+                            <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--foreground)]">{{ $st->status }}</span>
                         </div>
                         <p class="text-[11px] text-[var(--muted-foreground)]">{{ $st->user?->name ?? 'User' }} • Priority: <strong class="uppercase">{{ $st->priority }}</strong></p>
-                        <p class="rounded-xl bg-white p-2.5 border border-[var(--border)] text-[11px]">{{ $st->message }}</p>
+                        <p class="rounded-md bg-[var(--card)] p-2.5 border border-[var(--border)] text-[11px] text-[var(--foreground)]">{{ $st->message }}</p>
                         @if($st->status !== 'RESOLVED' && $st->status !== 'CLOSED')
                             <form method="POST" action="{{ route('admin.support.resolve', $st->id) }}" class="flex gap-2 pt-1">
                                 @csrf
                                 <input type="text" name="admin_notes" required placeholder="Official support resolution..."
-                                       class="flex-1 rounded-xl border border-[var(--border)] bg-white px-3 py-1.5">
-                                <button type="submit" class="rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-4 py-1.5 font-bold">
+                                       class="meramot-input flex-1 px-3 py-1.5 min-h-[36px]">
+                                <button type="submit" class="meramot-btn-primary px-4 py-1.5 min-h-[36px]">
                                     Resolve
                                 </button>
                             </form>
@@ -376,36 +376,36 @@
             </span>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
+        <div class="meramot-table-wrap shadow-none">
+            <table class="meramot-table">
                 <thead>
-                    <tr class="border-b border-[var(--border)] text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-                        <th class="py-2.5 pr-4">User</th>
-                        <th class="py-2.5 pr-4">Role</th>
-                        <th class="py-2.5 pr-4">Ban Reason</th>
-                        <th class="py-2.5 pr-4">Banned At</th>
-                        <th class="py-2.5 text-right">Action</th>
+                    <tr>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Ban Reason</th>
+                        <th>Banned At</th>
+                        <th class="text-right">Action</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-[var(--border)]/60">
+                <tbody>
                     @forelse($bannedUsers as $u)
-                        <tr>
-                            <td class="py-3 pr-4" data-filter-value="{{ $u->name }}" data-filter-tokens="{{ $u->name }}|{{ $u->email }}">
+                        <tr class="hover:bg-[var(--mint-100)]/40 transition">
+                            <td data-filter-value="{{ $u->name }}" data-filter-tokens="{{ $u->name }}|{{ $u->email }}">
                                 <div class="font-bold text-[var(--foreground)]">{{ $u->name }}</div>
                                 <div class="text-[11px] text-[var(--muted-foreground)] break-all">{{ $u->email }}</div>
                             </td>
-                            <td class="py-3 pr-4 whitespace-nowrap" data-filter-value="{{ strtoupper((string) $u->role) }}">
+                            <td class="whitespace-nowrap" data-filter-value="{{ strtoupper((string) $u->role) }}">
                                 <span class="rounded bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-dark)]">
                                     {{ $u->role }}
                                 </span>
                             </td>
-                            <td class="py-3 pr-4 text-[var(--foreground)] max-w-md min-w-[180px]">
+                            <td class="text-[var(--foreground)] max-w-md min-w-[180px]">
                                 {{ $u->ban_reason ?: 'Policy violation / abusive content.' }}
                             </td>
-                            <td class="py-3 pr-4 text-[var(--muted-foreground)] whitespace-nowrap">
+                            <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">
                                 {{ $u->banned_at?->format('M d, Y h:i A') ?? 'Recently' }}
                             </td>
-                            <td class="py-3 text-right whitespace-nowrap">
+                            <td class="text-right whitespace-nowrap">
                                 <form method="POST" action="{{ route('admin.users.unban', $u->id) }}" class="inline">
                                     @csrf
                                     <button type="submit" class="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-4 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-700 transition">
@@ -436,33 +436,33 @@
             </div>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
+        <div class="meramot-table-wrap shadow-none">
+            <table class="meramot-table">
                 <thead>
-                    <tr class="border-b border-[var(--border)] text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
-                        <th class="py-2.5 pr-4">Target</th>
-                        <th class="py-2.5 pr-4">Violation</th>
-                        <th class="py-2.5 pr-4">Action Taken</th>
-                        <th class="py-2.5 pr-4">Reason</th>
-                        <th class="py-2.5 pr-4">Admin</th>
-                        <th class="py-2.5">Timestamp</th>
+                    <tr>
+                        <th>Target</th>
+                        <th>Violation</th>
+                        <th>Action Taken</th>
+                        <th>Reason</th>
+                        <th>Admin</th>
+                        <th>Timestamp</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-[var(--border)]/60">
+                <tbody>
                     @forelse($logs as $log)
-                        <tr>
-                            <td class="py-3 pr-4 font-mono font-bold text-[var(--foreground)] whitespace-nowrap">
+                        <tr class="hover:bg-[var(--mint-100)]/40 transition">
+                            <td class="font-mono font-bold text-[var(--foreground)] whitespace-nowrap tabular-nums">
                                 {{ ucfirst($log->target_type) }} #{{ $log->target_id }}
                             </td>
-                            <td class="py-3 pr-4 text-[var(--muted-foreground)] whitespace-nowrap">{{ $log->violation_type }}</td>
-                            <td class="py-3 pr-4 whitespace-nowrap" data-filter-value="{{ ucwords(str_replace('_', ' ', (string) $log->action_taken)) }}">
+                            <td class="text-[var(--muted-foreground)] whitespace-nowrap">{{ $log->violation_type }}</td>
+                            <td class="whitespace-nowrap" data-filter-value="{{ ucwords(str_replace('_', ' ', (string) $log->action_taken)) }}">
                                 <span class="rounded px-2.5 py-0.5 text-[10px] font-semibold uppercase {{ $log->action_taken === 'unban' ? 'bg-emerald-100 text-emerald-800' : (str_contains($log->action_taken, 'ban') ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800') }}">
                                     {{ str_replace('_', ' ', $log->action_taken) }}
                                 </span>
                             </td>
-                            <td class="py-3 pr-4 text-[var(--foreground)] max-w-md min-w-[200px]">{{ $log->reason }}</td>
-                            <td class="py-3 pr-4 font-semibold text-[var(--foreground)] whitespace-nowrap">{{ $log->admin->name ?? 'Admin #' . $log->admin_id }}</td>
-                            <td class="py-3 text-[var(--muted-foreground)] whitespace-nowrap">{{ $log->created_at?->format('M d, Y h:i A') }}</td>
+                            <td class="text-[var(--foreground)] max-w-md min-w-[200px]">{{ $log->reason }}</td>
+                            <td class="font-semibold text-[var(--foreground)] whitespace-nowrap">{{ $log->admin->name ?? 'Admin #' . $log->admin_id }}</td>
+                            <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">{{ $log->created_at?->format('M d, Y h:i A') }}</td>
                         </tr>
                     @empty
                         <tr>

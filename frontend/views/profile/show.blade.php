@@ -139,21 +139,21 @@
             @if(($user->role ?? '') === 'admin')
                 <a
                     href="/admin"
-                    class="rounded-md bg-[var(--accent-dark)] px-5 py-2 text-xs md:text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+                    class="meramot-btn-primary min-h-[40px] px-5 text-xs md:text-sm"
                 >
-                    <i class="fa-solid fa-shield-halved mr-1.5"></i>Admin Console
+                    <i class="fa-solid fa-shield-halved mr-1"></i>Admin Console
                 </a>
             @elseif(($user->role ?? '') === 'vendor')
                 <a
                     href="/vendor/dashboard"
-                    class="rounded-md bg-[var(--accent-dark)] px-5 py-2 text-xs md:text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
+                    class="meramot-btn-primary min-h-[40px] px-5 text-xs md:text-sm"
                 >
-                    <i class="fa-solid fa-store mr-1.5"></i>Vendor Dashboard
+                    <i class="fa-solid fa-store mr-1"></i>Vendor Dashboard
                 </a>
             @endif
             <a
                 href="/"
-                class="rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-5 py-2 text-xs md:text-sm font-semibold text-[var(--accent-dark)] transition hover:bg-[var(--mint-100)]"
+                class="meramot-btn-secondary min-h-[40px] border-[var(--accent-dark)] px-5 text-xs md:text-sm text-[var(--accent-dark)]"
             >
                 Back to home
             </a>
@@ -201,7 +201,7 @@
     @endif
 
     <!-- Main Profile Card (Matches Reference Profile Dashboard + Dual Address Picker) -->
-    <form method="POST" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 md:p-8 shadow-sm">
+    <form method="POST" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="meramot-panel p-4 sm:p-6 md:p-8">
         @csrf
 
         <div class="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
@@ -211,15 +211,15 @@
                         Profile
                     </p>
                     @if(!empty($user->google_id))
-                        <span class="inline-flex items-center gap-1.5 rounded bg-white/90 border border-[var(--border)] px-3 py-0.5 text-[11px] font-semibold text-[#203126]">
+                        <span class="inline-flex items-center gap-1.5 rounded bg-white/90 dark:bg-[var(--mint-100)] border border-[var(--border)] px-3 py-0.5 text-[11px] font-semibold text-[var(--foreground)]">
                             <i class="fa-brands fa-google text-[#4285F4]"></i> Connected with Google
                         </span>
                     @endif
                 </div>
-                <h1 class="mt-2 text-3xl font-bold text-[var(--foreground)]">
+                <h1 class="mt-2 text-2xl sm:text-3xl font-bold text-[var(--foreground)]">
                     Hi, {{ $firstName }}
                 </h1>
-                <p class="mt-1.5 text-sm text-[var(--muted-foreground)]">
+                <p class="mt-1.5 text-xs sm:text-sm text-[var(--muted-foreground)]">
                     Manage your account details, contact phone, and delivery address anytime.
                 </p>
             </div>
@@ -227,7 +227,7 @@
             <!-- Avatar Preview & Upload -->
             <div class="flex flex-col items-center gap-2.5">
                 <template x-if="avatarPreview">
-                    <div class="relative h-20 w-20 overflow-hidden rounded-lg border border-[var(--border)] bg-white shadow-sm">
+                    <div class="relative h-20 w-20 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm">
                         <img :src="avatarPreview" alt="Profile Avatar" class="h-full w-full object-cover">
                     </div>
                 </template>
@@ -255,8 +255,8 @@
         <!-- Core Profile Fields Grid -->
         <div class="mt-8 grid gap-4 md:grid-cols-2">
             <!-- 1. Full Name -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)] p-4 sm:p-5 min-w-0">
-                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted-foreground)]">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-4 sm:p-5 min-w-0">
+                <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">
                     Full name
                 </p>
                 <template x-if="editing">
@@ -265,7 +265,7 @@
                         name="name"
                         x-model="draft.name"
                         required
-                        class="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-3 text-sm md:text-base font-medium text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                        class="meramot-input mt-2 py-2.5 text-sm md:text-base font-medium"
                         placeholder="Your full name"
                     >
                 </template>
@@ -277,8 +277,8 @@
             </div>
 
             <!-- 2. Username (Read-Only) -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)] p-4 sm:p-5 min-w-0">
-                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted-foreground)]">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-4 sm:p-5 min-w-0">
+                <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">
                     Username
                 </p>
                 <p class="mt-2 break-words text-base font-medium text-[var(--foreground)]">
@@ -287,9 +287,9 @@
             </div>
 
             <!-- 3. Email (Read-Only + Verification Status) -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)] p-4 sm:p-5 min-w-0">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-4 sm:p-5 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted-foreground)]">
+                    <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">
                         Email
                     </p>
                     @if($user->is_email_verified)
@@ -300,7 +300,7 @@
                         <button
                             type="button"
                             @click="openOtpModal('email')"
-                            class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-white hover:opacity-90"
+                            class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90"
                         >
                             Verify Email
                         </button>
@@ -312,9 +312,9 @@
             </div>
 
             <!-- 4. Phone Number (Editable Anytime — Required When Ordering) -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-50)] p-4 sm:p-5 min-w-0">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-4 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-2">
-                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted-foreground)]">
+                    <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">
                         Phone
                     </p>
                     @if(!empty($user->phone))
@@ -327,7 +327,7 @@
                                 type="button"
                                 x-show="!editing"
                                 @click="openOtpModal('phone')"
-                                class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-white hover:opacity-90"
+                                class="rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90"
                             >
                                 Verify Phone
                             </button>
@@ -349,7 +349,7 @@
                             inputmode="tel"
                             maxlength="14"
                             placeholder="01XXXXXXXXX"
-                            class="mt-2 w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-3 text-sm md:text-base font-medium text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                            class="meramot-input mt-2 py-2.5 text-sm md:text-base font-medium tabular-nums"
                         >
                         <p class="mt-1 text-[11px] text-[var(--muted-foreground)]">
                             Used by riders &amp; workshops when you order repairs or spare parts.
@@ -357,7 +357,7 @@
                     </div>
                 </template>
                 <template x-if="!editing">
-                    <p class="mt-2 text-base font-medium text-[var(--foreground)]">
+                    <p class="mt-2 text-base font-medium text-[var(--foreground)] tabular-nums">
                         {{ $user->phone ?: 'Not provided' }}
                     </p>
                 </template>
@@ -365,11 +365,11 @@
         </div>
 
         <!-- ── Delivery Address Section (Location Picker OR Manual Input & Confirm) ── -->
-        <div class="mt-6 rounded-lg border border-[var(--border)] bg-[var(--mint-50)] p-5 md:p-6 space-y-4">
+        <div class="mt-6 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-5 md:p-6 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <div class="flex items-center gap-2">
-                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--muted-foreground)]">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--muted-foreground)]">
                             Delivery &amp; Pickup Address
                         </p>
                         <template x-if="addressConfirmed && draft.address">
@@ -388,7 +388,7 @@
                     <button
                         type="button"
                         @click="editing = true; addressInputMode = 'MAP'; $dispatch('meramot-open-location-modal')"
-                        class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:opacity-90"
+                        class="meramot-btn-primary min-h-[40px]"
                     >
                         <i class="fa-solid fa-location-dot"></i>
                         <span>Use Location Picker</span>
@@ -396,7 +396,7 @@
                     <button
                         type="button"
                         @click="editing = true; addressInputMode = 'MANUAL'"
-                        class="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] transition hover:bg-[var(--mint-100)]"
+                        class="meramot-btn-secondary min-h-[40px] border-[var(--accent-dark)] text-[var(--accent-dark)]"
                     >
                         <i class="fa-solid fa-keyboard"></i>
                         <span>Manual Input</span>
@@ -412,7 +412,7 @@
                         {{ $user->address ?: 'Not provided' }}
                     </p>
                     @if($user->latitude && $user->longitude)
-                        <p class="mt-1 text-[11px] font-mono text-[var(--accent-dark)]">
+                        <p class="mt-1 text-[11px] font-mono text-[var(--accent-dark)] tabular-nums">
                             <i class="fa-solid fa-map-pin mr-1"></i>Map Coordinates: {{ number_format((float) $user->latitude, 4) }}, {{ number_format((float) $user->longitude, 4) }}
                         </p>
                     @endif
@@ -437,12 +437,12 @@
                         <div>
                             <span class="font-bold"><i class="fa-solid fa-map-location-dot mr-1"></i>Selected via Location Picker:</span>
                             <span x-text="draft.address"></span>
-                            <span class="font-mono text-[11px] opacity-80" x-text="'(' + draft.latitude + ', ' + draft.longitude + ')'"></span>
+                            <span class="font-mono text-[11px] opacity-80 tabular-nums" x-text="'(' + draft.latitude + ', ' + draft.longitude + ')'"></span>
                         </div>
                         <button
                             type="button"
                             @click="$dispatch('meramot-open-location-modal')"
-                            class="rounded-md bg-emerald-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
+                            class="rounded-md bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800"
                         >
                             Change Pin
                         </button>
@@ -451,7 +451,7 @@
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <div class="md:col-span-2">
-                        <label class="block text-xs font-semibold uppercase tracking-[0.15em] text-[var(--muted-foreground)] mb-1.5">
+                        <label class="block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted-foreground)] mb-1.5">
                             Street / House / Road Delivery Address
                         </label>
                         <input
@@ -460,12 +460,12 @@
                             x-model="draft.address"
                             @input="if (addressInputMode === 'MANUAL') addressConfirmed = false"
                             placeholder="e.g. House 14, Road 11, Block E, Banani, Dhaka"
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-3 text-sm md:text-base font-medium text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                            class="meramot-input py-2.5 text-sm md:text-base font-medium"
                         >
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold uppercase tracking-[0.15em] text-[var(--muted-foreground)] mb-1.5">
+                        <label class="block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted-foreground)] mb-1.5">
                             City
                         </label>
                         <input
@@ -474,12 +474,12 @@
                             x-model="draft.city"
                             autocomplete="address-level2"
                             placeholder="Dhaka"
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-3 text-sm md:text-base font-medium text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                            class="meramot-input py-2.5 text-sm md:text-base font-medium"
                         >
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold uppercase tracking-[0.15em] text-[var(--muted-foreground)] mb-1.5">
+                        <label class="block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted-foreground)] mb-1.5">
                             Area / Neighborhood
                         </label>
                         <input
@@ -488,7 +488,7 @@
                             x-model="draft.area"
                             autocomplete="address-level3"
                             placeholder="Banani, Dhanmondi, Mirpur, Uttara..."
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-3 text-sm md:text-base font-medium text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                            class="meramot-input py-2.5 text-sm md:text-base font-medium"
                         >
                     </div>
                 </div>
@@ -499,7 +499,7 @@
                         <button
                             type="button"
                             @click="confirmManualAddress()"
-                            class="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent-dark)] bg-white px-4 py-2 text-xs font-bold text-[var(--accent-dark)] transition hover:bg-[var(--mint-100)]"
+                            class="meramot-btn-secondary min-h-[40px] border-[var(--accent-dark)] font-bold text-[var(--accent-dark)]"
                         >
                             <i class="fa-solid fa-circle-check"></i>
                             <span x-text="addressConfirmed && addressInputMode === 'MANUAL' ? 'Manual Address Confirmed' : 'Confirm Manual Address'"></span>
@@ -515,7 +515,7 @@
                 type="button"
                 x-show="!editing"
                 @click="editing = true"
-                class="rounded-md bg-[var(--accent-dark)] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-95"
+                class="meramot-btn-primary min-h-[42px] px-6 py-2.5 text-sm"
             >
                 Edit profile
             </button>
@@ -524,7 +524,7 @@
                 type="submit"
                 x-show="editing"
                 x-cloak
-                class="rounded-md bg-[var(--accent-dark)] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-95"
+                class="meramot-btn-primary min-h-[42px] px-6 py-2.5 text-sm"
             >
                 Save changes
             </button>
@@ -534,7 +534,7 @@
                 x-show="editing"
                 x-cloak
                 @click="window.location.href = '{{ route('profile.show') }}'"
-                class="rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-6 py-3 text-sm font-semibold text-[var(--accent-dark)] transition hover:bg-[var(--mint-100)]"
+                class="meramot-btn-secondary min-h-[42px] border-[var(--accent-dark)] px-6 py-2.5 text-sm text-[var(--accent-dark)]"
             >
                 Cancel
             </button>
@@ -542,21 +542,21 @@
             @if(($user->role ?? '') === 'vendor')
                 <a
                     href="/vendor/dashboard"
-                    class="rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-6 py-3 text-sm font-semibold text-[var(--accent-dark)] transition hover:bg-[var(--mint-100)]"
+                    class="meramot-btn-secondary min-h-[42px] border-[var(--accent-dark)] px-6 py-2.5 text-sm text-[var(--accent-dark)]"
                 >
                     Vendor dashboard
                 </a>
             @elseif(($user->role ?? '') === 'admin')
                 <a
                     href="/admin"
-                    class="rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-6 py-3 text-sm font-semibold text-[var(--accent-dark)] transition hover:bg-[var(--mint-100)]"
+                    class="meramot-btn-secondary min-h-[42px] border-[var(--accent-dark)] px-6 py-2.5 text-sm text-[var(--accent-dark)]"
                 >
                     Admin console
                 </a>
             @else
                 <a
                     href="/orders"
-                    class="rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-6 py-3 text-sm font-semibold text-[var(--accent-dark)] transition hover:bg-[var(--mint-100)]"
+                    class="meramot-btn-secondary min-h-[42px] border-[var(--accent-dark)] px-6 py-2.5 text-sm text-[var(--accent-dark)]"
                 >
                     My orders
                 </a>
@@ -566,7 +566,7 @@
                 <button
                     type="button"
                     @click="showDeleteConfirm = true"
-                    class="rounded-md border border-red-500 bg-[var(--card)] px-6 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                    class="inline-flex items-center justify-center min-h-[42px] rounded-md border border-red-500 bg-[var(--card)] px-6 py-2.5 text-sm font-semibold text-red-600 dark:text-red-400 transition hover:bg-red-50 dark:hover:bg-rose-950/40"
                 >
                     Delete profile
                 </button>
@@ -579,7 +579,7 @@
     @endphp
     <section
         data-profile-password-card
-        class="mt-6 rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 md:p-8 shadow-sm"
+        class="mt-6 meramot-panel p-6 md:p-8"
     >
         <div class="flex flex-wrap items-start justify-between gap-3 mb-5">
             <div>
@@ -624,7 +624,7 @@
 
             @if($hasPassword)
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-[0.15em] text-[var(--muted-foreground)] mb-1.5">
+                    <label class="block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted-foreground)] mb-1.5">
                         Current Password *
                     </label>
                     <div class="relative">
@@ -635,13 +635,13 @@
                             autocomplete="current-password"
                             required
                             placeholder="Enter current password"
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-50)] pl-4 pr-16 py-3 text-sm font-medium text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                            class="meramot-input pl-4 pr-16 py-2.5 text-sm font-medium"
                         >
-                        <button type="button" @click="showCurrent = !showCurrent" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)]">
+                        <button type="button" @click="showCurrent = !showCurrent" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                             <span x-text="showCurrent ? 'Hide' : 'Show'">Show</span>
                         </button>
                     </div>
-                    <a href="/login?forgot=1&identifier={{ urlencode($user->email) }}" class="mt-1.5 inline-block text-[11px] font-semibold text-[#214c34] hover:underline">
+                    <a href="/login?forgot=1&identifier={{ urlencode($user->email) }}" class="mt-1.5 inline-block text-[11px] font-semibold text-[var(--accent-dark)] hover:underline">
                         Forgot current password? Reset via email OTP &rarr;
                     </a>
                 </div>
@@ -649,7 +649,7 @@
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-[0.15em] text-[var(--muted-foreground)] mb-1.5">
+                    <label class="block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted-foreground)] mb-1.5">
                         {{ $hasPassword ? 'New Password *' : 'Create Password *' }}
                     </label>
                     <div class="relative">
@@ -663,16 +663,16 @@
                             minlength="8"
                             required
                             placeholder="Min. 8 characters"
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-50)] pl-4 pr-16 py-3 text-sm font-medium text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                            class="meramot-input pl-4 pr-16 py-2.5 text-sm font-medium"
                         >
-                        <button type="button" @click="showNew = !showNew" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)]">
+                        <button type="button" @click="showNew = !showNew" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                             <span x-text="showNew ? 'Hide' : 'Show'">Show</span>
                         </button>
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-[0.15em] text-[var(--muted-foreground)] mb-1.5">
+                    <label class="block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted-foreground)] mb-1.5">
                         {{ $hasPassword ? 'Confirm New Password *' : 'Confirm Password *' }}
                     </label>
                     <div class="relative">
@@ -684,9 +684,9 @@
                             minlength="8"
                             required
                             placeholder="Re-enter new password"
-                            class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-50)] pl-4 pr-16 py-3 text-sm font-medium text-[var(--foreground)] outline-none focus:border-[var(--accent-dark)]"
+                            class="meramot-input pl-4 pr-16 py-2.5 text-sm font-medium"
                         >
-                        <button type="button" @click="showConfirm = !showConfirm" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)]">
+                        <button type="button" @click="showConfirm = !showConfirm" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                             <span x-text="showConfirm ? 'Hide' : 'Show'">Show</span>
                         </button>
                     </div>
@@ -703,7 +703,7 @@
             <div class="pt-1 flex flex-wrap items-center justify-end gap-3">
                 <button
                     type="submit"
-                    class="rounded-md bg-[var(--accent-dark)] px-6 py-2.5 text-sm font-semibold text-[var(--accent-foreground)] shadow-sm transition hover:opacity-90"
+                    class="meramot-btn-primary min-h-[42px] px-6 py-2.5 text-sm"
                 >
                     {{ $hasPassword ? 'Update Password' : 'Set Account Password' }}
                 </button>
@@ -713,19 +713,19 @@
 
     <!-- Delete Profile Confirmation Modal -->
     <div x-show="showDeleteConfirm" x-cloak class="fixed inset-0 z-[120] flex items-center justify-center px-4">
-        <div class="absolute inset-0 bg-black/35 backdrop-blur-sm" @click="showDeleteConfirm = false"></div>
-        <div class="relative z-[121] w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--card)] p-8 shadow-2xl">
-            <h2 class="text-center text-2xl font-bold text-red-600">
+        <div class="absolute inset-0 bg-black/45 backdrop-blur-sm" @click="showDeleteConfirm = false"></div>
+        <div class="relative z-[121] w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 sm:p-8 shadow-2xl">
+            <h2 class="text-center text-2xl font-bold text-red-600 dark:text-red-400">
                 Delete profile?
             </h2>
             <p class="mt-3 text-center text-sm leading-6 text-[var(--muted-foreground)]">
                 This will permanently delete your account and profile data. This action cannot be undone.
             </p>
-            <div class="mt-6 flex items-center justify-center gap-4">
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <button
                     type="button"
                     @click="showDeleteConfirm = false"
-                    class="rounded-md border border-[var(--accent-dark)] bg-[var(--card)] px-6 py-2.5 text-sm font-semibold text-[var(--accent-dark)] transition hover:bg-[var(--mint-50)]"
+                    class="meramot-btn-secondary min-h-[40px] border-[var(--accent-dark)] px-6 py-2.5 text-sm text-[var(--accent-dark)]"
                 >
                     Cancel
                 </button>
@@ -735,7 +735,7 @@
                     <button
                         type="submit"
                         :disabled="deleting"
-                        class="rounded-md bg-red-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+                        class="min-h-[40px] rounded-md bg-red-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
                     >
                         <span x-text="deleting ? 'Deleting...' : 'Yes, delete'">Yes, delete</span>
                     </button>
@@ -746,35 +746,36 @@
 
     <!-- OTP Verification Modal (Email or Phone) -->
     <div x-show="otpModalOpen" x-cloak class="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-        <div class="relative w-full max-w-md overflow-hidden rounded-lg bg-white shadow-2xl">
+        <div class="relative w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-2xl">
             <button
                 type="button"
                 @click="otpModalOpen = false"
-                class="absolute right-4 top-4 text-slate-500 hover:text-slate-800 text-lg font-bold"
+                aria-label="Close OTP dialog"
+                class="absolute right-4 top-4 h-8 w-8 rounded-full inline-flex items-center justify-center text-[var(--muted-foreground)] hover:bg-[var(--mint-200)] hover:text-[var(--foreground)] text-base font-bold transition"
             >
                 ✕
             </button>
-            <div class="bg-gradient-to-br from-[#b8d9b5] to-[#e4f3df] p-6 text-center">
-                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#244229] shadow-sm text-xl">
+            <div class="border-b border-[var(--border)] bg-[var(--mint-100)] p-6 text-center">
+                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm text-xl">
                     <i class="fa-solid fa-shield-halved"></i>
                 </div>
-                <h3 class="text-xl font-bold text-[#244229]">
+                <h3 class="text-xl font-bold text-[var(--foreground)]">
                     Verify your <span x-text="otpChannel"></span>
                 </h3>
-                <p class="mt-1 text-xs text-slate-700">
+                <p class="mt-1 text-xs text-[var(--muted-foreground)]">
                     Code destination:
-                    <span class="font-bold" x-text="otpChannel === 'email' ? @js($user->email) : @js($user->phone ?? '')"></span>
+                    <span class="font-bold text-[var(--foreground)]" x-text="otpChannel === 'email' ? @js($user->email) : @js($user->phone ?? '')"></span>
                 </p>
             </div>
             <div class="p-6">
                 <template x-if="!otpStepSent">
                     <div class="text-center">
-                        <p class="mb-5 text-sm text-slate-600">Send a 6-digit verification code to continue.</p>
+                        <p class="mb-5 text-sm text-[var(--muted-foreground)]">Send a 6-digit verification code to continue.</p>
                         <button
                             type="button"
                             @click="sendOtpNow()"
                             :disabled="otpSending"
-                            class="w-full rounded-lg bg-[#244229] py-3 text-sm font-semibold text-white transition hover:opacity-95 disabled:opacity-50"
+                            class="meramot-btn-primary w-full min-h-[44px] py-3 text-sm"
                         >
                             <span x-text="otpSending ? 'Sending...' : 'Send Verification Code'"></span>
                         </button>
@@ -782,7 +783,7 @@
                 </template>
                 <template x-if="otpStepSent">
                     <div>
-                        <p class="mb-3 text-center text-sm text-slate-600">Enter the 6-digit OTP code</p>
+                        <p class="mb-3 text-center text-sm text-[var(--muted-foreground)]">Enter the 6-digit OTP code</p>
                         <input
                             type="text"
                             name="otp"
@@ -792,13 +793,13 @@
                             x-model="otpCode"
                             maxlength="6"
                             placeholder="123456"
-                            class="mb-4 w-full rounded-lg border border-slate-300 px-4 py-3 text-center text-lg tracking-[0.25em] outline-none focus:border-[#244229]"
+                            class="meramot-input mb-4 py-3 text-center text-lg font-mono tracking-[0.25em] tabular-nums"
                         >
                         <button
                             type="button"
                             @click="verifyOtpNow()"
                             :disabled="otpVerifying"
-                            class="w-full rounded-lg bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                            class="w-full min-h-[44px] rounded-md bg-emerald-600 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
                         >
                             <span x-text="otpVerifying ? 'Verifying...' : 'Verify Code'"></span>
                         </button>
@@ -806,15 +807,15 @@
                             type="button"
                             @click="sendOtpNow()"
                             :disabled="otpSending"
-                            class="mt-3 w-full text-center text-xs font-medium text-slate-500 hover:text-[#244229]"
+                            class="mt-3 w-full text-center text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                         >
                             Didn't receive the code? Resend
                         </button>
                     </div>
                 </template>
 
-                <p x-show="otpFeedback" x-text="otpFeedback" class="mt-4 rounded-xl bg-emerald-50 p-3 text-center text-xs font-semibold text-emerald-700"></p>
-                <p x-show="otpError" x-text="otpError" class="mt-4 rounded-xl bg-rose-50 p-3 text-center text-xs font-semibold text-rose-600"></p>
+                <p x-show="otpFeedback" x-text="otpFeedback" class="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-center text-xs font-semibold text-emerald-700"></p>
+                <p x-show="otpError" x-text="otpError" class="mt-4 rounded-lg border border-rose-300 bg-rose-50 p-3 text-center text-xs font-semibold text-rose-600"></p>
             </div>
         </div>
     </div>

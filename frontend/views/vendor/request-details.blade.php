@@ -32,18 +32,18 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
     $photos = is_array($req?->photos) ? $req->photos : [];
 @endphp
 
-<div class="mx-auto max-w-6xl px-4 py-6 md:px-6 space-y-6" x-data="{ lightboxPhoto: null }">
+<div class="mx-auto max-w-6xl px-3 py-5 sm:px-4 sm:py-6 md:px-6 space-y-5 sm:space-y-6" x-data="{ lightboxPhoto: null }">
     <!-- Header Bar -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
-        <div>
-            <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
+        <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
                 <a href="/vendor/dashboard" class="hover:underline">Vendor Dashboard</a>
                 <span>&rsaquo;</span>
                 <a href="/vendor/bidding-board" class="hover:underline">Bidding Board</a>
                 <span>&rsaquo;</span>
-                <span class="font-semibold text-[var(--foreground)]">Ticket #{{ $req?->id ?? 'Preview' }}</span>
+                <span class="font-semibold text-[var(--foreground)] tabular-nums">Ticket #{{ $req?->id ?? 'Preview' }}</span>
             </div>
-            <h1 class="text-2xl md:text-3xl font-bold text-[var(--foreground)] flex items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)] leading-tight flex items-center gap-2">
                 <i class="fa-solid fa-microchip text-[var(--accent-dark)]"></i>
                 <span>AI Hardware Fault Triage &amp; Quote Builder</span>
             </h1>
@@ -55,13 +55,13 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <a href="/vendor/bidding-board" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
+            <a href="/vendor/bidding-board" class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0">
                 &larr; Bidding Board
             </a>
             @if($req)
                 <form method="POST" action="/vendor/request-details/{{ $req->id }}/regenerate" class="inline">
                     @csrf
-                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                    <button type="submit" class="meramot-btn-primary min-h-[40px] sm:min-h-0">
                         <i class="fa-solid fa-arrows-rotate"></i>
                         <span>Regenerate AI Triage</span>
                     </button>
@@ -78,8 +78,8 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
     @endif
 
     @if(!$req)
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-10 text-center">
-            <h2 class="text-lg font-bold text-[var(--foreground)]">No repair tickets published yet</h2>
+        <div class="meramot-panel p-8 sm:p-10 text-center">
+            <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">No repair tickets published yet</h2>
             <p class="mt-1 text-xs text-[var(--muted-foreground)]">Once a customer posts a diagnostic repair request, full AI hardware triage appears here.</p>
         </div>
     @else
@@ -87,32 +87,32 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
             <!-- Left Column (7 cols): Customer Report + AI Hardware Fault Triage -->
             <div class="lg:col-span-7 space-y-6 min-w-0">
                 <!-- Customer Fault Submission Card -->
-                <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm space-y-4">
+                <section class="meramot-panel p-4 sm:p-6 space-y-4">
                     <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <span class="rounded bg-[var(--accent-dark)] px-3 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-foreground)]">
+                        <div class="min-w-0">
+                            <span class="rounded bg-[var(--accent-dark)] px-3 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-foreground)] tabular-nums">
                                 Ticket #{{ $req->id }} • {{ $req->status }}
                             </span>
-                            <h2 class="mt-2 text-xl font-bold text-[var(--foreground)] break-words">
+                            <h2 class="mt-2 text-lg sm:text-xl font-bold text-[var(--foreground)] break-words">
                                 {{ $req->brand }} {{ $req->model_name }} ({{ $req->device_type }})
                             </h2>
                             <p class="text-sm font-bold text-[var(--accent-dark)] mt-0.5 break-words">{{ $req->title }}</p>
                         </div>
-                        <div class="text-right text-xs text-[var(--muted-foreground)]">
+                        <div class="text-left sm:text-right text-xs text-[var(--muted-foreground)]">
                             <p class="font-bold text-[var(--foreground)]">{{ $req->customer?->name ?? 'Verified Customer' }}</p>
                             <p>{{ $req->preferred_pickup ? 'Doorstep Courier Pickup' : 'In-Shop Walk-In' }}</p>
                             <p>{{ $req->created_at?->diffForHumans() }}</p>
                         </div>
                     </div>
 
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/75 p-4 text-xs text-[var(--foreground)] leading-relaxed whitespace-pre-line">{{ $req->problem ?: $req->description }}</div>
+                    <div class="meramot-inset p-4 text-xs text-[var(--foreground)] leading-relaxed whitespace-pre-line">{{ $req->problem ?: $req->description }}</div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                        <div class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
+                        <div class="meramot-inset p-3">
                             <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)] block">Pickup / Service Area</span>
                             <span class="font-bold text-[var(--foreground)] mt-0.5 block break-words">{{ $req->pickup_address ?: 'Dhaka Metropolitan Area' }}</span>
                         </div>
-                        <div class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/50 p-3">
+                        <div class="meramot-inset p-3">
                             <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)] block">Category &amp; Serial</span>
                             <span class="font-bold text-[var(--foreground)] mt-0.5 block">{{ $req->issue_category ?: 'Hardware Diagnostics' }}{{ $req->serial_number ? ' • S/N: ' . $req->serial_number : '' }}</span>
                         </div>
@@ -120,7 +120,7 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
 
                     @if(count($photos) > 0)
                         <div class="pt-2">
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] block mb-2">Customer Uploaded Evidence ({{ count($photos) }})</span>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] block mb-2 tabular-nums">Customer Uploaded Evidence ({{ count($photos) }})</span>
                             <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
                                 @foreach($photos as $photo)
                                     @php
@@ -128,7 +128,7 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                                             ? $photo
                                             : asset('storage/' . $photo);
                                     @endphp
-                                    <button type="button" @click="lightboxPhoto = @js($pUrl)" class="overflow-hidden rounded-xl border border-[var(--border)] group">
+                                    <button type="button" @click="lightboxPhoto = @js($pUrl)" aria-label="Zoom device photo" class="overflow-hidden rounded-lg border border-[var(--border)] group">
                                         <img src="{{ $pUrl }}" alt="Device evidence" class="h-20 w-full object-cover group-hover:scale-105 transition">
                                     </button>
                                 @endforeach
@@ -138,15 +138,15 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                 </section>
 
                 <!-- Structured AI Hardware Triage Report Card -->
-                <section class="rounded-lg border-2 border-[var(--accent-dark)]/25 bg-[var(--card)] p-5 md:p-6 shadow-sm space-y-4">
+                <section class="meramot-panel border-2 border-[var(--accent-dark)]/25 p-4 sm:p-6 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                        <div class="flex items-center gap-2">
-                            <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)]">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)]">
                                 <i class="fa-solid fa-microchip text-sm"></i>
                             </span>
-                            <div>
+                            <div class="min-w-0">
                                 <h3 class="text-base font-bold text-[var(--foreground)]">AI Diagnostic Brief</h3>
-                                <p class="text-[11px] text-[var(--muted-foreground)]">Engine: <span class="font-mono font-semibold">{{ $providerLabel }} ({{ $modelLabel }})</span></p>
+                                <p class="text-[11px] text-[var(--muted-foreground)] truncate">Engine: <span class="font-mono font-semibold">{{ $providerLabel }} ({{ $modelLabel }})</span></p>
                             </div>
                         </div>
                         <span class="rounded-md border px-3 py-1 text-[11px] font-bold {{ $riskClasses }}">
@@ -154,17 +154,17 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                         </span>
                     </div>
 
-                    <p class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-4 text-xs sm:text-sm font-semibold text-[var(--foreground)] leading-relaxed">
+                    <p class="meramot-inset p-4 text-xs sm:text-sm font-semibold text-[var(--foreground)] leading-relaxed">
                         {{ $req->ai_summary ?: 'Hardware diagnostic triage ready.' }}
                     </p>
 
                     <!-- Triage KPI Strip -->
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/65 p-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs tabular-nums">
+                        <div class="meramot-inset p-3">
                             <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)] block">Est. Bench Time</span>
                             <span class="text-base font-bold text-[var(--accent-dark)]">{{ number_format((float) $benchHours, 1) }} hrs</span>
                         </div>
-                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/65 p-3">
+                        <div class="meramot-inset p-3">
                             <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)] block">Market Reference Band</span>
                             <span class="text-sm font-bold text-[var(--accent-dark)]">
                                 @if($costMin && $costMax)
@@ -174,14 +174,14 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                                 @endif
                             </span>
                         </div>
-                        <div class="col-span-2 sm:col-span-1 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/65 p-3">
+                        <div class="col-span-2 sm:col-span-1 meramot-inset p-3">
                             <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)] block">Competing Bids</span>
                             <span class="text-base font-bold text-[var(--foreground)]">{{ $req->bids->count() }} Active</span>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-4">
+                        <div class="meramot-inset p-4">
                             <h4 class="font-bold text-[var(--foreground)] mb-2 flex items-center gap-1.5">
                                 <i class="fa-solid fa-bolt text-amber-700"></i>
                                 <span>Suspected Fault Points</span>
@@ -201,7 +201,7 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                             </ul>
                         </div>
 
-                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/50 p-4 flex flex-col justify-between gap-3">
+                        <div class="meramot-inset p-4 flex flex-col justify-between gap-3">
                             <div>
                                 <h4 class="font-bold text-[var(--foreground)] mb-2 flex items-center gap-1.5">
                                     <i class="fa-solid fa-screwdriver-wrench text-[var(--accent-dark)]"></i>
@@ -219,7 +219,7 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                                                 <span class="text-[var(--foreground)] font-medium">{{ $partName }}</span>
                                             </span>
                                             @if($partEst)
-                                                <span class="font-mono text-[11px] font-bold text-[var(--accent-dark)] shrink-0">~৳{{ number_format((float) $partEst) }}</span>
+                                                <span class="font-mono text-[11px] font-bold text-[var(--accent-dark)] shrink-0 tabular-nums">~৳{{ number_format((float) $partEst) }}</span>
                                             @endif
                                         </li>
                                     @empty
@@ -232,9 +232,9 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                                 <button
                                     type="button"
                                     @click="$dispatch('meramot-prefill-quote-parts', { requestId: {{ (int) $req->id }}, parts: @js($suggestedParts) })"
-                                    class="w-full rounded-md bg-[var(--accent-dark)] px-3.5 py-2 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition"
+                                    class="meramot-btn-primary w-full py-2 text-[11px]"
                                 >
-                                    <i class="fa-solid fa-list-check mr-1"></i>Pre-Fill Parts into Quote
+                                    <i class="fa-solid fa-list-check"></i> Pre-Fill Parts into Quote
                                 </button>
                             @endif
                         </div>
@@ -244,12 +244,12 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
 
             <!-- Right Column (5 cols): Itemized Quote Submission & Audit History -->
             <div class="lg:col-span-5 space-y-5 min-w-0 lg:sticky lg:top-6">
-                <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm">
+                <section class="meramot-panel p-4 sm:p-6">
                     <h3 class="text-base font-bold text-[var(--foreground)] mb-1 flex items-center gap-2">
                         <i class="fa-solid fa-file-invoice-dollar text-[var(--accent-dark)]"></i>
                         <span>Submit Workshop Quote</span>
                     </h3>
-                    <p class="text-xs text-[var(--muted-foreground)] mb-4">
+                    <p class="text-xs text-[var(--muted-foreground)] mb-4 tabular-nums">
                         Itemize parts, warranty days, and bench labor for Ticket #{{ $req->id }}.
                     </p>
 
@@ -260,22 +260,22 @@ Controller: AISummaryController@showRequestDetails, regenerateSummary
                             'lockedShopId' => null,
                         ])
                     @else
-                        <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-4 text-xs text-[var(--foreground)]">
+                        <div class="meramot-inset p-4 text-xs text-[var(--foreground)]">
                             Bidding on this ticket is closed (Current Status: <strong>{{ $req->status }}</strong>).
                         </div>
                     @endif
                 </section>
 
                 @if(($summaryLogs ?? collect())->isNotEmpty())
-                    <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm space-y-2.5 text-xs">
+                    <section class="meramot-panel p-4 sm:p-5 space-y-2.5 text-xs">
                         <h4 class="font-bold text-[var(--foreground)] uppercase tracking-wider text-[11px]">AI Triage Audit Trail</h4>
                         @foreach($summaryLogs as $log)
-                            <div class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/60 px-3 py-2 flex items-center justify-between gap-2">
+                            <div class="meramot-inset px-3 py-2 flex items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <p class="font-mono font-bold text-[11px] text-[var(--foreground)] truncate">{{ $log->provider }} • {{ $log->model_name }}</p>
                                     <p class="text-[10px] text-[var(--muted-foreground)]">{{ $log->created_at?->diffForHumans() }} • Risk: {{ $log->risk_level }}</p>
                                 </div>
-                                <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-dark)] shrink-0">
+                                <span class="rounded bg-[var(--card)] border border-[var(--border)] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-dark)] shrink-0 tabular-nums">
                                     {{ $log->latency_ms ?? 0 }} ms
                                 </span>
                             </div>

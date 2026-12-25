@@ -51,7 +51,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
         gap: 0.75rem;
         width: 100%;
         padding: 0.9rem 1rem;
-        border-radius: 0.75rem;
+        border-radius: 0.5rem;
         border: 1.5px solid var(--border);
         background-color: #ffffff;
         text-align: left;
@@ -185,7 +185,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
     @endif
 
     @if($paidTxn)
-        <div class="rounded-lg border border-emerald-400 bg-emerald-50/95 p-6 shadow-sm space-y-4">
+        <div class="rounded-lg border border-emerald-400 bg-emerald-50/95 dark:bg-emerald-950/40 p-6 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                     <span class="flex h-11 w-11 items-center justify-center rounded-lg bg-emerald-700 text-white shadow-sm">
@@ -196,31 +196,31 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                         <p class="text-xs text-emerald-900">Ref: <span class="font-mono font-bold">{{ $paidTxn->transaction_reference }}</span> • Method: <strong>{{ $paidTxn->payment_method }}</strong></p>
                     </div>
                 </div>
-                <span class="rounded-md bg-emerald-700 px-3.5 py-1 text-xs font-semibold text-white">
+                <span class="rounded-md bg-emerald-700 px-3.5 py-1 text-xs font-semibold text-white tabular-nums">
                     PAID ৳{{ number_format((float) $paidTxn->amount, 2) }}
                 </span>
             </div>
             <div class="flex flex-wrap gap-3 pt-1">
                 @if($invoiceDoc)
-                    <a href="{{ route('invoices.show', $invoiceDoc->id) }}" class="inline-flex items-center gap-2 rounded-md bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                    <a href="{{ route('invoices.show', $invoiceDoc->id) }}" class="meramot-btn-primary px-5 py-2.5 font-bold">
                         <i class="fa-solid fa-file-invoice"></i> View Official Invoice
                     </a>
-                    <a href="{{ route('invoices.pdf', $invoiceDoc->id) }}" class="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-white px-5 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
-                        <i class="fa-solid fa-file-pdf text-red-600"></i> Download PDF Receipt
+                    <a href="{{ route('invoices.pdf', $invoiceDoc->id) }}" class="meramot-btn-secondary bg-white dark:bg-[var(--mint-100)] px-5 py-2.5 font-bold">
+                        <i class="fa-solid fa-file-pdf text-red-600 dark:text-rose-400"></i> Download PDF Receipt
                     </a>
                 @endif
-                <a href="{{ route('requests.track', $repairRequest->id) }}" class="inline-flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-100/70 px-5 py-2.5 text-xs font-bold text-emerald-950 hover:bg-emerald-200/70 transition">
+                <a href="{{ route('requests.track', $repairRequest->id) }}" class="inline-flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-100/70 dark:bg-emerald-900/45 px-5 py-2.5 text-xs font-bold text-emerald-950 hover:bg-emerald-200/70 dark:hover:bg-emerald-800/55 transition">
                     <i class="fa-solid fa-arrow-left"></i> Back to Order Tracker
                 </a>
             </div>
         </div>
     @endif
 
-    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 md:p-8 shadow-sm">
+    <div class="meramot-panel p-5 sm:p-6 md:p-8">
         <div class="mb-6 flex flex-wrap justify-between items-center gap-3">
             <div class="min-w-0">
-                <h1 class="text-2xl font-bold text-[var(--foreground)]">Secure Checkout</h1>
-                <p class="text-xs text-[var(--muted-foreground)] mt-1 break-words">Order #{{ $repairRequest->id }} — {{ $repairRequest->title }}</p>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">Secure Checkout</h1>
+                <p class="text-xs text-[var(--muted-foreground)] mt-1 break-words tabular-nums">Order #{{ $repairRequest->id }} — {{ $repairRequest->title }}</p>
             </div>
             <span class="text-xs bg-[var(--mint-100)] text-[var(--accent-dark)] font-bold px-3.5 py-1.5 rounded-md border border-[var(--border)] whitespace-nowrap">
                 <i class="fa-solid fa-shield-halved mr-1"></i> 100% Buyer Protected
@@ -228,7 +228,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
         </div>
 
         <!-- Order Financial Breakdown -->
-        <div class="border border-[var(--border)] rounded-lg p-5 bg-[var(--mint-100)] mb-6 text-xs space-y-2.5">
+        <div class="meramot-inset p-4 sm:p-5 mb-6 text-xs space-y-2.5 tabular-nums">
             @if($isDirectService && !empty($quoteItems))
                 <div class="border-b border-[var(--border)] pb-3 mb-1 space-y-1.5">
                     <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">{{ $wfMeta['items_heading'] ?? ($isPureSparePart ? 'Ordered Spare Parts' : 'Booked Services') }}</p>
@@ -239,7 +239,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                         @endphp
                         <div class="flex justify-between gap-3 text-[var(--foreground)]">
                             <span class="min-w-0 break-words">{{ $item['title'] ?? ($isPureSparePart ? 'Spare Part Item' : 'Repair Service') }} × {{ $itemQty }}</span>
-                            <span class="font-bold shrink-0">৳{{ number_format($itemLineTotal, 2) }}</span>
+                            <span class="font-bold shrink-0 tabular-nums">৳{{ number_format($itemLineTotal, 2) }}</span>
                         </div>
                     @endforeach
                 </div>
@@ -419,7 +419,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                 <button
                     type="submit"
                     :disabled="!agreedTerms"
-                    class="w-full bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[var(--accent-foreground)] font-bold py-3.5 px-5 rounded-lg text-xs transition flex items-center justify-center gap-2 shadow cursor-pointer"
+                    class="w-full bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[var(--accent-foreground)] font-bold py-3.5 px-5 rounded-md text-xs transition flex items-center justify-center gap-2 shadow cursor-pointer tabular-nums"
                 >
                     <i class="fa-solid fa-lock"></i>
                     <span x-text="selectedChannel === 'CASH' ? @js($codConfirmCta) : @js($onlineConfirmCta)">

@@ -58,10 +58,10 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
 
     <!-- 4 Treasury KPI Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 tabular-nums">
-        <div class="rounded-lg border border-amber-300 bg-amber-50/85 p-3.5 sm:p-5 shadow-sm min-w-0">
-            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-900">Pending Queue ({{ $k['pending_count'] }})</p>
-            <p class="text-lg sm:text-2xl font-bold text-amber-950 mt-1.5 truncate">৳{{ number_format($k['pending_amount'], 2) }}</p>
-            <p class="text-[10px] sm:text-[11px] text-amber-900/75 mt-1">Awaiting disbursement sign-off</p>
+        <div class="rounded-lg border border-amber-300 bg-amber-50/85 dark:bg-amber-950/35 dark:border-amber-700/60 p-3.5 sm:p-5 shadow-sm min-w-0">
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200">Pending Queue ({{ $k['pending_count'] }})</p>
+            <p class="text-lg sm:text-2xl font-bold text-amber-950 dark:text-amber-100 mt-1.5 truncate">৳{{ number_format($k['pending_amount'], 2) }}</p>
+            <p class="text-[10px] sm:text-[11px] text-amber-900/75 dark:text-amber-200/80 mt-1">Awaiting disbursement sign-off</p>
         </div>
         <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm min-w-0">
             <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Unsettled Workshop Escrow</p>
@@ -146,7 +146,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                     @foreach(['ALL' => 'All Recipients', 'VENDOR' => 'Workshops', 'RIDER' => 'Couriers'] as $rcCode => $rcLabel)
                         <a href="{{ url('/admin/payouts/manage?status=' . ($statusFilter ?? 'ALL') . '&recipient=' . $rcCode) }}"
                            @click="payoutBusy = true"
-                           class="min-h-[40px] sm:min-h-[34px] inline-flex items-center rounded-md px-3 py-1.5 font-bold border transition {{ ($typeFilter ?? 'ALL') === $rcCode ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white text-[var(--foreground)] border-[var(--border)]' }}">
+                           class="min-h-[40px] sm:min-h-[34px] inline-flex items-center rounded-md px-3 py-1.5 font-bold border transition {{ ($typeFilter ?? 'ALL') === $rcCode ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
                             {{ $rcLabel }}
                         </a>
                     @endforeach
@@ -159,7 +159,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                     <input type="text"
                            x-model="payoutQ"
                            placeholder="Filter visible payouts by recipient, reference, or account..."
-                           class="w-full min-h-[40px] sm:min-h-[36px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                           class="meramot-input min-h-[40px] sm:min-h-[36px] pl-8 pr-8 py-1.5 text-xs">
                     <button type="button"
                             x-show="payoutQ.trim().length > 0"
                             x-cloak
@@ -201,7 +201,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
             <table
                 data-server-filter-table="true"
                 data-filter-action="{{ route('admin.payouts.manage') }}"
-                class="min-w-full divide-y divide-[var(--border)] text-xs"
+                class="meramot-table min-w-full"
             >
                 <thead class="bg-[var(--mint-100)] text-[var(--muted-foreground)] uppercase font-bold text-[10px]">
                     <tr>
@@ -274,10 +274,10 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                             <td class="px-5 py-4 font-semibold text-[var(--foreground)] whitespace-nowrap">
                                 {{ $p->payout_method ?? 'BKASH' }} • <span class="font-mono">{{ $p->payout_account ?? 'Default Wallet' }}</span>
                             </td>
-                            <td class="px-5 py-4 text-right font-mono font-bold text-[var(--accent-dark)] whitespace-nowrap">
+                            <td class="px-5 py-4 text-right font-mono font-bold text-[var(--accent-dark)] whitespace-nowrap tabular-nums">
                                 ৳{{ number_format((float) $p->amount, 2) }}
                             </td>
-                            <td class="px-5 py-4 font-mono text-[var(--muted-foreground)] whitespace-nowrap">
+                            <td class="px-5 py-4 font-mono text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">
                                 {{ $p->reference_code ?? ('PYT-' . $p->id) }}
                                 @if($p->transaction_ref)
                                     <span class="block text-[10px] text-emerald-800 font-bold">TXN: {{ $p->transaction_ref }}</span>

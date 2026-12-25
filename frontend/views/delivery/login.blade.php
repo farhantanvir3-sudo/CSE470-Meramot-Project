@@ -73,42 +73,42 @@
             x-cloak
             class="fixed inset-0 z-[140] flex items-center justify-center p-4"
         >
-            <div class="fixed inset-0 bg-black/45 backdrop-blur-sm" @click="showSubmittedModal = false"></div>
-            <div class="relative z-[141] w-full max-w-lg rounded-lg border border-[var(--border)] bg-white p-7 shadow-2xl space-y-4">
+            <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" @click="showSubmittedModal = false"></div>
+            <div class="relative z-[141] w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 sm:p-7 shadow-2xl space-y-4">
                 <div class="flex items-center gap-3">
                     <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-300">
                         <i class="fa-solid fa-envelope-circle-check text-xl"></i>
                     </div>
                     <div>
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Application Submitted &bull; Pending Review</span>
-                        <h2 class="text-xl font-bold text-[#163625]">Check Your Personal Email for Updates</h2>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">Application Submitted &bull; Pending Review</span>
+                        <h2 class="text-xl font-bold text-[var(--foreground)]">Check Your Personal Email for Updates</h2>
                     </div>
                 </div>
 
-                <div class="rounded-lg border border-[#cbe0c2] bg-[#eef5ea] p-4 text-xs text-[#163625] space-y-2 leading-relaxed">
+                <div class="meramot-inset p-4 text-xs text-[var(--foreground)] space-y-2 leading-relaxed">
                     <p>
                         Thank you, <strong>{{ $submittedPopup['name'] ?? 'Applicant' }}</strong>. Your delivery partner application is pending review.
                     </p>
                     <p>
                         Status updates will be sent to <strong class="font-mono underline">{{ $submittedPopup['personal_email'] ?? '' }}</strong>.
                     </p>
-                    <ul class="list-disc pl-5 space-y-1 text-[#163625]/90">
-                        <li><strong>Approved:</strong> Your <code class="font-mono font-bold">@meramotbd.com</code> login credentials will be emailed to you.</li>
-                        <li><strong>Rejected:</strong> Feedback is emailed and shown under <strong>Check Application Status</strong> for updates.</li>
+                    <ul class="list-disc pl-5 space-y-1 text-[var(--muted-foreground)]">
+                        <li><strong class="text-[var(--foreground)]">Approved:</strong> Your <code class="font-mono font-bold text-[var(--foreground)]">@meramotbd.com</code> login credentials will be emailed to you.</li>
+                        <li><strong class="text-[var(--foreground)]">Rejected:</strong> Feedback is emailed and shown under <strong class="text-[var(--foreground)]">Check Application Status</strong> for updates.</li>
                     </ul>
                 </div>
 
                 <div class="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-2">
                     <a
                         href="/delivery-agent/status"
-                        class="w-full sm:w-auto text-center rounded-md border-2 border-[#214c34] bg-[#eef5ea] px-5 py-2.5 text-xs font-bold text-[#214c34] hover:bg-[#dcebd5] transition"
+                        class="meramot-btn-secondary w-full sm:w-auto min-h-[40px] px-5"
                     >
                         Check Application Status
                     </a>
                     <button
                         type="button"
                         @click="showSubmittedModal = false"
-                        class="w-full sm:w-auto rounded-md bg-[#214c34] px-6 py-2.5 text-xs font-bold text-white hover:opacity-95 transition"
+                        class="meramot-btn-primary w-full sm:w-auto min-h-[40px] px-6"
                     >
                         Got It
                     </button>
@@ -130,35 +130,35 @@
             </a>
         </div>
 
-        <!-- ── Dedicated Delivery Partner Company Login Card ── -->
-        <div class="relative rounded-lg border border-white/60 bg-white/95 px-5 sm:px-8 py-6 sm:py-7 shadow-2xl backdrop-blur">
+        <!-- Dedicated Delivery Partner Company Login Card -->
+        <div class="relative rounded-lg border border-[var(--border)] bg-[var(--card)]/95 px-5 sm:px-8 py-6 sm:py-7 shadow-xl backdrop-blur">
             <a
                 href="{{ $backHref }}"
                 title="{{ $backLabel }}"
                 aria-label="{{ $backLabel }}"
-                class="group absolute left-4 sm:left-6 top-5 sm:top-6 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] shadow-sm transition-all duration-200 hover:border-[#163625] hover:bg-[#163625] hover:text-[#E4FCD5] hover:shadow-md"
+                class="group absolute left-4 sm:left-6 top-5 sm:top-6 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--accent-dark)] hover:text-[var(--accent-foreground)] hover:shadow-md"
             >
                 <i class="fa-solid fa-arrow-left text-xs transition-transform duration-200 group-hover:-translate-x-0.5"></i>
             </a>
 
             <div class="mb-5 text-center px-10 sm:px-8">
-                <span class="inline-flex items-center gap-1.5 rounded-md bg-[#eef5ea] border border-[#cbe0c2] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#214c34] mb-2">
+                <span class="inline-flex items-center gap-1.5 rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-dark)] mb-2">
                     <i class="fa-solid fa-motorcycle"></i> Meramot Logistics
                 </span>
-                <h1 class="text-2xl md:text-3xl font-bold leading-tight text-[#214c34]">
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight leading-tight text-[var(--foreground)]">
                     Delivery Partner Login
                 </h1>
-                <p class="mt-1.5 text-xs md:text-sm text-[#5e6d64]">
-                    Sign in with your <code class="font-mono font-semibold text-[#214c34]">@meramotbd.com</code> company credentials.
+                <p class="mt-1.5 text-xs md:text-sm text-[var(--muted-foreground)]">
+                    Sign in with your <code class="font-mono font-semibold text-[var(--foreground)]">@meramotbd.com</code> company credentials.
                 </p>
             </div>
 
             @if($currentUser)
-                <div class="mb-4 rounded-lg border border-[#cbe0c2] bg-[#eef5ea] px-4 py-3 text-xs text-[#163625] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="mb-4 meramot-inset px-4 py-3 text-xs text-[var(--foreground)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <span>
                         Signed in as <strong>{{ $currentUser->name ?? 'User' }}</strong>. Enter <code class="font-mono font-bold">@meramotbd.com</code> credentials to switch workspaces.
                     </span>
-                    <a href="{{ $backHref }}" class="shrink-0 rounded-md bg-[#214c34] px-3.5 py-1.5 text-[11px] font-bold text-white hover:opacity-90 transition text-center">
+                    <a href="{{ $backHref }}" class="meramot-btn-primary shrink-0 px-3.5 py-1.5 text-[11px]">
                         Return &rarr;
                     </a>
                 </div>
@@ -171,7 +171,7 @@
             @endif
 
             @if($errors->any())
-                <div class="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700 space-y-1">
+                <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800 space-y-1">
                     @foreach($errors->all() as $err)
                         <div><i class="fa-solid fa-circle-exclamation mr-1"></i> {{ $err }}</div>
                     @endforeach
@@ -179,11 +179,11 @@
             @endif
 
             <!-- Company Email & Immutable Password Form Box -->
-            <form method="POST" action="/delivery/login" class="space-y-4 rounded-lg border border-[#d9e5d5] bg-[#f8fbf6] p-4 sm:p-5">
+            <form method="POST" action="/delivery/login" class="space-y-4 meramot-inset p-4 sm:p-5">
                 @csrf
 
                 <div>
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wider text-[#214c34]">
+                    <label class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">
                         Company Email
                     </label>
                     <input
@@ -193,12 +193,12 @@
                         required
                         autocomplete="username"
                         placeholder="yourname@meramotbd.com"
-                        class="w-full rounded-lg border border-[#c8dac2] bg-white px-4 py-3 text-sm font-mono text-[#163625] outline-none transition focus:border-[#214c34] focus:ring-2 focus:ring-[#214c34]/20"
+                        class="meramot-input py-3 font-mono min-h-[44px]"
                     />
                 </div>
 
                 <div x-data="{ show: false }">
-                    <label class="mb-1 block text-xs font-bold uppercase tracking-wider text-[#214c34]">
+                    <label class="mb-1 block text-xs font-bold uppercase tracking-wider text-[var(--foreground)]">
                         Company Password
                     </label>
                     <div class="relative">
@@ -208,12 +208,12 @@
                             required
                             autocomplete="current-password"
                             placeholder="Enter company password"
-                            class="w-full rounded-lg border border-[#c8dac2] bg-white pl-4 pr-16 py-3 text-sm text-[#163625] outline-none transition focus:border-[#214c34] focus:ring-2 focus:ring-[#214c34]/20"
+                            class="meramot-input pl-3.5 pr-16 py-3 min-h-[44px]"
                         />
                         <button
                             type="button"
                             @click="show = !show"
-                            class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5e6d64] hover:text-[#214c34]"
+                            class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                         >
                             <span x-text="show ? 'Hide' : 'Show'">Show</span>
                         </button>
@@ -222,7 +222,7 @@
 
                 <button
                     type="submit"
-                    class="group w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#163625] py-3.5 text-sm font-bold text-white shadow-md transition-all duration-200 hover:bg-[#1d4630] hover:shadow-[0_12px_24px_-6px_rgba(22,54,37,0.4)]"
+                    class="meramot-btn-primary group w-full rounded-full py-3.5 text-sm min-h-[44px] shadow-md"
                 >
                     <span>Sign in as Delivery Partner</span>
                     <i class="fa-solid fa-arrow-right text-xs transition-transform duration-200 group-hover:translate-x-1"></i>
@@ -233,47 +233,47 @@
                         type="button"
                         @click="openRecoverModal()"
                         data-forgot-credentials-trigger="delivery"
-                        class="inline-flex items-center gap-1 text-xs font-bold text-[#1b365d] underline decoration-[#1b365d]/40 underline-offset-4 hover:text-[#214c34] hover:decoration-[#214c34] transition-colors"
+                        class="inline-flex items-center gap-1 text-xs font-bold text-[#1b365d] dark:text-sky-300 underline decoration-current/40 underline-offset-4 hover:text-[var(--accent-dark)] transition-colors"
                     >
                         <span>Forgot credentials?</span>
                     </button>
                 </div>
             </form>
 
-            <!-- ── 2 Required Onboarding & Verification Tiles Below Form Box ── -->
+            <!-- 2 Required Onboarding & Verification Tiles Below Form Box -->
             <div class="mt-5 space-y-3">
                 <a
                     href="/delivery-agent/status"
-                    class="group flex w-full items-center justify-between gap-3.5 rounded-lg border border-[#c8dac2] bg-gradient-to-br from-white via-[#f8fbf6] to-[#eef5ea] px-4 py-3.5 text-left shadow-sm transition-all duration-250 hover:border-[#214c34] hover:shadow-[0_12px_24px_-8px_rgba(22,54,37,0.22)]"
+                    class="meramot-inset group flex w-full items-center justify-between gap-3.5 px-4 py-3.5 text-left shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]/60"
                 >
-                    <div class="flex items-center gap-3">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c8dac2] bg-[#eef5ea] text-[#163625] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                             <i class="fa-solid fa-magnifying-glass-chart text-sm"></i>
                         </div>
-                        <div>
-                            <span class="block text-xs md:text-sm font-semibold text-[#163625]">Check Application Status</span>
-                            <span class="block text-[11px] text-[#5e6d64]">View status, edit documents, or resend credentials</span>
+                        <div class="min-w-0">
+                            <span class="block text-xs md:text-sm font-semibold text-[var(--foreground)]">Check Application Status</span>
+                            <span class="block text-[11px] text-[var(--muted-foreground)]">View status, edit documents, or resend credentials</span>
                         </div>
                     </div>
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[#163625] group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                         <i class="fa-solid fa-arrow-right text-xs"></i>
                     </span>
                 </a>
 
                 <a
                     href="/delivery-agent/register"
-                    class="group flex w-full items-center justify-between gap-3.5 rounded-lg border border-[#c8dac2] bg-gradient-to-br from-white via-[#f8fbf6] to-[#eef5ea] px-4 py-3.5 text-left shadow-sm transition-all duration-250 hover:border-[#214c34] hover:shadow-[0_12px_24px_-8px_rgba(22,54,37,0.22)]"
+                    class="meramot-inset group flex w-full items-center justify-between gap-3.5 px-4 py-3.5 text-left shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-200)]/60"
                 >
-                    <div class="flex items-center gap-3">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c8dac2] bg-[#eef5ea] text-[#163625] shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--accent-dark)] shadow-sm transition-all duration-200 group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                             <i class="fa-solid fa-id-card-clip text-sm"></i>
                         </div>
-                        <div>
-                            <span class="block text-xs md:text-sm font-semibold text-[#163625]">Apply as a delivery agent</span>
-                            <span class="block text-[11px] text-[#5e6d64]">New courier partner? Submit your NID &amp; license</span>
+                        <div class="min-w-0">
+                            <span class="block text-xs md:text-sm font-semibold text-[var(--foreground)]">Apply as a delivery agent</span>
+                            <span class="block text-[11px] text-[var(--muted-foreground)]">New courier partner? Submit your NID &amp; license</span>
                         </div>
                     </div>
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#c8dac2] bg-white text-[#163625] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[#163625] group-hover:bg-[#163625] group-hover:text-[#E4FCD5]">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-[var(--accent-dark)] group-hover:bg-[var(--accent-dark)] group-hover:text-[var(--accent-foreground)]">
                         <i class="fa-solid fa-arrow-right text-xs"></i>
                     </span>
                 </a>
@@ -282,7 +282,7 @@
 
     </div>
 
-    <!-- ── Recover Delivery Partner Credentials Dialog & Sent Confirmation Modal ── -->
+    <!-- Recover Delivery Partner Credentials Dialog & Sent Confirmation Modal -->
     <div
         x-show="recoverModalOpen"
         x-cloak
@@ -312,19 +312,19 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-2"
-            class="relative z-[111] w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-[0_24px_64px_rgba(11,31,20,0.28)]"
+            class="relative z-[111] w-full max-w-md overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-2xl"
         >
             <div class="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-[#214c34] to-emerald-400"></div>
 
             <!-- Step 1: Lookup Personal or Company Email -->
-            <div x-show="recoverStep === 'form'" class="p-7 sm:p-8">
+            <div x-show="recoverStep === 'form'" class="p-6 sm:p-8">
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-[#214c34]">
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-[var(--accent-dark)]">
                             <i class="fa-solid fa-key text-base"></i>
                         </div>
                         <div>
-                            <h2 id="delivery-recover-modal-title" class="text-lg font-semibold text-[var(--foreground)]">Recover Company Credentials</h2>
+                            <h2 id="delivery-recover-modal-title" class="text-lg font-bold text-[var(--foreground)]">Recover Company Credentials</h2>
                             <p class="text-xs text-[var(--muted-foreground)]">Re-send your <code class="font-mono font-bold">@meramotbd.com</code> login &amp; password.</p>
                         </div>
                     </div>
@@ -333,12 +333,12 @@
 
                 <form @submit.prevent="submitRecoverCredentials()" class="mt-5 space-y-4">
                     <template x-if="recoverError">
-                        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800 space-y-1.5">
+                        <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 space-y-1.5">
                             <div class="flex items-start gap-2">
-                                <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0 text-red-600"></i>
+                                <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0 text-rose-600"></i>
                                 <span x-text="recoverError"></span>
                             </div>
-                            <a href="/delivery-agent/status" class="inline-block font-bold text-[#214c34] underline">Open Check Application Status &rarr;</a>
+                            <a href="/delivery-agent/status" class="inline-block font-bold text-[var(--accent-dark)] underline">Open Check Application Status &rarr;</a>
                         </div>
                     </template>
 
@@ -350,13 +350,13 @@
                             required
                             autocomplete="email"
                             placeholder="rahim@gmail.com or yourname@meramotbd.com"
-                            class="w-full rounded-md border border-[#d7d7d7] bg-white px-5 py-3 text-sm text-[#163625] outline-none transition focus:border-[#214c34]"
+                            class="meramot-input py-3 min-h-[44px]"
                         />
                     </div>
 
                     <p class="text-[11px] leading-relaxed text-[var(--muted-foreground)]">
                         Need to review status or update documents?
-                        <a href="/delivery-agent/status" class="font-bold text-[#214c34] hover:underline">Check Application Status &rarr;</a>
+                        <a href="/delivery-agent/status" class="font-bold text-[var(--accent-dark)] hover:underline">Check Application Status &rarr;</a>
                     </p>
 
                     <div class="flex items-center justify-end gap-2.5 pt-1">
@@ -364,14 +364,14 @@
                             type="button"
                             @click="recoverModalOpen = false"
                             :disabled="recoverSending"
-                            class="rounded-md border border-[var(--border)] bg-[var(--background)] px-5 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-50)] transition"
+                            class="meramot-btn-secondary min-h-[40px] px-5"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
                             :disabled="recoverSending"
-                            class="inline-flex items-center gap-2 rounded-md bg-[#163625] px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-[#1d4630] transition disabled:opacity-60"
+                            class="meramot-btn-primary min-h-[40px] px-5 disabled:opacity-60"
                         >
                             <i class="fa-solid" :class="recoverSending ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
                             <span x-text="recoverSending ? 'Sending...' : 'Re-send Credentials'"></span>
@@ -381,12 +381,12 @@
             </div>
 
             <!-- Step 2: Sent Confirmation -->
-            <div x-show="recoverStep === 'sent'" class="p-7 sm:p-8 text-center">
+            <div x-show="recoverStep === 'sent'" class="p-6 sm:p-8 text-center">
                 <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 shadow-inner">
                     <i class="fa-solid fa-envelope-circle-check text-2xl"></i>
                 </div>
 
-                <h2 class="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--foreground)]">
+                <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">
                     Company Credentials Re-Sent
                 </h2>
 
@@ -396,20 +396,20 @@
                 </div>
 
                 <p class="mt-3.5 text-sm leading-relaxed text-[var(--muted-foreground)]">
-                    Matching approved accounts receive <code class="font-mono font-bold">@meramotbd.com</code> credentials at their registered personal email.
+                    Matching approved accounts receive <code class="font-mono font-bold text-[var(--foreground)]">@meramotbd.com</code> credentials at their registered personal email.
                 </p>
 
                 <div class="mt-6 space-y-2.5">
                     <button
                         type="button"
                         @click="recoverModalOpen = false"
-                        class="w-full rounded-md bg-[#163625] px-6 py-3 text-sm font-bold text-white shadow-md hover:bg-[#1d4630] transition"
+                        class="meramot-btn-primary w-full py-3 text-sm min-h-[44px]"
                     >
                         Back to Delivery Login
                     </button>
                     <a
                         href="/delivery-agent/status"
-                        class="block w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-6 py-2.5 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-50)] transition"
+                        class="meramot-btn-secondary w-full py-2.5 min-h-[40px]"
                     >
                         Check Application Status
                     </a>

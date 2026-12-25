@@ -28,64 +28,64 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
         pinCode: '12121'
      }">
 
-    <div class="rounded-lg border-2 border-[var(--accent-dark)]/25 bg-[var(--card)] shadow-xl overflow-hidden">
+    <div class="meramot-panel border-2 border-[var(--accent-dark)]/25 shadow-xl overflow-hidden">
         <!-- Gateway Top Bar -->
-        <div class="bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-6 py-5 flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="h-11 w-11 rounded-lg bg-white/15 flex items-center justify-center">
-                    <i class="fa-solid fa-shield-halved text-lg text-[var(--mint-100)]"></i>
+        <div class="bg-[var(--accent-dark)] text-[var(--accent-foreground)] px-5 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="h-11 w-11 rounded-lg bg-white/15 dark:bg-black/15 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-shield-halved text-lg"></i>
                 </div>
-                <div>
-                    <div class="flex items-center gap-2">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
                         <h1 class="text-base font-bold tracking-tight">SSLCommerz × Meramot Secure Pay</h1>
                         <span class="rounded bg-amber-300/95 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-950">Sandbox Simulator</span>
                     </div>
-                    <p class="text-[11px] text-white/80 font-mono mt-0.5">TXN: {{ $payment->transaction_reference }} • {{ $inv?->invoice_number ?? 'INV-PENDING' }}</p>
+                    <p class="text-[11px] opacity-80 font-mono mt-0.5 truncate">TXN: {{ $payment->transaction_reference }} • {{ $inv?->invoice_number ?? 'INV-PENDING' }}</p>
                 </div>
             </div>
-            <div class="text-right">
-                <p class="text-[10px] uppercase tracking-wider text-white/75 font-bold">Amount to Pay</p>
-                <p class="text-2xl font-bold text-white">৳{{ number_format((float) $payment->amount, 2) }}</p>
+            <div class="text-right tabular-nums">
+                <p class="text-[10px] uppercase tracking-wider opacity-75 font-bold">Amount to Pay</p>
+                <p class="text-2xl font-bold">৳{{ number_format((float) $payment->amount, 2) }}</p>
             </div>
         </div>
 
         <!-- Channel Tabs -->
-        <div class="grid grid-cols-4 border-b border-[var(--border)] bg-[var(--mint-100)] text-xs font-semibold">
+        <div class="grid grid-cols-2 sm:grid-cols-4 border-b border-[var(--border)] bg-[var(--mint-100)] text-xs font-semibold">
             <button type="button" @click="tab = 'BKASH'"
-                    :class="tab === 'BKASH' ? 'bg-white text-pink-700 border-b-2 border-pink-600' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
+                    :class="tab === 'BKASH' ? 'bg-white dark:bg-[var(--card)] text-pink-700 dark:text-pink-300 border-b-2 border-pink-600' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                     class="py-3.5 px-2 text-center transition">
                 <i class="fa-solid fa-mobile-screen-button mr-1"></i> bKash
             </button>
             <button type="button" @click="tab = 'NAGAD'"
-                    :class="tab === 'NAGAD' ? 'bg-white text-orange-700 border-b-2 border-orange-600' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
+                    :class="tab === 'NAGAD' ? 'bg-white dark:bg-[var(--card)] text-orange-700 dark:text-orange-300 border-b-2 border-orange-600' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                     class="py-3.5 px-2 text-center transition">
                 <i class="fa-solid fa-wallet mr-1"></i> Nagad
             </button>
             <button type="button" @click="tab = 'ROCKET'"
-                    :class="tab === 'ROCKET' ? 'bg-white text-purple-700 border-b-2 border-purple-600' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
+                    :class="tab === 'ROCKET' ? 'bg-white dark:bg-[var(--card)] text-purple-700 dark:text-purple-300 border-b-2 border-purple-600' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                     class="py-3.5 px-2 text-center transition">
                 <i class="fa-solid fa-bolt mr-1"></i> Rocket
             </button>
             <button type="button" @click="tab = 'CARD'"
-                    :class="tab === 'CARD' ? 'bg-white text-sky-800 border-b-2 border-sky-700' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
+                    :class="tab === 'CARD' ? 'bg-white dark:bg-[var(--card)] text-sky-800 dark:text-sky-300 border-b-2 border-sky-700' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'"
                     class="py-3.5 px-2 text-center transition">
                 <i class="fa-solid fa-credit-card mr-1"></i> Card
             </button>
         </div>
 
-        <div class="p-6 md:p-7 space-y-5">
+        <div class="p-5 sm:p-6 md:p-7 space-y-5">
             <!-- Order Context -->
             @php
                 $isPurePartPayment = $req?->isPureSparePartOrder() ?? false;
             @endphp
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/80 p-4 text-xs flex flex-wrap justify-between gap-3">
-                <div>
+            <div class="meramot-inset p-4 text-xs flex flex-wrap justify-between gap-3">
+                <div class="min-w-0">
                     <p class="font-bold text-[var(--foreground)]">{{ $req?->title ?? ($isPurePartPayment ? 'Spare Parts Order' : 'Verified Electronics Repair') }}</p>
                     <p class="text-[var(--muted-foreground)] mt-0.5">
                         Customer: {{ $req?->customer?->name ?? 'Meramot Customer' }} • {{ $isPurePartPayment ? 'Store' : 'Workshop' }}: {{ $inv?->shop?->name ?? ($isPurePartPayment ? 'Spare Parts Store' : 'Assigned Partner Shop') }}
                     </p>
                 </div>
-                <span class="self-start rounded-md border border-[var(--border)] bg-white px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)]">
+                <span class="self-start rounded-md border border-[var(--border)] bg-white dark:bg-[var(--card)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)] tabular-nums">
                     Order #{{ $payment->repair_request_id }}
                 </span>
             </div>
@@ -106,17 +106,17 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
                             <span x-text="tab"></span> Account Number
                         </label>
                         <input type="text" x-model="walletNumber" required
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]">
+                               class="meramot-input font-mono text-xs">
                     </div>
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Sandbox OTP</label>
                         <input type="text" x-model="otpCode" maxlength="6" required
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-mono text-xs tracking-widest focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]">
+                               class="meramot-input font-mono text-xs tracking-widest">
                     </div>
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">Sandbox Wallet PIN</label>
                         <input type="password" x-model="pinCode" maxlength="6" required
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-mono text-xs tracking-widest focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]">
+                               class="meramot-input font-mono text-xs tracking-widest">
                     </div>
                 </div>
 
@@ -124,20 +124,20 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
                     <div class="sm:col-span-2">
                         <label class="block font-bold text-[var(--foreground)] mb-1">Sandbox Visa / Mastercard Number</label>
                         <input type="text" x-model="cardNumber"
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]">
+                               class="meramot-input font-mono text-xs">
                     </div>
                     <div>
                         <label class="block font-bold text-[var(--foreground)] mb-1">3DS OTP</label>
                         <input type="text" x-model="otpCode" maxlength="6"
-                               class="w-full rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 font-mono text-xs tracking-widest focus:outline-none focus:ring-2 focus:ring-[var(--accent-dark)]">
+                               class="meramot-input font-mono text-xs tracking-widest">
                     </div>
                 </div>
 
-                <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[11px] text-emerald-950 flex items-center justify-between gap-2">
+                <div class="rounded-md bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-[11px] text-emerald-950 flex items-center justify-between gap-2">
                     <span><i class="fa-solid fa-flask mr-1 text-emerald-700"></i> <strong>Sandbox Test Mode:</strong> Pre-filled test wallet &amp; OTP <code class="font-mono font-bold">123456</code> simulate real SSLCommerz callback &amp; payment settlement.</span>
                 </div>
 
-                <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] hover:opacity-95 text-[var(--accent-foreground)] py-3.5 px-6 text-xs font-bold tracking-wide transition shadow-md flex items-center justify-center gap-2">
+                <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] hover:opacity-95 text-[var(--accent-foreground)] py-3.5 px-6 text-xs font-bold tracking-wide transition shadow-md flex items-center justify-center gap-2 tabular-nums">
                     <i class="fa-solid fa-circle-check"></i>
                     <span>Pay ৳{{ number_format((float) $payment->amount, 2) }}</span>
                 </button>
@@ -150,7 +150,7 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
                     <input type="hidden" name="tran_id" value="{{ $payment->transaction_reference }}">
                     <input type="hidden" name="sandbox_sig" value="{{ $sandboxSigFail ?? \App\Http\Controllers\PaymentGatewayController::generateSandboxSignature($payment->transaction_reference, 'fail') }}">
                     <input type="hidden" name="error_reason" value="Simulated issuer decline / insufficient wallet balance">
-                    <button type="submit" class="w-full rounded-md border border-red-300 bg-red-50 hover:bg-red-100 text-red-800 py-2.5 px-4 text-xs font-bold transition">
+                    <button type="submit" class="w-full rounded-md border border-red-300 bg-red-50 hover:bg-red-100 dark:hover:bg-red-950/40 text-red-800 py-2.5 px-4 text-xs font-bold transition">
                         <i class="fa-solid fa-ban mr-1"></i> Simulate Declined Payment
                     </button>
                 </form>

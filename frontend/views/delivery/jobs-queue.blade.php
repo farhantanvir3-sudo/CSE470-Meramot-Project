@@ -23,22 +23,22 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
     $canAct = (bool) ($isApprovedAgent ?? false);
 @endphp
 
-<div class="space-y-6">
+<div class="space-y-5 sm:space-y-6">
     <!-- Page Header -->
-    <section class="rounded-lg border border-[#d9e5d5] bg-white p-5 sm:p-6 shadow-sm">
+    <section class="meramot-panel p-5 sm:p-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div class="min-w-0">
-                <p class="text-xs font-semibold uppercase tracking-wide text-[#163625]/65">Courier Dispatch</p>
-                <h1 class="mt-1 text-2xl font-semibold text-[#163625]">Delivery Job Queue</h1>
-                <p class="mt-1 text-xs sm:text-sm text-[#163625]/70">
+                <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--muted-foreground)]">Courier Dispatch</p>
+                <h1 class="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">Delivery Job Queue</h1>
+                <p class="mt-1 text-xs sm:text-sm text-[var(--muted-foreground)]">
                     Accept open pickup or return tasks and keep handover milestones synchronized.
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <a href="/delivery" class="rounded-md border border-[#d9e5d5] bg-[#f8fbf6] px-4 py-2 text-xs font-bold text-[#163625] hover:bg-[#eef4ea] transition">
+                <a href="/delivery" class="meramot-btn-secondary min-h-[40px]">
                     Dashboard
                 </a>
-                <a href="/delivery/map" class="inline-flex items-center gap-1.5 rounded-md bg-[#163625] px-4 py-2 text-xs font-bold text-[#E4FCD5] hover:opacity-90 transition">
+                <a href="/delivery/map" class="meramot-btn-primary min-h-[40px]">
                     <i class="fa-solid fa-map-location-dot"></i>
                     <span>Delivery Map</span>
                 </a>
@@ -55,7 +55,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                     <p class="text-amber-900/85">Sign in with an approved <span class="font-mono">@meramotbd.com</span> courier account to accept jobs and verify handover codes.</p>
                 </div>
             </div>
-            <a href="/delivery/login" class="shrink-0 rounded-md bg-[#163625] px-4 py-2 text-xs font-bold text-[#E4FCD5] hover:opacity-90 transition text-center">
+            <a href="/delivery/login" class="meramot-btn-primary shrink-0 min-h-[40px] text-center">
                 Courier Sign In
             </a>
         </section>
@@ -63,17 +63,17 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
 
     <!-- Compact Summary KPIs -->
     <section class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div class="rounded-lg border border-[#d9e5d5] bg-white p-4 shadow-sm min-w-0">
-            <p class="text-xs font-semibold text-[#163625]/65">Available to Accept</p>
-            <p class="mt-1 text-2xl font-semibold text-[#163625]">{{ $availableList->count() }}</p>
+        <div class="meramot-panel p-4 min-w-0">
+            <p class="text-xs font-semibold text-[var(--muted-foreground)]">Available to Accept</p>
+            <p class="mt-1 text-2xl font-bold text-[var(--foreground)] tabular-nums">{{ $availableList->count() }}</p>
         </div>
-        <div class="rounded-lg border border-[#d9e5d5] bg-white p-4 shadow-sm min-w-0">
-            <p class="text-xs font-semibold text-[#163625]/65">Active Trips</p>
-            <p class="mt-1 text-2xl font-semibold text-[#163625]">{{ $activeList->count() }}</p>
+        <div class="meramot-panel p-4 min-w-0">
+            <p class="text-xs font-semibold text-[var(--muted-foreground)]">Active Trips</p>
+            <p class="mt-1 text-2xl font-bold text-[var(--foreground)] tabular-nums">{{ $activeList->count() }}</p>
         </div>
-        <div class="rounded-lg border border-[#d9e5d5] bg-white p-4 shadow-sm min-w-0">
-            <p class="text-xs font-semibold text-[#163625]/65">Completed Trips</p>
-            <p class="mt-1 text-2xl font-semibold text-emerald-700">{{ $completedList->count() }}</p>
+        <div class="meramot-panel p-4 min-w-0">
+            <p class="text-xs font-semibold text-[var(--muted-foreground)]">Completed Trips</p>
+            <p class="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{{ $completedList->count() }}</p>
         </div>
     </section>
 
@@ -92,14 +92,14 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
             @foreach($tabLinks as $t)
                 <a
                     href="{{ request()->fullUrlWithQuery(['tab' => $t['key']]) }}"
-                    class="rounded-md px-4 py-2 text-xs font-bold border transition {{ $currentTab === $t['key'] ? 'bg-[#163625] text-[#E4FCD5] border-[#163625]' : 'bg-white text-[#163625] border-[#d9e5d5] hover:bg-[#eef4ea]' }}"
+                    class="min-h-[40px] sm:min-h-[36px] inline-flex items-center rounded-md px-4 py-2 text-xs font-bold border transition tabular-nums {{ $currentTab === $t['key'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)] shadow-sm' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}"
                 >
                     {{ $t['label'] }}
                 </a>
             @endforeach
         </div>
 
-        <form method="GET" action="/delivery/jobs-queue" class="rounded-lg border border-[#d9e5d5] bg-white p-3.5 shadow-sm flex flex-col lg:flex-row gap-2.5">
+        <form method="GET" action="/delivery/jobs-queue" class="meramot-panel p-3.5 flex flex-col lg:flex-row gap-2.5">
             <input type="hidden" name="tab" value="{{ $currentTab }}">
             <div class="flex-1 min-w-0">
                 <input
@@ -107,25 +107,25 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                     name="q"
                     value="{{ $search ?? '' }}"
                     placeholder="Search tracking code, neighbourhood, pickup or workshop..."
-                    class="w-full rounded-xl border border-[#c8dac2] bg-[#f8fbf6] px-3.5 py-2 text-xs font-medium text-[#163625] outline-none focus:border-[#163625]"
+                    class="meramot-input min-h-[40px]"
                 >
             </div>
             <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                <select name="direction" class="rounded-xl border border-[#c8dac2] bg-[#f8fbf6] px-3 py-2 text-xs font-bold text-[#163625] outline-none focus:border-[#163625]">
+                <select name="direction" aria-label="Filter by delivery direction" class="meramot-input w-full sm:w-auto font-semibold min-h-[40px]">
                     <option value="">All Directions</option>
                     <option value="TO_SHOP" {{ ($directionFilter ?? '') === 'TO_SHOP' ? 'selected' : '' }}>Customer &rarr; Shop</option>
                     <option value="TO_CUSTOMER" {{ ($directionFilter ?? '') === 'TO_CUSTOMER' ? 'selected' : '' }}>Shop &rarr; Customer</option>
                 </select>
-                <select name="type" class="rounded-xl border border-[#c8dac2] bg-[#f8fbf6] px-3 py-2 text-xs font-bold text-[#163625] outline-none focus:border-[#163625]">
+                <select name="type" aria-label="Filter by delivery speed" class="meramot-input w-full sm:w-auto font-semibold min-h-[40px]">
                     <option value="">All Speeds</option>
                     <option value="EXPRESS" {{ ($typeFilter ?? '') === 'EXPRESS' ? 'selected' : '' }}>Express Priority</option>
                     <option value="REGULAR" {{ ($typeFilter ?? '') === 'REGULAR' ? 'selected' : '' }}>Standard</option>
                 </select>
-                <button type="submit" class="rounded-xl bg-[#163625] px-4 py-2 text-xs font-bold text-[#E4FCD5] hover:opacity-90 transition">
+                <button type="submit" class="meramot-btn-primary min-h-[40px] px-4">
                     Filter
                 </button>
                 @if(!empty($search) || !empty($directionFilter) || !empty($typeFilter))
-                    <a href="/delivery/jobs-queue?tab={{ $currentTab }}" class="rounded-xl border border-[#d9e5d5] px-3 py-2 text-xs font-bold text-[#163625] hover:bg-[#eef4ea] transition">
+                    <a href="/delivery/jobs-queue?tab={{ $currentTab }}" class="meramot-btn-secondary min-h-[40px] px-3">
                         Reset
                     </a>
                 @endif
@@ -135,20 +135,20 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
 
     <!-- Section 1: Open Dispatch Pool -->
     @if(in_array($currentTab, ['all', 'pool'], true))
-        <section class="rounded-lg border border-[#d9e5d5] bg-white p-5 sm:p-6 shadow-sm space-y-4">
+        <section class="meramot-panel p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base sm:text-lg font-bold text-[#163625]">Available Pickup &amp; Return Tasks</h2>
-                    <p class="text-xs text-[#163625]/70">Claim an unassigned job to lock dispatch and schedule courier pickup.</p>
+                    <h2 class="text-base sm:text-lg font-bold tracking-tight text-[var(--foreground)]">Available Pickup &amp; Return Tasks</h2>
+                    <p class="text-xs text-[var(--muted-foreground)]">Claim an unassigned job to lock dispatch and schedule courier pickup.</p>
                 </div>
-                <span class="rounded-md border border-[#d9e5d5] bg-[#eef4ea] px-3 py-1 font-mono text-xs font-bold text-[#163625]">
+                <span class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 font-mono text-xs font-bold text-[var(--foreground)] tabular-nums">
                     {{ $availableList->count() }} Open
                 </span>
             </div>
 
             @if($availableList->isEmpty())
-                <div class="rounded-lg border border-dashed border-[#d9e5d5] bg-[#f8fbf6] p-6 text-center">
-                    <p class="text-xs font-semibold text-[#163625]/70">No unassigned pickup or return jobs waiting right now.</p>
+                <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 p-6 text-center">
+                    <p class="text-xs font-semibold text-[var(--muted-foreground)]">No unassigned pickup or return jobs waiting right now.</p>
                 </div>
             @else
                 <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -160,52 +160,52 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                             $isExpress = strtoupper((string) $job->type) === 'EXPRESS';
                             $isPartsDelivery = strtoupper((string) ($job->shipment_purpose ?? '')) === 'PARTS_DELIVERY';
                         @endphp
-                        <article class="rounded-lg border border-[#d9e5d5] bg-[#f8fbf6] p-4 flex flex-col justify-between gap-4 min-w-0">
+                        <article class="meramot-inset p-4 flex flex-col justify-between gap-4 min-w-0">
                             <div class="space-y-3 min-w-0">
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold border {{ $isReturn ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-[#eef4ea] text-[#163625] border-[#d9e5d5]' }}">
+                                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold border {{ $isReturn ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]' }}">
                                             {{ $isReturn ? ($isPartsDelivery ? 'Store → Customer' : 'Shop → Customer') : 'Customer → Shop' }}
                                         </span>
                                         @if($isPartsDelivery)
                                             <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-sky-50 text-sky-900 border-sky-200">Parts Delivery</span>
                                         @endif
                                         @if($job->is_cod && !$job->cod_collected_at)
-                                            <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-amber-100 text-amber-950 border-amber-300">COLLECT COD: ৳{{ number_format((float) ($job->cod_amount ?? 0), 2) }}</span>
+                                            <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-amber-100 text-amber-950 border-amber-300 tabular-nums">COLLECT COD: ৳{{ number_format((float) ($job->cod_amount ?? 0), 2) }}</span>
                                         @elseif(!$job->is_cod)
                                             <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-100 text-emerald-900 border-emerald-300">PREPAID ONLINE</span>
                                         @else
-                                            <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-50 text-emerald-900 border-emerald-300">COD COLLECTED: ৳{{ number_format((float) ($job->cod_amount ?? 0), 2) }}</span>
+                                            <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-50 text-emerald-900 border-emerald-300 tabular-nums">COD COLLECTED: ৳{{ number_format((float) ($job->cod_amount ?? 0), 2) }}</span>
                                         @endif
-                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold border {{ $isExpress ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-white text-[#163625]/75 border-[#d9e5d5]' }}">
+                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold border {{ $isExpress ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)]' }}">
                                             {{ $isExpress ? 'Express' : 'Standard' }}
                                         </span>
                                         @if($job->tracking_code)
-                                            <span class="font-mono text-[11px] text-[#163625]/60">{{ $job->tracking_code }}</span>
+                                            <span class="font-mono text-[11px] text-[var(--muted-foreground)]">{{ $job->tracking_code }}</span>
                                         @endif
                                     </div>
                                     <div class="text-right shrink-0">
-                                        <span class="rounded bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
+                                        <span class="rounded bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 text-xs font-mono font-semibold text-emerald-900 tabular-nums">
                                             BDT {{ number_format((float) ($job->fee ?? 120), 0) }}
                                         </span>
                                         @if($job->distance_km)
-                                            <p class="mt-0.5 text-[10px] font-semibold text-[#163625]/60">{{ number_format((float) $job->distance_km, 1) }} km est.</p>
+                                            <p class="mt-0.5 text-[10px] font-semibold text-[var(--muted-foreground)] tabular-nums">{{ number_format((float) $job->distance_km, 1) }} km est.</p>
                                         @endif
                                     </div>
                                 </div>
 
                                 <div class="min-w-0">
-                                    <h3 class="text-sm font-bold text-[#163625] break-words">
+                                    <h3 class="text-sm font-bold text-[var(--foreground)] break-words">
                                         {{ $req?->title ?? ('Delivery Task #' . $job->id) }}
                                     </h3>
                                     @if($shop?->name)
-                                        <p class="text-xs text-[#163625]/70 mt-0.5 break-words">{{ $isPartsDelivery ? 'Store' : 'Workshop' }}: {{ $shop->name }}</p>
+                                        <p class="text-xs text-[var(--muted-foreground)] mt-0.5 break-words">{{ $isPartsDelivery ? 'Store' : 'Workshop' }}: {{ $shop->name }}</p>
                                     @endif
                                 </div>
 
-                                <div class="rounded-xl border border-[#d9e5d5] bg-white p-3 space-y-1.5 text-xs text-[#163625]/80">
-                                    <p class="break-words"><strong class="text-[#163625]">Pickup:</strong> {{ $job->pickup_address }}</p>
-                                    <p class="break-words"><strong class="text-[#163625]">Dropoff:</strong> {{ $job->dropoff_address }}</p>
+                                <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5 text-xs text-[var(--muted-foreground)]">
+                                    <p class="break-words"><strong class="text-[var(--foreground)]">Pickup:</strong> {{ $job->pickup_address }}</p>
+                                    <p class="break-words"><strong class="text-[var(--foreground)]">Dropoff:</strong> {{ $job->dropoff_address }}</p>
                                 </div>
                             </div>
 
@@ -213,16 +213,16 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                 @if($canAct)
                                     <form method="POST" action="/delivery/jobs/{{ $job->id }}/claim" class="flex-1 min-w-[140px]">
                                         @csrf
-                                        <button type="submit" class="w-full rounded-md bg-[#163625] px-4 py-2.5 text-xs font-bold text-[#E4FCD5] hover:opacity-90 transition">
+                                        <button type="submit" class="meramot-btn-primary w-full min-h-[40px]">
                                             Accept Job
                                         </button>
                                     </form>
                                 @else
-                                    <span class="text-[11px] font-semibold text-[#163625]/60">Courier sign-in required to accept</span>
+                                    <span class="text-[11px] font-semibold text-[var(--muted-foreground)]">Courier sign-in required to accept</span>
                                 @endif
 
                                 @if($canAct)
-                                    <a href="/delivery/order/{{ $job->id }}" class="rounded-md border border-[#d9e5d5] bg-white px-3.5 py-2 text-xs font-bold text-[#163625] hover:bg-[#eef4ea] transition">
+                                    <a href="/delivery/order/{{ $job->id }}" class="meramot-btn-secondary min-h-[40px] px-3.5">
                                         Details
                                     </a>
                                 @endif
@@ -236,21 +236,21 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
 
     <!-- Section 2: Active Assigned Tasks & Milestone Synchronization -->
     @if(in_array($currentTab, ['all', 'active'], true))
-        <section class="rounded-lg border border-[#d9e5d5] bg-white p-5 sm:p-6 shadow-sm space-y-4">
+        <section class="meramot-panel p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base sm:text-lg font-bold text-[#163625]">Active Tasks &amp; Milestone Sync</h2>
-                    <p class="text-xs text-[#163625]/70">Update custody status from Pickup Scheduled through At Shop, Out for Delivery, and Delivered.</p>
+                    <h2 class="text-base sm:text-lg font-bold tracking-tight text-[var(--foreground)]">Active Tasks &amp; Milestone Sync</h2>
+                    <p class="text-xs text-[var(--muted-foreground)]">Update custody status from Pickup Scheduled through At Shop, Out for Delivery, and Delivered.</p>
                 </div>
-                <span class="rounded-md border border-[#d9e5d5] bg-[#eef4ea] px-3 py-1 font-mono text-xs font-bold text-[#163625]">
+                <span class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 font-mono text-xs font-bold text-[var(--foreground)] tabular-nums">
                     {{ $activeList->count() }} Active
                 </span>
             </div>
 
             @if($activeList->isEmpty())
-                <div class="rounded-lg border border-dashed border-[#d9e5d5] bg-[#f8fbf6] p-6 text-center space-y-3">
-                    <p class="text-xs font-semibold text-[#163625]/70">No active deliveries assigned to your account right now.</p>
-                    <a href="/delivery/earnings" class="inline-flex items-center gap-1.5 rounded-md border border-[#d9e5d5] bg-white px-4 py-2 text-xs font-bold text-[#163625] hover:bg-[#eef4ea] transition">
+                <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 p-6 text-center space-y-3">
+                    <p class="text-xs font-semibold text-[var(--muted-foreground)]">No active deliveries assigned to your account right now.</p>
+                    <a href="/delivery/earnings" class="meramot-btn-secondary min-h-[40px]">
                         <i class="fa-solid fa-wallet"></i>
                         <span>View Earnings Ledger</span>
                     </a>
@@ -272,24 +272,24 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                             $badgeClass = match ($statusUpper) {
                                 'IN_TRANSIT', 'PICKED_UP' => 'bg-sky-100 text-sky-900 border-sky-300',
                                 'DISPATCHED', 'SCHEDULED' => 'bg-amber-100 text-amber-900 border-amber-300',
-                                default => 'bg-white text-[#163625] border-[#d9e5d5]',
+                                default => 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]',
                             };
                         @endphp
-                        <article class="rounded-lg border border-[#d9e5d5] border-l-4 border-l-[#163625] bg-[#f8fbf6] p-4 space-y-3.5 min-w-0">
+                        <article class="meramot-inset border-l-4 border-l-[var(--accent-dark)] p-4 space-y-3.5 min-w-0">
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                                    <span class="rounded px-2.5 py-0.5 text-[10px] font-bold border {{ $isReturn ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-[#eef4ea] text-[#163625] border-[#d9e5d5]' }}">
+                                    <span class="rounded px-2.5 py-0.5 text-[10px] font-bold border {{ $isReturn ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]' }}">
                                         {{ $isPartsDelivery ? 'Parts Delivery' : ($isReturn ? 'Return Delivery' : 'Inbound Pickup') }}
                                     </span>
                                     @if($active->is_cod && !$active->cod_collected_at)
-                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-amber-100 text-amber-950 border-amber-300">COLLECT COD: ৳{{ number_format((float) ($active->cod_amount ?? 0), 2) }}</span>
+                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-amber-100 text-amber-950 border-amber-300 tabular-nums">COLLECT COD: ৳{{ number_format((float) ($active->cod_amount ?? 0), 2) }}</span>
                                     @elseif(!$active->is_cod)
                                         <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-100 text-emerald-900 border-emerald-300">PREPAID ONLINE</span>
                                     @else
-                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-50 text-emerald-900 border-emerald-300">COD COLLECTED: ৳{{ number_format((float) ($active->cod_amount ?? 0), 2) }}</span>
+                                        <span class="rounded px-2 py-0.5 text-[10px] font-bold border bg-emerald-50 text-emerald-900 border-emerald-300 tabular-nums">COD COLLECTED: ৳{{ number_format((float) ($active->cod_amount ?? 0), 2) }}</span>
                                     @endif
                                     @if($active->tracking_code)
-                                        <span class="font-mono text-[11px] font-semibold text-[#163625]/70">{{ $active->tracking_code }}</span>
+                                        <span class="font-mono text-[11px] font-semibold text-[var(--muted-foreground)]">{{ $active->tracking_code }}</span>
                                     @endif
                                 </div>
                                 <span class="shrink-0 rounded border px-2.5 py-0.5 text-[11px] font-bold {{ $badgeClass }}">
@@ -298,56 +298,56 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                             </div>
 
                             <div class="min-w-0">
-                                <h3 class="text-sm font-bold text-[#163625] break-words">
+                                <h3 class="text-sm font-bold text-[var(--foreground)] break-words">
                                     {{ $req?->title ?? ('Delivery Trip #' . $active->id) }}
                                 </h3>
-                                <p class="mt-0.5 text-xs text-[#163625]/70 break-words">
+                                <p class="mt-0.5 text-xs text-[var(--muted-foreground)] break-words">
                                     @if($shop?->name)
                                         <span>{{ $shop->name }}</span>
                                     @endif
                                     @if($cust?->name)
                                         <span> &bull; {{ $cust->name }}</span>
                                     @endif
-                                    <span> &bull; Fee: <strong>BDT {{ number_format((float) ($active->fee ?? 0), 0) }}</strong></span>
+                                    <span> &bull; Fee: <strong class="text-[var(--foreground)] font-mono tabular-nums">BDT {{ number_format((float) ($active->fee ?? 0), 0) }}</strong></span>
                                 </p>
                             </div>
 
                             <!-- 4-Step Canonical Milestone Bar -->
                             <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 gap-1.5">
                                 @foreach($stages as $stage)
-                                    <div class="rounded-lg border px-2.5 py-1.5 text-center {{ $stage['state'] === 'done' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : ($stage['state'] === 'current' ? 'bg-[#163625] border-[#163625] text-[#E4FCD5]' : 'bg-white border-[#d9e5d5] text-[#163625]/55') }}">
+                                    <div class="rounded-md border px-2.5 py-1.5 text-center {{ $stage['state'] === 'done' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : ($stage['state'] === 'current' ? 'bg-[var(--accent-dark)] border-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)]') }}">
                                         <p class="text-[10px] font-bold leading-tight">{{ $stage['label'] }}</p>
                                     </div>
                                 @endforeach
                             </div>
 
                             <!-- Addresses -->
-                            <div class="rounded-xl border border-[#d9e5d5] bg-white p-3 space-y-1 text-xs text-[#163625]/80">
-                                <p class="break-words"><strong class="text-[#163625]">Pickup:</strong> {{ $active->pickup_address }}</p>
-                                <p class="break-words"><strong class="text-[#163625]">Dropoff:</strong> {{ $active->dropoff_address }}</p>
+                            <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3 space-y-1 text-xs text-[var(--muted-foreground)]">
+                                <p class="break-words"><strong class="text-[var(--foreground)]">Pickup:</strong> {{ $active->pickup_address }}</p>
+                                <p class="break-words"><strong class="text-[var(--foreground)]">Dropoff:</strong> {{ $active->dropoff_address }}</p>
                             </div>
 
                             <!-- Inline Milestone Advance Form -->
                             @if($canAct && $nextAction)
-                                <form method="POST" action="/delivery/jobs/{{ $active->id }}/milestone" class="rounded-xl border border-[#d9e5d5] bg-white p-3 space-y-2.5">
+                                <form method="POST" action="/delivery/jobs/{{ $active->id }}/milestone" class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3 space-y-2.5">
                                     @csrf
                                     <input type="hidden" name="milestone" value="{{ $nextAction['target'] }}">
 
                                     @if($requiresCodConfirm)
                                         <input type="hidden" name="enforce_cod_gate" value="1">
-                                        <label class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950 cursor-pointer">
+                                        <label class="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-950 cursor-pointer">
                                             <input type="checkbox" name="cod_collected" value="1" required class="mt-0.5 h-4 w-4 rounded accent-amber-700 shrink-0">
-                                            <span>I collected ৳{{ number_format((float) ($active->cod_amount ?? 0), 2) }} cash from customer</span>
+                                            <span class="tabular-nums">I collected ৳{{ number_format((float) ($active->cod_amount ?? 0), 2) }} cash from customer</span>
                                         </label>
                                     @endif
 
                                     @if($nextAction['requires_otp'])
                                         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                            <span class="font-semibold text-[#163625]">{{ $nextAction['otp_prompt'] }}</span>
+                                            <span class="font-semibold text-[var(--foreground)]">{{ $nextAction['otp_prompt'] }}</span>
                                             @if($nextAction['demo_otp'] && (session('dev_mode', false) || config('app.debug')))
                                                 <details class="text-[11px]">
-                                                    <summary class="cursor-pointer font-bold text-[#163625]/70 hover:text-[#163625]">Demo OTP Helper</summary>
-                                                    <span class="ml-1 rounded bg-[#eef4ea] px-2 py-0.5 font-mono font-bold text-[#163625] border border-[#d9e5d5]">{{ $nextAction['demo_otp'] }}</span>
+                                                    <summary class="cursor-pointer font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Demo OTP Helper</summary>
+                                                    <span class="ml-1 rounded bg-[var(--mint-100)] px-2 py-0.5 font-mono font-bold text-[var(--foreground)] border border-[var(--border)]">{{ $nextAction['demo_otp'] }}</span>
                                                 </details>
                                             @endif
                                         </div>
@@ -361,14 +361,14 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                                 maxlength="4"
                                                 required
                                                 placeholder="4-digit OTP"
-                                                class="w-full sm:w-32 rounded-xl border border-[#c8dac2] bg-[#f8fbf6] px-3 py-2 text-center font-mono text-sm font-bold tracking-widest text-[#163625] outline-none focus:border-[#163625]"
+                                                class="meramot-input w-full sm:w-32 text-center font-mono font-bold tracking-widest min-h-[40px]"
                                             >
-                                            <button type="submit" class="flex-1 rounded-xl bg-[#163625] px-4 py-2 text-xs font-bold text-[#E4FCD5] hover:opacity-90 transition">
+                                            <button type="submit" class="meramot-btn-primary flex-1 min-h-[40px]">
                                                 {{ $nextAction['label'] }}
                                             </button>
                                         </div>
                                     @else
-                                        <button type="submit" class="w-full rounded-xl bg-[#163625] px-4 py-2.5 text-xs font-bold text-[#E4FCD5] hover:opacity-90 transition">
+                                        <button type="submit" class="meramot-btn-primary w-full min-h-[40px]">
                                             {{ $nextAction['label'] }} &rarr;
                                         </button>
                                     @endif
@@ -381,35 +381,35 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                         <form method="POST" action="/delivery/jobs/{{ $active->id }}/release" onsubmit="return confirm('Release this trip back to the open pool?');">
                                             @csrf
                                             <input type="hidden" name="reason" value="Courier released trip prior to pickup">
-                                            <button type="submit" class="rounded-md border border-amber-300 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition">
+                                            <button type="submit" class="rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition">
                                                 Release to Pool
                                             </button>
                                         </form>
                                     @endif
 
                                     <details class="w-full">
-                                        <summary class="cursor-pointer text-[11px] font-semibold text-rose-800 hover:underline">Report Field Exception</summary>
+                                        <summary class="cursor-pointer text-[11px] font-semibold text-rose-700 dark:text-rose-400 hover:underline">Report Field Exception</summary>
                                         <form method="POST" action="/delivery/jobs/{{ $active->id }}/exception" class="mt-2 flex flex-col sm:flex-row gap-2">
                                             @csrf
-                                            <input type="text" name="reason" required minlength="5" maxlength="300" placeholder="Customer unreachable, road closure, address issue..." class="flex-1 rounded-xl border border-[#c8dac2] bg-white px-3 py-1.5 text-xs text-[#163625] outline-none focus:border-[#163625]">
-                                            <button type="submit" class="rounded-xl bg-rose-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-800 transition">Send Alert</button>
+                                            <input type="text" name="reason" required minlength="5" maxlength="300" placeholder="Customer unreachable, road closure, address issue..." class="meramot-input flex-1 min-h-[38px]">
+                                            <button type="submit" class="rounded-md bg-rose-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-800 transition min-h-[38px]">Send Alert</button>
                                         </form>
                                     </details>
                                 </div>
                             @endif
 
                             <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
-                                <a href="/delivery/order/{{ $active->id }}" class="font-bold text-[#163625] hover:underline">
+                                <a href="/delivery/order/{{ $active->id }}" class="font-bold text-[var(--accent-dark)] hover:underline">
                                     Trip Timeline &rarr;
                                 </a>
                                 <div class="flex items-center gap-3">
                                     @if($active->delivery_agent_id)
-                                        <a href="{{ route('support.rider-chat.show', ['riderId' => $active->delivery_agent_id, 'delivery_job_id' => $active->id]) }}" class="inline-flex items-center gap-1 rounded-md border border-[#163625] bg-[#163625] px-2.5 py-1 text-[11px] font-bold text-[#E4FCD5] hover:opacity-90 transition">
+                                        <a href="{{ route('support.rider-chat.show', ['riderId' => $active->delivery_agent_id, 'delivery_job_id' => $active->id]) }}" class="meramot-btn-primary px-2.5 py-1 text-[11px]">
                                             <i class="fa-solid fa-comments"></i>
                                             <span>Chat</span>
                                         </a>
                                     @endif
-                                    <a href="/tracking/{{ $active->id }}" class="font-semibold text-[#163625]/75 hover:text-[#163625] hover:underline">
+                                    <a href="/tracking/{{ $active->id }}" class="font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:underline">
                                         <i class="fa-solid fa-location-dot mr-1"></i>Route Map
                                     </a>
                                 </div>
@@ -423,26 +423,26 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
 
     <!-- Section 3: Recent Completed Trips -->
     @if(in_array($currentTab, ['all', 'completed'], true) && ($currentTab === 'completed' || $completedList->isNotEmpty()))
-        <section class="rounded-lg border border-[#d9e5d5] bg-white p-5 sm:p-6 shadow-sm space-y-4">
+        <section class="meramot-panel p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-base sm:text-lg font-bold text-[#163625]">Completed Handovers</h2>
-                    <p class="text-xs text-[#163625]/70">Verified deliveries with settled rider trip fees.</p>
+                    <h2 class="text-base sm:text-lg font-bold tracking-tight text-[var(--foreground)]">Completed Handovers</h2>
+                    <p class="text-xs text-[var(--muted-foreground)]">Verified deliveries with settled rider trip fees.</p>
                 </div>
             </div>
 
             @if($completedList->isEmpty())
-                <div class="rounded-lg border border-dashed border-[#d9e5d5] bg-[#f8fbf6] p-6 text-center">
-                    <p class="text-xs font-semibold text-[#163625]/70">No completed delivery trips yet.</p>
+                <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 p-6 text-center">
+                    <p class="text-xs font-semibold text-[var(--muted-foreground)]">No completed delivery trips yet.</p>
                 </div>
             @else
-                <div class="divide-y divide-[#d9e5d5]">
+                <div class="divide-y divide-[var(--border)]">
                     @foreach($completedList as $done)
                         @php $req = $done->repairRequest ?? $done->repairJob?->repairRequest; @endphp
                         <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                             <div class="min-w-0">
-                                <p class="font-bold text-[#163625] break-words">{{ $req?->title ?? ('Delivery #' . $done->id) }}</p>
-                                <p class="text-[#163625]/65">
+                                <p class="font-bold text-[var(--foreground)] break-words">{{ $req?->title ?? ('Delivery #' . $done->id) }}</p>
+                                <p class="text-[var(--muted-foreground)]">
                                     {{ $done->tracking_code ?: ('Trip #' . $done->id) }}
                                     &bull; {{ DeliveryLifecycleService::milestoneLabel($done) }}
                                     @if($done->delivered_at)
@@ -454,8 +454,8 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                 <span class="rounded bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 font-bold text-emerald-900">
                                     {{ DeliveryLifecycleService::milestoneLabel($done) }}
                                 </span>
-                                <span class="font-semibold text-[#163625]">BDT {{ number_format((float) ($done->fee ?? 0), 0) }}</span>
-                                <a href="/delivery/order/{{ $done->id }}" class="font-bold text-[#163625] hover:underline">View</a>
+                                <span class="font-mono font-semibold text-[var(--foreground)] tabular-nums">BDT {{ number_format((float) ($done->fee ?? 0), 0) }}</span>
+                                <a href="/delivery/order/{{ $done->id }}" class="font-bold text-[var(--accent-dark)] hover:underline">View</a>
                             </div>
                         </div>
                     @endforeach
