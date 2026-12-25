@@ -517,8 +517,9 @@ class NafiulBugReportAuditTest extends TestCase
 
         $this->assertDatabaseMissing('delivery_agents', ['id' => $cleanAgent->id]);
 
-        // Gate 2 regression: rider with ONLY active/reassigned custody job + LocationLog + RiderChatMessage (zero RiderEarnings/VendorPayout) still soft-deletes & preserves telemetry/chat
+        // Gate 2 regression updated for Bug #27 & #30: rider holding an IN_TRANSIT job CANNOT be deleted; once reassigned, rider soft-deletes & preserves telemetry/chat
         [$custodyUser, $custodyAgent] = $this->createApprovedCourier('Telemetry Chat Rider');
+        [, $recoveryAgent] = $this->createApprovedCourier('Recovery Rider');
         [, , $custodyJob] = $this->createRepairOrderWithDeliveryJob(
             $customer,
             $shop,
@@ -541,13 +542,36 @@ class NafiulBugReportAuditTest extends TestCase
             'message' => 'Telemetry custody ping',
         ]);
 
+        // Deleting while holding IN_TRANSIT device MUST be blocked (Bug #27)
+        $this->actingAs($admin)
+            ->delete("/admin/delivery-agents/{$custodyAgent->id}")
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted('delivery_agents', ['id' => $custodyAgent->id]);
+        $this->assertSame($custodyAgent->id, $custodyJob->fresh()->delivery_agent_id);
+        $this->assertSame('IN_TRANSIT', $custodyJob->fresh()->status);
+
+        // Reassign IN_TRANSIT job to recovery rider (Bug #30) preserving custody status
+        $this->actingAs($admin)
+            ->post("/admin/delivery-jobs/{$custodyJob->id}/reassign", [
+                'target_agent_id' => $recoveryAgent->id,
+                'reason' => 'Device handed over to recovery courier',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame($recoveryAgent->id, $custodyJob->fresh()->delivery_agent_id);
+        $this->assertSame('IN_TRANSIT', $custodyJob->fresh()->status);
+
+        // Now former rider can be archived cleanly without resetting the trip, preserving telemetry & chat
         $this->actingAs($admin)
             ->delete("/admin/delivery-agents/{$custodyAgent->id}")
             ->assertRedirect();
 
         $this->assertSoftDeleted('delivery_agents', ['id' => $custodyAgent->id]);
-        $this->assertNull($custodyJob->fresh()->delivery_agent_id);
-        $this->assertSame('PENDING', $custodyJob->fresh()->status);
+        $this->assertSame($recoveryAgent->id, $custodyJob->fresh()->delivery_agent_id);
+        $this->assertSame('IN_TRANSIT', $custodyJob->fresh()->status);
         $this->assertDatabaseHas('location_logs', ['id' => $locLog->id, 'delivery_agent_id' => $custodyAgent->id]);
         $this->assertDatabaseHas('rider_chat_messages', ['id' => $chatMsg->id, 'sender_user_id' => $custodyUser->id]);
     }
@@ -696,6 +720,9 @@ class NafiulBugReportAuditTest extends TestCase
             'nid_number' => $sharedNid,
             'vehicle_type' => 'motorcycle',
             'license_number' => 'DK-101010-M',
+            'profile_picture' => $this->fakePngUpload('p1.png'),
+            'nid_document' => $this->fakePngUpload('n1.png'),
+            'license_document' => $this->fakePngUpload('l1.png'),
         ])->assertSessionHasErrors('nid_number');
 
         // 2. Soft-delete first rider -> NID remains blocked on registration
@@ -707,6 +734,9 @@ class NafiulBugReportAuditTest extends TestCase
             'nid_number' => $sharedNid,
             'vehicle_type' => 'motorcycle',
             'license_number' => 'DK-202020-M',
+            'profile_picture' => $this->fakePngUpload('p2.png'),
+            'nid_document' => $this->fakePngUpload('n2.png'),
+            'license_document' => $this->fakePngUpload('l2.png'),
         ])->assertSessionHasErrors('nid_number');
 
         // 3. Edit flow also rejects switching NID to another rider's NID
@@ -718,6 +748,9 @@ class NafiulBugReportAuditTest extends TestCase
             'nid_number' => $secondNid,
             'vehicle_type' => 'scooter',
             'license_number' => 'DK-303030-S',
+            'profile_picture' => $this->fakePngUpload('p3.png'),
+            'nid_document' => $this->fakePngUpload('n3.png'),
+            'license_document' => $this->fakePngUpload('l3.png'),
         ])->assertRedirect('/delivery/login');
 
         $secondAgent = DeliveryAgent::where('personal_email', 'second.nid@gmail.com')->firstOrFail();
@@ -896,7 +929,7 @@ class NafiulBugReportAuditTest extends TestCase
 
         $canonical = DeliveryLifecycleService::canonicalStages($job);
         $this->assertCount(4, $canonical);
-        $this->assertSame(['Pickup Scheduled', 'Picked Up', 'En Route to Shop', 'At Shop'], array_column($canonical, 'label'));
+        $this->assertSame(['En Route to Customer', 'Picked Up', 'En Route to Shop', 'At Shop'], array_column($canonical, 'label'));
 
         $queueResp = $this->actingAs($riderUser)->get('/delivery/jobs-queue?tab=active');
         $queueResp->assertStatus(200);
@@ -1096,7 +1129,12 @@ class NafiulBugReportAuditTest extends TestCase
         // Update first job to be the newest delivered_at so smaller ID must rank BEFORE larger ID
         $olderJobSmallerId->update(['delivered_at' => now()->subMinutes(5)]);
 
-        // Create a pending COD job too so COD Cash Held section renders alongside paginated ledger
+        // Before unremitted COD cash is held, withdrawal is enabled (>= 500 BDT)
+        $unlockedPage = $this->actingAs($richRiderUser)->get('/delivery/earnings');
+        $unlockedPage->assertStatus(200);
+        $unlockedPage->assertDontSee('disabled aria-disabled="true"', false);
+
+        // Create a pending COD job too so COD Cash Held section renders alongside paginated ledger & locks withdrawal (Bug #29)
         $olderJobSmallerId->update([
             'is_cod' => true,
             'cod_amount' => 1250.00,
@@ -1106,7 +1144,8 @@ class NafiulBugReportAuditTest extends TestCase
 
         $page1 = $this->actingAs($richRiderUser)->get('/delivery/earnings');
         $page1->assertStatus(200);
-        $page1->assertDontSee('disabled aria-disabled="true"', false);
+        $page1->assertSee('Withdrawal locked: remit');
+        $page1->assertSee('aria-disabled="true"', false);
         $page1->assertSee('BDT 1,500.00');
         $page1->assertSee('15 completed courier trips');
         $this->assertSame(12, $page1->viewData('earnings')->count());
@@ -1318,12 +1357,14 @@ class NafiulBugReportAuditTest extends TestCase
             'nid_number' => $applicantNid,
             'vehicle_type' => 'motorcycle',
             'license_number' => 'DK-445566-M',
+            'profile_picture' => $this->fakePngUpload('profile.png'),
             'nid_document' => $this->fakePngUpload('nid.png'),
+            'license_document' => $this->fakePngUpload('license.png'),
         ])->assertRedirect('/delivery/login');
 
         $newAgent = DeliveryAgent::where('personal_email', 'farhan.applicant@gmail.com')->firstOrFail();
         $this->assertSame('PENDING', $newAgent->registration_status);
-        $this->assertSame('+8801711223344', $newAgent->applicant_phone);
+        $this->assertSame('01711223344', $newAgent->applicant_phone);
 
         // 4. Not Tested Yet #3: Email OTP & notification_logs dispatch + 5-attempt lockout
         // (a) AdminDeliveryController@sendStatusOtp & verifyStatusOtp
@@ -1397,5 +1438,502 @@ class NafiulBugReportAuditTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertTrue((bool) $unverifiedUser->fresh()->is_email_verified);
+    }
+
+    /** @test */
+    public function bug_3_chat_active_count_matches_real_active_trips_across_support_and_rider_chat(): void
+    {
+        $admin = $this->createUser('admin', 'Chat Count Admin');
+        $customer = $this->createUser('customer', 'Chat Count Customer');
+        [, , $shop] = $this->createVendorWithShop('Chat Count Shop');
+        [$riderUser, $riderAgent] = $this->createApprovedCourier('Chat Count Rider');
+
+        // 2 real active trips
+        $this->createRepairOrderWithDeliveryJob($customer, $shop, $riderAgent, ['status' => 'PICKUP_SCHEDULED'], ['status' => 'SCHEDULED', 'tracking_code' => 'MRM-CC-1']);
+        $this->createRepairOrderWithDeliveryJob($customer, $shop, $riderAgent, ['status' => 'PICKED_UP'], ['status' => 'IN_TRANSIT', 'tracking_code' => 'MRM-CC-2']);
+        // 1 cancelled parent request with stale active job status (must NOT be counted)
+        $this->createRepairOrderWithDeliveryJob($customer, $shop, $riderAgent, ['status' => 'CANCELLED'], ['status' => 'SCHEDULED', 'tracking_code' => 'MRM-CC-CANC']);
+        // 1 completed trip (must NOT be counted as active)
+        $this->createRepairOrderWithDeliveryJob($customer, $shop, $riderAgent, ['status' => 'COMPLETED'], ['status' => 'DELIVERED', 'tracking_code' => 'MRM-CC-DONE']);
+
+        // Rider view on /support must say "2 Active" (not 3 or 4)
+        $riderSupport = $this->actingAs($riderUser)->get('/support');
+        $riderSupport->assertStatus(200);
+        $riderSupport->assertSee('2 Active');
+        $riderSupport->assertDontSee('3 Active');
+        $riderSupport->assertDontSee('4 Active');
+
+        // Admin view on /support must say "2 Active" (ignoring Direct Dispatch rows)
+        $adminSupport = $this->actingAs($admin)->get('/support');
+        $adminSupport->assertStatus(200);
+        $adminSupport->assertSee('2 Active');
+        $adminSupport->assertDontSee('3 Active');
+
+        // Rider chat sidebar must show "2 Active" (excluding General Support & completed/cancelled)
+        $chatPage = $this->actingAs($riderUser)->get("/support/rider-chat/{$riderAgent->id}");
+        $chatPage->assertStatus(200);
+        $chatPage->assertSee('2 Active');
+        $chatPage->assertDontSee('3 Active');
+        $chatPage->assertDontSee('4 Active');
+
+        $chatJson = $this->actingAs($riderUser)->getJson("/support/rider-chat/{$riderAgent->id}");
+        $chatJson->assertStatus(200)
+            ->assertJsonPath('data.active_jobs_count', 2);
+    }
+
+    /** @test */
+    public function bug_12_badge_label_matches_highlighted_canonical_stage_across_all_directions_and_purposes(): void
+    {
+        $customer = $this->createUser('customer', 'Stage Customer');
+        [, , $shop] = $this->createVendorWithShop('Stage Shop');
+        [$riderUser, $riderAgent] = $this->createApprovedCourier('Stage Rider');
+
+        $matrix = [
+            ['direction' => 'TO_SHOP', 'purpose' => 'REPAIR_PICKUP'],
+            ['direction' => 'TO_CUSTOMER', 'purpose' => 'REPAIR_RETURN'],
+            ['direction' => 'TO_CUSTOMER', 'purpose' => 'PARTS_DELIVERY'],
+        ];
+
+        $statuses = ['SCHEDULED', 'DISPATCHED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED'];
+
+        foreach ($matrix as $cfg) {
+            foreach ($statuses as $status) {
+                [, , $job] = $this->createRepairOrderWithDeliveryJob(
+                    $customer,
+                    $shop,
+                    $riderAgent,
+                    ['status' => 'PICKUP_SCHEDULED'],
+                    [
+                        'direction' => $cfg['direction'],
+                        'shipment_purpose' => $cfg['purpose'],
+                        'status' => $status,
+                        'tracking_code' => 'MRM-STG-' . $cfg['direction'] . '-' . $status,
+                    ]
+                );
+
+                $badge = DeliveryLifecycleService::milestoneLabel($job);
+                $stages = DeliveryLifecycleService::canonicalStages($job);
+                $activeStages = array_values(array_filter(
+                    $stages,
+                    fn (array $s) => $status === 'DELIVERED' ? $s['code'] === 'DELIVERED' : $s['state'] === 'current'
+                ));
+
+                $this->assertCount(1, $activeStages, "Expected exactly one active stage for {$cfg['purpose']} / {$status}");
+                $this->assertSame(
+                    $badge,
+                    $activeStages[0]['label'],
+                    "Badge '{$badge}' != stage '{$activeStages[0]['label']}' for {$cfg['direction']} / {$cfg['purpose']} / {$status}"
+                );
+            }
+        }
+
+        // Render check on both Jobs Queue and Order Details for DISPATCHED inbound pickup ("En Route to Customer")
+        [, , $dispatchedJob] = $this->createRepairOrderWithDeliveryJob(
+            $customer,
+            $shop,
+            $riderAgent,
+            ['status' => 'PICKUP_SCHEDULED'],
+            ['direction' => 'TO_SHOP', 'status' => 'DISPATCHED', 'tracking_code' => 'MRM-DISP-CHK']
+        );
+
+        $this->actingAs($riderUser)
+            ->get('/delivery/jobs-queue')
+            ->assertStatus(200)
+            ->assertSee('En Route to Customer');
+
+        $this->actingAs($riderUser)
+            ->get("/delivery/order/{$dispatchedJob->id}")
+            ->assertStatus(200)
+            ->assertSee('En Route to Customer')
+            ->assertSee('DISPATCHED');
+    }
+
+    /** @test */
+    public function bug_27_delete_rider_with_in_custody_device_is_hard_blocked_and_never_resets_job(): void
+    {
+        $admin = $this->createUser('admin', 'Custody Guard Admin');
+        $customer = $this->createUser('customer', 'Custody Guard Customer');
+        [, , $shop] = $this->createVendorWithShop('Custody Guard Shop');
+
+        foreach (['PICKED_UP', 'IN_TRANSIT'] as $idx => $custodyStatus) {
+            [$riderUser, $riderAgent] = $this->createApprovedCourier("Custody Holder {$idx}");
+            [, , $job] = $this->createRepairOrderWithDeliveryJob(
+                $customer,
+                $shop,
+                $riderAgent,
+                ['status' => 'PICKED_UP'],
+                ['status' => $custodyStatus, 'tracking_code' => "MRM-HOLD-{$custodyStatus}"]
+            );
+
+            // Web DELETE blocked
+            $this->actingAs($admin)
+                ->delete("/admin/delivery-agents/{$riderAgent->id}")
+                ->assertRedirect()
+                ->assertSessionHas('error');
+
+            // JSON DELETE returns 422
+            $this->actingAs($admin)
+                ->deleteJson("/admin/delivery-agents/{$riderAgent->id}")
+                ->assertStatus(422)
+                ->assertJsonFragment(['in_custody_codes' => ["MRM-HOLD-{$custodyStatus}"]]);
+
+            $this->assertNotSoftDeleted('delivery_agents', ['id' => $riderAgent->id]);
+            $this->assertTrue((bool) $riderUser->fresh()->is_active);
+            $this->assertSame($riderAgent->id, $job->fresh()->delivery_agent_id);
+            $this->assertSame($custodyStatus, $job->fresh()->status);
+        }
+
+        // Admin page disables delete button for in-custody holder
+        $this->actingAs($admin)
+            ->get('/admin/delivery-agents/pending')
+            ->assertStatus(200)
+            ->assertSee('Reassign in-custody trips first');
+    }
+
+    /** @test */
+    public function bug_28_rider_application_requires_mandatory_documents_and_bicycle_exempts_license(): void
+    {
+        // Missing all documents on web motorcycle submission -> rejected
+        $this->post('/delivery-agent/register', [
+            'name' => 'No Docs Rider',
+            'phone' => '01722334455',
+            'personal_email' => 'nodocs.web@gmail.com',
+            'nid_number' => '1993111222333',
+            'vehicle_type' => 'motorcycle',
+            'license_number' => 'DK-111222-M',
+        ])->assertSessionHasErrors(['profile_picture', 'nid_document', 'license_document']);
+
+        $this->assertDatabaseMissing('delivery_agents', ['personal_email' => 'nodocs.web@gmail.com']);
+
+        // Missing license_document on motorized scooter -> rejected
+        $this->post('/delivery-agent/register', [
+            'name' => 'No License Rider',
+            'phone' => '01722334456',
+            'personal_email' => 'nolicense.scooter@gmail.com',
+            'nid_number' => '1993111222334',
+            'vehicle_type' => 'scooter',
+            'license_number' => 'DK-111222-S',
+            'profile_picture' => $this->fakePngUpload('p.png'),
+            'nid_document' => $this->fakePngUpload('n.png'),
+        ])->assertSessionHasErrors(['license_document']);
+
+        // JSON API bypass attempt without docs -> 422
+        $customer = $this->createUser('customer', 'API NoDocs User');
+        $this->actingAs($customer)
+            ->postJson('/delivery-agent/register', [
+                'name' => 'API NoDocs User',
+                'phone' => '01722334457',
+                'nid_number' => '1993111222335',
+                'vehicle_type' => 'motorcycle',
+                'license_number' => 'DK-111222-A',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['profile_picture', 'nid_document', 'license_document']);
+
+        // Bicycle with profile + NID and NO license_document -> accepted
+        $this->post('/logout');
+        $this->post('/delivery-agent/register', [
+            'name' => 'Bicycle Courier',
+            'phone' => '01722334458',
+            'personal_email' => 'bike.courier@gmail.com',
+            'nid_number' => '1993111222336',
+            'vehicle_type' => 'bicycle',
+            'license_number' => 'N/A',
+            'profile_picture' => $this->fakePngUpload('bike-p.png'),
+            'nid_document' => $this->fakePngUpload('bike-n.png'),
+        ])->assertRedirect('/delivery/login');
+
+        $bikeAgent = DeliveryAgent::where('personal_email', 'bike.courier@gmail.com')->firstOrFail();
+        $this->assertNotNull($bikeAgent->profile_picture_url);
+        $this->assertNotNull($bikeAgent->nid_document_url);
+        $this->assertNull($bikeAgent->license_document_url);
+
+        // Switching bicycle -> motorcycle on edit without uploading license_document -> blocked
+        $this->post('/delivery-agent/status/send-otp', ['personal_email' => 'bike.courier@gmail.com']);
+        $this->post('/delivery-agent/status/verify-otp', [
+            'personal_email' => 'bike.courier@gmail.com',
+            'otp' => $bikeAgent->fresh()->status_otp_code,
+        ]);
+
+        $this->post('/delivery-agent/edit', [
+            'name' => 'Bicycle Courier',
+            'phone' => '01722334458',
+            'nid_number' => '1993111222336',
+            'vehicle_type' => 'motorcycle',
+            'license_number' => 'DK-BIKE-UP',
+        ])->assertSessionHasErrors(['license_document']);
+    }
+
+    /** @test */
+    public function bug_29_rider_wallet_withdrawal_is_blocked_while_holding_unremitted_cod_cash(): void
+    {
+        $customer = $this->createUser('customer', 'COD Cash Customer');
+        [, , $shop] = $this->createVendorWithShop('COD Cash Shop');
+        [$riderUser, $riderAgent] = $this->createApprovedCourier('COD Rider');
+
+        [, , $codJob] = $this->createRepairOrderWithDeliveryJob(
+            $customer,
+            $shop,
+            $riderAgent,
+            ['status' => 'COMPLETED'],
+            [
+                'status' => 'DELIVERED',
+                'is_cod' => true,
+                'cod_amount' => 2400.00,
+                'cod_collected_at' => now(),
+                'cod_remitted_at' => null,
+                'tracking_code' => 'MRM-COD-LOCK',
+            ]
+        );
+
+        RiderEarnings::create([
+            'delivery_agent_id' => $riderAgent->id,
+            'delivery_job_id' => $codJob->id,
+            'trip_fee' => 750.00,
+            'bonus_amount' => 0.00,
+            'total_earned' => 750.00,
+            'payout_status' => 'unpaid',
+        ]);
+
+        // Earnings view shows lock banner and disabled Withdraw button
+        $page = $this->actingAs($riderUser)->get('/delivery/earnings');
+        $page->assertStatus(200);
+        $page->assertSee('Withdrawal locked: remit');
+        $page->assertSee('2,400.00');
+        $page->assertSee('aria-disabled="true"', false);
+
+        // Direct web & JSON POST to /delivery/payout/request blocked
+        $this->actingAs($riderUser)
+            ->post('/delivery/payout/request', [
+                'payout_method' => 'BKASH',
+                'payout_account_number' => '01733445566',
+            ])
+            ->assertRedirect('/delivery/earnings')
+            ->assertSessionHas('error');
+
+        $this->actingAs($riderUser)
+            ->postJson('/delivery/payout/request', [
+                'payout_method' => 'BKASH',
+                'payout_account_number' => '01733445566',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('cod_cash_held', 2400);
+
+        $this->assertDatabaseCount('vendor_payouts', 0);
+
+        // Once COD is remitted to Meramot, withdrawal succeeds
+        $codJob->update(['cod_remitted_at' => now()]);
+
+        $this->actingAs($riderUser)
+            ->post('/delivery/payout/request', [
+                'payout_method' => 'BKASH',
+                'payout_account_number' => '01733445566',
+            ])
+            ->assertRedirect('/delivery/earnings')
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('vendor_payouts', [
+            'delivery_agent_id' => $riderAgent->id,
+            'amount' => 750.00,
+            'status' => 'PENDING',
+        ]);
+    }
+
+    /** @test */
+    public function bug_30_admin_can_reassign_blocked_rider_jobs_preserving_custody_and_enforcing_guards(): void
+    {
+        $admin = $this->createUser('admin', 'Reassign Admin');
+        $customer = $this->createUser('customer', 'Reassign Customer');
+        [, , $shop] = $this->createVendorWithShop('Reassign Shop');
+
+        [, $blockedAgent] = $this->createApprovedCourier('Blocked Source Rider');
+        [$targetUser, $targetAgent] = $this->createApprovedCourier('Healthy Target Rider');
+        [, $suspendedAgent] = $this->createApprovedCourier('Suspended Target Rider');
+        $suspendedAgent->update(['status' => 'SUSPENDED', 'is_active' => false]);
+
+        [, , $job] = $this->createRepairOrderWithDeliveryJob(
+            $customer,
+            $shop,
+            $blockedAgent,
+            ['status' => 'PICKED_UP'],
+            [
+                'status' => 'IN_TRANSIT',
+                'tracking_code' => 'MRM-REASN-1',
+                'pickup_otp' => '4321',
+                'dropoff_otp' => '8765',
+            ]
+        );
+
+        // Block source rider -> IN_TRANSIT job remains assigned for recovery
+        $this->actingAs($admin)->post("/admin/delivery-agents/{$blockedAgent->id}/block")->assertRedirect();
+
+        // Admin page renders Trips Requiring Rider Reassignment + button
+        $desk = $this->actingAs($admin)->get('/admin/delivery-agents/pending');
+        $desk->assertStatus(200);
+        $desk->assertSee('Trips Requiring Rider Reassignment');
+        $desk->assertSee('MRM-REASN-1');
+        $desk->assertSee('Reassign Rider');
+
+        // Guards: non-admin forbidden; same rider & suspended rider rejected
+        $this->actingAs($customer)
+            ->post("/admin/delivery-jobs/{$job->id}/reassign", ['target_agent_id' => $targetAgent->id])
+            ->assertStatus(403);
+
+        $this->actingAs($admin)
+            ->postJson("/admin/delivery-jobs/{$job->id}/reassign", ['target_agent_id' => $blockedAgent->id])
+            ->assertStatus(422);
+
+        $this->actingAs($admin)
+            ->postJson("/admin/delivery-jobs/{$job->id}/reassign", ['target_agent_id' => $suspendedAgent->id])
+            ->assertStatus(422);
+
+        // Valid reassignment transfers custody preserving IN_TRANSIT & OTPs
+        $resp = $this->actingAs($admin)
+            ->postJson("/admin/delivery-jobs/{$job->id}/reassign", [
+                'target_agent_id' => $targetAgent->id,
+                'reason' => 'Rider blocked mid-trip',
+            ]);
+        $resp->assertStatus(200)
+            ->assertJsonPath('data.delivery_agent_id', $targetAgent->id)
+            ->assertJsonPath('data.status', 'IN_TRANSIT');
+
+        $job->refresh();
+        $this->assertSame($targetAgent->id, $job->delivery_agent_id);
+        $this->assertSame('IN_TRANSIT', $job->status);
+        $this->assertSame('4321', $job->pickup_otp);
+        $this->assertSame('8765', $job->dropoff_otp);
+        $this->assertSame('BUSY', $targetAgent->fresh()->status);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $admin->id,
+            'action' => 'delivery_job_reassigned',
+            'target_resource' => "delivery_jobs:{$job->id}",
+        ]);
+        $this->assertDatabaseHas('user_notifications', [
+            'user_id' => $targetUser->id,
+            'type' => 'delivery_reassigned',
+        ]);
+
+        // Re-check Admin page no longer shows stuck panel
+        $this->actingAs($admin)
+            ->get('/admin/delivery-agents/pending')
+            ->assertStatus(200)
+            ->assertDontSee('Trips Requiring Rider Reassignment');
+    }
+
+    /** @test */
+    public function bug_31_rider_application_enforces_unique_normalized_bd_phone_and_realistic_name(): void
+    {
+        // Canonical BD phone formats
+        $this->assertSame('01711223344', \App\Support\InputSanitizer::canonicalBdPhone('+880 1711-223344'));
+        $this->assertSame('01711223344', \App\Support\InputSanitizer::canonicalBdPhone('8801711223344'));
+        $this->assertSame('01711223344', \App\Support\InputSanitizer::canonicalBdPhone('008801711223344'));
+        $this->assertSame('01711223344', \App\Support\InputSanitizer::canonicalBdPhone('০১৭১১-২২৩৩৪৪'));
+
+        // Valid realistic names (English & Bangla)
+        foreach (['Md. Nafiul Islam', 'Kamal Hossain', 'Md. Al-Amin', 'S. M. Rahim', 'রহিম উদ্দিন', 'মো. নাফিউল ইসলাম'] as $goodName) {
+            $this->assertTrue(\App\Support\InputSanitizer::isValidPersonName($goodName), "Should accept valid name: {$goodName}");
+        }
+
+        // Invalid names (digits, symbols, mash, repeated chars, vowel-less, placeholder)
+        $badNames = ['12345', 'Kamal123', '@Kamal!', 'asdfghj', 'qwerty', 'zxcvbn', 'aaaaa', 'Test User', 'bcdfgh', 'রহিম১২৩', 'ab'];
+        foreach ($badNames as $idx => $badName) {
+            $this->assertFalse(\App\Support\InputSanitizer::isValidPersonName($badName), "Should reject invalid name: {$badName}");
+            if ($idx > 0 && $idx % 8 === 0) {
+                $this->travel(2)->minutes();
+            }
+            $this->post('/delivery-agent/register', [
+                'name' => $badName,
+                'phone' => '01744556677',
+                'personal_email' => 'badname.' . md5($badName) . '@gmail.com',
+                'nid_number' => '1991112223334',
+                'vehicle_type' => 'bicycle',
+                'license_number' => 'N/A',
+                'profile_picture' => $this->fakePngUpload('bp.png'),
+                'nid_document' => $this->fakePngUpload('bn.png'),
+            ])->assertSessionHasErrors('name');
+        }
+
+        // Advance past the 10/min delivery_register throttle window for duplicate-phone checks
+        $this->travel(2)->minutes();
+
+        // Register first applicant using +880 formatting -> stored as canonical 01755667788
+        $this->post('/delivery-agent/register', [
+            'name' => 'Md. Nafiul Islam',
+            'phone' => '+880 1755-667788',
+            'personal_email' => 'nafiul.phone1@gmail.com',
+            'nid_number' => '1992223334441',
+            'vehicle_type' => 'bicycle',
+            'license_number' => 'N/A',
+            'profile_picture' => $this->fakePngUpload('p1.png'),
+            'nid_document' => $this->fakePngUpload('n1.png'),
+        ])->assertRedirect('/delivery/login');
+
+        $first = DeliveryAgent::where('personal_email', 'nafiul.phone1@gmail.com')->firstOrFail();
+        $this->assertSame('01755667788', $first->applicant_phone);
+
+        // Duplicate phone variants rejected
+        foreach (['01755667788', '8801755667788', '008801755667788', '০১৭৫৫-৬৬৭৭৮৮'] as $idx => $dupPhone) {
+            $this->post('/delivery-agent/register', [
+                'name' => 'Md. Al-Amin',
+                'phone' => $dupPhone,
+                'personal_email' => "dupphone{$idx}@gmail.com",
+                'nid_number' => '199222333445' . $idx,
+                'vehicle_type' => 'bicycle',
+                'license_number' => 'N/A',
+                'profile_picture' => $this->fakePngUpload("dp{$idx}.png"),
+                'nid_document' => $this->fakePngUpload("dn{$idx}.png"),
+            ])->assertSessionHasErrors('phone');
+        }
+
+        // Soft-deleted phone remains blocked
+        $first->delete();
+        $this->post('/delivery-agent/register', [
+            'name' => 'S. M. Rahim',
+            'phone' => '01755667788',
+            'personal_email' => 'dupphone.trashed@gmail.com',
+            'nid_number' => '1992223334499',
+            'vehicle_type' => 'bicycle',
+            'license_number' => 'N/A',
+            'profile_picture' => $this->fakePngUpload('tp.png'),
+            'nid_document' => $this->fakePngUpload('tn.png'),
+        ])->assertSessionHasErrors('phone');
+
+        // Self-edit allowed to keep own phone, blocked from switching to another rider's phone
+        $this->post('/delivery-agent/register', [
+            'name' => 'S. M. Rahim',
+            'phone' => '01766778899',
+            'personal_email' => 'rahim.self@gmail.com',
+            'nid_number' => '1992223334488',
+            'vehicle_type' => 'bicycle',
+            'license_number' => 'N/A',
+            'profile_picture' => $this->fakePngUpload('rp.png'),
+            'nid_document' => $this->fakePngUpload('rn.png'),
+        ])->assertRedirect('/delivery/login');
+
+        $second = DeliveryAgent::where('personal_email', 'rahim.self@gmail.com')->firstOrFail();
+        $this->post('/delivery-agent/status/send-otp', ['personal_email' => 'rahim.self@gmail.com']);
+        $this->post('/delivery-agent/status/verify-otp', [
+            'personal_email' => 'rahim.self@gmail.com',
+            'otp' => $second->fresh()->status_otp_code,
+        ]);
+
+        // Keeping own phone succeeds
+        $this->post('/delivery-agent/edit', [
+            'name' => 'S. M. Rahim',
+            'phone' => '+880 1766-778899',
+            'nid_number' => '1992223334488',
+            'vehicle_type' => 'bicycle',
+            'license_number' => 'N/A',
+        ])->assertRedirect('/delivery-agent/status');
+
+        // Switching to first rider's phone blocked
+        $this->post('/delivery-agent/edit', [
+            'name' => 'S. M. Rahim',
+            'phone' => '01755667788',
+            'nid_number' => '1992223334488',
+            'vehicle_type' => 'bicycle',
+            'license_number' => 'N/A',
+        ])->assertSessionHasErrors('phone');
     }
 }

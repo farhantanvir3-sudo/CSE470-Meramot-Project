@@ -121,7 +121,35 @@
         </div>
     @endif
 
-    <form method="POST" action="/delivery-agent/register" enctype="multipart/form-data" class="space-y-6 text-xs">
+    <form
+        method="POST"
+        action="/delivery-agent/register"
+        enctype="multipart/form-data"
+        class="space-y-6 text-xs"
+        x-data="{
+            vehicleType: @js(old('vehicle_type', 'motorcycle')),
+            missingDocs: [],
+            validateRequiredDocs(e) {
+                const form = e.target;
+                const missing = [];
+                const profileInput = form.querySelector('input[name=profile_picture]');
+                const nidInput = form.querySelector('input[name=nid_document]');
+                const licenseInput = form.querySelector('input[name=license_document]');
+                if (!profileInput?.files?.length) missing.push('profile_picture');
+                if (!nidInput?.files?.length) missing.push('nid_document');
+                if (this.vehicleType !== 'bicycle' && !licenseInput?.files?.length) missing.push('license_document');
+                this.missingDocs = missing;
+                if (missing.length > 0) {
+                    e.preventDefault();
+                    this.$refs.docsSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            },
+            clearMissing(name) {
+                this.missingDocs = this.missingDocs.filter((item) => item !== name);
+            }
+        }"
+        @submit="validateRequiredDocs($event)"
+    >
         @csrf
 
         <!-- Step 1: Personal & Email Details -->
@@ -139,8 +167,9 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Full Legal Name *</label>
-                    <input type="text" name="name" value="{{ old('name') }}" placeholder="e.g. Kamal Hossain" required
+                    <input type="text" name="name" minlength="3" maxlength="80" value="{{ old('name') }}" placeholder="e.g. Kamal Hossain" required
                            class="meramot-input py-2.5 min-h-[42px]">
+                    <p class="mt-1 text-[10px] text-[var(--muted-foreground)]">English or Bangla letters only (no digits, symbols, or repeated characters).</p>
                 </div>
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Mobile Phone *</label>
@@ -177,6 +206,8 @@
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Vehicle Type *</label>
                     <select name="vehicle_type"
+                            x-model="vehicleType"
+                            @change="if (vehicleType === 'bicycle') clearMissing('license_document')"
                             class="meramot-input py-3 font-semibold min-h-[44px]" required>
                         @php $selectedVehicle = old('vehicle_type', 'motorcycle'); @endphp
                         <option value="motorcycle" {{ $selectedVehicle === 'motorcycle' ? 'selected' : '' }}>Motorcycle</option>
@@ -195,15 +226,24 @@
         </section>
 
         <!-- Step 3: Verification Documents Upload -->
-        <section class="meramot-panel p-5 sm:p-6 space-y-4">
+        <section x-ref="docsSection" class="meramot-panel p-5 sm:p-6 space-y-4">
             <div class="flex items-center gap-3 border-b border-[var(--border)] pb-3">
                 <div class="w-8 h-8 shrink-0 rounded-full bg-[var(--mint-100)] border border-[var(--border)] flex items-center justify-center font-bold text-[var(--accent-dark)] tabular-nums">
                     3
                 </div>
                 <div>
-                    <h2 class="text-sm font-bold text-[var(--foreground)]">Verification Documents</h2>
-                    <p class="text-[11px] text-[var(--muted-foreground)]">Click or drag &amp; drop clear photos or PDFs (up to 15MB each) with thumbnail preview so the Admin Verification Desk can inspect your credentials.</p>
+                    <h2 class="text-sm font-bold text-[var(--foreground)]">Verification Documents (Required)</h2>
+                    <p class="text-[11px] text-[var(--muted-foreground)]">Profile Picture and NID Scan are mandatory. Driving License Scan is required for Motorcycle, Scooter, and Van applicants (optional for Bicycle).</p>
                 </div>
+            </div>
+
+            <div
+                x-show="missingDocs.length > 0"
+                x-cloak
+                class="rounded-lg border border-rose-300 bg-rose-50 dark:border-rose-700/60 dark:bg-rose-950/40 px-4 py-3 text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center gap-2"
+            >
+                <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+                <span>Please upload all required verification documents highlighted below before submitting your application.</span>
             </div>
 
             @php
@@ -215,6 +255,7 @@
                         'accept' => 'image/*,.jpg,.jpeg,.jfif,.png,.webp',
                         'hint' => 'JPG, JPEG, PNG, WebP • Max 15MB',
                         'span' => '',
+                        'reqMode' => 'always',
                     ],
                     [
                         'name' => 'nid_document',
@@ -223,6 +264,7 @@
                         'accept' => 'image/*,.jpg,.jpeg,.jfif,.png,.webp,application/pdf,.pdf',
                         'hint' => 'Image or PDF Scan • Max 15MB',
                         'span' => '',
+                        'reqMode' => 'always',
                     ],
                     [
                         'name' => 'license_document',
@@ -231,6 +273,7 @@
                         'accept' => 'image/*,.jpg,.jpeg,.jfif,.png,.webp,application/pdf,.pdf',
                         'hint' => 'BRTA License Image or PDF • Max 15MB',
                         'span' => '',
+                        'reqMode' => 'motorized',
                     ],
                     [
                         'name' => 'education_document',
@@ -239,6 +282,7 @@
                         'accept' => 'image/*,.jpg,.jpeg,.jfif,.png,.webp,application/pdf,.pdf',
                         'hint' => 'SSC/HSC Certificate Image or PDF • Max 15MB',
                         'span' => '',
+                        'reqMode' => 'optional',
                     ],
                     [
                         'name' => 'cv_document',
@@ -247,6 +291,7 @@
                         'accept' => 'image/*,.jpg,.jpeg,.jfif,.png,.webp,application/pdf,.pdf',
                         'hint' => 'PDF or Image • Max 15MB',
                         'span' => 'sm:col-span-2',
+                        'reqMode' => 'optional',
                     ],
                 ];
             @endphp
@@ -271,6 +316,7 @@
                                 this.isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
                                 this.fileType = this.isPdf ? 'PDF' : ((file.type.split('/')[1] || 'IMAGE').toUpperCase());
                                 this.previewUrl = URL.createObjectURL(file);
+                                clearMissing('{{ $card['name'] }}');
                             },
                             onInputChange(e) {
                                 const file = e.target.files?.[0];
@@ -296,23 +342,38 @@
                             }
                         }"
                     >
-                        <div class="mb-1.5 flex items-center justify-between">
+                        <div class="mb-1.5 flex items-center justify-between gap-2">
                             <label class="font-bold text-[var(--foreground)] flex items-center gap-1.5">
                                 <i class="fa-solid {{ $card['icon'] }} text-[var(--accent-dark)]"></i>
                                 <span>{{ $card['label'] }}</span>
+                                @if($card['reqMode'] === 'always')
+                                    <span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+                                @elseif($card['reqMode'] === 'motorized')
+                                    <span x-show="vehicleType !== 'bicycle'" class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span>
+                                @endif
                             </label>
-                            <template x-if="fileName">
-                                <span class="inline-flex items-center gap-1 rounded bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                                    <i class="fa-solid fa-circle-check"></i> Ready
-                                </span>
-                            </template>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <template x-if="!fileName && {{ $card['reqMode'] === 'always' ? 'true' : ($card['reqMode'] === 'motorized' ? "vehicleType !== 'bicycle'" : 'false') }}">
+                                    <span class="inline-flex items-center rounded bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-700/60 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-300">Required</span>
+                                </template>
+                                @if($card['reqMode'] === 'motorized')
+                                    <template x-if="!fileName && vehicleType === 'bicycle'">
+                                        <span class="inline-flex items-center rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)]">Optional for Bicycle</span>
+                                    </template>
+                                @endif
+                                <template x-if="fileName">
+                                    <span class="inline-flex items-center gap-1 rounded bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                        <i class="fa-solid fa-circle-check"></i> Ready
+                                    </span>
+                                </template>
+                            </div>
                         </div>
 
                         <div
                             @dragover.prevent="dragging = true"
                             @dragleave.prevent="dragging = false"
                             @drop.prevent="onDrop($event)"
-                            :class="dragging ? 'border-[var(--accent-dark)] bg-[var(--mint-200)] scale-[1.01]' : (previewUrl ? 'border-emerald-600/60 bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--mint-100)]/60 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)]')"
+                            :class="missingDocs.includes('{{ $card['name'] }}') ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/35' : (dragging ? 'border-[var(--accent-dark)] bg-[var(--mint-200)] scale-[1.01]' : (previewUrl ? 'border-emerald-600/60 bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--mint-100)]/60 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)]'))"
                             class="relative overflow-hidden rounded-lg border-2 border-dashed p-3.5 transition-all duration-200 shadow-sm"
                         >
                             <input
@@ -320,6 +381,7 @@
                                 type="file"
                                 name="{{ $card['name'] }}"
                                 accept="{{ $card['accept'] }}"
+                                :aria-required="{{ $card['reqMode'] === 'always' ? "'true'" : ($card['reqMode'] === 'motorized' ? "vehicleType !== 'bicycle' ? 'true' : 'false'" : "'false'") }}"
                                 class="hidden"
                                 @change="onInputChange($event)"
                             >

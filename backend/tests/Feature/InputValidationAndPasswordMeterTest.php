@@ -260,6 +260,7 @@ class InputValidationAndPasswordMeterTest extends TestCase
         ])->assertSessionHasErrors(['nid_number']);
 
         // Delivery registration rejects malformed NID
+        $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
         $this->post('/delivery-agent/register', [
             'name' => 'Salman Rider',
             'phone' => '01712345678',
@@ -267,6 +268,9 @@ class InputValidationAndPasswordMeterTest extends TestCase
             'nid_number' => '999',
             'vehicle_type' => 'motorcycle',
             'license_number' => 'DL-DHK-9999',
+            'profile_picture' => \Illuminate\Http\UploadedFile::fake()->createWithContent('profile.png', $tinyPng, 'image/png'),
+            'nid_document' => \Illuminate\Http\UploadedFile::fake()->createWithContent('nid.png', $tinyPng, 'image/png'),
+            'license_document' => \Illuminate\Http\UploadedFile::fake()->createWithContent('license.png', $tinyPng, 'image/png'),
         ])->assertSessionHasErrors(['nid_number']);
     }
 
@@ -518,6 +522,7 @@ class InputValidationAndPasswordMeterTest extends TestCase
             'is_active' => true,
         ]);
 
+        $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
         $this->post('/delivery-agent/register', [
             'name' => 'Kamal Rider',
             'phone' => '+8801712345679',
@@ -525,6 +530,9 @@ class InputValidationAndPasswordMeterTest extends TestCase
             'nid_number' => '1997123456789',
             'vehicle_type' => 'motorcycle',
             'license_number' => 'DL-DHK-554433',
+            'profile_picture' => \Illuminate\Http\UploadedFile::fake()->createWithContent('profile.png', $tinyPng, 'image/png'),
+            'nid_document' => \Illuminate\Http\UploadedFile::fake()->createWithContent('nid.png', $tinyPng, 'image/png'),
+            'license_document' => \Illuminate\Http\UploadedFile::fake()->createWithContent('license.png', $tinyPng, 'image/png'),
         ])->assertRedirect('/delivery/login');
 
         $agent = DeliveryAgent::where('personal_email', 'kamal.recover.test@gmail.com')->firstOrFail();

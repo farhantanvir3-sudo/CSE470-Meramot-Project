@@ -35,10 +35,15 @@ class DeliveryAgentOnboardingTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'customer']);
 
+        $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+
         $response = $this->actingAs($user)->postJson('/delivery-agent/register', [
             'nid_number' => '1999123456789',
             'vehicle_type' => 'motorcycle',
             'license_number' => 'DK-998877-M',
+            'profile_picture' => \Illuminate\Http\UploadedFile::fake()->createWithContent('profile.png', $tinyPng, 'image/png'),
+            'nid_document' => \Illuminate\Http\UploadedFile::fake()->createWithContent('nid.png', $tinyPng, 'image/png'),
+            'license_document' => \Illuminate\Http\UploadedFile::fake()->createWithContent('license.png', $tinyPng, 'image/png'),
         ]);
 
         $response->assertStatus(201);

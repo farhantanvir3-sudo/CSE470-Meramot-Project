@@ -66,8 +66,13 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                             Direct coordination with assigned couriers and platform dispatch.
                         </p>
                     </div>
+                    @php
+                        $activeTripCount = isset($activeCourierTripsCount)
+                            ? (int) $activeCourierTripsCount
+                            : $activeCourierChats->filter(fn ($chat) => !empty($chat['delivery_job_id']))->count();
+                    @endphp
                     <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)] tabular-nums">
-                        {{ $activeCourierChats->count() }} Active
+                        {{ $activeTripCount > 0 ? ($activeTripCount . ' Active') : 'Direct Support' }}
                     </span>
                 </div>
 

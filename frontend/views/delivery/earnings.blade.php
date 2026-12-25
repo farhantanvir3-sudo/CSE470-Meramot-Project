@@ -18,12 +18,13 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
     use Illuminate\Pagination\AbstractPaginator;
 
     $threshold = $minThreshold ?? 500.00;
-    $canWithdraw = ($agent ?? null) && ($unsettledBalance ?? 0) >= $threshold;
-    $savedMethod = $agent?->payout_method ?? 'BKASH';
-    $savedAccount = $agent?->payout_account_number ?? auth()->user()?->phone ?? '';
     $pendingCodList = $pendingCodJobs ?? collect();
     $codHeldTotal = (float) ($codCashHeldTotal ?? $pendingCodList->sum('cod_amount'));
+    $hasUnremittedCod = (bool) ($hasUnremittedCod ?? ($pendingCodList->isNotEmpty() || $codHeldTotal > 0));
+    $canWithdraw = (bool) (($agent ?? null) && ($unsettledBalance ?? 0) >= $threshold && !$hasUnremittedCod);
     $completedTripsCount = (int) ($totalCompletedTrips ?? ($earnings instanceof AbstractPaginator ? $earnings->total() : (isset($earnings) ? $earnings->count() : 0)));
+    $savedMethod = $agent?->payout_method ?? 'BKASH';
+    $savedAccount = $agent?->payout_account_number ?? auth()->user()?->phone ?? '';
 @endphp
 
 <div class="space-y-5 sm:space-y-6">
@@ -169,11 +170,20 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
                     </div>
                 </div>
 
+                @if($hasUnremittedCod)
+                    <div class="rounded-lg border border-rose-300 bg-rose-50 dark:border-rose-700/60 dark:bg-rose-950/40 px-4 py-3 text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-start gap-2.5">
+                        <i class="fa-solid fa-lock text-rose-700 dark:text-rose-400 mt-0.5 shrink-0"></i>
+                        <span class="tabular-nums">Withdrawal locked: remit <strong>BDT {{ number_format($codHeldTotal, 2) }}</strong> in collected Cash on Delivery ({{ $pendingCodList->count() }} trip{{ $pendingCodList->count() === 1 ? '' : 's' }}) to Meramot before withdrawing earnings.</span>
+                    </div>
+                @endif
+
                 <div class="meramot-inset flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <div>
                         <p class="font-bold text-[var(--foreground)]">Eligible Withdrawal Amount: <span class="text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">BDT {{ number_format($unsettledBalance ?? 0, 2) }}</span></p>
                         <p class="text-[11px] text-[var(--muted-foreground)]">
-                            @if(($unsettledBalance ?? 0) >= $threshold)
+                            @if($hasUnremittedCod)
+                                Remit pending COD cash held above to unlock wallet withdrawals.
+                            @elseif(($unsettledBalance ?? 0) >= $threshold)
                                 Ready for disbursement approval by Meramot Treasury.
                             @else
                                 Complete trips worth BDT {{ number_format(max(0, $threshold - ($unsettledBalance ?? 0)), 2) }} more to unlock withdrawal.

@@ -122,6 +122,7 @@ Route::middleware('admin.access')->group(function () {
     Route::post('/admin/delivery-agents/{id}/reject', [AdminDeliveryController::class, 'reject'])->name('admin.delivery-agents.reject');     // R1
     Route::post('/admin/delivery-agents/{id}/block', [AdminDeliveryController::class, 'block'])->name('admin.delivery-agents.block');         // R1
     Route::delete('/admin/delivery-agents/{id}', [AdminDeliveryController::class, 'destroy'])->name('admin.delivery-agents.destroy');         // R1 Delete
+    Route::post('/admin/delivery-jobs/{id}/reassign', [AdminDeliveryController::class, 'reassignJob'])->name('admin.delivery-jobs.reassign'); // R1/R2 Admin Reassign
     Route::get('/admin/delivery-agents/{id}/document/{type}', [AdminDeliveryController::class, 'viewDocument'])->name('admin.delivery-agents.document'); // R1 Doc Preview
 });
 

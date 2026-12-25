@@ -51,7 +51,38 @@
         </div>
     @endif
 
-    <form method="POST" action="/delivery-agent/edit" enctype="multipart/form-data" class="space-y-6 text-xs">
+    <form
+        method="POST"
+        action="/delivery-agent/edit"
+        enctype="multipart/form-data"
+        class="space-y-6 text-xs"
+        x-data="{
+            vehicleType: @js(old('vehicle_type', $agent->vehicle_type ?? 'motorcycle')),
+            existingDocs: @js([
+                'profile_picture' => (bool) ($agent->profile_picture_url ?: ($agent->user?->avatar_url ?? '')),
+                'nid_document' => (bool) ($agent->nid_document_url ?? ''),
+                'license_document' => (bool) ($agent->license_document_url ?? ''),
+            ]),
+            missingDocs: [],
+            validateRequiredDocs(e) {
+                const form = e.target;
+                const missing = [];
+                const hasDoc = (name) => Boolean(this.existingDocs[name] || form.querySelector(`input[name=${name}]`)?.files?.length);
+                if (!hasDoc('profile_picture')) missing.push('profile_picture');
+                if (!hasDoc('nid_document')) missing.push('nid_document');
+                if (this.vehicleType !== 'bicycle' && !hasDoc('license_document')) missing.push('license_document');
+                this.missingDocs = missing;
+                if (missing.length > 0) {
+                    e.preventDefault();
+                    this.$refs.docsSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            },
+            clearMissing(name) {
+                this.missingDocs = this.missingDocs.filter((item) => item !== name);
+            }
+        }"
+        @submit="validateRequiredDocs($event)"
+    >
         @csrf
 
         <section class="meramot-panel p-5 sm:p-6 space-y-4">
@@ -62,8 +93,9 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Full Legal Name *</label>
-                    <input type="text" name="name" value="{{ old('name', $applicantName) }}" required
+                    <input type="text" name="name" minlength="3" maxlength="80" value="{{ old('name', $applicantName) }}" required
                            class="meramot-input py-2.5 min-h-[42px]">
+                    <p class="mt-1 text-[10px] text-[var(--muted-foreground)]">English or Bangla letters only (no digits, symbols, or repeated characters).</p>
                 </div>
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Mobile Phone *</label>
@@ -93,6 +125,8 @@
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Vehicle Type *</label>
                     <select name="vehicle_type"
+                            x-model="vehicleType"
+                            @change="if (vehicleType === 'bicycle') clearMissing('license_document')"
                             class="meramot-input py-3 font-semibold min-h-[44px]" required>
                         @php $selectedVehicle = old('vehicle_type', $agent->vehicle_type ?? 'motorcycle'); @endphp
                         <option value="motorcycle" {{ $selectedVehicle === 'motorcycle' ? 'selected' : '' }}>Motorcycle</option>
@@ -110,10 +144,19 @@
             </div>
         </section>
 
-        <section class="meramot-panel p-5 sm:p-6 space-y-4">
+        <section x-ref="docsSection" class="meramot-panel p-5 sm:p-6 space-y-4">
             <div>
                 <h2 class="text-sm font-bold text-[var(--foreground)]">3. Replace or Attach Verification Documents</h2>
-                <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Preview your existing scans or drag &amp; drop a new file to replace them. Leave untouched to keep your previously uploaded document.</p>
+                <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Profile Picture and NID Scan are required. Driving License Scan is required for motorized vehicles. Leave untouched to keep your previously uploaded document.</p>
+            </div>
+
+            <div
+                x-show="missingDocs.length > 0"
+                x-cloak
+                class="rounded-lg border border-rose-300 bg-rose-50 dark:border-rose-700/60 dark:bg-rose-950/40 px-4 py-3 text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center gap-2"
+            >
+                <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+                <span>Please upload all missing required documents highlighted below before saving.</span>
             </div>
 
             @php
@@ -193,6 +236,7 @@
                                 this.isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
                                 this.fileType = this.isPdf ? 'PDF' : ((file.type.split('/')[1] || 'IMAGE').toUpperCase());
                                 this.previewUrl = URL.createObjectURL(file);
+                                clearMissing('{{ $card['name'] }}');
                             },
                             onInputChange(e) {
                                 const file = e.target.files?.[0];
@@ -239,7 +283,7 @@
                             @dragover.prevent="dragging = true"
                             @dragleave.prevent="dragging = false"
                             @drop.prevent="onDrop($event)"
-                            :class="dragging ? 'border-[var(--accent-dark)] bg-[var(--mint-200)] scale-[1.01]' : ((previewUrl || existingUrl) ? 'border-emerald-600/60 bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--mint-100)]/60 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)]')"
+                            :class="missingDocs.includes('{{ $card['name'] }}') ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/35' : (dragging ? 'border-[var(--accent-dark)] bg-[var(--mint-200)] scale-[1.01]' : ((previewUrl || existingUrl) ? 'border-emerald-600/60 bg-[var(--mint-100)]' : 'border-[var(--border)] bg-[var(--mint-100)]/60 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)]'))"
                             class="relative overflow-hidden rounded-lg border-2 border-dashed p-3.5 transition-all duration-200 shadow-sm"
                         >
                             <input

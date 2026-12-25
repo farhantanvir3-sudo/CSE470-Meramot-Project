@@ -78,12 +78,24 @@ class RiderLedgerController extends Controller
             }
         }
 
+        $pendingCodJobs = $agent
+            ? DeliveryJob::with('repairRequest.requestedShop')
+                ->where('delivery_agent_id', $agent->id)
+                ->where('is_cod', true)
+                ->whereNotNull('cod_collected_at')
+                ->whereNull('cod_remitted_at')
+                ->orderByDesc('cod_collected_at')
+                ->get()
+            : collect();
+        $codCashHeldTotal = round((float) $pendingCodJobs->sum('cod_amount'), 2);
+        $hasUnremittedCod = $pendingCodJobs->isNotEmpty() || $codCashHeldTotal > 0;
+
         $totalEarned = round($totalEarned, 2);
         $unsettledBalance = round($unsettledBalance, 2);
         $pendingWithdrawal = round($pendingWithdrawal, 2);
         $settledBalance = round($settledBalance, 2);
         $minThreshold = self::MIN_PAYOUT_THRESHOLD;
-        $canWithdraw = (bool) ($agent && $unsettledBalance >= $minThreshold);
+        $canWithdraw = (bool) ($agent && $unsettledBalance >= $minThreshold && !$hasUnremittedCod);
 
         $earnings = $agent
             ? RiderEarnings::with(['deliveryJob.repairRequest'])
@@ -100,17 +112,6 @@ class RiderLedgerController extends Controller
             ? VendorPayout::where('delivery_agent_id', $agent->id)->orderByDesc('id')->get()
             : collect();
 
-        $pendingCodJobs = $agent
-            ? DeliveryJob::with('repairRequest.requestedShop')
-                ->where('delivery_agent_id', $agent->id)
-                ->where('is_cod', true)
-                ->whereNotNull('cod_collected_at')
-                ->whereNull('cod_remitted_at')
-                ->orderByDesc('cod_collected_at')
-                ->get()
-            : collect();
-        $codCashHeldTotal = round((float) $pendingCodJobs->sum('cod_amount'), 2);
-
         return view('delivery.earnings', compact(
             'agent',
             'earnings',
@@ -123,6 +124,7 @@ class RiderLedgerController extends Controller
             'payoutHistory',
             'pendingCodJobs',
             'codCashHeldTotal',
+            'hasUnremittedCod',
             'minThreshold'
         ));
     }
@@ -202,6 +204,27 @@ class RiderLedgerController extends Controller
             ]);
         }
 
+        $unremittedCodQuery = DeliveryJob::where('delivery_agent_id', $agent->id)
+            ->where('is_cod', true)
+            ->whereNotNull('cod_collected_at')
+            ->whereNull('cod_remitted_at');
+        $codHeldCount = (clone $unremittedCodQuery)->count();
+        $codHeldAmount = round((float) (clone $unremittedCodQuery)->sum('cod_amount'), 2);
+
+        if ($codHeldCount > 0 || $codHeldAmount > 0) {
+            $msg = 'Withdrawal blocked: you hold BDT ' . number_format($codHeldAmount, 2)
+                . " in unremitted Cash on Delivery across {$codHeldCount} trip(s). Remit collected cash to Meramot before withdrawing earnings.";
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $msg,
+                    'cod_cash_held' => $codHeldAmount,
+                    'cod_trips_count' => $codHeldCount,
+                ], 422);
+            }
+            return redirect('/delivery/earnings')->with('error', $msg);
+        }
+
         $unsettledAmount = round((float) RiderEarnings::where('delivery_agent_id', $agent->id)
             ->where('payout_status', 'unpaid')
             ->sum('total_earned'), 2);
@@ -214,7 +237,23 @@ class RiderLedgerController extends Controller
             );
         }
 
-        $payout = DB::transaction(function () use ($agent, $user, $payoutMethod, $payoutAccount, $unsettledAmount) {
+        $codBlocked = null;
+        $payout = DB::transaction(function () use ($agent, $user, $payoutMethod, $payoutAccount, &$codBlocked) {
+            $lockedCodJobs = DeliveryJob::where('delivery_agent_id', $agent->id)
+                ->where('is_cod', true)
+                ->whereNotNull('cod_collected_at')
+                ->whereNull('cod_remitted_at')
+                ->lockForUpdate()
+                ->get();
+
+            if ($lockedCodJobs->isNotEmpty()) {
+                $codBlocked = [
+                    'count' => $lockedCodJobs->count(),
+                    'amount' => round((float) $lockedCodJobs->sum('cod_amount'), 2),
+                ];
+                return null;
+            }
+
             $lockedRows = RiderEarnings::where('delivery_agent_id', $agent->id)
                 ->where('payout_status', 'unpaid')
                 ->lockForUpdate()
@@ -267,6 +306,15 @@ class RiderLedgerController extends Controller
 
             return $payout;
         });
+
+        if ($codBlocked !== null) {
+            $msg = 'Withdrawal blocked: you hold BDT ' . number_format((float) $codBlocked['amount'], 2)
+                . " in unremitted Cash on Delivery across {$codBlocked['count']} trip(s). Remit collected cash to Meramot before withdrawing earnings.";
+            if ($request->expectsJson()) {
+                return response()->json(['status' => 'error', 'message' => $msg], 422);
+            }
+            return redirect('/delivery/earnings')->with('error', $msg);
+        }
 
         if (!$payout) {
             return redirect('/delivery/earnings')->with('warning', 'No eligible unsettled balance available for withdrawal.');

@@ -55,8 +55,13 @@ class SprintThreeLogisticsAlertsPayoutsAndGovernanceTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
+        $agentIdsWithEarnings = RiderEarnings::pluck('delivery_agent_id')->unique()->all();
         $riderUser = User::whereIn('role', ['delivery_agent', 'delivery'])
-            ->whereHas('deliveryAgent', fn ($q) => $q->where('registration_status', 'APPROVED')->where('is_active', true))
+            ->whereHas('deliveryAgent', fn ($q) => $q
+                ->where('registration_status', 'APPROVED')
+                ->where('is_active', true)
+                ->when(!empty($agentIdsWithEarnings), fn ($sq) => $sq->whereIn('id', $agentIdsWithEarnings)))
+            ->orderBy('id')
             ->firstOrFail();
         $agent = $riderUser->deliveryAgent;
 

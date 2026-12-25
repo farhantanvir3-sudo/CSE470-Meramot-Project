@@ -44,6 +44,18 @@
         </div>
     @enderror
 
+    @error('target_agent_id')
+        <div class="rounded-lg border border-rose-500/50 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs font-bold text-rose-800 dark:text-rose-200">
+            <i class="fa-solid fa-circle-exclamation mr-1"></i> {{ $message }}
+        </div>
+    @enderror
+
+    @error('delivery_job_id')
+        <div class="rounded-lg border border-rose-500/50 bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-xs font-bold text-rose-800 dark:text-rose-200">
+            <i class="fa-solid fa-circle-exclamation mr-1"></i> {{ $message }}
+        </div>
+    @enderror
+
     <!-- 6 Operations KPI StatCards (2x3 Matrix on Phone, 6-up on Desktop) -->
     @if(isset($stats))
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5 tabular-nums">
@@ -90,6 +102,74 @@
                 <p class="mt-1.5 text-xl sm:text-2xl font-bold text-rose-700 dark:text-rose-400">{{ $stats['rejectedPartners'] ?? 0 }}</p>
             </div>
         </div>
+    @endif
+
+    {{-- ======================================================================
+         BLOCK 0B: Trips Requiring Rider Reassignment (Blocked / Suspended / Removed Riders)
+         ====================================================================== --}}
+    @if(($jobsRequiringReassignment ?? collect())->isNotEmpty())
+        <section class="meramot-panel border-2 border-rose-400/70 dark:border-rose-700/70 overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm font-bold text-rose-950 dark:text-rose-100 flex items-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-rose-700 dark:text-rose-400"></i>
+                    Trips Requiring Rider Reassignment ({{ $jobsRequiringReassignment->count() }})
+                </h2>
+                <span class="text-[11px] font-semibold text-rose-800 dark:text-rose-200">Custody status (PICKED_UP / IN_TRANSIT) is preserved on handoff</span>
+            </div>
+
+            <div class="divide-y divide-[var(--border)]">
+                @foreach($jobsRequiringReassignment as $stuckJob)
+                    @php
+                        $stuckRider = $stuckJob->deliveryAgent;
+                        $stuckRiderName = $stuckJob->rider_name ?: ($stuckRider?->applicant_name ?: ($stuckRider?->user?->name ?? 'Unavailable Rider'));
+                        $stuckStatusUpper = strtoupper((string) $stuckJob->status);
+                        $stuckInCustody = in_array($stuckStatusUpper, ['PICKED_UP', 'IN_TRANSIT'], true);
+                        $selectableRiders = ($eligibleReassignRiders ?? collect())
+                            ->filter(fn ($r) => (int) $r->id !== (int) $stuckJob->delivery_agent_id && (int) ($r->active_jobs_count ?? 0) < \App\Services\DeliveryLifecycleService::MAX_ACTIVE_JOBS_PER_RIDER);
+                    @endphp
+                    <div class="p-4 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-mono font-bold text-[var(--foreground)]">{{ $stuckJob->tracking_code ?: ('Trip #' . $stuckJob->id) }}</span>
+                                <span class="rounded border px-2 py-0.5 text-[10px] font-bold uppercase {{ $stuckInCustody ? 'border-rose-300 bg-rose-100 text-rose-900 dark:border-rose-700/60 dark:bg-rose-900/60 dark:text-rose-100' : 'border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700/60 dark:bg-amber-900/60 dark:text-amber-100' }}">
+                                    {{ $stuckInCustody ? 'In Custody • ' : '' }}{{ $stuckStatusUpper }}
+                                </span>
+                                @if($stuckRider)
+                                    <span class="rounded border border-[var(--border)] bg-[var(--mint-100)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)]">
+                                        {{ $stuckRiderName }} ({{ $stuckRider->trashed() ? 'ARCHIVED' : strtoupper((string) ($stuckRider->status ?: $stuckRider->registration_status)) }})
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="font-semibold text-[var(--foreground)] truncate">
+                                {{ $stuckJob->repairRequest?->title ?: ('Delivery Order #' . $stuckJob->id) }}
+                            </p>
+                        </div>
+
+                        @if($selectableRiders->isNotEmpty())
+                            <form method="POST" action="{{ route('admin.delivery-jobs.reassign', $stuckJob->id) }}" class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+                                @csrf
+                                <select name="target_agent_id" required class="meramot-input min-h-[38px] py-1.5 text-xs font-semibold sm:w-60">
+                                    <option value="">Select approved rider...</option>
+                                    @foreach($selectableRiders as $cand)
+                                        @php $candName = $cand->applicant_name ?: ($cand->user?->name ?? ('Rider #' . $cand->id)); @endphp
+                                        <option value="{{ $cand->id }}">{{ $candName }} — {{ (int) ($cand->active_jobs_count ?? 0) }}/{{ \App\Services\DeliveryLifecycleService::MAX_ACTIVE_JOBS_PER_RIDER }} active</option>
+                                    @endforeach
+                                </select>
+                                <input type="text" name="reason" maxlength="200" placeholder="Reason (optional)" class="meramot-input min-h-[38px] py-1.5 text-xs sm:w-44">
+                                <button type="submit" class="meramot-btn-primary min-h-[38px] px-4 text-xs font-bold shrink-0">
+                                    <i class="fa-solid fa-right-left"></i>
+                                    <span>Reassign Rider</span>
+                                </button>
+                            </form>
+                        @else
+                            <span class="rounded border border-amber-300 bg-amber-50 dark:border-amber-700/60 dark:bg-amber-950/40 px-3 py-2 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                                No approved active riders with spare capacity available.
+                            </span>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </section>
     @endif
 
     {{-- ======================================================================
@@ -330,14 +410,26 @@
                             @php
                                 $pName = $partner->applicant_name ?: ($partner->user?->name ?? ('Rider #' . $partner->id));
                                 $pPersonal = $partner->personal_email ?: ($partner->user && !str_ends_with((string) $partner->user->email, '.meramot.internal') ? $partner->user->email : '—');
+                                $pActiveCount = (int) ($partner->active_jobs_count ?? 0);
+                                $pInCustodyCount = (int) ($partner->in_custody_jobs_count ?? 0);
+                                $pActiveJobs = $partner->relationLoaded('deliveryJobs') ? $partner->deliveryJobs : collect();
+                                $rowReassignTargets = ($eligibleReassignRiders ?? collect())
+                                    ->filter(fn ($r) => (int) $r->id !== (int) $partner->id && (int) ($r->active_jobs_count ?? 0) < \App\Services\DeliveryLifecycleService::MAX_ACTIVE_JOBS_PER_RIDER);
                             @endphp
-                            <tr class="hover:bg-[var(--mint-100)]/40 transition">
+                            <tr class="hover:bg-[var(--mint-100)]/40 transition" x-data="{ openReassign: false }">
                                 <td class="px-5 py-3.5" data-filter-value="{{ $pName }}" data-filter-tokens="{{ $pName }}|{{ $partner->company_email ?? '' }}|{{ $pPersonal }}">
                                     <div class="font-bold text-[var(--foreground)]">{{ $pName }}</div>
                                     @if($partner->company_email)
                                         <div class="font-mono text-[11px] font-bold text-emerald-800 dark:text-emerald-300">Company: {{ $partner->company_email }}</div>
                                     @endif
                                     <div class="text-[11px] text-[var(--muted-foreground)]">Personal: {{ $pPersonal }}</div>
+                                    @if($pActiveCount > 0)
+                                        <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                            <span class="rounded border px-2 py-0.5 text-[10px] font-bold tabular-nums {{ $pInCustodyCount > 0 ? 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-700/60 dark:bg-rose-950/50 dark:text-rose-200' : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200' }}">
+                                                {{ $pActiveCount }} active{{ $pInCustodyCount > 0 ? " ({$pInCustodyCount} in custody)" : '' }}
+                                            </span>
+                                        </div>
+                                    @endif
                                 </td>
                                 <td class="px-5 py-3.5" data-filter-value="{{ $partner->registration_status }}">
                                     @if($partner->registration_status === 'APPROVED')
@@ -365,8 +457,13 @@
                                         <span class="text-[var(--muted-foreground)]">&mdash;</span>
                                     @endif
                                 </td>
-                                <td class="px-5 py-3.5 text-right">
-                                    <div class="flex items-center justify-end gap-2">
+                                <td class="px-5 py-3.5 text-right space-y-2">
+                                    <div class="flex flex-wrap items-center justify-end gap-2">
+                                        @if($pActiveCount > 0)
+                                            <button type="button" @click="openReassign = !openReassign" class="meramot-btn-secondary border-sky-300 bg-sky-50 dark:bg-sky-950/40 dark:border-sky-700/60 text-sky-900 dark:text-sky-200 px-3 py-1 text-[11px]">
+                                                <i class="fa-solid fa-right-left"></i>Reassign ({{ $pActiveCount }})
+                                            </button>
+                                        @endif
                                         @if($partner->registration_status === 'APPROVED')
                                             <a href="{{ route('support.rider-chat.show', ['riderId' => $partner->id]) }}" class="meramot-btn-secondary px-3 py-1 text-[11px] text-[var(--accent-dark)]">
                                                 <i class="fa-solid fa-comments"></i>Rider Chat
@@ -388,21 +485,64 @@
                                             </form>
                                         @endif
 
-                                        <form method="POST"
-                                              action="/admin/delivery-agents/{{ $partner->id }}"
-                                              data-confirm-delete
-                                              data-confirm-title="Delete Delivery Partner?"
-                                              data-confirm-item="{{ $partner->applicant_name ?? $partner->user?->name ?? 'Applicant' }} ({{ $partner->personal_email ?? $partner->company_email ?? '' }})"
-                                              data-confirm-message="This permanently removes the delivery partner record from the Meramot directory and cannot be undone."
-                                              data-confirm-cta="Delete Partner"
-                                              class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="meramot-btn-secondary border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 px-2.5 py-1 text-[11px]" title="Delete Application" aria-label="Delete Delivery Partner Application">
+                                        @if($pInCustodyCount > 0)
+                                            <button
+                                                type="button"
+                                                disabled
+                                                aria-disabled="true"
+                                                title="Reassign in-custody trips first"
+                                                class="meramot-btn-secondary border-rose-300 bg-rose-50 text-rose-700 opacity-50 cursor-not-allowed px-2.5 py-1 text-[11px]"
+                                                aria-label="Reassign in-custody trips first"
+                                            >
                                                 <i class="fa-solid fa-trash-can"></i>
                                             </button>
-                                        </form>
+                                        @else
+                                            <form method="POST"
+                                                  action="/admin/delivery-agents/{{ $partner->id }}"
+                                                  data-confirm-delete
+                                                  data-confirm-title="Delete Delivery Partner?"
+                                                  data-confirm-item="{{ $partner->applicant_name ?? $partner->user?->name ?? 'Applicant' }} ({{ $partner->personal_email ?? $partner->company_email ?? '' }})"
+                                                  data-confirm-message="This permanently removes the delivery partner record from the Meramot directory and cannot be undone."
+                                                  data-confirm-cta="Delete Partner"
+                                                  class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="meramot-btn-secondary border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 px-2.5 py-1 text-[11px]" title="Delete Application" aria-label="Delete Delivery Partner Application">
+                                                    <i class="fa-solid fa-trash-can"></i>
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
+
+                                    @if($pActiveCount > 0)
+                                        <div x-show="openReassign" x-cloak class="mt-2 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-3 text-left space-y-2">
+                                            @foreach($pActiveJobs as $pj)
+                                                <div class="flex flex-col gap-1.5 border-b last:border-b-0 border-[var(--border)] pb-2 last:pb-0">
+                                                    <div class="flex items-center justify-between gap-2 text-[11px]">
+                                                        <span class="font-mono font-bold text-[var(--foreground)]">{{ $pj->tracking_code ?: ('Trip #' . $pj->id) }}</span>
+                                                        <span class="rounded border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[var(--foreground)]">{{ strtoupper((string) $pj->status) }}</span>
+                                                    </div>
+                                                    @if($rowReassignTargets->isNotEmpty())
+                                                        <form method="POST" action="{{ route('admin.delivery-jobs.reassign', $pj->id) }}" class="flex flex-wrap items-center gap-1.5">
+                                                            @csrf
+                                                            <select name="target_agent_id" required class="meramot-input flex-1 min-w-[160px] py-1 text-[11px]">
+                                                                <option value="">Target rider...</option>
+                                                                @foreach($rowReassignTargets as $cand)
+                                                                    @php $candName = $cand->applicant_name ?: ($cand->user?->name ?? ('Rider #' . $cand->id)); @endphp
+                                                                    <option value="{{ $cand->id }}">{{ $candName }} ({{ (int) ($cand->active_jobs_count ?? 0) }}/{{ \App\Services\DeliveryLifecycleService::MAX_ACTIVE_JOBS_PER_RIDER }})</option>
+                                                                @endforeach
+                                                            </select>
+                                                            <button type="submit" class="meramot-btn-primary px-3 py-1 text-[11px] font-bold shrink-0">
+                                                                Reassign
+                                                            </button>
+                                                        </form>
+                                                    @else
+                                                        <span class="text-[10px] text-[var(--muted-foreground)]">No eligible active riders available.</span>
+                                                    @endif
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

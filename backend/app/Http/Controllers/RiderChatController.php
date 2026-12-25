@@ -74,6 +74,7 @@ class RiderChatController extends Controller
             ->map(fn (RiderChatMessage $m) => $m->toChatPayload((int) $agent->id))
             ->values()
             ->all();
+        $activeJobsCount = $eligibleJobs->filter(fn (DeliveryJob $j) => $this->isActiveJob($j))->count();
 
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
@@ -82,6 +83,7 @@ class RiderChatController extends Controller
                     'rider_id' => (int) $agent->id,
                     'rider_user_id' => (int) $agent->user_id,
                     'delivery_job_id' => $selectedJob?->id,
+                    'active_jobs_count' => $activeJobsCount,
                     'channel' => $chatChannel,
                     'channels' => $authorizedChannels,
                     'counterpart' => $activeCounterpart,
@@ -99,6 +101,7 @@ class RiderChatController extends Controller
             'selectedJob' => $selectedJob,
             'selectedJobId' => $selectedJob?->id,
             'eligibleJobs' => $eligibleJobs,
+            'activeJobsCount' => $activeJobsCount,
             'counterparts' => $counterparts,
             'activeCounterpart' => $activeCounterpart,
             'chatChannel' => $chatChannel,
@@ -791,12 +794,19 @@ class RiderChatController extends Controller
         $activeJobs = DeliveryJob::with($relations)
             ->where('delivery_agent_id', $agent->id)
             ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES)
+            ->where(function ($q) {
+                $q->whereDoesntHave('repairRequest')
+                    ->orWhereHas('repairRequest', fn ($rq) => $rq->whereRaw("UPPER(status) NOT IN ('CANCELLED', 'REJECTED')"));
+            })
             ->orderByDesc('updated_at')
             ->get();
 
         $recentCompletedJobs = DeliveryJob::with($relations)
             ->where('delivery_agent_id', $agent->id)
-            ->whereRaw('UPPER(status) NOT IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES)
+            ->where(function ($q) {
+                $q->whereRaw('UPPER(status) NOT IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES)
+                    ->orWhereHas('repairRequest', fn ($rq) => $rq->whereRaw("UPPER(status) IN ('CANCELLED', 'REJECTED')"));
+            })
             ->orderByDesc('updated_at')
             ->take(15)
             ->get();

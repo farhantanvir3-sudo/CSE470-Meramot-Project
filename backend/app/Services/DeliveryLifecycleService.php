@@ -138,21 +138,33 @@ class DeliveryLifecycleService
     {
         $status = strtoupper((string) $job->status);
         $isToCustomer = strtoupper((string) $job->direction) === 'TO_CUSTOMER';
+        $isPartsDelivery = $isToCustomer && self::isPartsDeliveryJob($job);
+        $isDispatched = $status === 'DISPATCHED';
         $timestamps = is_array($job->milestone_timestamps) ? $job->milestone_timestamps : [];
 
-        $stageDefinitions = $isToCustomer
-            ? [
-                ['key' => 'SCHEDULED', 'code' => 'SCHEDULED', 'label' => 'Pickup Scheduled'],
-                ['key' => 'PICKED_UP', 'code' => 'PICKED_UP', 'label' => 'Picked Up'],
+        $step0Code = $isDispatched ? 'DISPATCHED' : 'SCHEDULED';
+        if ($isPartsDelivery) {
+            $stageDefinitions = [
+                ['key' => 'SCHEDULED', 'code' => $step0Code, 'label' => $isDispatched ? 'Heading to Store' : 'Courier Assigned'],
+                ['key' => 'PICKED_UP', 'code' => 'PICKED_UP', 'label' => 'Picked Up from Store'],
                 ['key' => 'OUT_FOR_DELIVERY', 'code' => 'IN_TRANSIT', 'label' => 'Out for Delivery'],
                 ['key' => 'DELIVERED', 'code' => 'DELIVERED', 'label' => 'Delivered'],
-            ]
-            : [
-                ['key' => 'SCHEDULED', 'code' => 'SCHEDULED', 'label' => 'Pickup Scheduled'],
+            ];
+        } elseif ($isToCustomer) {
+            $stageDefinitions = [
+                ['key' => 'SCHEDULED', 'code' => $step0Code, 'label' => $isDispatched ? 'En Route to Shop' : 'Pickup Scheduled'],
+                ['key' => 'PICKED_UP', 'code' => 'PICKED_UP', 'label' => 'Picked Up from Shop'],
+                ['key' => 'OUT_FOR_DELIVERY', 'code' => 'IN_TRANSIT', 'label' => 'Out for Delivery'],
+                ['key' => 'DELIVERED', 'code' => 'DELIVERED', 'label' => 'Delivered'],
+            ];
+        } else {
+            $stageDefinitions = [
+                ['key' => 'SCHEDULED', 'code' => $step0Code, 'label' => $isDispatched ? 'En Route to Customer' : 'Pickup Scheduled'],
                 ['key' => 'PICKED_UP', 'code' => 'PICKED_UP', 'label' => 'Picked Up'],
                 ['key' => 'IN_TRANSIT', 'code' => 'IN_TRANSIT', 'label' => 'En Route to Shop'],
                 ['key' => 'AT_SHOP', 'code' => 'DELIVERED', 'label' => 'At Shop'],
             ];
+        }
 
         $currentTier = match ($status) {
             'SCHEDULED', 'DISPATCHED' => 0,
@@ -173,6 +185,7 @@ class DeliveryLifecycleService
             }
 
             $rawTimestamp = match ($def['code']) {
+                'DISPATCHED' => $timestamps['DISPATCHED'] ?? $job->dispatched_at ?? $timestamps['SCHEDULED'] ?? $job->scheduled_at,
                 'SCHEDULED' => $timestamps['SCHEDULED'] ?? $job->scheduled_at,
                 'PICKED_UP' => $timestamps['PICKED_UP'] ?? $job->picked_up_at,
                 'IN_TRANSIT' => $timestamps['IN_TRANSIT'] ?? null,
@@ -561,6 +574,150 @@ class DeliveryLifecycleService
                 'in_custody_codes' => $inCustodyCodes,
                 'in_custody_ids' => $inCustodyIds,
             ];
+        });
+    }
+
+    /**
+     * Atomically reassign an active or in-custody delivery job to another approved active rider
+     * while strictly preserving custody status (e.g. PICKED_UP / IN_TRANSIT), timestamps, and OTPs.
+     */
+    public function adminReassignJob(
+        int $deliveryJobId,
+        DeliveryAgent $targetAgent,
+        ?User $admin = null,
+        ?string $reason = null
+    ): DeliveryJob {
+        return DB::transaction(function () use ($deliveryJobId, $targetAgent, $admin, $reason) {
+            $delivery = DeliveryJob::with([
+                'repairRequest',
+                'repairJob',
+                'deliveryAgent' => fn ($q) => $q->withTrashed()->with('user'),
+            ])
+                ->where('id', $deliveryJobId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $currentStatus = strtoupper((string) $delivery->status);
+            if (!in_array($currentStatus, self::ACTIVE_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'delivery_job_id' => 'Only active or in-custody delivery trips can be reassigned.',
+                ]);
+            }
+
+            $lockedTarget = DeliveryAgent::with('user')
+                ->where('id', $targetAgent->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (
+                strtoupper((string) $lockedTarget->registration_status) !== 'APPROVED'
+                || !$lockedTarget->is_active
+                || strtoupper((string) $lockedTarget->status) === 'SUSPENDED'
+                || ($lockedTarget->user && !$lockedTarget->user->is_active)
+            ) {
+                throw ValidationException::withMessages([
+                    'target_agent_id' => 'Selected rider must be approved, active, and not suspended.',
+                ]);
+            }
+
+            if ($delivery->delivery_agent_id !== null && (int) $delivery->delivery_agent_id === (int) $lockedTarget->id) {
+                throw ValidationException::withMessages([
+                    'target_agent_id' => 'This trip is already assigned to the selected rider.',
+                ]);
+            }
+
+            $targetActiveCount = DeliveryJob::where('delivery_agent_id', $lockedTarget->id)
+                ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', self::ACTIVE_STATUSES)
+                ->lockForUpdate()
+                ->get(['id'])
+                ->count();
+
+            if ($targetActiveCount >= self::MAX_ACTIVE_JOBS_PER_RIDER) {
+                throw ValidationException::withMessages([
+                    'target_agent_id' => 'Selected rider already has the maximum of ' . self::MAX_ACTIVE_JOBS_PER_RIDER . ' active trips.',
+                ]);
+            }
+
+            $formerAgent = $delivery->deliveryAgent;
+            $formerAgentId = $delivery->delivery_agent_id;
+            $formerName = $delivery->rider_name
+                ?: $formerAgent?->applicant_name
+                ?: $formerAgent?->user?->name
+                ?: ($formerAgentId ? ('Rider #' . $formerAgentId) : 'Unassigned Pool');
+            $newName = $lockedTarget->applicant_name ?: ($lockedTarget->user?->name ?: ('Rider #' . $lockedTarget->id));
+            $newPhone = $lockedTarget->applicant_phone ?: ($lockedTarget->user?->phone ?: null);
+            $code = $delivery->tracking_code ?: ('Trip #' . $delivery->id);
+            $cleanReason = trim((string) $reason) ?: 'Administrative reassignment';
+
+            $timestamps = is_array($delivery->milestone_timestamps) ? $delivery->milestone_timestamps : [];
+            $timestamps['REASSIGNED_AT'] = now()->toIso8601String();
+            $timestamps['REASSIGNED_FROM_AGENT_ID'] = $formerAgentId ? (int) $formerAgentId : null;
+            $timestamps['REASSIGNED_TO_AGENT_ID'] = (int) $lockedTarget->id;
+            $timestamps['REASSIGNED_REASON'] = $cleanReason;
+
+            $delivery->update([
+                'delivery_agent_id' => $lockedTarget->id,
+                'rider_name' => $newName,
+                'rider_phone' => $newPhone,
+                'milestone_timestamps' => $timestamps,
+                // Strictly preserve $delivery->status, picked_up_at, dispatched_at, and handover OTPs.
+            ]);
+
+            $lockedTarget->update(['status' => 'BUSY']);
+
+            if ($formerAgent && !$formerAgent->trashed() && $formerAgent->is_active && strtoupper((string) $formerAgent->status) !== 'SUSPENDED') {
+                $formerStillActive = DeliveryJob::where('delivery_agent_id', $formerAgent->id)
+                    ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', self::ACTIVE_STATUSES)
+                    ->exists();
+                $formerAgent->update(['status' => $formerStillActive ? 'BUSY' : 'AVAILABLE']);
+            }
+
+            $req = $delivery->repairRequest ?? $delivery->repairJob?->repairRequest;
+            if ($req) {
+                Tracking::recordEvent(
+                    $req,
+                    strtoupper((string) ($req->status ?: $currentStatus)),
+                    "Courier reassigned from {$formerName} to {$newName} (status preserved: {$currentStatus})",
+                    [
+                        'delivery_job_id' => $delivery->id,
+                        'tracking_code' => $code,
+                        'location_text' => $delivery->pickup_address,
+                    ]
+                );
+            }
+
+            \App\Models\AuditLog::create([
+                'actor_id' => $admin?->id,
+                'action' => 'delivery_job_reassigned',
+                'target_resource' => "delivery_jobs:{$delivery->id}",
+                'payload_before' => [
+                    'delivery_agent_id' => $formerAgentId,
+                    'rider_name' => $formerName,
+                    'status' => $currentStatus,
+                ],
+                'payload_after' => [
+                    'delivery_agent_id' => (int) $lockedTarget->id,
+                    'rider_name' => $newName,
+                    'status' => $currentStatus,
+                    'reason' => $cleanReason,
+                ],
+                'ip_address' => request()?->ip() ?? '127.0.0.1',
+            ]);
+
+            if ($lockedTarget->user_id) {
+                $this->notifyUser(
+                    (int) $lockedTarget->user_id,
+                    'delivery_reassigned',
+                    in_array($currentStatus, ['PICKED_UP', 'IN_TRANSIT'], true) ? 'warning' : 'info',
+                    "Trip Reassigned to You ({$code})",
+                    "Admin reassigned {$code} (status: {$currentStatus}) from {$formerName} to you. Reason: {$cleanReason}.",
+                    '/delivery/order/' . $delivery->id,
+                    'delivery_updates',
+                    'Dispatch'
+                );
+            }
+
+            return $delivery->fresh(['repairRequest.customer', 'repairJob.shop.vendorProfile', 'deliveryAgent.user']);
         });
     }
 

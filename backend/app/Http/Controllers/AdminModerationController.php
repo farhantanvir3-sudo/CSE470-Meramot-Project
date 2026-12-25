@@ -761,7 +761,11 @@ class AdminModerationController extends Controller
                     'repairRequest.requestedShop',
                 ])
                     ->whereNotNull('delivery_agent_id')
-                    ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                    ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                    ->where(function ($q) {
+                        $q->whereDoesntHave('repairRequest')
+                            ->orWhereHas('repairRequest', fn ($rq) => $rq->whereRaw("UPPER(status) NOT IN ('CANCELLED', 'REJECTED')"));
+                    })
                     ->orderByDesc('updated_at')
                     ->get();
 
@@ -818,8 +822,8 @@ class AdminModerationController extends Controller
                 if ($roleLower === 'customer') {
                     $customerJobs = \App\Models\DeliveryJob::with(['deliveryAgent.user', 'repairRequest'])
                         ->whereNotNull('delivery_agent_id')
-                        ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
-                        ->whereHas('repairRequest', fn ($rq) => $rq->where('customer_id', $user->id)->whereNotIn('status', ['CANCELLED', 'REJECTED']))
+                        ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                        ->whereHas('repairRequest', fn ($rq) => $rq->where('customer_id', $user->id)->whereRaw("UPPER(status) NOT IN ('CANCELLED', 'REJECTED')"))
                         ->orderByDesc('updated_at')
                         ->get();
 
@@ -837,10 +841,10 @@ class AdminModerationController extends Controller
                 } elseif ($roleLower === 'vendor' && !empty($vendorShopIds)) {
                     $vendorJobs = \App\Models\DeliveryJob::with(['deliveryAgent.user', 'repairRequest', 'repairJob.shop'])
                         ->whereNotNull('delivery_agent_id')
-                        ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                        ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
                         ->where(function ($q) {
                             $q->whereDoesntHave('repairRequest')
-                                ->orWhereHas('repairRequest', fn ($rq) => $rq->whereNotIn('status', ['CANCELLED', 'REJECTED']));
+                                ->orWhereHas('repairRequest', fn ($rq) => $rq->whereRaw("UPPER(status) NOT IN ('CANCELLED', 'REJECTED')"));
                         })
                         ->where(function ($q) use ($vendorShopIds) {
                             $q->whereHas('repairJob', fn ($rjq) => $rjq->whereIn('shop_id', $vendorShopIds))
@@ -879,7 +883,11 @@ class AdminModerationController extends Controller
 
                         $riderJobs = \App\Models\DeliveryJob::with('repairRequest')
                             ->where('delivery_agent_id', $agent->id)
-                            ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                            ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                            ->where(function ($q) {
+                                $q->whereDoesntHave('repairRequest')
+                                    ->orWhereHas('repairRequest', fn ($rq) => $rq->whereRaw("UPPER(status) NOT IN ('CANCELLED', 'REJECTED')"));
+                            })
                             ->orderByDesc('updated_at')
                             ->get();
 
@@ -898,7 +906,9 @@ class AdminModerationController extends Controller
             }
         }
 
-        return view('support.index', compact('myOrders', 'myDisputes', 'myTickets', 'preselectedOrderId', 'activeCourierChats'));
+        $activeCourierTripsCount = $activeCourierChats->filter(fn ($chat) => !empty($chat['delivery_job_id']))->count();
+
+        return view('support.index', compact('myOrders', 'myDisputes', 'myTickets', 'preselectedOrderId', 'activeCourierChats', 'activeCourierTripsCount'));
     }
 
     /**

@@ -138,7 +138,7 @@
                         {{ in_array($callerRole, ['admin', 'delivery'], true) ? 'Trips & General Support' : 'Active Delivery Trips' }}
                     </h2>
                     <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-bold text-[var(--foreground)] tabular-nums">
-                        {{ $eligibleJobs->count() }}
+                        {{ $activeJobsCount ?? $eligibleJobs->count() }} Active
                     </span>
                 </div>
 

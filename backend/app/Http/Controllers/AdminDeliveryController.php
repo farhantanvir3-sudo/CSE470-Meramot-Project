@@ -124,14 +124,56 @@ class AdminDeliveryController extends Controller
             ->orderBy('updated_at', 'desc')
             ->get();
 
-        $allPartners = DeliveryAgent::with('user')
+        $allPartners = DeliveryAgent::with([
+            'user',
+            'deliveryJobs' => function ($q) {
+                $q->with('repairRequest')
+                    ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES)
+                    ->orderByDesc('updated_at');
+            },
+        ])
             ->withCount([
                 'deliveryJobs as completed_deliveries_count' => function ($q) {
                     $q->whereIn('status', ['DELIVERED', 'delivered', 'COMPLETED', 'completed']);
                 },
+                'deliveryJobs as active_jobs_count' => function ($q) {
+                    $q->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES);
+                },
+                'deliveryJobs as in_custody_jobs_count' => function ($q) {
+                    $q->whereRaw("UPPER(status) IN ('PICKED_UP', 'IN_TRANSIT')");
+                },
             ])
             ->orderBy('updated_at', 'desc')
             ->get();
+
+        $eligibleReassignRiders = $allPartners
+            ->filter(function (DeliveryAgent $rider) {
+                return strtoupper((string) $rider->registration_status) === 'APPROVED'
+                    && $rider->is_active
+                    && strtoupper((string) $rider->status) !== 'SUSPENDED'
+                    && (!$rider->user || $rider->user->is_active);
+            })
+            ->sortBy('active_jobs_count')
+            ->values();
+
+        $jobsRequiringReassignment = DeliveryJob::with([
+            'repairRequest',
+            'deliveryAgent' => fn ($q) => $q->withTrashed()->with('user'),
+        ])
+            ->whereNotNull('delivery_agent_id')
+            ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES)
+            ->orderByRaw("CASE WHEN UPPER(status) IN ('PICKED_UP', 'IN_TRANSIT') THEN 0 ELSE 1 END")
+            ->orderByDesc('updated_at')
+            ->get()
+            ->filter(function (DeliveryJob $job) {
+                $agent = $job->deliveryAgent;
+                return !$agent
+                    || $agent->trashed()
+                    || !$agent->is_active
+                    || strtoupper((string) $agent->status) === 'SUSPENDED'
+                    || strtoupper((string) $agent->registration_status) !== 'APPROVED';
+            })
+            ->values();
 
         $completedDeliveriesTotal = DeliveryJob::whereIn('status', ['DELIVERED', 'delivered', 'COMPLETED', 'completed'])->count();
         $partnersWithCompletedDeliveries = $allPartners->where('completed_deliveries_count', '>', 0)->count();
@@ -145,7 +187,13 @@ class AdminDeliveryController extends Controller
             'rejectedPartners' => $allPartners->where('registration_status', 'REJECTED')->count(),
         ];
 
-        return view('admin.verify-agent', compact('pendingAgents', 'allPartners', 'stats'));
+        return view('admin.verify-agent', compact(
+            'pendingAgents',
+            'allPartners',
+            'stats',
+            'eligibleReassignRiders',
+            'jobsRequiringReassignment'
+        ));
     }
 
     /* ------------------------------------------------------------------------
@@ -227,17 +275,56 @@ class AdminDeliveryController extends Controller
         $eduDocUrl = $this->encodeUploadedDocument($request, 'education_document', $this->sanitizePublicStoreAssetPath($validated['education_document_url'] ?? null, true));
         $cvDocUrl = $this->encodeUploadedDocument($request, 'cv_document', $this->sanitizePublicStoreAssetPath($validated['cv_document_url'] ?? null, true));
 
-        $applicantName = trim((string) ($validated['name'] ?? ($isJsonApi ? ($request->user()?->name ?? 'Delivery Applicant') : 'Delivery Applicant')));
-        $applicantPhone = InputSanitizer::sanitizePhone($validated['phone'] ?? ($isJsonApi ? ($request->user()?->phone ?? null) : null));
-        if (!$isJsonApi && !InputSanitizer::isValidBdPhone($applicantPhone)) {
+        $vehicleType = $validated['vehicle_type'] === 'car' ? 'van' : $validated['vehicle_type'];
+
+        // Bug #28: Enforce mandatory identity and license uploads on server-side (Web & API).
+        $missingDocs = [];
+        if ($profilePicUrl === null || trim($profilePicUrl) === '') {
+            $missingDocs['profile_picture'] = 'Profile picture is required.';
+        }
+        if ($nidDocUrl === null || trim($nidDocUrl) === '') {
+            $missingDocs['nid_document'] = 'National ID (NID) document scan is required.';
+        }
+        if ($vehicleType !== 'bicycle' && ($licenseDocUrl === null || trim($licenseDocUrl) === '')) {
+            $missingDocs['license_document'] = 'Driving license scan is required for motorcycles, scooters, and vans.';
+        }
+        if ($missingDocs !== []) {
+            throw ValidationException::withMessages($missingDocs);
+        }
+
+        // Bug #31: Validate realistic applicant name & unique normalized Bangladesh phone number.
+        $applicantName = trim(preg_replace('/\s+/u', ' ', InputSanitizer::cleanUnicode($validated['name'] ?? ($isJsonApi ? ($request->user()?->name ?? '') : ''))) ?? '');
+        if ((!$isJsonApi || isset($validated['name'])) && !InputSanitizer::isValidPersonName($applicantName)) {
+            throw ValidationException::withMessages([
+                'name' => 'Please enter a valid full legal name using English or Bangla letters only (no digits, symbols, or gibberish).',
+            ]);
+        }
+
+        $rawPhone = $validated['phone'] ?? ($isJsonApi ? ($request->user()?->phone ?? null) : null);
+        $applicantPhone = InputSanitizer::canonicalBdPhone($rawPhone);
+        if (!$isJsonApi && $applicantPhone === null) {
             throw ValidationException::withMessages([
                 'phone' => 'Please enter a valid Bangladeshi mobile number (e.g. 01712345678).',
             ]);
         }
-        if ($isJsonApi && $applicantPhone !== null && !InputSanitizer::isValidBdPhone($applicantPhone)) {
+        if ($isJsonApi && $rawPhone !== null && trim((string) $rawPhone) !== '' && $applicantPhone === null) {
             throw ValidationException::withMessages([
                 'phone' => 'Please enter a valid Bangladeshi mobile number (e.g. 01712345678).',
             ]);
+        }
+
+        if ($applicantPhone !== null) {
+            $existingByPhone = $this->findDeliveryAgentByCanonicalPhone(
+                $applicantPhone,
+                ignoreUserId: ($isJsonApi && $request->user()) ? (int) $request->user()->id : null
+            );
+            if ($existingByPhone) {
+                throw ValidationException::withMessages([
+                    'phone' => $existingByPhone->trashed()
+                        ? 'This mobile phone number belongs to an archived delivery partner record. Please contact Delivery Operations.'
+                        : 'An application or delivery partner account with this mobile phone number already exists.',
+                ]);
+            }
         }
 
         $cleanNid = InputSanitizer::sanitizeDigits($validated['nid_number']);
@@ -256,8 +343,6 @@ class AdminDeliveryController extends Controller
                 'nid_number' => 'An application or partner profile with this National ID (NID) already exists.',
             ]);
         }
-
-        $vehicleType = $validated['vehicle_type'] === 'car' ? 'van' : $validated['vehicle_type'];
 
         try {
             $agent = DB::transaction(function () use (
@@ -675,11 +760,26 @@ class AdminDeliveryController extends Controller
         ]);
 
         $previousStatus = $agent->registration_status;
-        $applicantName = trim($validated['name']);
-        $applicantPhone = InputSanitizer::sanitizePhone($validated['phone']);
-        if (!InputSanitizer::isValidBdPhone($applicantPhone)) {
+        $applicantName = trim(preg_replace('/\s+/u', ' ', InputSanitizer::cleanUnicode($validated['name'])) ?? '');
+        if (!InputSanitizer::isValidPersonName($applicantName)) {
+            throw ValidationException::withMessages([
+                'name' => 'Please enter a valid full legal name using English or Bangla letters only (no digits, symbols, or gibberish).',
+            ]);
+        }
+
+        $applicantPhone = InputSanitizer::canonicalBdPhone($validated['phone']);
+        if ($applicantPhone === null) {
             throw ValidationException::withMessages([
                 'phone' => 'Please enter a valid Bangladeshi mobile number (e.g. 01712345678).',
+            ]);
+        }
+
+        $existingByPhone = $this->findDeliveryAgentByCanonicalPhone($applicantPhone, ignoreAgentId: (int) $agent->id);
+        if ($existingByPhone) {
+            throw ValidationException::withMessages([
+                'phone' => $existingByPhone->trashed()
+                    ? 'This mobile phone number belongs to an archived delivery partner record.'
+                    : 'This mobile phone number is already registered to another delivery partner application.',
             ]);
         }
 
@@ -703,6 +803,20 @@ class AdminDeliveryController extends Controller
         $licenseDocUrl = $this->encodeUploadedDocument($request, 'license_document', $agent->license_document_url);
         $eduDocUrl = $this->encodeUploadedDocument($request, 'education_document', $agent->education_document_url);
         $cvDocUrl = $this->encodeUploadedDocument($request, 'cv_document', $agent->cv_document_url);
+
+        $missingDocs = [];
+        if ($profilePicUrl === null || trim($profilePicUrl) === '') {
+            $missingDocs['profile_picture'] = 'Profile picture is required.';
+        }
+        if ($nidDocUrl === null || trim($nidDocUrl) === '') {
+            $missingDocs['nid_document'] = 'National ID (NID) document scan is required.';
+        }
+        if ($vehicleType !== 'bicycle' && ($licenseDocUrl === null || trim($licenseDocUrl) === '')) {
+            $missingDocs['license_document'] = 'Driving license scan is required for motorcycles, scooters, and vans.';
+        }
+        if ($missingDocs !== []) {
+            throw ValidationException::withMessages($missingDocs);
+        }
 
         try {
             DB::transaction(function () use (
@@ -1051,7 +1165,58 @@ class AdminDeliveryController extends Controller
     }
 
     /* ------------------------------------------------------------------------
-     * BLOCK 9: Admin Delete Delivery Agent Application (Soft-Delete if Financial/Trip History Exists)
+     * BLOCK 8B: Admin Reassign Active / In-Custody Delivery Job to Another Rider
+     * Route: POST /admin/delivery-jobs/{id}/reassign
+     * ------------------------------------------------------------------------ */
+    public function reassignJob(Request $request, $id, DeliveryLifecycleService $lifecycle)
+    {
+        $validated = $request->validate([
+            'target_agent_id' => 'required|integer|exists:delivery_agents,id',
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $targetAgent = DeliveryAgent::with('user')->findOrFail((int) $validated['target_agent_id']);
+
+        try {
+            $updated = $lifecycle->adminReassignJob(
+                (int) $id,
+                $targetAgent,
+                $request->user(),
+                $validated['reason'] ?? null
+            );
+        } catch (ValidationException $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => collect($e->errors())->flatten()->first() ?: 'Cannot reassign this trip.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+            return redirect()->back()->withErrors($e->errors());
+        }
+
+        $code = $updated->tracking_code ?: ('Trip #' . $updated->id);
+        $newName = $targetAgent->applicant_name ?: ($targetAgent->user?->name ?? ('Rider #' . $targetAgent->id));
+        $msg = "Trip {$code} reassigned to {$newName} (status preserved: {$updated->status}).";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'message' => $msg,
+                'data' => [
+                    'delivery_job_id' => (int) $updated->id,
+                    'delivery_agent_id' => (int) $updated->delivery_agent_id,
+                    'status' => strtoupper((string) $updated->status),
+                    'rider_name' => $updated->rider_name,
+                ],
+            ]);
+        }
+
+        return redirect()->back()->with('success', $msg);
+    }
+
+    /* ------------------------------------------------------------------------
+     * BLOCK 9: Admin Delete Delivery Agent Application (Blocked if In-Custody Device Held)
      * Route: DELETE /admin/delivery-agents/{id}
      * ------------------------------------------------------------------------ */
     public function destroy(Request $request, $id)
@@ -1061,13 +1226,39 @@ class AdminDeliveryController extends Controller
         $personalEmail = $agent->personal_email;
         $linkedUser = $agent->user;
 
-        $reassignment = DB::transaction(function () use ($agent) {
+        // Bug #27: Hard-block deleting any rider currently holding a customer device/package in custody.
+        $custodyBlocked = null;
+        $reassignment = DB::transaction(function () use ($agent, &$custodyBlocked) {
+            $inCustodyJobs = DeliveryJob::where('delivery_agent_id', $agent->id)
+                ->whereRaw("UPPER(status) IN ('PICKED_UP', 'IN_TRANSIT')")
+                ->lockForUpdate()
+                ->get();
+
+            if ($inCustodyJobs->isNotEmpty()) {
+                $custodyBlocked = $inCustodyJobs->map(fn (DeliveryJob $j) => $j->tracking_code ?: ('Trip #' . $j->id))->values()->all();
+                return null;
+            }
+
             return app(DeliveryLifecycleService::class)->reassignActiveJobsOnRiderDeactivation(
                 $agent,
                 'Rider removed by Admin',
-                true
+                false
             );
         });
+
+        if ($custodyBlocked !== null) {
+            $count = count($custodyBlocked);
+            $codes = implode(', ', $custodyBlocked);
+            $msg = "Cannot delete {$applicantName}: rider currently holds {$count} customer device(s)/package(s) in custody ({$codes}). Reassign those trip(s) to another active rider first.";
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $msg,
+                    'in_custody_codes' => $custodyBlocked,
+                ], 422);
+            }
+            return redirect()->back()->with('error', $msg);
+        }
 
         $hasChatHistory = $agent->user_id
             ? RiderChatMessage::where('sender_user_id', $agent->user_id)
@@ -1202,6 +1393,27 @@ class AdminDeliveryController extends Controller
         }
 
         return redirect($raw);
+    }
+
+    private function findDeliveryAgentByCanonicalPhone(
+        string $canonicalPhone,
+        ?int $ignoreAgentId = null,
+        ?int $ignoreUserId = null
+    ): ?DeliveryAgent {
+        $candidates = DeliveryAgent::withTrashed()
+            ->with('user:id,phone')
+            ->when($ignoreAgentId !== null, fn ($q) => $q->where('id', '!=', $ignoreAgentId))
+            ->when($ignoreUserId !== null, fn ($q) => $q->where('user_id', '!=', $ignoreUserId))
+            ->get(['id', 'user_id', 'applicant_phone', 'deleted_at']);
+
+        foreach ($candidates as $candidate) {
+            $rawPhone = $candidate->applicant_phone ?: $candidate->user?->phone;
+            if ($rawPhone !== null && InputSanitizer::canonicalBdPhone($rawPhone) === $canonicalPhone) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     private function sanitizePublicStoreAssetPath(?string $raw, bool $allowPdf): ?string

@@ -177,7 +177,9 @@ class DeliveryPartnerWorkflowRenewalTest extends TestCase
             'nid_number' => '1998765432100',
             'vehicle_type' => 'scooter',
             'license_number' => 'DK-554433-S',
+            'profile_picture' => $this->fakePngUpload('profile.png'),
             'nid_document' => $this->fakePngUpload('nid.png'),
+            'license_document' => $this->fakePngUpload('license.png'),
         ])->assertRedirect('/delivery/login');
 
         $agent = DeliveryAgent::where('personal_email', 'nayeem.rider@gmail.com')->firstOrFail();
@@ -274,6 +276,9 @@ class DeliveryPartnerWorkflowRenewalTest extends TestCase
             'nid_number' => '1997001122334',
             'vehicle_type' => 'motorcycle',
             'license_number' => 'DK-998877-M',
+            'profile_picture' => $this->fakePngUpload('profile1.png'),
+            'nid_document' => $this->fakePngUpload('nid1.png'),
+            'license_document' => $this->fakePngUpload('license1.png'),
         ]);
 
         // Applicant 2 with colliding local-part: sabbir.khan@yahoo.com -> sabbir.khan2@meramotbd.com
@@ -284,6 +289,8 @@ class DeliveryPartnerWorkflowRenewalTest extends TestCase
             'nid_number' => '1997001122335',
             'vehicle_type' => 'bicycle',
             'license_number' => 'DK-998878-B',
+            'profile_picture' => $this->fakePngUpload('profile2.png'),
+            'nid_document' => $this->fakePngUpload('nid2.png'),
         ]);
 
         $agent1 = DeliveryAgent::where('personal_email', 'sabbir.khan@gmail.com')->firstOrFail();
@@ -401,6 +408,7 @@ class DeliveryPartnerWorkflowRenewalTest extends TestCase
             'nid_number' => '2001001122334',
             'vehicle_type' => 'bicycle',
             'license_number' => 'DK-121212-B',
+            'profile_picture' => $this->fakePngUpload('profile-del.png'),
             'nid_document' => $this->fakePngUpload('nid-card.png'),
         ]);
 
