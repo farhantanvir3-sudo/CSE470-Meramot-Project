@@ -9,13 +9,23 @@
     <meta name="mobile-web-app-capable" content="yes">
     <title>@yield('title', 'Delivery Workspace | Meramot')</title>
 
-    <!-- Zero-Flicker Dark Mode Initializer -->
+    <!-- Zero-Flicker Dark Mode & Low-End Hardware Initializer -->
     <script>
         try {
             if (localStorage.getItem('meramot_theme') === 'dark') {
                 document.documentElement.classList.add('dark');
                 document.getElementById('meramot-theme-color')?.setAttribute('content', '#0f1512');
             }
+            var _nav = navigator || {};
+            var _conn = _nav.connection || _nav.mozConnection || _nav.webkitConnection;
+            var _lowCores = typeof _nav.hardwareConcurrency === 'number' && _nav.hardwareConcurrency > 0 && _nav.hardwareConcurrency <= 4;
+            var _lowMem = typeof _nav.deviceMemory === 'number' && _nav.deviceMemory > 0 && _nav.deviceMemory <= 4;
+            var _saveData = Boolean(_conn && (_conn.saveData || /(^|-)2g$/i.test(_conn.effectiveType || '')));
+            var _reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (_lowCores || _lowMem || _saveData || _reduced) {
+                document.documentElement.classList.add('meramot-low-end');
+            }
+            window.__MERAMOT_LOW_END__ = document.documentElement.classList.contains('meramot-low-end');
         } catch (e) {}
     </script>
 
@@ -52,7 +62,7 @@
         :root {
             --background: #E4FCD5;
             --foreground: #203126;
-            --card: rgba(247, 254, 244, 0.90);
+            --card: rgba(247, 254, 244, 0.95);
             --card-foreground: #203126;
             --border: #556c527a;
             --mint-50: #f3fbf0;
@@ -74,7 +84,7 @@
         .dark {
             --background: #0f1512;
             --foreground: #f0fde8;
-            --card: rgba(20, 30, 24, 0.88);
+            --card: rgba(20, 30, 24, 0.94);
             --card-foreground: #c8e0c2;
             --border: rgba(74, 222, 128, 0.20);
             --mint-50: #111814;
@@ -106,13 +116,13 @@
             background-image:
                 radial-gradient(920px 460px at 50% -110px, rgba(255, 255, 255, 0.52), transparent 72%),
                 radial-gradient(640px 360px at 100% 0%, rgba(127, 212, 158, 0.20), transparent 70%);
-            background-attachment: fixed;
+            background-attachment: scroll;
         }
         .dark body {
             background-image:
                 radial-gradient(960px 520px at 50% -140px, rgba(57, 255, 122, 0.09), transparent 68%),
                 radial-gradient(680px 420px at 100% 0%, rgba(16, 185, 129, 0.07), transparent 66%);
-            background-attachment: fixed;
+            background-attachment: scroll;
         }
         @media (max-width: 1024px) {
             body, .dark body { background-attachment: scroll; }
@@ -167,6 +177,66 @@
             .meramot-console-tile:focus-visible {
                 transform: translateY(-4px) scale(1.006);
             }
+        }
+        /* Compositor-friendly cards: drop per-card backdrop blur & idle GPU layer promotion */
+        .meramot-panel,
+        .meramot-shop-tile,
+        .meramot-console-tile {
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            will-change: auto;
+        }
+        .meramot-shop-tile,
+        .meramot-console-tile {
+            transition: transform 210ms var(--console-ease), border-color 150ms ease, box-shadow 210ms var(--console-ease), background-color 150ms ease;
+        }
+        .meramot-shop-tile:hover,
+        .meramot-shop-tile:focus-visible,
+        .meramot-console-tile:hover,
+        .meramot-console-tile:focus-visible,
+        .meramot-console-enter {
+            will-change: transform;
+        }
+        html.meramot-low-end header,
+        html.meramot-low-end #meramot-mobile-bottom-nav,
+        html.meramot-low-end .backdrop-blur-md,
+        html.meramot-low-end .backdrop-blur-xl,
+        html.meramot-low-end .backdrop-blur-sm {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        html.meramot-low-end header,
+        html.meramot-low-end #meramot-mobile-bottom-nav {
+            background-color: rgba(247, 254, 244, 0.97);
+        }
+        html.dark.meramot-low-end header,
+        html.dark.meramot-low-end #meramot-mobile-bottom-nav {
+            background-color: rgba(15, 21, 18, 0.97);
+        }
+        html.meramot-low-end .meramot-shop-tile::before,
+        html.meramot-low-end .meramot-console-tile::before {
+            display: none !important;
+        }
+        html.meramot-low-end .meramot-shop-tile,
+        html.meramot-low-end .meramot-console-tile {
+            transition: transform 140ms var(--console-ease), border-color 120ms ease;
+        }
+        html.meramot-low-end .meramot-shop-tile:hover,
+        html.meramot-low-end .meramot-shop-tile:focus-visible,
+        html.meramot-low-end .meramot-console-tile:hover,
+        html.meramot-low-end .meramot-console-tile:focus-visible {
+            box-shadow: 0 0 0 2px var(--tile-border-hover), 0 8px 18px -6px rgba(15, 42, 26, 0.22);
+        }
+        html.dark.meramot-low-end .meramot-shop-tile:hover,
+        html.dark.meramot-low-end .meramot-shop-tile:focus-visible,
+        html.dark.meramot-low-end .meramot-console-tile:hover,
+        html.dark.meramot-low-end .meramot-console-tile:focus-visible {
+            box-shadow: 0 0 0 2px #39ff7a, 0 8px 20px -6px rgba(57, 255, 122, 0.32);
+        }
+        html.meramot-low-end .meramot-console-enter {
+            animation: none !important;
+            opacity: 1 !important;
+            transform: none !important;
         }
     </style>
 </head>

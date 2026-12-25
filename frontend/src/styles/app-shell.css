@@ -2,7 +2,7 @@
         :root {
             --background: #E4FCD5;
             --foreground: #203126;
-            --card: rgba(247, 254, 244, 0.90);
+            --card: rgba(247, 254, 244, 0.95);
             --card-foreground: #203126;
             --muted: #b1c9aa;
             --muted-foreground: #5e6d64;
@@ -33,7 +33,7 @@
         .dark {
             --background: #0f1512;
             --foreground: #f0fde8;
-            --card: rgba(20, 30, 24, 0.88);
+            --card: rgba(20, 30, 24, 0.94);
             --card-foreground: #c8e0c2;
             --muted: #2b342f;
             --muted-foreground: #b4c9b0;
@@ -70,14 +70,14 @@
             background-image:
                 radial-gradient(920px 460px at 50% -110px, rgba(255, 255, 255, 0.52), transparent 72%),
                 radial-gradient(640px 360px at 100% 0%, rgba(127, 212, 158, 0.20), transparent 70%);
-            background-attachment: fixed;
+            background-attachment: scroll;
         }
 
         .dark body {
             background-image:
                 radial-gradient(960px 520px at 50% -140px, rgba(57, 255, 122, 0.09), transparent 68%),
                 radial-gradient(680px 420px at 100% 0%, rgba(16, 185, 129, 0.07), transparent 66%);
-            background-attachment: fixed;
+            background-attachment: scroll;
         }
 
         h1, h2, h3, h4 {
@@ -494,4 +494,75 @@ a, button, input, select, textarea, summary, label {
     .meramot-console-tile:focus-visible {
         transform: translateY(-4px) scale(1.006);
     }
+}
+
+/* Compositor-friendly cards: drop per-card backdrop blur & idle GPU layer promotion */
+.meramot-panel,
+.meramot-shop-tile,
+.meramot-console-tile {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    will-change: auto;
+}
+
+.meramot-shop-tile,
+.meramot-console-tile {
+    transition: transform 210ms var(--console-ease), border-color 150ms ease, box-shadow 210ms var(--console-ease), background-color 150ms ease;
+}
+
+.meramot-shop-tile:hover,
+.meramot-shop-tile:focus-visible,
+.meramot-console-tile:hover,
+.meramot-console-tile:focus-visible,
+.meramot-console-enter {
+    will-change: transform;
+}
+
+html.meramot-low-end header,
+html.meramot-low-end #meramot-mobile-bottom-nav,
+html.meramot-low-end .backdrop-blur-md,
+html.meramot-low-end .backdrop-blur-xl,
+html.meramot-low-end .backdrop-blur-sm {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+html.meramot-low-end header,
+html.meramot-low-end #meramot-mobile-bottom-nav {
+    background-color: rgba(247, 254, 244, 0.97);
+}
+
+html.dark.meramot-low-end header,
+html.dark.meramot-low-end #meramot-mobile-bottom-nav {
+    background-color: rgba(15, 21, 18, 0.97);
+}
+
+html.meramot-low-end .meramot-shop-tile::before,
+html.meramot-low-end .meramot-console-tile::before {
+    display: none !important;
+}
+
+html.meramot-low-end .meramot-shop-tile,
+html.meramot-low-end .meramot-console-tile {
+    transition: transform 140ms var(--console-ease), border-color 120ms ease;
+}
+
+html.meramot-low-end .meramot-shop-tile:hover,
+html.meramot-low-end .meramot-shop-tile:focus-visible,
+html.meramot-low-end .meramot-console-tile:hover,
+html.meramot-low-end .meramot-console-tile:focus-visible {
+    box-shadow: 0 0 0 2px var(--tile-border-hover), 0 8px 18px -6px rgba(15, 42, 26, 0.22);
+}
+
+html.dark.meramot-low-end .meramot-shop-tile:hover,
+html.dark.meramot-low-end .meramot-shop-tile:focus-visible,
+html.dark.meramot-low-end .meramot-console-tile:hover,
+html.dark.meramot-low-end .meramot-console-tile:focus-visible {
+    box-shadow: 0 0 0 2px #39ff7a, 0 8px 20px -6px rgba(57, 255, 122, 0.32);
+}
+
+html.meramot-low-end .meramot-console-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
 }

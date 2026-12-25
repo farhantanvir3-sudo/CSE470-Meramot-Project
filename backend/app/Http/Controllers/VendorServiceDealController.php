@@ -89,6 +89,7 @@ class VendorServiceDealController extends Controller
         foreach (RepairShop::whereIn('id', $targetShopIds)->get() as $shop) {
             $shop->syncHasDealsFlag();
         }
+        ServicePackageController::flushCatalogCache();
 
         $returnShopId = $this->resolveReturnShopId($request, $ownedShopIds, $targetShopId);
         $message = $dealData['deal_enabled']
@@ -170,6 +171,7 @@ class VendorServiceDealController extends Controller
         if ($shop = RepairShop::find($targetShopId)) {
             $shop->syncHasDealsFlag();
         }
+        ServicePackageController::flushCatalogCache();
 
         $returnShopId = $this->resolveReturnShopId($request, $ownedShopIds, $targetShopId);
         $message = $nextEnabled

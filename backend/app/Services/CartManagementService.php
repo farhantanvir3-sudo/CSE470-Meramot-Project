@@ -183,32 +183,47 @@ class CartManagementService
         $city = strtolower(trim((string) ($customerLocation['city'] ?? 'Dhaka')));
         $hasCoords = $this->hasValidCoordinates($customerLocation);
 
-        $query = RepairShop::query()
-            ->with('vendorProfile')
-            ->select([
-                'id', 'vendor_profile_id', 'name', 'slug', 'city', 'area', 'branch_name', 'is_branch',
-                'latitude', 'longitude', 'delivery_radius_km', 'rating', 'is_featured',
-                'categories', 'supports_pickup', 'supports_onsite_repair', 'free_delivery',
-                'review_count', 'inspection_fee', 'base_labor_fee', 'setup_complete', 'accepts_direct_orders',
-            ])
-            ->where('is_active', true)
-            ->where('is_public', true)
-            ->where('setup_complete', true)
-            ->where('accepts_direct_orders', true)
-            ->where(function ($q) {
-                $q->whereRaw("categories::text ILIKE ?", ['%COURIER_PICKUP%'])
-                    ->orWhereRaw("categories::text ILIKE ?", ['%IN_SHOP_REPAIR%'])
-                    ->orWhereHas('vendorProfile', fn ($vp) => $vp->where('provides_fixed_packages', true));
-            })
-            ->whereRaw('LOWER(TRIM(city)) = ?', [$city]);
+        $loadCityShops = function () use ($city, $packageIds): Collection {
+            $query = RepairShop::query()
+                ->with('vendorProfile:id,commission_rate,provides_fixed_packages,verification_status')
+                ->select([
+                    'id', 'vendor_profile_id', 'name', 'slug', 'city', 'area', 'branch_name', 'is_branch',
+                    'latitude', 'longitude', 'delivery_radius_km', 'rating', 'is_featured',
+                    'categories', 'supports_pickup', 'supports_onsite_repair', 'free_delivery',
+                    'review_count', 'inspection_fee', 'base_labor_fee', 'setup_complete', 'accepts_direct_orders',
+                ])
+                ->where('is_active', true)
+                ->where('is_public', true)
+                ->where('setup_complete', true)
+                ->where('accepts_direct_orders', true)
+                ->where(function ($q) {
+                    $q->whereRaw("categories::text ILIKE ?", ['%COURIER_PICKUP%'])
+                        ->orWhereRaw("categories::text ILIKE ?", ['%IN_SHOP_REPAIR%'])
+                        ->orWhereHas('vendorProfile', fn ($vp) => $vp->where('provides_fixed_packages', true));
+                })
+                ->whereRaw('LOWER(TRIM(city)) = ?', [$city]);
 
-        if (!empty($packageIds) && $this->isStrictPackageCapabilityActive()) {
-            foreach ($packageIds as $pkgId) {
-                $query->whereHas('servicePackages', fn ($q) => $q->where('service_packages.id', (int) $pkgId));
+            if (!empty($packageIds) && $this->isStrictPackageCapabilityActive()) {
+                foreach ($packageIds as $pkgId) {
+                    $query->whereHas('servicePackages', fn ($q) => $q->where('service_packages.id', (int) $pkgId));
+                }
             }
+
+            return $query->get();
+        };
+
+        if (!app()->environment('testing') && empty($packageIds)) {
+            $ver = (string) Cache::get('meramot.pkg_catalog.ver', '1');
+            $rawShops = Cache::remember(
+                "meramot.local_eligible_shops.v1.{$ver}.{$city}",
+                90,
+                $loadCityShops
+            );
+        } else {
+            $rawShops = $loadCityShops();
         }
 
-        return $query->get()->filter(function (RepairShop $shop) use ($customerLocation, $hasCoords, $maxRadiusKm) {
+        return $rawShops->map(fn (RepairShop $shop) => clone $shop)->filter(function (RepairShop $shop) use ($customerLocation, $hasCoords, $maxRadiusKm) {
             if (!$hasCoords) {
                 $shop->setAttribute('distance_km', null);
                 return true;
@@ -544,6 +559,121 @@ class CartManagementService
         $hasPivotDealCols = RepairShop::hasPackageDealColumns();
         $dealsOnly = $request->boolean('deals') || $request->boolean('has_deals');
         $sort = $request->input('sort', 'popular');
+        $customerLocation = $this->resolveCustomerLocation($request);
+        $requiredPackageIds = $this->extractRequiredPackageIds();
+        $activeShop = session('cart_shop_id') ? $this->resolveTargetShop(null, $request, $requiredPackageIds) : null;
+        $cartCount = count(session()->get('cart', []));
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = 12;
+
+        $canUseFullCatalogCache = !app()->environment('testing')
+            && !$activeShop
+            && !$dealsOnly
+            && !$request->filled('q')
+            && !$request->filled('category')
+            && !$request->filled('max_price');
+
+        if ($canUseFullCatalogCache) {
+            $ver = (string) Cache::get('meramot.pkg_catalog.ver', '1');
+            $cityKey = strtolower(trim((string) ($customerLocation['city'] ?? 'dhaka')));
+            $latKey = number_format((float) ($customerLocation['lat'] ?? 23.7937), 2, '.', '');
+            $lngKey = number_format((float) ($customerLocation['lng'] ?? 90.4066), 2, '.', '');
+            $cacheKey = "meramot.pkg_catalog.v1.{$ver}.{$cityKey}.{$latKey}.{$lngKey}.{$sort}.p{$page}";
+
+            $payload = Cache::remember($cacheKey, 60, function () use ($customerLocation, $sort, $page, $perPage, $hasPivotDealCols) {
+                $allActive = Cache::remember('meramot.packages.active_all', 300, function () {
+                    return ServicePackage::where('is_active', true)
+                        ->orderBy('is_popular', 'desc')
+                        ->orderBy('order_count', 'desc')
+                        ->get();
+                });
+
+                $sorted = match ($sort) {
+                    'price_low' => $allActive->sortBy('fixed_price'),
+                    'price_high' => $allActive->sortByDesc('fixed_price'),
+                    default => $allActive,
+                };
+                $sorted = $sorted->values();
+                $pageItems = $sorted->forPage($page, $perPage)->values();
+
+                $categories = Cache::remember('meramot.packages.categories', 300, function () use ($allActive) {
+                    return $allActive->pluck('device_category')->unique()->values()->toArray();
+                });
+
+                $hasCoords = $this->hasValidCoordinates($customerLocation);
+                $allSortedLocal = $this->sortLocalShops($this->collectLocalEligibleShops($customerLocation, 25.0)->all(), $hasCoords);
+                $verifiedShops = collect(array_slice($allSortedLocal, 0, 20));
+
+                [$packageShopsMap, $pivotDealMap] = $this->resolvePackageShopsAndDeals(
+                    $pageItems,
+                    $allSortedLocal,
+                    $verifiedShops,
+                    null,
+                    $hasPivotDealCols
+                );
+
+                $shopOptionLabels = $this->buildShopOptionLabels($verifiedShops, $packageShopsMap);
+                [$packageShopPricingMap, $packageShopOptionLabels] = $this->hydrateCatalogPackagePricing(
+                    $pageItems,
+                    $packageShopsMap,
+                    $pivotDealMap,
+                    $verifiedShops,
+                    $shopOptionLabels,
+                    $customerLocation,
+                    null,
+                    false
+                );
+
+                $isPriceLowSort = ($sort === 'price_low');
+                if ($isPriceLowSort) {
+                    $pageItems = $pageItems->sortBy('estimated_subtotal')->values();
+                    $minPkgSubtotal = $pageItems->min('estimated_subtotal') ?? 0.0;
+                    foreach ($pageItems as $pkg) {
+                        $pkg->setAttribute(
+                            'is_best_deal',
+                            SparePartListing::isWithinBestDealWindow((float) $pkg->estimated_subtotal, (float) $minPkgSubtotal)
+                        );
+                    }
+                } elseif ($sort === 'price_high') {
+                    $pageItems = $pageItems->sortByDesc('estimated_subtotal')->values();
+                }
+
+                return [
+                    'items' => $pageItems,
+                    'total' => $sorted->count(),
+                    'categories' => $categories,
+                    'verifiedShops' => $verifiedShops,
+                    'packageShopsMap' => $packageShopsMap,
+                    'shopOptionLabels' => $shopOptionLabels,
+                    'packageShopPricingMap' => $packageShopPricingMap,
+                    'packageShopOptionLabels' => $packageShopOptionLabels,
+                    'isPriceLowSort' => $isPriceLowSort,
+                ];
+            });
+
+            $packages = new LengthAwarePaginator(
+                $payload['items'],
+                $payload['total'],
+                $perPage,
+                $page,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+
+            return [
+                'packages' => $packages,
+                'categories' => $payload['categories'],
+                'verifiedShops' => $payload['verifiedShops'],
+                'packageShopsMap' => $payload['packageShopsMap'],
+                'shopOptionLabels' => $payload['shopOptionLabels'],
+                'packageShopPricingMap' => $payload['packageShopPricingMap'],
+                'packageShopOptionLabels' => $payload['packageShopOptionLabels'],
+                'cartCount' => $cartCount,
+                'customerLocation' => $customerLocation,
+                'sort' => $sort,
+                'isPriceLowSort' => $payload['isPriceLowSort'],
+                'dealsOnly' => false,
+            ];
+        }
 
         if (!app()->environment('testing') && !$dealsOnly && !$request->filled('q')) {
             $allActive = Cache::remember('meramot.packages.active_all', 300, function () {
@@ -570,8 +700,6 @@ class CartManagementService
             };
 
             $sorted = $sorted->values();
-            $page = max(1, (int) $request->input('page', 1));
-            $perPage = 12;
             $packages = new LengthAwarePaginator(
                 $sorted->forPage($page, $perPage)->values(),
                 $sorted->count(),
@@ -591,11 +719,7 @@ class CartManagementService
                 : Cache::remember('meramot.packages.categories', 300, fn () => ServicePackage::select('device_category')->distinct()->pluck('device_category')->toArray());
         }
 
-        $customerLocation = $this->resolveCustomerLocation($request);
         $hasCoords = $this->hasValidCoordinates($customerLocation);
-        $requiredPackageIds = $this->extractRequiredPackageIds();
-        $activeShop = session('cart_shop_id') ? $this->resolveTargetShop(null, $request, $requiredPackageIds) : null;
-        $cartCount = count(session()->get('cart', []));
 
         $allSortedLocal = $this->sortLocalShops($this->collectLocalEligibleShops($customerLocation, 25.0)->all(), $hasCoords);
         $verifiedShops = collect(array_slice($allSortedLocal, 0, 20));
@@ -1370,7 +1494,24 @@ class CartManagementService
         $selectCols = $hasPivotDealCols
             ? ['repair_shop_id', 'service_package_id', 'deal_enabled', 'deal_price', 'deal_discount_pct', 'deal_starts_at', 'deal_ends_at']
             : ['repair_shop_id', 'service_package_id'];
-        $pivotRows = DB::table('repair_shop_service_package')->whereIn('service_package_id', $pkgIds)->get($selectCols);
+        $localShopIds = array_values(array_unique(array_map(fn (RepairShop $s) => (int) $s->id, $allSortedLocal)));
+        if ($activeShop && !in_array((int) $activeShop->id, $localShopIds, true)) {
+            $localShopIds[] = (int) $activeShop->id;
+        }
+        $fetchPivot = function () use ($pkgIds, $localShopIds, $selectCols) {
+            $q = DB::table('repair_shop_service_package')->whereIn('service_package_id', $pkgIds);
+            if (!empty($localShopIds)) {
+                $q->whereIn('repair_shop_id', $localShopIds);
+            }
+            return $q->get($selectCols);
+        };
+        if (!app()->environment('testing')) {
+            $ver = (string) Cache::get('meramot.pkg_catalog.ver', '1');
+            $pivotKey = 'meramot.pkg_pivot.v1.' . $ver . '.' . md5(json_encode([$pkgIds, $localShopIds, $hasPivotDealCols]));
+            $pivotRows = Cache::remember($pivotKey, 60, $fetchPivot);
+        } else {
+            $pivotRows = $fetchPivot();
+        }
 
         $pivotByPkg = [];
         foreach ($pivotRows as $row) {

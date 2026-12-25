@@ -41,6 +41,7 @@ class ShopDiscoveryController extends Controller
     {
         Cache::forget('meramot.home.public_blocks.v1');
         Cache::forget('meramot.about.counts.v1');
+        VoucherService::flushHomeOfferCache();
     }
 
     /**
@@ -122,7 +123,7 @@ class ShopDiscoveryController extends Controller
 
         $publicBlocks = app()->environment('testing')
             ? $loadPublicBlocks()
-            : Cache::remember('meramot.home.public_blocks.v1', 45, $loadPublicBlocks);
+            : Cache::remember('meramot.home.public_blocks.v1', 120, $loadPublicBlocks);
 
         $featuredShops = $publicBlocks['featuredShops'];
         $popularPackages = $publicBlocks['popularPackages'];
@@ -171,7 +172,7 @@ class ShopDiscoveryController extends Controller
         }
 
         $query = RepairShop::query()
-            ->with('vendorProfile')
+            ->with('vendorProfile:id,commission_rate,provides_fixed_packages,verification_status,owner_name,shop_name')
             ->where('is_active', true)
             ->where('is_public', true);
 
@@ -681,7 +682,7 @@ class ShopDiscoveryController extends Controller
     public function apiSearch(Request $request)
     {
         $query = RepairShop::query()
-            ->with('vendorProfile')
+            ->with('vendorProfile:id,commission_rate,provides_fixed_packages,verification_status,owner_name,shop_name')
             ->where('is_active', true)
             ->where('is_public', true);
 

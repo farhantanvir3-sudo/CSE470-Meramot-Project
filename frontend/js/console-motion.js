@@ -5,36 +5,53 @@
 
     const SPECULAR_SELECTOR = '.meramot-shop-tile, .meramot-console-tile, .meramot-btn-primary, .meramot-btn-secondary';
     const TILE_SELECTOR = '.meramot-shop-tile, .meramot-console-tile';
-    const MAX_STAGGER_TILES = 12;
-    const STAGGER_STEP_MS = 28;
+    const MAX_STAGGER_TILES = 8;
+    const STAGGER_STEP_MS = 18;
 
     const prefersReducedMotion = () =>
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const isLowEndDevice = () =>
+        Boolean(window.__MERAMOT_LOW_END__) ||
+        document.documentElement.classList.contains('meramot-low-end');
+
+    const shouldSkipHeavyMotion = () =>
+        isLowEndDevice() || prefersReducedMotion();
 
     const hasFineHoverPointer = () =>
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
     let rafId = null;
-    let pendingTarget = null;
     let pendingClientX = 0;
     let pendingClientY = 0;
     let activeTarget = null;
+    let activeRect = null;
+    let rectDirty = true;
 
     function flushSpecular() {
         rafId = null;
-        if (!pendingTarget || !pendingTarget.isConnected) return;
-        const rect = pendingTarget.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const x = Math.max(0, Math.min(rect.width, pendingClientX - rect.left));
-        const y = Math.max(0, Math.min(rect.height, pendingClientY - rect.top));
-        pendingTarget.style.setProperty('--mx', x.toFixed(1) + 'px');
-        pendingTarget.style.setProperty('--my', y.toFixed(1) + 'px');
+        if (!activeTarget || !activeTarget.isConnected) return;
+        if (!activeRect || rectDirty) {
+            activeRect = activeTarget.getBoundingClientRect();
+            rectDirty = false;
+        }
+        if (!activeRect || activeRect.width <= 0 || activeRect.height <= 0) return;
+        const x = Math.max(0, Math.min(activeRect.width, pendingClientX - activeRect.left));
+        const y = Math.max(0, Math.min(activeRect.height, pendingClientY - activeRect.top));
+        activeTarget.style.setProperty('--mx', x.toFixed(1) + 'px');
+        activeTarget.style.setProperty('--my', y.toFixed(1) + 'px');
     }
 
     function initSpecularPointerTracking() {
-        if (!hasFineHoverPointer() || prefersReducedMotion()) return;
+        if (!hasFineHoverPointer() || shouldSkipHeavyMotion()) return;
+
+        const markDirty = function () {
+            rectDirty = true;
+        };
+        window.addEventListener('scroll', markDirty, { passive: true, capture: true });
+        window.addEventListener('resize', markDirty, { passive: true });
 
         document.addEventListener('pointermove', function (ev) {
             if (ev.pointerType && ev.pointerType !== 'mouse' && ev.pointerType !== 'pen') return;
@@ -44,15 +61,19 @@
                     activeTarget.style.removeProperty('--mx');
                     activeTarget.style.removeProperty('--my');
                     activeTarget = null;
+                    activeRect = null;
                 }
                 return;
             }
-            if (activeTarget && activeTarget !== target) {
-                activeTarget.style.removeProperty('--mx');
-                activeTarget.style.removeProperty('--my');
+            if (activeTarget !== target) {
+                if (activeTarget) {
+                    activeTarget.style.removeProperty('--mx');
+                    activeTarget.style.removeProperty('--my');
+                }
+                activeTarget = target;
+                activeRect = null;
+                rectDirty = true;
             }
-            activeTarget = target;
-            pendingTarget = target;
             pendingClientX = ev.clientX;
             pendingClientY = ev.clientY;
             if (rafId === null) {
@@ -65,34 +86,45 @@
             if (!target) return;
             target.style.removeProperty('--mx');
             target.style.removeProperty('--my');
-            if (activeTarget === target) activeTarget = null;
+            if (activeTarget === target) {
+                activeTarget = null;
+                activeRect = null;
+            }
         }, { capture: true, passive: true });
     }
 
-    function applyEntrance(root) {
-        if (prefersReducedMotion()) return;
-        const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
-        const tiles = Array.from(scope.querySelectorAll(TILE_SELECTOR)).slice(0, MAX_STAGGER_TILES);
+    function animateTilesBatch(tiles, scopeEl, forceReflow) {
         if (!tiles.length) return;
-
-        tiles.forEach(function (tile, idx) {
-            if (tile.dataset.consoleEntered === '1' && scope === document) return;
+        tiles.forEach(function (tile) {
             tile.dataset.consoleEntered = '1';
-            tile.style.setProperty('--console-delay', (idx * STAGGER_STEP_MS) + 'ms');
             tile.classList.remove('meramot-console-enter');
-            // Force reflow only when re-triggering on a swapped live region
-            if (scope !== document) {
-                void tile.offsetWidth;
-            }
+        });
+        if (forceReflow && scopeEl) {
+            void scopeEl.offsetWidth;
+        }
+        tiles.forEach(function (tile, idx) {
+            tile.style.setProperty('--console-delay', (idx * STAGGER_STEP_MS) + 'ms');
             tile.classList.add('meramot-console-enter');
-
             const cleanup = function () {
                 tile.classList.remove('meramot-console-enter');
                 tile.style.removeProperty('--console-delay');
             };
             tile.addEventListener('animationend', cleanup, { once: true });
-            window.setTimeout(cleanup, 650 + idx * STAGGER_STEP_MS);
+            window.setTimeout(cleanup, 480 + idx * STAGGER_STEP_MS);
         });
+    }
+
+    function applyEntrance(root) {
+        if (shouldSkipHeavyMotion()) return;
+        const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
+        const tiles = Array.from(scope.querySelectorAll(TILE_SELECTOR))
+            .filter(function (tile) {
+                return scope !== document || tile.dataset.consoleEntered !== '1';
+            })
+            .slice(0, MAX_STAGGER_TILES);
+        if (!tiles.length) return;
+
+        animateTilesBatch(tiles, scope === document ? null : scope, scope !== document);
     }
 
     function initKeyboardFocusScroll() {
@@ -109,7 +141,7 @@
                 target.scrollIntoView({
                     block: 'nearest',
                     inline: 'nearest',
-                    behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+                    behavior: shouldSkipHeavyMotion() ? 'auto' : 'smooth'
                 });
             } catch (e) {}
         }, { passive: true });
@@ -161,7 +193,7 @@
     });
 
     function initNonHomeDomSwapObserver() {
-        if (prefersReducedMotion() || typeof MutationObserver !== 'function') return;
+        if (shouldSkipHeavyMotion() || typeof MutationObserver !== 'function') return;
         const mainEl = document.getElementById('meramot-main-content');
         if (!mainEl) return;
 
@@ -180,8 +212,7 @@
                 }
                 if (hasNewTiles) break;
             }
-            if (!hasNewTiles) return;
-            if (pendingTimer !== null) return;
+            if (!hasNewTiles || pendingTimer !== null) return;
             pendingTimer = window.requestAnimationFrame(function () {
                 pendingTimer = null;
                 if (isHomePath()) return;
@@ -189,19 +220,7 @@
                     .filter((t) => t.dataset.consoleEntered !== '1')
                     .slice(0, MAX_STAGGER_TILES);
                 if (!freshTiles.length) return;
-                freshTiles.forEach(function (tile, idx) {
-                    tile.dataset.consoleEntered = '1';
-                    tile.style.setProperty('--console-delay', (idx * STAGGER_STEP_MS) + 'ms');
-                    tile.classList.remove('meramot-console-enter');
-                    void tile.offsetWidth;
-                    tile.classList.add('meramot-console-enter');
-                    const cleanup = function () {
-                        tile.classList.remove('meramot-console-enter');
-                        tile.style.removeProperty('--console-delay');
-                    };
-                    tile.addEventListener('animationend', cleanup, { once: true });
-                    window.setTimeout(cleanup, 650 + idx * STAGGER_STEP_MS);
-                });
+                animateTilesBatch(freshTiles, mainEl, true);
             });
         });
         observer.observe(mainEl, { childList: true, subtree: true });

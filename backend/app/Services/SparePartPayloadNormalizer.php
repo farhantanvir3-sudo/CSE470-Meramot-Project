@@ -65,7 +65,41 @@ class SparePartPayloadNormalizer
         );
 
         $perPage = $this->resolvePerPage($request);
-        $listings = $query->with(['shop.vendorProfile', 'vendorProfile'])->paginate($perPage)->withQueryString();
+        $isUnfiltered = $filters['search'] === ''
+            && $filters['selectedCategory'] === 'All'
+            && $filters['selectedSubCategory'] === ''
+            && $filters['selectedBrand'] === 'All'
+            && $filters['selectedGroup'] === ''
+            && !$filters['wholesaleOnly']
+            && !$filters['specsOnly']
+            && !$filters['localOnly']
+            && !$filters['onSaleOnly']
+            && !$filters['withInstallationOnly'];
+
+        $eagerLoads = [
+            'shop:id,vendor_profile_id,name,slug,city,area,branch_name,is_branch,latitude,longitude,rating,review_count,categories,specialties,supports_onsite_repair,supports_pickup,free_delivery,is_active,is_public,part_installation_rates',
+            'shop.vendorProfile:id,commission_rate,provides_fixed_packages,verification_status',
+            'vendorProfile:id,commission_rate,provides_fixed_packages,verification_status',
+        ];
+
+        if (!app()->environment('testing') && $isUnfiltered) {
+            $page = max(1, (int) $request->input('page', 1));
+            $totalCount = (int) Cache::remember(
+                "meramot.sp_total_count.v1.{$filters['deviceType']}",
+                120,
+                fn () => (clone $query)->count('spare_part_listings.id')
+            );
+            $items = $query->with($eagerLoads)->forPage($page, $perPage)->get();
+            $listings = new \Illuminate\Pagination\LengthAwarePaginator(
+                $items,
+                $totalCount,
+                $perPage,
+                $page,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $listings = $query->with($eagerLoads)->paginate($perPage)->withQueryString();
+        }
         $this->enrichPageListingsWithBenchmarks(
             $listings->getCollection(),
             $customerLocation,
@@ -716,7 +750,11 @@ class SparePartPayloadNormalizer
         $pageGroupKeys = $pageItems->pluck('product_group_key')->unique()->values()->all();
         $groupSiblings = empty($pageGroupKeys)
             ? collect()
-            : SparePartListing::with(['shop.vendorProfile', 'vendorProfile'])
+            : SparePartListing::with([
+                'shop:id,vendor_profile_id,name,slug,city,area,branch_name,is_branch,latitude,longitude,rating,review_count,categories,specialties,supports_onsite_repair,supports_pickup,free_delivery,is_active,is_public,part_installation_rates',
+                'shop.vendorProfile:id,commission_rate,provides_fixed_packages,verification_status',
+                'vendorProfile:id,commission_rate,provides_fixed_packages,verification_status',
+            ])
                 ->where('is_active', true)
                 ->whereIn('product_group_key', $pageGroupKeys)
                 ->whereHas('shop', fn ($sq) => $sq->where('is_active', true))

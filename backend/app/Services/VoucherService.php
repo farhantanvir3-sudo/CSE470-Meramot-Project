@@ -220,7 +220,25 @@ class VoucherService
      *   - Tile 2: Top-most active Featured Voucher from the Admin stack.
      *     When the Featured Voucher stack is empty, ONLY Tile 1 is returned so it spans full width!
      */
+    public static function flushHomeOfferCache(): void
+    {
+        \Illuminate\Support\Facades\Cache::forget('meramot.home.offer_cards.v1');
+    }
+
     public function resolveHomepageOfferCards(): array
+    {
+        if (!app()->environment('testing')) {
+            return \Illuminate\Support\Facades\Cache::remember(
+                'meramot.home.offer_cards.v1',
+                60,
+                fn () => $this->computeHomepageOfferCards()
+            );
+        }
+
+        return $this->computeHomepageOfferCards();
+    }
+
+    private function computeHomepageOfferCards(): array
     {
         $cards = [];
 

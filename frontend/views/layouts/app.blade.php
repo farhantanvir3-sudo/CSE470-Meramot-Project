@@ -13,7 +13,7 @@
     <link rel="shortcut icon" type="image/svg+xml" href="/favicon.svg?v=2">
     <link rel="apple-touch-icon" href="/favicon.svg?v=2">
 
-    <!-- Zero-Flicker Theme & Language Initializer (Applies at Frame 0) -->
+    <!-- Zero-Flicker Theme, Language & Low-End Hardware Initializer (Applies at Frame 0) -->
     <script>
         try {
             if (localStorage.getItem('meramot_theme') === 'dark') {
@@ -23,6 +23,16 @@
             if (localStorage.getItem('meramot_lang') === 'bn') {
                 document.documentElement.lang = 'bn';
             }
+            var _nav = navigator || {};
+            var _conn = _nav.connection || _nav.mozConnection || _nav.webkitConnection;
+            var _lowCores = typeof _nav.hardwareConcurrency === 'number' && _nav.hardwareConcurrency > 0 && _nav.hardwareConcurrency <= 4;
+            var _lowMem = typeof _nav.deviceMemory === 'number' && _nav.deviceMemory > 0 && _nav.deviceMemory <= 4;
+            var _saveData = Boolean(_conn && (_conn.saveData || /(^|-)2g$/i.test(_conn.effectiveType || '')));
+            var _reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (_lowCores || _lowMem || _saveData || _reduced) {
+                document.documentElement.classList.add('meramot-low-end');
+            }
+            window.__MERAMOT_LOW_END__ = document.documentElement.classList.contains('meramot-low-end');
         } catch (e) {}
     </script>
     

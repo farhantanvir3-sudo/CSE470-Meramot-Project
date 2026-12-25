@@ -110,6 +110,7 @@ class SparePartController extends Controller
     {
         foreach (['all', 'pc', 'mobile', 'others'] as $dt) {
             Cache::forget("meramot.sp_dir_tree.{$dt}");
+            Cache::forget("meramot.sp_total_count.v1.{$dt}");
         }
         Cache::forget('meramot.sp_distinct_count.all');
         ShopDiscoveryController::flushHomeCache();

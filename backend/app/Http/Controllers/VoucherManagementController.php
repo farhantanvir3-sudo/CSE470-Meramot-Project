@@ -124,6 +124,7 @@ class VoucherManagementController extends Controller
         });
 
         $this->voucherService->syncShopVoucherFlags();
+        VoucherService::flushHomeOfferCache();
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -170,6 +171,7 @@ class VoucherManagementController extends Controller
             });
 
             $this->voucherService->syncShopVoucherFlags();
+            VoucherService::flushHomeOfferCache();
 
             if ($request->expectsJson()) {
                 return response()->json([
@@ -214,6 +216,7 @@ class VoucherManagementController extends Controller
         });
 
         $this->voucherService->syncShopVoucherFlags();
+        VoucherService::flushHomeOfferCache();
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -248,6 +251,7 @@ class VoucherManagementController extends Controller
                 'featured_order' => 1,
             ]);
         });
+        VoucherService::flushHomeOfferCache();
 
         return redirect()
             ->route('admin.vouchers.index')
@@ -264,6 +268,7 @@ class VoucherManagementController extends Controller
 
         $voucher->update(['is_active' => !$voucher->is_active]);
         $this->voucherService->syncShopVoucherFlags();
+        VoucherService::flushHomeOfferCache();
 
         $stateLabel = $voucher->is_active ? 'activated' : 'paused';
         return redirect()
@@ -288,6 +293,7 @@ class VoucherManagementController extends Controller
         $code = $voucher->code;
         $voucher->delete();
         $this->voucherService->syncShopVoucherFlags();
+        VoucherService::flushHomeOfferCache();
 
         return redirect()
             ->route('admin.vouchers.index')

@@ -1013,6 +1013,7 @@ window.meramotAppShell = function () {
                     || /^\/shops\/[^/]+$/.test(pathname)
                     || pathname === '/spare-parts'
                     || pathname === '/packages/catalog'
+                    || pathname === '/about'
                     || pathname === '/search';
             }
 
@@ -1055,7 +1056,17 @@ window.meramotAppShell = function () {
                 }
             }
 
+            function isSaveDataEnabled() {
+                try {
+                    const conn = navigator && (navigator.connection || navigator.mozConnection || navigator.webkitConnection);
+                    return Boolean(conn && (conn.saveData || /(^|-)2g$/i.test(conn.effectiveType || '')));
+                } catch (e) {
+                    return false;
+                }
+            }
+
             function prefetchUrl(rawHref) {
+                if (isSaveDataEnabled()) return;
                 const targetUrl = canSoftHandleUrl(rawHref);
                 if (!targetUrl) return;
                 if (targetUrl.pathname === '/search') return;
@@ -1211,8 +1222,8 @@ window.meramotAppShell = function () {
                 const shouldKeepTab = samePath && !targetUrl.searchParams.has('tab') && !targetUrl.hash;
                 const savedTabs = shouldKeepTab ? captureAlpineTabs(mainEl) : [];
 
-                mainEl.style.transition = 'opacity 100ms ease';
-                mainEl.style.opacity = '0.78';
+                mainEl.style.transition = 'opacity 70ms ease';
+                mainEl.style.opacity = '0.82';
                 setProgress('start');
 
                 try {
@@ -1419,12 +1430,33 @@ window.meramotAppShell = function () {
                 prefetchDebounceTimer = setTimeout(() => prefetchUrl(anchor.href), 60);
             }, { passive: true });
 
+            document.addEventListener('pointerdown', function (e) {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                const anchor = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+                if (!anchor || anchor.hasAttribute('download') || anchor.hasAttribute('data-no-prefetch') || anchor.hasAttribute('data-no-softnav') || anchor.hasAttribute('data-no-soft-nav') || anchor.hasAttribute('data-hard-reload')) return;
+                if (anchor.target && anchor.target !== '_self') return;
+                prefetchUrl(anchor.href);
+            }, { passive: true });
+
             document.addEventListener('touchstart', function (e) {
                 const anchor = e.target && e.target.closest ? e.target.closest('a[href]') : null;
                 if (!anchor || anchor.hasAttribute('download') || anchor.hasAttribute('data-no-prefetch') || anchor.hasAttribute('data-no-softnav') || anchor.hasAttribute('data-no-soft-nav') || anchor.hasAttribute('data-hard-reload')) return;
                 if (anchor.target && anchor.target !== '_self') return;
                 prefetchUrl(anchor.href);
             }, { passive: true });
+
+            // Idle warm-prefetch of next 2 primary catalog tabs on capable devices
+            window.addEventListener('load', function () {
+                if (window.__MERAMOT_LOW_END__ || document.documentElement.classList.contains('meramot-low-end') || isSaveDataEnabled()) return;
+                const schedule = typeof window.requestIdleCallback === 'function'
+                    ? function (fn) { window.requestIdleCallback(fn, { timeout: 2000 }); }
+                    : function (fn) { window.setTimeout(fn, 1200); };
+                schedule(function () {
+                    const cur = window.location.pathname;
+                    const candidates = ['/shops', '/spare-parts', '/packages/catalog'].filter((p) => p !== cur).slice(0, 2);
+                    candidates.forEach((p) => prefetchUrl(window.location.origin + p));
+                });
+            }, { once: true });
 
             // Intercept same-page GET forms & preserve scroll across POST/PATCH/DELETE redirects
             document.addEventListener('submit', function (e) {

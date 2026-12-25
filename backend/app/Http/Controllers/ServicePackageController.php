@@ -41,6 +41,7 @@ class ServicePackageController extends Controller
         Cache::forget('meramot.packages.active_all');
         Cache::forget('meramot.packages.categories');
         Cache::forget('meramot.packages.strict_capability');
+        Cache::forever('meramot.pkg_catalog.ver', (string) microtime(true));
         ShopDiscoveryController::flushHomeCache();
     }
 

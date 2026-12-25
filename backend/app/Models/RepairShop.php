@@ -138,12 +138,18 @@ class RepairShop extends Model
             return $cached;
         }
 
-        $exists = Schema::hasTable('repair_shop_service_package')
-            && Schema::hasColumn('repair_shop_service_package', 'deal_enabled');
-
-        if (!app()->environment('testing')) {
-            $cached = $exists;
+        if (app()->environment('testing')) {
+            return Schema::hasTable('repair_shop_service_package')
+                && Schema::hasColumn('repair_shop_service_package', 'deal_enabled');
         }
+
+        $exists = (bool) \Illuminate\Support\Facades\Cache::remember(
+            'meramot.schema.repair_shop_pkg_deal_cols',
+            3600,
+            fn () => Schema::hasTable('repair_shop_service_package')
+                && Schema::hasColumn('repair_shop_service_package', 'deal_enabled')
+        );
+        $cached = $exists;
 
         return $exists;
     }
