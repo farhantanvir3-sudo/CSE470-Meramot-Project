@@ -47,14 +47,8 @@
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <a href="/vendor/dashboard?tab=marketplace" class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0">
-                <i class="fa-solid fa-store"></i> Marketplace
-            </a>
             <a href="/vendor/bidding-board" class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0">
                 &larr; Bidding Board
-            </a>
-            <a href="/vendor/alert-settings" class="meramot-btn-secondary bg-[var(--card)] min-h-[40px] sm:min-h-0">
-                <i class="fa-solid fa-bell"></i> Alerts
             </a>
             @if($req)
                 <form method="POST" action="/vendor/request-details/{{ $req->id }}/regenerate" class="inline">

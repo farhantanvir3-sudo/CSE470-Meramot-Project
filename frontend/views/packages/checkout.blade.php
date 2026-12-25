@@ -461,35 +461,17 @@ window.meramotCheckoutState = function(cfg) {
     signInUrl: @js(route('login', ['intended' => '/cart/checkout'])),
     registerUrl: @js(route('register', ['intended' => '/cart/checkout']))
 })" @meramot-location-changed.window="applyMapLocation($event.detail)" @keydown.escape.window="if (confirmCountdownActive) cancelConfirmCountdown(); if (signInModalOpen) closeSignInPrompt();">
-    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-            <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
-                <a href="{{ route('cart.view') }}" class="hover:underline" data-i18n="back_to_cart">&larr; Back to Cart</a>
-                <span>&middot;</span>
-                <a href="{{ route('packages.catalog') }}" class="hover:underline">Fixed Packages</a>
-                <span>&middot;</span>
-                <a href="{{ route('spare-parts.index') }}" class="hover:underline">Spare Parts</a>
-            </div>
-            <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]"@if(!$isPureSparePartCart) data-i18n="booking_checkout"@endif>{{ $isPureSparePartCart ? 'Spare Parts Checkout' : 'Booking Checkout' }}</h1>
+    <div class="mb-6">
+        <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] mb-1">
+            <a href="{{ route('cart.view') }}" class="hover:underline" data-i18n="back_to_cart">&larr; Back to Cart</a>
         </div>
-        <a href="/requests" class="meramot-btn-secondary !px-3.5 !py-1.5 text-xs font-semibold shrink-0">
-            My Orders
-        </a>
+        <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[var(--foreground)]"@if(!$isPureSparePartCart) data-i18n="booking_checkout"@endif>{{ $isPureSparePartCart ? 'Spare Parts Checkout' : 'Booking Checkout' }}</h1>
     </div>
 
     @if(session('error'))
-        <div class="mb-5 rounded-[18px] border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-            <div class="flex items-center gap-2 min-w-0">
-                <i class="fa-solid fa-circle-exclamation text-rose-700 shrink-0"></i>
-                <span>{{ session('error') }}</span>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 shrink-0 text-[11px]">
-                <a href="{{ route('packages.catalog') }}" class="underline font-bold">Fixed Packages</a>
-                <span>&middot;</span>
-                <a href="{{ route('spare-parts.index') }}" class="underline font-bold">Spare Parts</a>
-                <span>&middot;</span>
-                <a href="/requests" class="underline font-bold">My Orders</a>
-            </div>
+        <div class="mb-5 rounded-[18px] border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900 flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-circle-exclamation text-rose-700 shrink-0"></i>
+            <span>{{ session('error') }}</span>
         </div>
     @endif
 
@@ -501,19 +483,10 @@ window.meramotCheckoutState = function(cfg) {
     @endif
 
     @if($errors->any())
-        <div class="mb-5 rounded-[18px] border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 space-y-2 shadow-sm">
-            <div class="space-y-1">
-                @foreach($errors->all() as $err)
-                    <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $err }}</div>
-                @endforeach
-            </div>
-            <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-bold">
-                <a href="{{ route('packages.catalog') }}" class="underline">Fixed Packages</a>
-                <span>&middot;</span>
-                <a href="{{ route('spare-parts.index') }}" class="underline">Spare Parts</a>
-                <span>&middot;</span>
-                <a href="/requests" class="underline">My Orders</a>
-            </div>
+        <div class="mb-5 rounded-[18px] border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-900 space-y-1 shadow-sm">
+            @foreach($errors->all() as $err)
+                <div class="font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ $err }}</div>
+            @endforeach
         </div>
     @endif
 

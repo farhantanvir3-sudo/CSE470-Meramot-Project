@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\PaymentTransaction;
 use App\Models\RepairShop;
+use App\Models\ServicePackage;
 use App\Models\ShopReview;
 use App\Models\SparePartListing;
 use App\Models\User;
@@ -372,10 +373,29 @@ class SandboxDemoModeTest extends TestCase
             ->assertOk()
             ->assertSee('Meramot Privacy Policy');
 
-        $this->get('/')
+        ServicePackage::create([
+            'title' => 'Windows & OS Clean Installation',
+            'description' => 'Fresh OS install and driver tuning.',
+            'device_category' => 'Laptop & PC',
+            'fixed_price' => 1400,
+            'estimated_turnaround_hours' => 2,
+            'warranty_months' => 2,
+            'is_popular' => true,
+            'is_active' => true,
+        ]);
+
+        $homeHtml = (string) $this->get('/')
             ->assertOk()
-            ->assertSee('data-home-quick-launch', false)
-            ->assertSee('Parts + Installation');
+            ->assertDontSee('data-home-quick-launch', false)
+            ->assertSee('data-home-popular-packages', false)
+            ->assertSee('Windows & OS Clean Installation')
+            ->assertSee('Laptop & PC')
+            ->assertSee('৳1,400')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/<section[^>]*data-home-popular-packages[^>]*>(.*?)<\/section>/s', $homeHtml);
+        preg_match('/<section[^>]*data-home-popular-packages[^>]*>(.*?)<\/section>/s', $homeHtml, $pkgSectionMatch);
+        $this->assertStringNotContainsString('>৳0<', $pkgSectionMatch[1] ?? '');
 
         $customer = $this->makeUser('customer', 'prof.cust@example.org');
         $this->actingAs($customer)

@@ -481,25 +481,20 @@ class NonHomeConsoleUiAndWorkflowAuditTest extends TestCase
     {
         $s = $this->seedEcosystem();
 
-        // 1. Customer mobile drawer parity links in layouts/app.blade.php
+        // 1. Customer lean navigation & paid-order invoice shortcut (no redundant list-card dispute bloat)
         $custHtml = $this->actingAs($s['customer'])->get('/requests')->assertOk()->getContent();
-        $this->assertStringContainsString('Active Warranties', $custHtml);
         $this->assertStringContainsString('Support &amp; Disputes', $custHtml);
-        $this->assertStringContainsString('Notifications', $custHtml);
-        // requests/index.blade.php invoice & dispute shortcuts
         $this->assertStringContainsString(route('requests.invoice', $s['completedRequest']->id), $custHtml);
-        $this->assertStringContainsString('/support?order_id=' . $s['completedRequest']->id, $custHtml);
+        $this->assertStringNotContainsString('Dispute / Help', $custHtml);
 
-        // 2. Vendor drawer parity links (Customer Reviews, Alert & SMS Settings, Earnings & Payouts)
+        // 2. Vendor standalone page links (Customer Reviews, Alert & SMS Settings) without duplicate dashboard-tab bloat
         $vendorHtml = $this->actingAs($s['vendorUser'])->get('/vendor/bidding-board')->assertOk()->getContent();
         $this->assertStringContainsString('Customer Reviews', $vendorHtml);
         $this->assertStringContainsString('Alert &amp; SMS Settings', $vendorHtml);
-        $this->assertStringContainsString('/vendor/dashboard?tab=payouts', $vendorHtml);
+        $this->assertStringNotContainsString('?tab=services_deals', $vendorHtml);
 
-        // 3. Admin drawer parity links + balancing mobile header spacer + 6-module grid
+        // 3. Admin balancing mobile header spacer + 6-module console hub grid
         $adminHtml = $this->actingAs($s['admin'])->get('/admin')->assertOk()->getContent();
-        $this->assertStringContainsString('Warranties', $adminHtml);
-        $this->assertStringContainsString('Featured Vouchers', $adminHtml);
         $this->assertStringContainsString('h-[43px] w-[43px] shrink-0 md:hidden', $adminHtml);
         $this->assertStringContainsString('Warranty Arbitration', $adminHtml);
         $this->assertStringContainsString('Rider Dispatch Queue', $adminHtml);
@@ -511,18 +506,16 @@ class NonHomeConsoleUiAndWorkflowAuditTest extends TestCase
         $riderSupportHtml = $this->actingAs($s['riderUser'])->get('/support')->assertOk()->getContent();
         $this->assertStringContainsString('h-[43px] w-[43px] shrink-0 md:hidden', $riderSupportHtml);
 
-        // 5. invoices/show.blade.php warranty claim & support links
+        // 5. invoices/show.blade.php inline warranty claim link
         $invoiceHtml = $this->actingAs($s['customer'])->get('/invoices/' . $s['invoice']->id)->assertOk()->getContent();
         $this->assertStringContainsString(route('requests.track', $s['completedRequest']->id) . '#warranty-section', $invoiceHtml);
         $this->assertStringContainsString('Claim / Manage Warranty', $invoiceHtml);
-        $this->assertStringContainsString('/support?order_id=' . $s['completedRequest']->id, $invoiceHtml);
 
-        // 6. delivery/layout.blade.php support chat link, z-index hierarchy, data-confirm-delete modal, and earnings Job Queue link
+        // 6. delivery/layout.blade.php support chat link, z-index hierarchy, data-confirm-delete modal, and nav Job Queue link
         $earningsHtml = $this->actingAs($s['riderUser'])->get('/delivery/earnings')->assertOk()->getContent();
         $this->assertStringContainsString('/support/rider-chat/' . $s['rider']->id, $earningsHtml);
         $this->assertStringContainsString('Support Chat', $earningsHtml);
         $this->assertStringContainsString('/delivery/jobs-queue', $earningsHtml);
-        $this->assertStringContainsString('Job Queue', $earningsHtml);
         $this->assertStringContainsString('z-[95] md:hidden', $earningsHtml);
         $this->assertStringContainsString('z-[105] bg-black/30', $earningsHtml);
         $this->assertStringContainsString('z-[110]', $earningsHtml);

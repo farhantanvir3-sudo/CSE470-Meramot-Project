@@ -28,17 +28,12 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
         pinCode: '12121'
      }">
 
-    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
-        <div class="flex items-center gap-2 min-w-0">
-            <a href="/" class="hover:underline">Home</a>
-            <span>›</span>
-            <a href="{{ route('requests.track', $payment->repair_request_id) }}" class="hover:underline">Order #{{ $payment->repair_request_id }}</a>
-            <span>›</span>
-            <span class="text-[var(--foreground)] font-semibold">SSLCommerz Sandbox</span>
-        </div>
-        <a href="{{ route('requests.track', $payment->repair_request_id) }}" class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] font-semibold shrink-0">
-            <i class="fa-solid fa-arrow-left text-[10px]"></i> Back to Order Tracker
-        </a>
+    <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] min-w-0">
+        <a href="/" class="hover:underline">Home</a>
+        <span>›</span>
+        <a href="{{ route('requests.track', $payment->repair_request_id) }}" class="hover:underline">Order #{{ $payment->repair_request_id }}</a>
+        <span>›</span>
+        <span class="text-[var(--foreground)] font-semibold">SSLCommerz Sandbox</span>
     </div>
 
     <div class="meramot-panel border-2 border-[var(--accent-dark)]/25 shadow-xl overflow-hidden">

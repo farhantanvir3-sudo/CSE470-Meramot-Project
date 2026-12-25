@@ -136,12 +136,6 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <a
-                href="/notifications"
-                class="meramot-btn-secondary min-h-[40px] px-4 text-xs md:text-sm"
-            >
-                <i class="fa-regular fa-bell"></i> Notifications
-            </a>
             @if(($user->role ?? '') === 'admin')
                 <a
                     href="/admin"
@@ -204,44 +198,6 @@
                 Complete Details Now
             </button>
         </div>
-    @endif
-
-    @if($user->role === 'customer' && is_array($customerStats ?? null))
-        <!-- Customer Account Console Shortcuts -->
-        <section class="mb-6 grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
-            <a href="/requests" class="meramot-console-tile group block p-4">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">My Orders</span>
-                    <span class="flex h-7 w-7 items-center justify-center rounded-[10px] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-box text-xs"></i></span>
-                </div>
-                <div class="mt-2 text-2xl font-bold text-[var(--foreground)]">{{ (int) ($customerStats['orders'] ?? 0) }}</div>
-                <span class="text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">Track orders &rarr;</span>
-            </a>
-            <a href="/requests?filter=WARRANTY" class="meramot-console-tile group block p-4">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Warranties</span>
-                    <span class="flex h-7 w-7 items-center justify-center rounded-[10px] bg-emerald-100 text-emerald-800"><i class="fa-solid fa-shield-halved text-xs"></i></span>
-                </div>
-                <div class="mt-2 text-2xl font-bold text-[var(--accent-dark)]">{{ (int) ($customerStats['active_warranties'] ?? 0) }}</div>
-                <span class="text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">Active coverage &rarr;</span>
-            </a>
-            <a href="#my-reviews" class="meramot-console-tile group block p-4">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">My Reviews</span>
-                    <span class="flex h-7 w-7 items-center justify-center rounded-[10px] bg-amber-100 text-amber-700"><i class="fa-solid fa-star text-xs"></i></span>
-                </div>
-                <div class="mt-2 text-2xl font-bold text-amber-500">{{ (int) ($customerStats['reviews'] ?? 0) }}</div>
-                <span class="text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">View ratings &rarr;</span>
-            </a>
-            <a href="/support" class="meramot-console-tile group block p-4">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Support</span>
-                    <span class="flex h-7 w-7 items-center justify-center rounded-[10px] bg-sky-100 text-sky-800"><i class="fa-solid fa-headset text-xs"></i></span>
-                </div>
-                <div class="mt-2 text-2xl font-bold text-[var(--foreground)]">{{ (int) ($customerStats['open_tickets'] ?? 0) }}</div>
-                <span class="text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">Open help desk &rarr;</span>
-            </a>
-        </section>
     @endif
 
     <!-- Main Profile Card (Matches Reference Profile Dashboard + Dual Address Picker) -->
@@ -795,9 +751,6 @@
                     <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">My Workshop Reviews</h2>
                     <p class="text-xs text-[var(--muted-foreground)]">Ratings and verified feedback you have submitted on Meramot.</p>
                 </div>
-                <a href="/requests?filter=COMPLETED" class="meramot-btn-secondary px-3.5 py-1.5 text-xs">
-                    Review Completed Orders &rarr;
-                </a>
             </div>
 
             @if(($myReviews ?? collect())->isNotEmpty())

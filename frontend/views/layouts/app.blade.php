@@ -1311,24 +1311,8 @@
                                         <a href="/admin/financial-overview" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             Financial Ledger
                                         </a>
-                                        <a href="/admin/payouts/manage" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                            Payout Settlements
-                                        </a>
                                         <a href="/admin/moderation" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             Moderation &amp; Disputes
-                                        </a>
-                                        <a href="/admin/warranties" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                            Warranties
-                                        </a>
-                                        <a href="/admin/vouchers" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                            Featured Vouchers
-                                        </a>
-                                        <a href="/admin/audit-logs" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                            Audit Logs
-                                        </a>
-                                        <div class="my-1.5 border-t border-[var(--border)]"></div>
-                                        <a href="/spare-parts" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                            Spare Parts Marketplace
                                         </a>
                                         <a href="/shops" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             Explore shops
@@ -1343,18 +1327,6 @@
                                         @if($navVendorReady)
                                             <a href="/vendor/bidding-board" class="mt-1 block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                                 Bidding Board
-                                            </a>
-                                            <a href="/vendor/dashboard?tab=services_deals" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                                Services &amp; Deals
-                                            </a>
-                                            <a href="/vendor/dashboard?tab=spare_parts" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                                Spare Parts
-                                            </a>
-                                            <a href="/vendor/dashboard?tab=vouchers" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                                Vouchers
-                                            </a>
-                                            <a href="/vendor/dashboard?tab=payouts" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                                Earnings &amp; Payouts
                                             </a>
                                             <a href="/vendor/reviews" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                                 Customer Reviews
@@ -1413,9 +1385,6 @@
                                     @else
                                         <a href="/requests" class="block rounded-lg px-4 py-2.5 font-semibold text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             {{ $isBannedCustomer ? 'Ongoing & Past Orders' : 'My Repair Requests' }}
-                                        </a>
-                                        <a href="/requests?filter=WARRANTY" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
-                                            Active Warranties
                                         </a>
                                         <a href="/support" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             Support &amp; Disputes
@@ -1742,18 +1711,6 @@
                         <a href="/vendor/bidding-board" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                             Bidding Board
                         </a>
-                        <a href="/vendor/dashboard?tab=services_deals" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                            Services &amp; Deals
-                        </a>
-                        <a href="/vendor/dashboard?tab=spare_parts" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                            Spare Parts
-                        </a>
-                        <a href="/vendor/dashboard?tab=vouchers" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                            Vouchers
-                        </a>
-                        <a href="/vendor/dashboard?tab=payouts" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                            Earnings &amp; Payouts
-                        </a>
                         <a href="/vendor/reviews" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                             Customer Reviews
                         </a>
@@ -1795,27 +1752,8 @@
                     <a href="/admin/financial-overview" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                         Financial Ledger
                     </a>
-                    <a href="/admin/payouts/manage" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                        Payout Settlements
-                    </a>
                     <a href="/admin/moderation" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                         Moderation &amp; Disputes
-                    </a>
-                    <a href="/admin/warranties" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                        Warranties
-                    </a>
-                    <a href="/admin/vouchers" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                        Featured Vouchers
-                    </a>
-                    <a href="/admin/audit-logs" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                        Audit Logs
-                    </a>
-                    <div class="my-2 border-t border-[var(--border)]"></div>
-                    <a href="/spare-parts" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                        Spare Parts Marketplace
-                    </a>
-                    <a href="/shops" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                        Explore all shops
                     </a>
                 @else
                     <a href="/shops" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]" data-i18n="explore_all_shops">
@@ -1827,17 +1765,9 @@
                     <a href="/requests" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)]">
                         {{ $isBannedCustomer ? 'Ongoing & Past Orders' : 'My Repair Requests' }}
                     </a>
-                    <a href="/requests?filter=WARRANTY" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                        Active Warranties
-                    </a>
                     <a href="/support" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]" data-i18n="support_disputes">
                         Support &amp; Disputes
                     </a>
-                    @auth
-                        <a href="/notifications" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]">
-                            Notifications
-                        </a>
-                    @endauth
                     @if(!$isBannedCustomer)
                         <a href="/requests/create" @click="mobileMenuOpen = false" class="block rounded-xl px-4 py-3 text-sm text-[var(--foreground)] hover:bg-[var(--mint-50)]" data-i18n="post_repair_request">
                             Make Repair Request

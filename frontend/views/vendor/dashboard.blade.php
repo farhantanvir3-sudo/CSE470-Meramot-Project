@@ -3002,17 +3002,6 @@
 
     <!-- ── TAB 6: EARNINGS & PAYOUTS (Feature R18) ── -->
     <div x-show="activeTab === 'payouts'" x-cloak class="space-y-4 sm:space-y-6">
-        <div class="meramot-panel p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div>
-                <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Earnings, Escrow &amp; Payout Settlements</h2>
-                <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Monitor settled workshop inflow, configure your payout destination, and manage SMS Pro lead alert billing.</p>
-            </div>
-            <a href="/vendor/alert-settings" class="meramot-btn-secondary min-h-[40px] sm:min-h-0 px-4 py-2 text-xs text-[var(--accent-dark)]">
-                <i class="fa-solid fa-tower-broadcast"></i>
-                <span>SMS Pro &amp; Alert Settings</span>
-            </a>
-        </div>
-
         <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4 text-xs tabular-nums">
             <div class="meramot-console-tile p-3 sm:p-4 min-w-0">
                 <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] leading-tight">Gross Customer Inflow</p>

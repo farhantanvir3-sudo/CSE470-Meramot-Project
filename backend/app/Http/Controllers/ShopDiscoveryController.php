@@ -69,7 +69,13 @@ class ShopDiscoveryController extends Controller
 
         $recentlyViewed = RecentSearchService::getRecent($request);
 
-        $popularPackages = ServicePackage::where('is_active', true)->where('is_popular', true)->take(4)->get();
+        $popularPackages = ServicePackage::where('is_active', true)
+            ->where('is_popular', true)
+            ->where('fixed_price', '>', 0)
+            ->orderByDesc('order_count')
+            ->orderBy('id')
+            ->take(4)
+            ->get();
 
         $featuredSpareParts = SparePartListing::with('shop.vendorProfile')
             ->where('is_active', true)

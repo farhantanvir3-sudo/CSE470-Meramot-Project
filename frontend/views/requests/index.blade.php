@@ -166,9 +166,7 @@ Controller: RepairRequestController@index
                 $isCancelledOrRejected = in_array($st, ['CANCELLED', 'REJECTED'], true);
                 $hasInvoiceShortcut = !$isCancelledOrRejected && (
                     !empty($payCtx['is_paid'])
-                    || ($req->relationLoaded('invoices') && $req->invoices->isNotEmpty())
-                    || !empty($req->quoted_final_amount)
-                    || !empty($req->repairJob?->final_quoted_amount)
+                    || ($req->relationLoaded('invoices') && $req->invoices->contains(fn ($inv) => strtoupper((string) $inv->status) === 'PAID'))
                 );
             @endphp
             <div class="meramot-console-tile p-4 sm:p-5 md:p-6 transition">
@@ -306,16 +304,6 @@ Controller: RepairRequestController@index
                                 >
                                     <i class="fa-solid fa-file-invoice text-[11px] text-[var(--accent-dark)]"></i>
                                     <span>Invoice</span>
-                                </a>
-                            @endif
-
-                            @if(!$isCancelledOrRejected)
-                                <a
-                                    href="/support?order_id={{ $req->id }}"
-                                    class="meramot-btn-secondary w-full sm:w-auto min-h-[40px] whitespace-nowrap font-bold"
-                                >
-                                    <i class="fa-solid fa-scale-balanced text-[11px] text-amber-700 dark:text-amber-400"></i>
-                                    <span>Dispute / Help</span>
                                 </a>
                             @endif
 
