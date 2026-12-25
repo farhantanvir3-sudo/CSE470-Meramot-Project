@@ -1809,12 +1809,18 @@ class MistriDraftAndCostService
         }
 
         $issueCategoryBn = $this->bengaliIssueCategoryLabel($issueCategory);
-        $likelyIssueEn = $knownSummary !== ''
-            ? $knownSummary
-            : "Symptoms on your **{$deviceLabel}** point toward a **{$issueCategory}** hardware fault" . ($hasImages ? ' based on your description and attached photo(s).' : '.');
-        $likelyIssueBn = $knownSummary !== ''
-            ? $knownSummary
-            : "আপনার **{$deviceLabel}**-এর লক্ষণ অনুযায়ী এটি **{$issueCategoryBn}** সংক্রান্ত হার্ডওয়্যার সমস্যা হতে পারে" . ($hasImages ? ' (আপনার বিবরণ ও ছবি অনুযায়ী)।' : '।');
+        $isSpeculative = app(\App\Services\GeminiHydrogenService::class)->hasSpeculativeHedging($latest);
+        if ($isSpeculative && $knownSummary === '') {
+            $likelyIssueEn = "No need to panic yet — since you aren't completely sure, this could turn out to be something minor (such as a screen protector scratch/crack, loose accessory, dust in the port, or a temporary glitch) rather than a confirmed **{$issueCategory}** hardware failure on your **{$deviceLabel}**.";
+            $likelyIssueBn = "আগেই দুশ্চিন্তার কিছু নেই — আপনি যেহেতু নিশ্চিত নন, এটি আপনার **{$deviceLabel}**-এর বড় কোনো **{$issueCategoryBn}** সমস্যা না হয়ে সাধারণ কোনো কারণও (যেমন স্ক্রিন প্রটেক্টরের দাগ/ফাটল, আলগা কেবল, পোর্টে ধুলো বা সাময়িক সফটওয়্যার সমস্যা) হতে পারে।";
+        } else {
+            $likelyIssueEn = $knownSummary !== ''
+                ? $knownSummary
+                : "Symptoms on your **{$deviceLabel}** point toward a **{$issueCategory}** hardware fault" . ($hasImages ? ' based on your description and attached photo(s).' : '.');
+            $likelyIssueBn = $knownSummary !== ''
+                ? $knownSummary
+                : "আপনার **{$deviceLabel}**-এর লক্ষণ অনুযায়ী এটি **{$issueCategoryBn}** সংক্রান্ত হার্ডওয়্যার সমস্যা হতে পারে" . ($hasImages ? ' (আপনার বিবরণ ও ছবি অনুযায়ী)।' : '।');
+        }
 
         $costLineEn = $costStr
             ? "\n- **Estimated workshop quote:** **{$costStr}** — " . (string) ($costEstimate['breakdown_note'] ?? 'Includes parts + standard bench labor.')

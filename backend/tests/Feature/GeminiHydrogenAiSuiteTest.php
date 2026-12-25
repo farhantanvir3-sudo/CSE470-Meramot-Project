@@ -2453,4 +2453,53 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         ]);
         $this->assertStringNotContainsString('PS5', (string) $draftTurn->json('repair_draft.issue_description'));
     }
+
+    /** @test */
+    public function speculative_hedging_in_english_banglish_and_bangla_activates_calm_non_alarmist_triage_prompt()
+    {
+        $this->enableHydrogenKey();
+
+        $service = app(\App\Services\GeminiHydrogenService::class);
+        $this->assertTrue($service->hasSpeculativeHedging('My display seems cracked'));
+        $this->assertTrue($service->hasSpeculativeHedging('Display dekhe mone hoy fete gese'));
+        $this->assertTrue($service->hasSpeculativeHedging('Hoyto battery problem hocche'));
+        $this->assertTrue($service->hasSpeculativeHedging('ডিসপ্লে দেখে মনে হয় ভেঙে গেছে'));
+        $this->assertTrue($service->hasSpeculativeHedging('হয়তো চার্জিং পোর্টে সমস্যা'));
+        $this->assertFalse($service->hasSpeculativeHedging('My iPhone 14 screen shattered into pieces after dropping it'));
+
+        Http::fake([
+            'http://127.0.0.1:5000/*' => Http::response([], 503),
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-helium:generateContent' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'parts' => [
+                                [
+                                    'text' => "No need to worry yet — before assuming the actual display is cracked, let's check if it's just your tempered glass screen protector.\n\n<MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":true,\"device_type\":\"Mobile Phone\",\"brand\":\"\",\"model_name\":\"\",\"year\":\"\",\"issue_category\":\"Screen or display\",\"issue_title\":\"Possible screen mark or crack\",\"issue_description\":\"User suspects display might be cracked; needs confirmation of screen protector vs display glass.\",\"repairability_status\":\"repairable\",\"repairability_note\":\"\",\"safety_warning\":false}</MISTRI_DRAFT>",
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create(['role' => 'customer']);
+
+        foreach (['My display seems cracked', 'Display dekhe mone hoy fete gese'] as $promptText) {
+            $this->actingAs($user)->postJson('/api/ai-consultant/message', [
+                'device_category' => 'Phone',
+                'user_message' => $promptText,
+            ])->assertStatus(200);
+        }
+
+        Http::assertSent(function ($request) {
+            if (!str_contains($request->url(), 'gemini-4-helium:generateContent')) {
+                return false;
+            }
+            $sys = (string) ($request->data()['systemInstruction']['parts'][0]['text'] ?? '');
+            return str_contains($sys, '[Speculative / Uncertain User Phrasing Active]')
+                && str_contains($sys, 'screen protector');
+        });
+    }
 }

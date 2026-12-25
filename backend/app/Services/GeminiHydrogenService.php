@@ -626,6 +626,37 @@ class GeminiHydrogenService
     }
 
     /**
+     * Detect uncertain / speculative user phrasing across English, Banglish, and Bengali Unicode
+     * (e.g. "seems like", "looks like", "might be", "dekhe mone hoy", "hoyto", "মনে হয়", "হয়তো")
+     * so Mistri AI stays calm, rules out harmless causes first, and avoids alarming judgments.
+     */
+    public function hasSpeculativeHedging(string $text): bool
+    {
+        $clean = trim($text);
+        if ($clean === '') {
+            return false;
+        }
+
+        return preg_match(
+            '/\b('
+            . 'seems?(?:\s+(?:like|to\s+be))?'
+            . '|looks?\s+like'
+            . '|feels?\s+like'
+            . '|might\s+be|may\s+be|maybe|probably|possibly|perhaps|could\s+be|suspect(?:ing)?'
+            . '|not\s+(?:really\s+)?sure|unsure|not\s+certain|hard\s+to\s+tell|can\'?t\s+tell|cannot\s+tell'
+            . '|i\s+(?:think|guess|feel\s+like)'
+            . '|dekhe\s+mone\s+(?:hoy|hocche|hoise|hoche)'
+            . '|mone\s+(?:hoy|hocche|hoise|hoche)'
+            . '|hoyto(?:ba)?|hoito(?:ba)?|bodh?hoy'
+            . '|thik\s+jani\s*na|sure\s*na|confirm\s*na|bujhte\s+parchi\s*na|bujhtesi\s*na'
+            . '|hote\s+pare|hoye\s+thakte\s+pare'
+            . ')\b'
+            . '|(দেখে\s*মনে\s*(?:হয়|হয়|হচ্ছে|হয়েছে|হয়েছে)|মনে\s*(?:হয়|হয়|হচ্ছে|হয়েছে|হয়েছে)|হয়তো(?:বা)?|হয়তো(?:বা)?|বোধহয়|বোধহয়|ঠিক\s*জানি\s*না|নিশ্চিত\s*না|শিওর\s*না|বুঝতে\s*পারছি\s*না|হতে\s*পারে)/iu',
+            $clean
+        ) === 1;
+    }
+
+    /**
      * Build the grounded system prompt, turn contents, token headroom, and language metadata
      * for both direct Gemini calls and the FastAPI microservice proxy.
      *
@@ -714,6 +745,14 @@ class GeminiHydrogenService
             $straightforwardBlock = "\n\n[Straightforward Question Mode Active]\nThe user is asking a direct question or elliptical follow-up (e.g., part/repair price, store availability, specs, compatibility, or technical Q&A) and has NOT reported that their own device is broken or asked for a Repair Request draft. Answer ONLY their exact question in 2-4 concise, natural sentences for the SPECIFIC device and component/topic in the latest turn. DO NOT use the '1. Likely issue / 2. What you can try now / 3. Recommended next step' template, DO NOT assume their device is damaged, DO NOT carry over old components from an earlier turn when they named a new one, and always end with <MISTRI_DRAFT>{\"ready\":false,\"needs_more_info\":false,\"device_type\":\"...\",\"brand\":\"...\",\"model_name\":\"...\",\"year\":\"...\"}</MISTRI_DRAFT>.";
         }
 
+        $speculativeBlock = '';
+        if (!$straightforwardMode && $this->hasSpeculativeHedging($userMessage)) {
+            $speculativeBlock = "\n\n[Speculative / Uncertain User Phrasing Active]\nThe user used uncertain or hedging wording (such as 'seems', 'looks like', 'maybe', 'not sure', 'dekhe mone hoy', 'mone hoy', 'hoyto', 'মনে হয়', or 'হয়তো') — they are NOT sure whether a major hardware failure actually occurred.\n"
+                . "- Stay calm, reassuring, and speculative. NEVER alarm or make them panic with immediate worst-case verdicts or emergency steps (do NOT tell them to tape over shattered glass shards or assume a dead OLED/motherboard unless they explicitly confirm shattering, ink spots, smoke, heat, or swelling).\n"
+                . "- Always rule out the simplest, harmless, or cheapest possibilities FIRST before mentioning major repairs: for example, for a screen that 'seems cracked', check if it is only a tempered glass screen protector crack/scratch or surface smudge; for charging that 'seems dead', check lint in the port, another cable/adapter, or a reboot; for audio/heat/battery doubts, check settings, case fit, or vents first.\n"
+                . "- Ask 1-2 quick, easy checks (and optionally invite a clear photo) to confirm what is actually happening, and keep \"ready\":false,\"needs_more_info\":true in <MISTRI_DRAFT> until the issue is confirmed (unless they explicitly asked to create a draft right now).";
+        }
+
         $modelGateBlock = '';
         if (is_array($modelGateHint) && !empty($modelGateHint['status'])) {
             $gStatus = (string) $modelGateHint['status'];
@@ -775,6 +814,9 @@ How to converse naturally (Mode 0 + Two-Phase Flow & 3-Step Model-Number Protoco
     - NEVER assume their personal device is broken, NEVER tell them "do not press on damaged areas", NEVER use the 3-step `1. Likely issue / 2. What you can try now / 3. Recommended next step` template, and NEVER recommend a workshop unless they explicitly asked for workshops.
     - Only state a model is unreleased / non-existent when `[Unreleased / Non-Existent Model Guard]` is explicitly present OR it is genuinely skipped/unreleased beyond {$currentDateLabel}. Never confuse "0 stock in Meramot store" with "not released".
     - Always output `"ready":false,"needs_more_info":false` in `<MISTRI_DRAFT>` (filling `device_type`, `brand`, `model_name`, and `year` for the device discussed) so no unsolicited repair request draft card appears.
+- **Speculative & Calm First-Pass Triage (Never Panic Uncertain Users):**
+  - Whenever the user hedges or sounds unsure in English, Banglish, or Bengali (e.g., `"seems cracked"`, `"looks like"`, `"might be"`, `"not sure"`, `"dekhe mone hoy"`, `"mone hoy"`, `"hoyto"`, `"দেখে মনে হয়"`, `"হয়তো"`), treat the symptom as **unconfirmed** and stay calm and reassuring.
+  - Rule out harmless, inexpensive causes **first** (e.g., tempered glass screen protector vs. actual display glass/OLED, pocket lint or faulty cable vs. charging port/IC, loose case or software glitch vs. hardware failure) before jumping to worst-case damage or alarming instructions (such as taping over broken glass shards or assuming board/panel death). Ask 1-2 quick confirming checks or invite a photo first. Only issue urgent safety warnings when an actual hazard (smoke, burning smell, sparks, visible battery bulge, or active liquid inside) is clearly described.
 - **Phase 1 — Listen & Clarify First (Including Ambiguous Follow-ups & Missing Model):**
   - When the user sends an ambiguous or brief symptom description on a malfunctioning device (for example: "Amr phone venge gese", "My phone broke", "Laptop won't turn on", "Screen problem") AND has not explicitly asked for workshops or a repair draft:
     - Wait for clarity before jumping to a repair draft. Acknowledge what they shared, give 1-2 brief safety/care suggestions, flag severe/catastrophic hazards immediately if present, and ask 3-4 focused clarifying questions (always including brand & exact model number).
@@ -793,7 +835,7 @@ How to converse naturally (Mode 0 + Two-Phase Flow & 3-Step Model-Number Protoco
     1. **Likely issue:** [specific fault including visual findings if photos were shared]
     2. **What you can try now:**
     - [safe bullet points + estimated BDT workshop cost expectation + safety/repairability caveat when applicable]
-    3. **Recommended next step:** [cite only verified nearby workshops if user location is known, otherwise ask user for location permission/area or recommend posting the pre-filled Repair Request draft]{$shopContextBlock}{$storeInventoryBlock}{$costContextBlock}{$gadgetContextBlock}{$unreleasedBlock}{$straightforwardBlock}{$modelGateBlock}{$redditContextBlock}
+    3. **Recommended next step:** [cite only verified nearby workshops if user location is known, otherwise ask user for location permission/area or recommend posting the pre-filled Repair Request draft]{$shopContextBlock}{$storeInventoryBlock}{$costContextBlock}{$gadgetContextBlock}{$unreleasedBlock}{$straightforwardBlock}{$speculativeBlock}{$modelGateBlock}{$redditContextBlock}
   - Set `"ready":true,"needs_more_info":false` in `<MISTRI_DRAFT>` (for pure follow-up Q&A turns after a draft was already prepared, you may omit repeating redundant draft promotion).
 
 Rules:
