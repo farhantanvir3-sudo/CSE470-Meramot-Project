@@ -645,6 +645,7 @@
                 <div class="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar whitespace-nowrap text-[12px] sm:text-[13px] font-medium text-[var(--foreground)] md:flex-nowrap md:shrink-0 md:items-center md:gap-2 md:text-[13.5px]">
                     <a
                         href="/shops?category=COURIER_PICKUP"
+                        data-header-cat-tab
                         class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ $activeCategory === 'COURIER_PICKUP' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                         data-i18n="nav_courier_pickup"
                     >
@@ -652,6 +653,7 @@
                     </a>
                     <a
                         href="/shops?category=IN_SHOP_REPAIR"
+                        data-header-cat-tab
                         class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ $activeCategory === 'IN_SHOP_REPAIR' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                         data-i18n="nav_inshop_repair"
                     >
@@ -659,6 +661,7 @@
                     </a>
                     <a
                         href="/spare-parts"
+                        data-header-cat-tab
                         class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ $isSparePartsNav ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                         data-i18n="nav_spare_parts"
                     >
@@ -666,14 +669,16 @@
                     </a>
                     <a
                         href="/packages/catalog"
+                        data-header-cat-tab
                         class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ request()->is('packages*') ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                         data-i18n="nav_fixed_packages"
                     >
                         Fixed Packages
                     </a>
                     <a
-                        href="{{ route('about') }}"
-                        class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ request()->routeIs('about') ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
+                        href="/about"
+                        data-header-cat-tab
+                        class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ (request()->routeIs('about') || request()->is('about*')) ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                     >
                         About Us
                     </a>

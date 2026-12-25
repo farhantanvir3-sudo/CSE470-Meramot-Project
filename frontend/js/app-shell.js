@@ -1100,15 +1100,24 @@ window.meramotAppShell = function () {
 
             function syncHeaderState(doc, resolvedUrl) {
                 try {
-                    const catSelector = 'header a[href^="/shops?category="], header a[href="/spare-parts"], header a[href="/packages/catalog"]';
+                    const catSelector = 'header a[data-header-cat-tab], header a[href^="/shops?category="], header a[href="/spare-parts"], header a[href="/packages/catalog"], header a[href="/about"], header a[href$="/about"]';
+                    const normalizeNavKey = (href) => {
+                        if (!href) return '';
+                        try {
+                            const u = new URL(href, window.location.origin);
+                            return u.pathname + u.search;
+                        } catch (e) {
+                            return href;
+                        }
+                    };
                     const currentCatLinks = document.querySelectorAll(catSelector);
                     const nextCatLinks = doc.querySelectorAll(catSelector);
                     const nextByHref = new Map();
                     nextCatLinks.forEach((link) => {
-                        nextByHref.set(link.getAttribute('href'), link.className);
+                        nextByHref.set(normalizeNavKey(link.getAttribute('href')), link.className);
                     });
                     currentCatLinks.forEach((link) => {
-                        const cls = nextByHref.get(link.getAttribute('href'));
+                        const cls = nextByHref.get(normalizeNavKey(link.getAttribute('href')));
                         if (typeof cls === 'string') {
                             link.className = cls;
                         }
