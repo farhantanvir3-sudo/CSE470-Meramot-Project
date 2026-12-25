@@ -1023,14 +1023,19 @@ class AdminLedgerController extends Controller
     private static function hasLedgerColumnCached(string $table, string $column): bool
     {
         static $cache = [];
+        if (app()->environment('testing')) {
+            return Schema::hasColumn($table, $column);
+        }
         $key = "{$table}.{$column}";
-        if (array_key_exists($key, $cache) && !app()->environment('testing')) {
+        if (array_key_exists($key, $cache)) {
             return $cache[$key];
         }
-        $exists = Schema::hasColumn($table, $column);
-        if (!app()->environment('testing')) {
-            $cache[$key] = $exists;
-        }
+        $exists = (bool) \Illuminate\Support\Facades\Cache::remember(
+            "meramot.schema.col.{$key}",
+            3600,
+            fn () => Schema::hasColumn($table, $column)
+        );
+        $cache[$key] = $exists;
         return $exists;
     }
 

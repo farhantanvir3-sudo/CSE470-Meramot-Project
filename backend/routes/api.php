@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\VendorOnboardingController;
 use App\Http\Controllers\VendorBranchController;
 use App\Http\Controllers\BiddingEngineController;
@@ -21,9 +22,7 @@ use App\Http\Controllers\TrackingController;
 | CSE470 Software Engineering (Section 06) — Group 6
 */
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
-});
+Route::middleware('auth:sanctum')->get('/user', [AuthController::class, 'currentUser']);
 
 // Feature R2 & R4: Delivery Pool & Live Courier GPS Telemetry API
 Route::middleware('auth:sanctum')->group(function () {

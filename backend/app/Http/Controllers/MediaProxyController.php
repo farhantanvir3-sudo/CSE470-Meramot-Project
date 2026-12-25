@@ -89,4 +89,9 @@ class MediaProxyController extends Controller
 
         return false;
     }
+
+    public function notFound()
+    {
+        abort(404);
+    }
 }

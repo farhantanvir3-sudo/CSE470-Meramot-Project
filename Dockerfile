@@ -27,8 +27,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libwebp-dev \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install pdo pdo_pgsql pgsql zip gd opcache \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers deflate expires \
     && printf "upload_max_filesize = 32M\npost_max_size = 64M\nmemory_limit = 512M\nmax_execution_time = 120\nmax_input_time = 120\nmax_file_uploads = 20\n" > /usr/local/etc/php/conf.d/uploads.ini \
+    && printf "opcache.enable=1\nopcache.memory_consumption=128\nopcache.interned_strings_buffer=16\nopcache.max_accelerated_files=20000\nopcache.validate_timestamps=0\nopcache.save_comments=1\n" > /usr/local/etc/php/conf.d/opcache.ini \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Composer
@@ -41,6 +42,11 @@ COPY frontend/ ./frontend/
 COPY --from=frontend-builder /app/frontend/public/dist/styles.css ./frontend/public/dist/styles.css
 COPY --from=frontend-builder /app/frontend/src/styles/compiled.css ./frontend/src/styles/compiled.css
 COPY backend/ ./backend/
+
+# Mirror immutable frontend JS/CSS directly into Apache docroot so static assets bypass PHP boot
+RUN mkdir -p backend/public/js backend/public/styles \
+    && cp -f frontend/js/*.js backend/public/js/ \
+    && cp -f frontend/src/styles/*.css backend/public/styles/
 
 # Install PHP dependencies in backend/
 WORKDIR /var/www/meramot/backend

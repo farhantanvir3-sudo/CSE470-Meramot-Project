@@ -55,7 +55,7 @@ use App\Http\Controllers\SandboxDemoController;
 Route::get('/js/{filename}', [FrontendAssetController::class, 'js'])->where('filename', '[A-Za-z0-9._-]+');
 Route::get('/styles/{filename}', [FrontendAssetController::class, 'style'])->where('filename', '[A-Za-z0-9._-]+');
 Route::get('/media/shops/{shop}/logo', [MediaProxyController::class, 'shopLogo'])->whereNumber('shop')->name('media.shop-logo');
-Route::any('/media/{any?}', fn () => abort(404))->where('any', '.*');
+Route::any('/media/{any?}', [MediaProxyController::class, 'notFound'])->where('any', '.*');
 
 /*
 |--------------------------------------------------------------------------
@@ -63,7 +63,7 @@ Route::any('/media/{any?}', fn () => abort(404))->where('any', '.*');
 |--------------------------------------------------------------------------
 */
 
-Route::get('/healthz', fn () => response()->json(['status' => 'ok', 'service' => 'Meramot Laravel 10 MVC'], 200));
+Route::get('/healthz', [ShopDiscoveryController::class, 'healthz'])->name('healthz');
 
 Route::get('/', [ShopDiscoveryController::class, 'home'])->name('home');
 
@@ -146,14 +146,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/api/support/rider-chat/send', [RiderChatController::class, 'sendMessage'])->name('api.support.rider-chat.send');       // R5
 });
 
-Route::get('/about', function () {
-    $verifiedShopsCount = \App\Models\RepairShop::where('is_active', true)->where('is_public', true)->count();
-    $sparePartsCount = \App\Models\SparePartListing::where('is_active', true)->count();
-    $fixedPackagesCount = \App\Models\ServicePackage::where('is_active', true)->count();
-    $citiesCount = max(1, \App\Models\RepairShop::where('is_active', true)->where('is_public', true)->whereNotNull('city')->distinct('city')->count('city'));
-
-    return view('pages.about', compact('verifiedShopsCount', 'sparePartsCount', 'fixedPackagesCount', 'citiesCount'));
-})->name('about');
+Route::get('/about', [ShopDiscoveryController::class, 'about'])->name('about');
 
 // -------------------------------------------------------------
 // MODULE: Discovery, Requests & AI Consultation (Assigned: Shanid Sajjatuz Islam)
@@ -256,8 +249,8 @@ Route::prefix('vendor')->group(function () {
         Route::post('/requests/{id}/bid', [VendorBranchController::class, 'submitBid'])->name('vendor.requests.bid');  // R12 Real Web Bid
         Route::post('/jobs/{jobId}/status', [VendorBranchController::class, 'updateJobStatus'])->name('vendor.jobs.status'); // Bench Status + R16 Settlement
 
-        Route::get('/payouts', fn () => redirect('/vendor/dashboard?tab=payouts'))->name('vendor.payouts.alias');
-        Route::get('/pro', fn () => redirect('/vendor/alert-settings'))->name('vendor.pro.alias');
+        Route::get('/payouts', \Illuminate\Routing\RedirectController::class)->defaults('destination', '/vendor/dashboard?tab=payouts')->defaults('status', 302)->name('vendor.payouts.alias');
+        Route::get('/pro', \Illuminate\Routing\RedirectController::class)->defaults('destination', '/vendor/alert-settings')->defaults('status', 302)->name('vendor.pro.alias');
         Route::post('/payouts/settings', [VendorPayoutController::class, 'saveVendorSettings'])->name('vendor.payouts.settings'); // R18
         Route::post('/payouts/request', [VendorPayoutController::class, 'requestVendorPayout'])->name('vendor.payouts.request');   // R18
 
@@ -400,7 +393,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/mute', [NotificationController::class, 'muteSource'])->name('notifications.mute');
     Route::post('/notifications/unmute', [NotificationController::class, 'unmuteSource'])->name('notifications.unmute');
 
-    Route::get('/warranties', fn () => redirect('/requests?filter=WARRANTY'))->name('warranties.index');
+    Route::get('/warranties', \Illuminate\Routing\RedirectController::class)->defaults('destination', '/requests?filter=WARRANTY')->defaults('status', 302)->name('warranties.index');
     Route::post('/disputes', [AdminModerationController::class, 'storeDispute'])->middleware('throttle:10,1,disputes_store')->name('disputes.store');                     // R19
     Route::post('/disputes/{id}/notes', [AdminModerationController::class, 'addDisputeNote'])->name('disputes.notes.store');  // R19
     Route::post('/support/tickets', [AdminModerationController::class, 'storeSupportTicket'])->middleware('throttle:10,1,support_tickets_store')->name('support.tickets.store'); // R19
@@ -410,7 +403,7 @@ Route::get('/notifications/feed', [NotificationController::class, 'feed'])->name
 Route::post('/realtime/auth', [RealtimeAuthController::class, 'authenticate'])->middleware('auth')->name('realtime.auth');
 
 Route::get('/support', [AdminModerationController::class, 'supportDesk'])->name('support.index');                         // R19
-Route::get('/disputes', fn () => redirect('/support'))->name('disputes.index');                                          // R19 Alias
+Route::get('/disputes', \Illuminate\Routing\RedirectController::class)->defaults('destination', '/support')->defaults('status', 302)->name('disputes.index');                                          // R19 Alias
 Route::get('/help', [AdminModerationController::class, 'supportDesk'])->name('support.help');                             // R19
 
 // -------------------------------------------------------------

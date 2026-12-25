@@ -267,7 +267,7 @@
                         $partNormal = $part->resolvedNormalBasePrice();
                         $partInstallable = $part->isEligibleForInstallation($part->shop);
                     @endphp
-                    <a href="{{ route('spare-parts.show', $part->slug) }}" class="meramot-shop-tile group flex flex-col min-w-0 overflow-hidden">
+                    <a href="{{ route('spare-parts.show', $part->slug) }}" class="meramot-shop-tile meramot-perf-card group flex flex-col min-w-0 overflow-hidden">
                         <div data-keep-light class="relative aspect-[4/3] bg-white dark:bg-[#edf5ed] border-b border-[var(--border)]/30 p-3 flex items-center justify-center overflow-hidden">
                             @if($partOffer)
                                 <span class="absolute top-2.5 left-2.5 z-10 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">Sale!</span>
@@ -325,7 +325,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                 @foreach($popularPackages as $pkg)
-                    <a href="/packages/catalog?q={{ urlencode((string) $pkg->title) }}" class="meramot-console-tile group flex flex-col justify-between p-4 min-w-0">
+                    <a href="/packages/catalog?q={{ urlencode((string) $pkg->title) }}" class="meramot-console-tile meramot-perf-card group flex flex-col justify-between p-4 min-w-0">
                         <div class="space-y-1.5 min-w-0">
                             <span class="inline-flex items-center gap-1 rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-dark)]">
                                 <i class="fa-solid fa-box-open text-[9px]"></i>

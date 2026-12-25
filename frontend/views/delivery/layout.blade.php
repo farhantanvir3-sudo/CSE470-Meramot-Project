@@ -114,6 +114,12 @@
                 radial-gradient(680px 420px at 100% 0%, rgba(16, 185, 129, 0.07), transparent 66%);
             background-attachment: fixed;
         }
+        @media (max-width: 1024px) {
+            body, .dark body { background-attachment: scroll; }
+        }
+        a, button, input, select, textarea, summary, label {
+            touch-action: manipulation;
+        }
         h1, h2, h3, h4 {
             letter-spacing: -0.02em;
         }
@@ -244,7 +250,7 @@
                 <i class="fa-solid" :class="sidebarOpen ? 'fa-xmark' : 'fa-bars'"></i>
             </button>
             <a href="/delivery" class="flex items-center gap-2 min-w-0">
-                <img src="/images/meramot.svg" alt="Meramot" class="h-7 w-auto object-contain shrink-0">
+                <img src="/images/meramot.svg" alt="Meramot" width="120" height="65" decoding="async" fetchpriority="high" class="h-7 w-auto object-contain shrink-0">
                 <span class="text-xs font-semibold text-[var(--foreground)] truncate">Delivery Workspace</span>
             </a>
         </div>

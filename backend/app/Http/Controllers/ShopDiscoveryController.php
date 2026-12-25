@@ -37,6 +37,39 @@ class ShopDiscoveryController extends Controller
      */
     private const HAVERSINE_SQL = '(6371 * acos(LEAST(1.0, GREATEST(-1.0, cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude))))))';
 
+    public static function flushHomeCache(): void
+    {
+        Cache::forget('meramot.home.public_blocks.v1');
+        Cache::forget('meramot.about.counts.v1');
+    }
+
+    /**
+     * Health check endpoint (`GET /healthz`).
+     */
+    public function healthz()
+    {
+        return response()->json(['status' => 'ok', 'service' => 'Meramot Laravel 10 MVC'], 200);
+    }
+
+    /**
+     * Public About & Trust Architecture page (`GET /about`).
+     */
+    public function about()
+    {
+        $compute = fn (): array => [
+            'verifiedShopsCount' => RepairShop::where('is_active', true)->where('is_public', true)->count(),
+            'sparePartsCount' => SparePartListing::where('is_active', true)->count(),
+            'fixedPackagesCount' => ServicePackage::where('is_active', true)->count(),
+            'citiesCount' => max(1, RepairShop::where('is_active', true)->where('is_public', true)->whereNotNull('city')->distinct('city')->count('city')),
+        ];
+
+        $counts = app()->environment('testing')
+            ? $compute()
+            : Cache::remember('meramot.about.counts.v1', 60, $compute);
+
+        return view('pages.about', $counts);
+    }
+
     /**
      * Public Homepage (Matches Meramot home).
      * Route: GET /
@@ -45,16 +78,55 @@ class ShopDiscoveryController extends Controller
     {
         $voucherService = app(VoucherService::class);
 
-        $featuredShops = RepairShop::with('vendorProfile')
-            ->where('is_active', true)
-            ->where('is_public', true)
-            ->where('is_featured', true)
-            ->orderByRaw('COALESCE(featured_at, updated_at) DESC')
-            ->orderByDesc('id')
-            ->take(6)
-            ->get();
+        $loadPublicBlocks = function () use ($voucherService): array {
+            $featuredShops = RepairShop::with('vendorProfile')
+                ->where('is_active', true)
+                ->where('is_public', true)
+                ->where('is_featured', true)
+                ->orderByRaw('COALESCE(featured_at, updated_at) DESC')
+                ->orderByDesc('id')
+                ->take(6)
+                ->get();
 
-        $voucherService->attachAvailableVouchersToShops($featuredShops);
+            $voucherService->attachAvailableVouchersToShops($featuredShops);
+
+            $popularPackages = ServicePackage::where('is_active', true)
+                ->where('is_popular', true)
+                ->where('fixed_price', '>', 0)
+                ->orderByDesc('order_count')
+                ->orderBy('id')
+                ->take(4)
+                ->get();
+
+            $featuredSpareParts = SparePartListing::with([
+                'shop:id,vendor_profile_id,name,slug,city,area,logo_url,categories,specialties,supports_onsite_repair,supports_pickup,rating,review_count,is_active,is_public',
+                'shop.vendorProfile:id,provides_fixed_packages,verification_status',
+            ])
+                ->select([
+                    'id', 'shop_id', 'vendor_profile_id', 'slug', 'title', 'part_category',
+                    'brand', 'base_price', 'normal_price', 'offer_enabled', 'offer_price',
+                    'offer_discount_pct', 'offer_starts_at', 'offer_ends_at',
+                    'stock_quantity', 'sold_count', 'image_url', 'is_active',
+                ])
+                ->where('is_active', true)
+                ->where('stock_quantity', '>', 0)
+                ->whereHas('shop', fn ($q) => $q->where('is_active', true)->where('is_public', true))
+                ->orderByDesc('offer_enabled')
+                ->orderByDesc('sold_count')
+                ->orderByDesc('id')
+                ->take(4)
+                ->get();
+
+            return compact('featuredShops', 'popularPackages', 'featuredSpareParts');
+        };
+
+        $publicBlocks = app()->environment('testing')
+            ? $loadPublicBlocks()
+            : Cache::remember('meramot.home.public_blocks.v1', 45, $loadPublicBlocks);
+
+        $featuredShops = $publicBlocks['featuredShops'];
+        $popularPackages = $publicBlocks['popularPackages'];
+        $featuredSpareParts = $publicBlocks['featuredSpareParts'];
 
         $offerCards = $voucherService->resolveHomepageOfferCards();
 
@@ -68,24 +140,6 @@ class ShopDiscoveryController extends Controller
         ];
 
         $recentlyViewed = RecentSearchService::getRecent($request);
-
-        $popularPackages = ServicePackage::where('is_active', true)
-            ->where('is_popular', true)
-            ->where('fixed_price', '>', 0)
-            ->orderByDesc('order_count')
-            ->orderBy('id')
-            ->take(4)
-            ->get();
-
-        $featuredSpareParts = SparePartListing::with('shop.vendorProfile')
-            ->where('is_active', true)
-            ->where('stock_quantity', '>', 0)
-            ->whereHas('shop', fn ($q) => $q->where('is_active', true)->where('is_public', true))
-            ->orderByDesc('offer_enabled')
-            ->orderByDesc('sold_count')
-            ->orderByDesc('id')
-            ->take(4)
-            ->get();
 
         return view('home', compact(
             'featuredShops',

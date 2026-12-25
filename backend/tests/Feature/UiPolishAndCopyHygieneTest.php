@@ -63,19 +63,26 @@ class UiPolishAndCopyHygieneTest extends TestCase
     public function app_layout_does_not_contain_broken_dark_input_contrast_rule(): void
     {
         $layoutPath = base_path('../frontend/views/layouts/app.blade.php');
+        $shellCssPath = base_path('../frontend/src/styles/app-shell.css');
         $this->assertFileExists($layoutPath);
+        $this->assertFileExists($shellCssPath);
 
         $contents = (string) file_get_contents($layoutPath);
+        $shellCss = (string) file_get_contents($shellCssPath);
 
-        $this->assertDoesNotMatchRegularExpression(
-            '/\.dark\s+input\[class\*="bg-\[#f"[\s\S]{0,200}color:\s*#163625/i',
-            $contents,
-            'layouts/app.blade.php must not apply #163625 text color to dark-surfaced bg-[#f*] inputs.'
-        );
+        foreach (['layouts/app.blade.php' => $contents, 'styles/app-shell.css' => $shellCss] as $label => $source) {
+            $this->assertDoesNotMatchRegularExpression(
+                '/\.dark\s+input\[class\*="bg-\[#f"[\s\S]{0,200}color:\s*#163625/i',
+                $source,
+                "{$label} must not apply #163625 text color to dark-surfaced bg-[#f*] inputs."
+            );
+        }
 
-        // Preserved palette foundations
-        $this->assertStringContainsString('#E4FCD5', $contents);
+        // Preserved palette foundations (externalized into app-shell.css + frame-0 theme init in app.blade.php)
+        $this->assertStringContainsString('#E4FCD5', $shellCss);
+        $this->assertStringContainsString('#0f1512', $shellCss);
         $this->assertStringContainsString('#0f1512', $contents);
+        $this->assertStringContainsString('/styles/app-shell.css', $contents);
     }
 
     /** @test */
@@ -140,11 +147,15 @@ class UiPolishAndCopyHygieneTest extends TestCase
             '/ai-consultant/chat',
         ];
 
+        $shellCss = (string) file_get_contents(base_path('../frontend/src/styles/app-shell.css'));
+        $this->assertStringContainsString('#E4FCD5', $shellCss, 'Externalized app-shell.css must preserve light canvas token #E4FCD5');
+        $this->assertStringContainsString('#0f1512', $shellCss, 'Externalized app-shell.css must preserve dark foundation token #0f1512');
+
         foreach ($routesWithBottomNav as $uri) {
             $html = $this->get($uri)->assertStatus(200)->getContent();
 
             $this->assertStringContainsString('compiled.css', $html, "Missing compiled.css on {$uri}");
-            $this->assertStringContainsString('#E4FCD5', $html, "Missing light canvas token #E4FCD5 on {$uri}");
+            $this->assertStringContainsString('app-shell.css', $html, "Missing app-shell.css on {$uri}");
             $this->assertStringContainsString('#0f1512', $html, "Missing dark foundation token #0f1512 on {$uri}");
             $this->assertStringContainsString('id="meramot-theme-color"', $html, "Missing meramot-theme-color on {$uri}");
             $this->assertStringContainsString('id="meramot-mobile-bottom-nav"', $html, "Missing meramot-mobile-bottom-nav on {$uri}");
@@ -155,7 +166,7 @@ class UiPolishAndCopyHygieneTest extends TestCase
             $html = $this->get($uri)->assertStatus(200)->getContent();
 
             $this->assertStringContainsString('compiled.css', $html, "Missing compiled.css on {$uri}");
-            $this->assertStringContainsString('#E4FCD5', $html, "Missing light canvas token #E4FCD5 on {$uri}");
+            $this->assertStringContainsString('app-shell.css', $html, "Missing app-shell.css on {$uri}");
             $this->assertStringContainsString('#0f1512', $html, "Missing dark foundation token #0f1512 on {$uri}");
             $this->assertStringContainsString('id="meramot-theme-color"', $html, "Missing meramot-theme-color on {$uri}");
             $this->assertStringNotContainsString('id="meramot-mobile-bottom-nav"', $html, "Unexpected meramot-mobile-bottom-nav on {$uri}");

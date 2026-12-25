@@ -145,7 +145,7 @@
                 $pkgLabelsForShops = ($packageShopOptionLabels ?? [])[$pkgId] ?? [];
                 $pkgOtherDealCount = (int) ($pkg->active_deal_shop_count ?? 0);
             @endphp
-            <div data-package-card="{{ $pkgId }}" class="meramot-console-tile relative p-5 min-w-0 flex flex-col justify-between group">
+            <div data-package-card="{{ $pkgId }}" class="meramot-console-tile meramot-perf-card relative p-5 min-w-0 flex flex-col justify-between group">
                 <div>
                     <!-- Category Kicker & Max-2 Deal/Highlight Badges -->
                     <div class="flex items-center justify-between gap-2">
@@ -242,41 +242,12 @@
                         @php
                             $pkgShops = ($packageShopsMap ?? [])[$pkg->id] ?? ($verifiedShops ?? collect());
                         @endphp
-                        <select
-                            id="shop-select-{{ $pkg->id }}"
-                            data-package-shop-select="{{ $pkg->id }}"
-                            class="meramot-input w-full min-w-0 max-w-full truncate px-3 py-2 text-xs font-medium"
-                        >
+                        <select id="shop-select-{{ $pkg->id }}" data-package-shop-select="{{ $pkg->id }}" class="meramot-input w-full min-w-0 max-w-full truncate px-3 py-2 text-xs font-medium">
                             @if($pkgShops->isNotEmpty())
-                                <option
-                                    value=""
-                                    data-effective-price="{{ $pkgEffectivePrice }}"
-                                    data-normal-price="{{ $pkgNormalPrice }}"
-                                    data-has-deal="{{ $pkgHasDeal ? '1' : '0' }}"
-                                    data-discount-pct="{{ $pkgDiscountPct ?? '' }}"
-                                    data-window-label="{{ $pkgWindowLabel ?? '' }}"
-                                    data-subtotal="{{ (float) ($pkg->estimated_subtotal ?? $pkgEffectivePrice) }}"
-                                    data-logistics="{{ (float) ($pkg->estimated_logistics ?? 0) }}"
-                                >Nearest Verified Workshop ({{ $pkgShops->count() }} available)</option>
+                                <option value="" data-effective-price="{{ $pkgEffectivePrice }}" data-normal-price="{{ $pkgNormalPrice }}" data-has-deal="{{ $pkgHasDeal ? '1' : '0' }}" data-discount-pct="{{ $pkgDiscountPct ?? '' }}" data-window-label="{{ $pkgWindowLabel ?? '' }}" data-subtotal="{{ (float) ($pkg->estimated_subtotal ?? $pkgEffectivePrice) }}" data-logistics="{{ (float) ($pkg->estimated_logistics ?? 0) }}">Nearest Verified Workshop ({{ $pkgShops->count() }} available)</option>
                                 @foreach($pkgShops as $vShop)
-                                    @php
-                                        $vPricing = $pkgPricingForShops[(int) $vShop->id] ?? null;
-                                    @endphp
-                                    <option
-                                        value="{{ $vShop->id }}"
-                                        {{ session('cart_shop_id') == $vShop->id ? 'selected' : '' }}
-                                        @if($vPricing)
-                                            data-effective-price="{{ $vPricing['effective_price'] }}"
-                                            data-normal-price="{{ $vPricing['normal_price'] }}"
-                                            data-has-deal="{{ $vPricing['has_deal'] ? '1' : '0' }}"
-                                            data-discount-pct="{{ $vPricing['discount_pct'] ?? '' }}"
-                                            data-window-label="{{ $vPricing['window_label'] ?? '' }}"
-                                            data-subtotal="{{ $vPricing['subtotal'] }}"
-                                            data-logistics="{{ $vPricing['logistics'] }}"
-                                        @endif
-                                    >
-                                        {{ $pkgLabelsForShops[(int) $vShop->id] ?? ($shopOptionLabels ?? [])[(int) $vShop->id] ?? (\Illuminate\Support\Str::limit($vShop->name, 26) . ($vShop->display_branch_tag ? ' [' . \Illuminate\Support\Str::limit($vShop->display_branch_tag, 18) . ']' : ' (' . \Illuminate\Support\Str::limit($vShop->area ?: $vShop->city, 18) . ')') . ' • ' . ((float) $vShop->rating > 0 ? '★' . number_format($vShop->rating, 1) : 'Verified') . (isset($vShop->distance_km) ? ' • ' . number_format($vShop->distance_km, 1) . ' km' : '')) }}
-                                    </option>
+                                    @php $vPricing = $pkgPricingForShops[(int) $vShop->id] ?? null; @endphp
+                                    <option value="{{ $vShop->id }}" @selected(session('cart_shop_id') == $vShop->id)@if($vPricing) data-effective-price="{{ $vPricing['effective_price'] }}" data-normal-price="{{ $vPricing['normal_price'] }}" data-has-deal="{{ $vPricing['has_deal'] ? '1' : '0' }}" data-discount-pct="{{ $vPricing['discount_pct'] ?? '' }}" data-window-label="{{ $vPricing['window_label'] ?? '' }}" data-subtotal="{{ $vPricing['subtotal'] }}" data-logistics="{{ $vPricing['logistics'] }}"@endif>{{ $pkgLabelsForShops[(int) $vShop->id] ?? ($shopOptionLabels ?? [])[(int) $vShop->id] ?? (\Illuminate\Support\Str::limit($vShop->name, 26) . ($vShop->display_branch_tag ? ' [' . \Illuminate\Support\Str::limit($vShop->display_branch_tag, 18) . ']' : ' (' . \Illuminate\Support\Str::limit($vShop->area ?: $vShop->city, 18) . ')') . ' • ' . ((float) $vShop->rating > 0 ? '★' . number_format($vShop->rating, 1) : 'Verified') . (isset($vShop->distance_km) ? ' • ' . number_format($vShop->distance_km, 1) . ' km' : '')) }}</option>
                                 @endforeach
                             @else
                                 <option value="">Currently unavailable in your selected city</option>

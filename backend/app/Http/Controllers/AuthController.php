@@ -1309,4 +1309,12 @@ class AuthController extends Controller
 
         return redirect('/')->with('success', 'You have been logged out.');
     }
+
+    /**
+     * Return the currently authenticated API user (`GET /api/user`).
+     */
+    public function currentUser(Request $request)
+    {
+        return $request->user();
+    }
 }

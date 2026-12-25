@@ -32,13 +32,18 @@ class RepairRequestController extends Controller
     private static function hasTableCached(string $table): bool
     {
         static $cache = [];
-        if (array_key_exists($table, $cache) && !app()->environment('testing')) {
+        if (app()->environment('testing')) {
+            return \Illuminate\Support\Facades\Schema::hasTable($table);
+        }
+        if (array_key_exists($table, $cache)) {
             return $cache[$table];
         }
-        $exists = \Illuminate\Support\Facades\Schema::hasTable($table);
-        if (!app()->environment('testing')) {
-            $cache[$table] = $exists;
-        }
+        $exists = (bool) \Illuminate\Support\Facades\Cache::remember(
+            "meramot.schema.table.{$table}",
+            3600,
+            fn () => \Illuminate\Support\Facades\Schema::hasTable($table)
+        );
+        $cache[$table] = $exists;
         return $exists;
     }
 

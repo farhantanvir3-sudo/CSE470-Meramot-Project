@@ -509,4 +509,52 @@ class SearchAndPerformanceOptimizationTest extends TestCase
         });
         $this->assertLessThanOrEqual(60, $requestsQueries);
     }
+
+    /** @test */
+    public function externalized_shell_assets_cache_immutably_html_stays_lean_and_route_cache_succeeds()
+    {
+        foreach ([
+            '/styles/app-shell.css?v=1' => 'text/css',
+            '/js/app-shell.js?v=1' => 'javascript',
+            '/js/i18n-bn.js?v=1' => 'javascript',
+        ] as $assetUri => $expectedType) {
+            $resp = $this->get($assetUri)->assertStatus(200);
+            $this->assertStringContainsString($expectedType, strtolower((string) $resp->headers->get('Content-Type')));
+            $etag = (string) $resp->headers->get('ETag');
+            $this->assertNotEmpty($etag, "Missing ETag on {$assetUri}");
+            $cacheControl = strtolower((string) $resp->headers->get('Cache-Control'));
+            $this->assertStringContainsString('public', $cacheControl);
+            $this->assertStringContainsString('immutable', $cacheControl);
+
+            $this->withHeaders(['If-None-Match' => $etag])
+                ->get($assetUri)
+                ->assertStatus(304);
+        }
+
+        // Verify HTML payload caps after externalizing app-shell CSS/JS & on-demand parts tree
+        $caps = [
+            '/support' => 200 * 1024,
+            '/' => 260 * 1024,
+            '/spare-parts' => 320 * 1024,
+            '/packages/catalog' => 360 * 1024,
+        ];
+        foreach ($caps as $uri => $maxBytes) {
+            $html = $this->get($uri)->assertStatus(200)->getContent();
+            $this->assertLessThan(
+                $maxBytes,
+                strlen($html),
+                "{$uri} HTML payload (" . round(strlen($html) / 1024, 1) . ' KB) exceeded cap (' . round($maxBytes / 1024) . ' KB)'
+            );
+            $this->assertStringContainsString('/styles/app-shell.css', $html);
+            $this->assertStringContainsString('/js/app-shell.js', $html);
+            $this->assertStringContainsString('/js/i18n-bn.js', $html);
+        }
+
+        // Controller-backed healthz and about routes remain green & route:cache succeeds (no Closure routes)
+        $this->getJson('/healthz')->assertStatus(200)->assertJson(['status' => 'ok']);
+        $this->get('/about')->assertStatus(200)->assertSee('Meramot');
+
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('route:cache'));
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('route:clear'));
+    }
 }

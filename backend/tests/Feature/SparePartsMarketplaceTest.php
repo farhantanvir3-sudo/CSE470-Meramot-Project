@@ -1084,9 +1084,29 @@ class SparePartsMarketplaceTest extends TestCase
         $res->assertStatus(200)
             ->assertSee('CATEGORIES')
             ->assertSee('AMOLED &amp; OLED Screens', false)
-            ->assertSee('Brands (2)')
+            ->assertSee('id="meramot-parts-dir-tree"', false)
             ->assertSee('Google Pixel 7 Pro AMOLED Display')
             ->assertDontSee('Samsung S22 Super AMOLED Panel');
+
+        $html = $res->getContent();
+        $this->assertSame(1, preg_match('/<script type="application\/json" id="meramot-parts-dir-tree"[^>]*>(.*?)<\/script>/s', $html, $treeMatch));
+        $dirRoots = json_decode(html_entity_decode($treeMatch[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
+        $this->assertIsArray($dirRoots);
+        $amoledNode = null;
+        foreach ($dirRoots as $rNode) {
+            foreach (($rNode['cats'] ?? []) as $cNode) {
+                if (($cNode['n'] ?? '') === 'Display & Touch') {
+                    foreach (($cNode['s'] ?? []) as $sNode) {
+                        if (($sNode['k'] ?? '') === 'amoled_oled') {
+                            $amoledNode = $sNode;
+                        }
+                    }
+                }
+            }
+        }
+        $this->assertNotNull($amoledNode, 'amoled_oled sub-category must exist inside compact directory JSON payload.');
+        $this->assertCount(2, $amoledNode['b'] ?? []);
+        $this->assertSame(['Google', 'Samsung'], collect($amoledNode['b'])->pluck('n')->sort()->values()->all());
 
         // 4. Show page breadcrumb includes inferred sub-category and preserves sub_category in Brand link
         $showRes = $this->get('/spare-parts/' . $charger->slug);

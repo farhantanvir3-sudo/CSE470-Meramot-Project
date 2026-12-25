@@ -401,6 +401,51 @@
         $defaultOpenBrandsKey = ($selectedCategory !== 'All' && $selectedBrand !== 'All')
             ? ($selectedSubCategory !== '' ? ($selectedCategory . '::' . $selectedSubCategory) : ($selectedCategory . '::__cat'))
             : '';
+
+        // Keep entire category tree in one compact JSON payload rendered on-demand via ONE Alpine template (cuts ~200KB repeated markup)
+        $dirRootsPayload = [];
+        foreach ($directoryTree as $rNode) {
+            $cats = [];
+            foreach (($rNode['categories'] ?? []) as $cNode) {
+                $cName = (string) ($cNode['name'] ?? '');
+                if ($cName === '') {
+                    continue;
+                }
+                $isActiveCat = strcasecmp($selectedCategory, $cName) === 0;
+                $brandLimit = $isActiveCat ? 100 : 12;
+                $subs = [];
+                foreach (($cNode['sub_categories'] ?? []) as $sNode) {
+                    $subs[] = [
+                        'k' => (string) ($sNode['key'] ?? ''),
+                        'l' => (string) ($sNode['label'] ?? ''),
+                        'c' => (int) ($sNode['count'] ?? 0),
+                        'b' => array_map(
+                            fn ($bn) => ['n' => (string) ($bn['name'] ?? ''), 'c' => (int) ($bn['count'] ?? 0)],
+                            array_slice($sNode['brands'] ?? [], 0, $brandLimit)
+                        ),
+                    ];
+                }
+                $catBrands = array_map(
+                    fn ($bn) => ['n' => (string) ($bn['name'] ?? ''), 'c' => (int) ($bn['count'] ?? 0)],
+                    array_slice($cNode['brands'] ?? [], 0, $brandLimit)
+                );
+                $cats[] = [
+                    'n' => $cName,
+                    'l' => (string) ($cNode['label'] ?? $cName),
+                    'c' => (int) ($cNode['total'] ?? 0),
+                    's' => $subs,
+                    'b' => $catBrands,
+                ];
+            }
+            $dirRootsPayload[] = [
+                'k' => (string) ($rNode['key'] ?? ''),
+                'l' => (string) ($rNode['label'] ?? ''),
+                'c' => (int) ($rNode['total'] ?? 0),
+                'cats' => $cats,
+            ];
+        }
+        $treeBaseQuery = array_filter($currentQuery, fn ($v) => $v !== null && $v !== '' && $v !== 'All');
+        unset($treeBaseQuery['page']);
     @endphp
 
     {{-- Main 2-Column Catalog Layout: Minimalistic Hierarchical Categories Tree + Product Grid --}}
@@ -410,15 +455,49 @@
             openCat: @js($selectedCategory !== 'All' ? $selectedCategory : ''),
             openSub: @js($defaultOpenSub),
             openBrandsKey: @js($defaultOpenBrandsKey),
+            selDevice: @js($deviceType),
+            selCat: @js($selectedCategory),
+            selSub: @js($selectedSubCategory),
+            selBrand: @js($selectedBrand),
+            baseUrl: @js(url('/spare-parts')),
+            baseQuery: @js($treeBaseQuery),
+            dirRoots: [],
+            init() {
+                try {
+                    const node = this.$refs.dirTreeJson;
+                    const parsed = node ? JSON.parse(node.textContent || '[]') : [];
+                    this.dirRoots = Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    this.dirRoots = [];
+                }
+            },
             toggleRoot(k) {
                 if (this.openRoots.includes(k)) {
                     this.openRoots = this.openRoots.filter(x => x !== k);
                 } else {
                     this.openRoots = [...this.openRoots, k];
                 }
+            },
+            isSameCI(a, b) {
+                return String(a || '').toLowerCase() === String(b || '').toLowerCase();
+            },
+            fmtNum(n) {
+                return Number(n || 0).toLocaleString();
+            },
+            buildTreeUrl(overrides) {
+                const params = new URLSearchParams();
+                const merged = Object.assign({}, this.baseQuery, overrides || {});
+                Object.keys(merged).forEach((k) => {
+                    const v = merged[k];
+                    if (v === null || v === undefined || v === '' || v === 'All') return;
+                    params.set(k, String(v));
+                });
+                const qs = params.toString();
+                return this.baseUrl + (qs ? ('?' + qs) : '');
             }
          }"
          class="relative z-10 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4 items-start">
+        <script type="application/json" id="meramot-parts-dir-tree" x-ref="dirTreeJson">@json($dirRootsPayload)</script>
 
         {{-- Mobile Collapsible Categories & Filters Trigger + Quick Mobile Toggle Pills --}}
         <div class="lg:hidden space-y-2">
@@ -475,174 +554,151 @@
                     </span>
                 </a>
 
-                {{-- Level 1: Root Directories -> Level 2: Category Folders -> Level 3: Sub-Categories & Brands --}}
-                @foreach($directoryTree as $rootNode)
-                    @php
-                        $rKey = $rootNode['key'];
-                        $isRootActive = ($deviceType === $rKey && $selectedCategory === 'All');
-                    @endphp
+                {{-- Single Alpine-rendered tree backed by compact JSON payload --}}
+                <template x-for="rootNode in dirRoots" :key="rootNode.k">
                     <div class="space-y-0.5 pt-0.5">
-                        <div class="flex items-center gap-1 px-1 py-1 rounded-md {{ $isRootActive ? 'bg-emerald-50/90 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200' : 'hover:bg-slate-100/70 dark:hover:bg-white/5 text-[var(--foreground)]' }}">
+                        <div class="flex items-center gap-1 px-1 py-1 rounded-md"
+                             :class="(selDevice === rootNode.k && selCat === 'All') ? 'bg-emerald-50/90 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200' : 'hover:bg-slate-100/70 dark:hover:bg-white/5 text-[var(--foreground)]'">
                             <button type="button"
                                     data-console-plain
-                                    @click="toggleRoot(@js($rKey))"
-                                    aria-label="Toggle {{ $rootNode['label'] }} folder"
+                                    @click="toggleRoot(rootNode.k)"
+                                    :aria-label="'Toggle ' + rootNode.l + ' folder'"
                                     class="w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0 transition-transform"
-                                    :class="openRoots.includes(@js($rKey)) ? 'rotate-90' : ''">
+                                    :class="openRoots.includes(rootNode.k) ? 'rotate-90' : ''">
                                 <i class="fa-solid fa-chevron-right text-[9px]"></i>
                             </button>
-                            <a href="{{ $buildFilterUrl(['device_type' => $isRootActive ? null : $rKey, 'part_category' => null, 'sub_category' => null, 'brand' => null]) }}"
+                            <a :href="buildTreeUrl({ device_type: (selDevice === rootNode.k && selCat === 'All') ? null : rootNode.k, part_category: null, sub_category: null, brand: null })"
                                class="flex-1 min-w-0 flex items-center justify-between gap-1.5">
                                 <span class="inline-flex items-center gap-1.5 min-w-0">
-                                    <i class="fa-regular fa-folder text-[11px] shrink-0 {{ $isRootActive ? 'text-emerald-700' : 'text-slate-500' }}"></i>
-                                    <span class="truncate font-semibold">{{ $rootNode['label'] }}</span>
+                                    <i class="fa-regular fa-folder text-[11px] shrink-0" :class="(selDevice === rootNode.k && selCat === 'All') ? 'text-emerald-700' : 'text-slate-500'"></i>
+                                    <span class="truncate font-semibold" x-text="rootNode.l"></span>
                                 </span>
-                                <span class="text-[10px] text-slate-400 tabular-nums shrink-0">{{ number_format($rootNode['total']) }}</span>
+                                <span class="text-[10px] text-slate-400 tabular-nums shrink-0" x-text="fmtNum(rootNode.c)"></span>
                             </a>
                         </div>
 
-                        {{-- Category Folders under Root --}}
-                        <div x-show="openRoots.includes(@js($rKey))"
-                             x-cloak
-                             class="ml-3 pl-2.5 border-l border-slate-200/85 dark:border-[var(--border)] space-y-0.5">
-                            @foreach($rootNode['categories'] as $catNode)
-                                @php
-                                    $catName = $catNode['name'];
-                                    $catLabel = $catNode['label'] ?? $catName;
-                                    $isCatSelected = strcasecmp($selectedCategory, $catName) === 0;
-                                    $hasChildren = !empty($catNode['sub_categories']) || !empty($catNode['brands']);
-                                @endphp
-                                <div class="space-y-0.5">
-                                    <div class="flex items-center gap-1 px-1 py-0.5 rounded-md transition {{ $isCatSelected ? 'bg-emerald-50/90 text-emerald-950 font-semibold dark:bg-emerald-950/40 dark:text-emerald-200' : 'text-slate-700 dark:text-[var(--foreground)] hover:bg-slate-100/70 dark:hover:bg-white/5' }}">
-                                        @if($hasChildren)
-                                            <button type="button"
-                                                    data-console-plain
-                                                    @click="openCat = (openCat === @js($catName) ? '' : @js($catName))"
-                                                    aria-label="Toggle subfolders in {{ $catLabel }}"
-                                                    class="w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0 transition-transform"
-                                                    :class="openCat === @js($catName) ? 'rotate-90' : ''">
-                                                <i class="fa-solid fa-chevron-right text-[8px]"></i>
-                                            </button>
-                                        @else
-                                            <span class="w-4 shrink-0"></span>
-                                        @endif
-
-                                        <a href="{{ $buildFilterUrl(['device_type' => null, 'part_category' => $isCatSelected && $selectedSubCategory === '' && $selectedBrand === 'All' ? null : $catName, 'sub_category' => null, 'brand' => null]) }}"
-                                           class="flex-1 min-w-0 flex items-center justify-between gap-1.5 py-0.5">
-                                            <span class="inline-flex items-center gap-1.5 min-w-0">
-                                                <i class="fa-regular fa-folder text-[11px] shrink-0 {{ $isCatSelected ? 'text-emerald-700' : 'text-slate-400' }}"></i>
-                                                <span class="truncate {{ $isCatSelected ? 'font-semibold' : 'font-medium' }}">{{ $catLabel }}</span>
-                                            </span>
-                                            <span class="text-[10px] text-slate-400 tabular-nums shrink-0">{{ number_format($catNode['total']) }}</span>
-                                        </a>
-                                    </div>
-
-                                    {{-- Level 3: Sub-Categories -> Level 4: Brands (Last Sub-Category) -> Level 5: Brand --}}
-                                    @if($hasChildren)
-                                        <div x-show="openCat === @js($catName)"
-                                             x-cloak
-                                             class="ml-3 pl-2 border-l border-slate-200/80 dark:border-[var(--border)] space-y-0.5 py-0.5">
-                                            @foreach($catNode['sub_categories'] as $subNode)
-                                                @php
-                                                    $subKey = $subNode['key'];
-                                                    $subCompositeKey = $catName . '::' . $subKey;
-                                                    $subBrands = $subNode['brands'] ?? [];
-                                                    $isSubSelected = $isCatSelected && ($selectedSubCategory === $subKey);
-                                                    $isSubDirectActive = $isSubSelected && $selectedBrand === 'All';
-                                                @endphp
-                                                <div class="space-y-0.5">
-                                                    <div class="flex items-center gap-1 px-1 py-0.5 rounded transition {{ $isSubSelected ? 'bg-emerald-900/10 text-emerald-950 font-semibold dark:bg-emerald-900/40 dark:text-emerald-200' : 'text-slate-600 dark:text-[var(--muted-foreground)] hover:text-slate-950 hover:bg-slate-100/70 dark:hover:bg-white/5' }}">
-                                                        @if(!empty($subBrands))
-                                                            <button type="button"
-                                                                    data-console-plain
-                                                                    @click="openSub = (openSub === @js($subCompositeKey) ? '' : @js($subCompositeKey))"
-                                                                    aria-label="Toggle brands in {{ $subNode['label'] }}"
-                                                                    class="w-3.5 h-3.5 flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0 transition-transform"
-                                                                    :class="openSub === @js($subCompositeKey) ? 'rotate-90' : ''">
-                                                                <i class="fa-solid fa-chevron-right text-[8px]"></i>
-                                                            </button>
-                                                        @else
-                                                            <span class="w-3.5 shrink-0"></span>
-                                                        @endif
-
-                                                        <a href="{{ $buildFilterUrl(['device_type' => null, 'part_category' => $catName, 'sub_category' => $isSubDirectActive ? null : $subKey, 'brand' => null]) }}"
-                                                           class="flex-1 min-w-0 flex items-center justify-between gap-1 text-[11px]">
-                                                            <span class="truncate">{{ $subNode['label'] }}</span>
-                                                            <span class="text-[10px] text-slate-400 tabular-nums shrink-0">{{ number_format($subNode['count']) }}</span>
-                                                        </a>
-                                                    </div>
-
-                                                    @if(!empty($subBrands))
-                                                        <div x-show="openSub === @js($subCompositeKey)"
-                                                             x-cloak
-                                                             class="ml-3 pl-2 border-l border-slate-200/75 dark:border-[var(--border)] space-y-0.5 py-0.5">
-                                                            <button type="button"
-                                                                    @click="openBrandsKey = (openBrandsKey === @js($subCompositeKey) ? '' : @js($subCompositeKey))"
-                                                                    class="w-full flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-900 hover:bg-slate-100/70 dark:hover:bg-white/5 transition">
-                                                                <span class="inline-flex items-center gap-1.5 min-w-0">
-                                                                    <i class="fa-regular fa-folder text-[10px] text-slate-400 shrink-0"></i>
-                                                                    <span class="font-medium truncate">Brands ({{ count($subBrands) }})</span>
-                                                                </span>
-                                                                <span class="text-[10px] text-slate-400" x-text="openBrandsKey === @js($subCompositeKey) ? '▾' : '▸'">▸</span>
-                                                            </button>
-
-                                                            <div x-show="openBrandsKey === @js($subCompositeKey)"
-                                                                 x-cloak
-                                                                 class="ml-2.5 pl-2 border-l border-slate-200/75 dark:border-[var(--border)] space-y-0.5 mt-0.5">
-                                                                @foreach(array_slice($subBrands, 0, $isCatSelected ? 100 : 12) as $brandNode)
-                                                                    @php
-                                                                        $bName = $brandNode['name'];
-                                                                        $isBrandSelected = $isSubSelected && strcasecmp($selectedBrand, $bName) === 0;
-                                                                    @endphp
-                                                                    <a href="{{ $buildFilterUrl(['device_type' => null, 'part_category' => $catName, 'sub_category' => $subKey, 'brand' => $isBrandSelected ? null : $bName]) }}"
-                                                                       class="flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] transition {{ $isBrandSelected ? 'bg-emerald-900 text-white dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] font-semibold' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-100/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5' }}">
-                                                                        <span class="truncate">{{ $bName }}</span>
-                                                                        <span class="text-[10px] {{ $isBrandSelected ? 'text-emerald-100 dark:text-[var(--accent-foreground)]/80' : 'text-slate-400' }} tabular-nums shrink-0">{{ number_format($brandNode['count']) }}</span>
-                                                                    </a>
-                                                                @endforeach
-                                                            </div>
-                                                        </div>
-                                                    @endif
-                                                </div>
-                                            @endforeach
-
-                                            @if(empty($catNode['sub_categories']) && !empty($catNode['brands']))
-                                                @php $catBrandKey = $catName . '::__cat'; @endphp
-                                                <div class="pt-0.5">
-                                                    <button type="button"
-                                                            @click="openBrandsKey = (openBrandsKey === @js($catBrandKey) ? '' : @js($catBrandKey))"
-                                                            class="w-full flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-900 hover:bg-slate-100/70 dark:hover:bg-white/5 transition">
-                                                        <span class="inline-flex items-center gap-1.5 min-w-0">
-                                                            <i class="fa-regular fa-folder text-[10px] text-slate-400 shrink-0"></i>
-                                                            <span class="font-medium truncate">Brands ({{ count($catNode['brands']) }})</span>
-                                                        </span>
-                                                        <span class="text-[10px] text-slate-400" x-text="openBrandsKey === @js($catBrandKey) ? '▾' : '▸'">▸</span>
-                                                    </button>
-
-                                                    <div x-show="openBrandsKey === @js($catBrandKey)"
-                                                         x-cloak
-                                                         class="ml-2.5 pl-2 border-l border-slate-200/75 dark:border-[var(--border)] space-y-0.5 mt-0.5">
-                                                        @foreach(array_slice($catNode['brands'], 0, $isCatSelected ? 100 : 12) as $brandNode)
-                                                            @php
-                                                                $bName = $brandNode['name'];
-                                                                $isBrandSelected = $isCatSelected && $selectedSubCategory === '' && strcasecmp($selectedBrand, $bName) === 0;
-                                                            @endphp
-                                                            <a href="{{ $buildFilterUrl(['device_type' => null, 'part_category' => $catName, 'sub_category' => null, 'brand' => $isBrandSelected ? null : $bName]) }}"
-                                                               class="flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] transition {{ $isBrandSelected ? 'bg-emerald-900 text-white font-semibold' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-100/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5' }}">
-                                                                <span class="truncate">{{ $bName }}</span>
-                                                                <span class="text-[10px] {{ $isBrandSelected ? 'text-emerald-100' : 'text-slate-400' }} tabular-nums shrink-0">{{ number_format($brandNode['count']) }}</span>
-                                                            </a>
-                                                        @endforeach
-                                                    </div>
-                                                </div>
-                                            @endif
+                        <template x-if="openRoots.includes(rootNode.k)">
+                            <div class="ml-3 pl-2.5 border-l border-slate-200/85 dark:border-[var(--border)] space-y-0.5">
+                                <template x-for="catNode in rootNode.cats" :key="catNode.n">
+                                    <div class="space-y-0.5">
+                                        <div class="flex items-center gap-1 px-1 py-0.5 rounded-md transition"
+                                             :class="isSameCI(selCat, catNode.n) ? 'bg-emerald-50/90 text-emerald-950 font-semibold dark:bg-emerald-950/40 dark:text-emerald-200' : 'text-slate-700 dark:text-[var(--foreground)] hover:bg-slate-100/70 dark:hover:bg-white/5'">
+                                            <template x-if="(catNode.s && catNode.s.length > 0) || (catNode.b && catNode.b.length > 0)">
+                                                <button type="button"
+                                                        data-console-plain
+                                                        @click="openCat = (openCat === catNode.n ? '' : catNode.n)"
+                                                        :aria-label="'Toggle subfolders in ' + catNode.l"
+                                                        class="w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0 transition-transform"
+                                                        :class="openCat === catNode.n ? 'rotate-90' : ''">
+                                                    <i class="fa-solid fa-chevron-right text-[8px]"></i>
+                                                </button>
+                                            </template>
+                                            <template x-if="(!catNode.s || catNode.s.length === 0) && (!catNode.b || catNode.b.length === 0)">
+                                                <span class="w-4 shrink-0"></span>
+                                            </template>
+                                            <a :href="buildTreeUrl({ device_type: null, part_category: (isSameCI(selCat, catNode.n) && selSub === '' && selBrand === 'All') ? null : catNode.n, sub_category: null, brand: null })"
+                                               class="flex-1 min-w-0 flex items-center justify-between gap-1.5 py-0.5">
+                                                <span class="inline-flex items-center gap-1.5 min-w-0">
+                                                    <i class="fa-regular fa-folder text-[11px] shrink-0" :class="isSameCI(selCat, catNode.n) ? 'text-emerald-700' : 'text-slate-400'"></i>
+                                                    <span class="truncate" :class="isSameCI(selCat, catNode.n) ? 'font-semibold' : 'font-medium'" x-text="catNode.l"></span>
+                                                </span>
+                                                <span class="text-[10px] text-slate-400 tabular-nums shrink-0" x-text="fmtNum(catNode.c)"></span>
+                                            </a>
                                         </div>
-                                    @endif
-                                </div>
-                            @endforeach
-                        </div>
+
+                                        <template x-if="openCat === catNode.n && ((catNode.s && catNode.s.length > 0) || (catNode.b && catNode.b.length > 0))">
+                                            <div class="ml-3 pl-2 border-l border-slate-200/80 dark:border-[var(--border)] space-y-0.5 py-0.5">
+                                                <template x-for="subNode in (catNode.s || [])" :key="subNode.k">
+                                                    <div class="space-y-0.5">
+                                                        <div class="flex items-center gap-1 px-1 py-0.5 rounded transition"
+                                                             :class="(isSameCI(selCat, catNode.n) && selSub === subNode.k) ? 'bg-emerald-900/10 text-emerald-950 font-semibold dark:bg-emerald-900/40 dark:text-emerald-200' : 'text-slate-600 dark:text-[var(--muted-foreground)] hover:text-slate-950 hover:bg-slate-100/70 dark:hover:bg-white/5'">
+                                                            <template x-if="subNode.b && subNode.b.length > 0">
+                                                                <button type="button"
+                                                                        data-console-plain
+                                                                        @click="openSub = (openSub === (catNode.n + '::' + subNode.k) ? '' : (catNode.n + '::' + subNode.k))"
+                                                                        :aria-label="'Toggle brands in ' + subNode.l"
+                                                                        class="w-3.5 h-3.5 flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0 transition-transform"
+                                                                        :class="openSub === (catNode.n + '::' + subNode.k) ? 'rotate-90' : ''">
+                                                                    <i class="fa-solid fa-chevron-right text-[8px]"></i>
+                                                                </button>
+                                                            </template>
+                                                            <template x-if="!subNode.b || subNode.b.length === 0">
+                                                                <span class="w-3.5 shrink-0"></span>
+                                                            </template>
+                                                            <a :href="buildTreeUrl({ device_type: null, part_category: catNode.n, sub_category: (isSameCI(selCat, catNode.n) && selSub === subNode.k && selBrand === 'All') ? null : subNode.k, brand: null })"
+                                                               class="flex-1 min-w-0 flex items-center justify-between gap-1 text-[11px]">
+                                                                <span class="truncate" x-text="subNode.l"></span>
+                                                                <span class="text-[10px] text-slate-400 tabular-nums shrink-0" x-text="fmtNum(subNode.c)"></span>
+                                                            </a>
+                                                        </div>
+
+                                                        <template x-if="subNode.b && subNode.b.length > 0 && openSub === (catNode.n + '::' + subNode.k)">
+                                                            <div class="ml-3 pl-2 border-l border-slate-200/75 dark:border-[var(--border)] space-y-0.5 py-0.5">
+                                                                <button type="button"
+                                                                        @click="openBrandsKey = (openBrandsKey === (catNode.n + '::' + subNode.k) ? '' : (catNode.n + '::' + subNode.k))"
+                                                                        class="w-full flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-900 hover:bg-slate-100/70 dark:hover:bg-white/5 transition">
+                                                                    <span class="inline-flex items-center gap-1.5 min-w-0">
+                                                                        <i class="fa-regular fa-folder text-[10px] text-slate-400 shrink-0"></i>
+                                                                        <span class="font-medium truncate" x-text="'Brands (' + subNode.b.length + ')'"></span>
+                                                                    </span>
+                                                                    <span class="text-[10px] text-slate-400" x-text="openBrandsKey === (catNode.n + '::' + subNode.k) ? '▾' : '▸'">▸</span>
+                                                                </button>
+
+                                                                <template x-if="openBrandsKey === (catNode.n + '::' + subNode.k)">
+                                                                    <div class="ml-2.5 pl-2 border-l border-slate-200/75 dark:border-[var(--border)] space-y-0.5 mt-0.5">
+                                                                        <template x-for="brandNode in subNode.b" :key="brandNode.n">
+                                                                            <a :href="buildTreeUrl({ device_type: null, part_category: catNode.n, sub_category: subNode.k, brand: (isSameCI(selCat, catNode.n) && selSub === subNode.k && isSameCI(selBrand, brandNode.n)) ? null : brandNode.n })"
+                                                                               class="flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] transition"
+                                                                               :class="(isSameCI(selCat, catNode.n) && selSub === subNode.k && isSameCI(selBrand, brandNode.n)) ? 'bg-emerald-900 text-white dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] font-semibold' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-100/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5'">
+                                                                                <span class="truncate" x-text="brandNode.n"></span>
+                                                                                <span class="text-[10px] tabular-nums shrink-0"
+                                                                                      :class="(isSameCI(selCat, catNode.n) && selSub === subNode.k && isSameCI(selBrand, brandNode.n)) ? 'text-emerald-100 dark:text-[var(--accent-foreground)]/80' : 'text-slate-400'"
+                                                                                      x-text="fmtNum(brandNode.c)"></span>
+                                                                            </a>
+                                                                        </template>
+                                                                    </div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+
+                                                <template x-if="(!catNode.s || catNode.s.length === 0) && (catNode.b && catNode.b.length > 0)">
+                                                    <div class="pt-0.5">
+                                                        <button type="button"
+                                                                @click="openBrandsKey = (openBrandsKey === (catNode.n + '::__cat') ? '' : (catNode.n + '::__cat'))"
+                                                                class="w-full flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-slate-900 hover:bg-slate-100/70 dark:hover:bg-white/5 transition">
+                                                            <span class="inline-flex items-center gap-1.5 min-w-0">
+                                                                <i class="fa-regular fa-folder text-[10px] text-slate-400 shrink-0"></i>
+                                                                <span class="font-medium truncate" x-text="'Brands (' + catNode.b.length + ')'"></span>
+                                                            </span>
+                                                            <span class="text-[10px] text-slate-400" x-text="openBrandsKey === (catNode.n + '::__cat') ? '▾' : '▸'">▸</span>
+                                                        </button>
+
+                                                        <template x-if="openBrandsKey === (catNode.n + '::__cat')">
+                                                            <div class="ml-2.5 pl-2 border-l border-slate-200/75 dark:border-[var(--border)] space-y-0.5 mt-0.5">
+                                                                <template x-for="brandNode in catNode.b" :key="brandNode.n">
+                                                                    <a :href="buildTreeUrl({ device_type: null, part_category: catNode.n, sub_category: null, brand: (isSameCI(selCat, catNode.n) && selSub === '' && isSameCI(selBrand, brandNode.n)) ? null : brandNode.n })"
+                                                                       class="flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded text-[11px] transition"
+                                                                       :class="(isSameCI(selCat, catNode.n) && selSub === '' && isSameCI(selBrand, brandNode.n)) ? 'bg-emerald-900 text-white font-semibold' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-100/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5'">
+                                                                        <span class="truncate" x-text="brandNode.n"></span>
+                                                                        <span class="text-[10px] tabular-nums shrink-0"
+                                                                              :class="(isSameCI(selCat, catNode.n) && selSub === '' && isSameCI(selBrand, brandNode.n)) ? 'text-emerald-100' : 'text-slate-400'"
+                                                                              x-text="fmtNum(brandNode.c)"></span>
+                                                                    </a>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
                     </div>
-                @endforeach
+                </template>
             </div>
         </aside>
 
@@ -687,7 +743,7 @@
 
                 <a href="{{ $detailUrl }}"
                    data-no-soft-nav="true"
-                   class="meramot-console-tile group flex flex-col min-w-0 {{ $showBestDealBadge ? 'ring-1 ring-emerald-700/40 dark:ring-[var(--accent-dark)]/50' : '' }}">
+                   class="meramot-console-tile meramot-perf-card group flex flex-col min-w-0 {{ $showBestDealBadge ? 'ring-1 ring-emerald-700/40 dark:ring-[var(--accent-dark)]/50' : '' }}">
                     {{-- Product Image with Compact Red "Sale!" Tag & Search-Only Best Deal Tag --}}
                     <div data-keep-light class="relative aspect-square rounded-t-[20px] bg-white dark:bg-[#edf5ed] border-b border-slate-100 dark:border-[var(--border)]/40 overflow-hidden p-2.5 sm:p-3">
                         @if($offerActive)

@@ -41,6 +41,7 @@ class ServicePackageController extends Controller
         Cache::forget('meramot.packages.active_all');
         Cache::forget('meramot.packages.categories');
         Cache::forget('meramot.packages.strict_capability');
+        ShopDiscoveryController::flushHomeCache();
     }
 
     public static function resolveCommissionRatePct(?RepairShop $shop = null, array $customerLocation = [], array $cart = []): float

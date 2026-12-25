@@ -109,7 +109,7 @@ class RecentSearchService
         $limit = max(1, min(self::MAX_ITEMS, $limit));
 
         if (Auth::check()) {
-            if (!Schema::hasTable('user_recent_searches')) {
+            if (!self::hasTableCached()) {
                 return [];
             }
 
@@ -153,7 +153,7 @@ class RecentSearchService
         }
 
         if (Auth::check()) {
-            if (Schema::hasTable('user_recent_searches')) {
+            if (self::hasTableCached()) {
                 UserRecentSearch::query()
                     ->where('user_id', (int) Auth::id())
                     ->where('normalized_query', $normalized)
@@ -177,7 +177,7 @@ class RecentSearchService
     public static function clearAll(Request $request): void
     {
         if (Auth::check()) {
-            if (Schema::hasTable('user_recent_searches')) {
+            if (self::hasTableCached()) {
                 UserRecentSearch::query()
                     ->where('user_id', (int) Auth::id())
                     ->delete();
@@ -191,7 +191,7 @@ class RecentSearchService
 
     public static function seedDemoCustomerDefaults(int $userId, bool $onlyIfEmpty = true): void
     {
-        if (!Schema::hasTable('user_recent_searches')) {
+        if (!self::hasTableCached()) {
             return;
         }
 
@@ -247,9 +247,26 @@ class RecentSearchService
         return in_array($clean, ['spare-parts', 'shops', 'packages', 'all'], true) ? $clean : null;
     }
 
+    private static function hasTableCached(): bool
+    {
+        static $exists = null;
+        if (app()->environment('testing')) {
+            return Schema::hasTable('user_recent_searches');
+        }
+        if ($exists !== null) {
+            return $exists;
+        }
+        $exists = (bool) \Illuminate\Support\Facades\Cache::remember(
+            'meramot.schema.table.user_recent_searches',
+            3600,
+            fn () => Schema::hasTable('user_recent_searches')
+        );
+        return $exists;
+    }
+
     private static function recordForUser(int $userId, string $clean, string $normalized, ?string $section): void
     {
-        if (!Schema::hasTable('user_recent_searches')) {
+        if (!self::hasTableCached()) {
             return;
         }
 

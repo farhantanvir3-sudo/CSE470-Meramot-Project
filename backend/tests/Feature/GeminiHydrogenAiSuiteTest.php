@@ -552,7 +552,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
         $home->assertStatus(200);
         $home->assertSee('meramot-ai-quota-modal', false);
         $home->assertSee('Daily AI Quota Reached', false);
-        $home->assertSee('open: true', false);
+        $home->assertSee('window.__MISTRI_AI_QUOTA_OPEN__ = true;', false);
     }
 
     /** @test */

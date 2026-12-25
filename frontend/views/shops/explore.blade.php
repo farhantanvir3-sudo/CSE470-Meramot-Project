@@ -524,7 +524,7 @@
                         href="/shops/{{ $shop->slug }}"
                         data-shop-lat="{{ $shop->latitude }}"
                         data-shop-lng="{{ $shop->longitude }}"
-                        class="meramot-shop-tile group flex flex-col justify-between p-4 md:p-5 min-w-0"
+                        class="meramot-shop-tile meramot-perf-card group flex flex-col justify-between p-4 md:p-5 min-w-0"
                     >
                         <!-- Top row: logo + name/rating + price -->
                         @php $exploreLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp

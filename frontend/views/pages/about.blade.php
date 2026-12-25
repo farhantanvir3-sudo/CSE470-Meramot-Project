@@ -129,7 +129,7 @@
                         <template x-if="activeSpec === 'logic'">
                             <div class="flex items-center gap-3.5">
                                 <div data-keep-light class="h-16 w-16 shrink-0 rounded-md bg-[#f6f8f5] border border-black/10 p-1.5 flex items-center justify-center overflow-hidden">
-                                    <img src="/images/spare-parts/clean/laptop-motherboard.webp" alt="Laptop logic board specimen" class="h-full w-full object-contain mix-blend-multiply scale-110">
+                                    <img src="/images/spare-parts/clean/laptop-motherboard.webp" alt="Laptop logic board specimen" loading="lazy" decoding="async" class="h-full w-full object-contain mix-blend-multiply scale-110">
                                 </div>
                                 <div class="min-w-0 space-y-0.5">
                                     <div class="text-xs font-bold text-[var(--foreground)]">Board-Level Fault Isolation</div>
@@ -141,7 +141,7 @@
                         <template x-if="activeSpec === 'display'">
                             <div class="flex items-center gap-3.5">
                                 <div data-keep-light class="h-16 w-16 shrink-0 rounded-md bg-[#f6f8f5] border border-black/10 p-1.5 flex items-center justify-center overflow-hidden">
-                                    <img src="/images/spare-parts/clean/mobile-display-assembly.webp" alt="OLED smartphone display assembly specimen" class="h-full w-full object-contain mix-blend-multiply scale-110">
+                                    <img src="/images/spare-parts/clean/mobile-display-assembly.webp" alt="OLED smartphone display assembly specimen" loading="lazy" decoding="async" class="h-full w-full object-contain mix-blend-multiply scale-110">
                                 </div>
                                 <div class="min-w-0 space-y-0.5">
                                     <div class="text-xs font-bold text-[var(--foreground)]">Graded Assembly Disclosure</div>
@@ -153,7 +153,7 @@
                         <template x-if="activeSpec === 'probe'">
                             <div class="flex items-center gap-3.5">
                                 <div data-keep-light class="h-16 w-16 shrink-0 rounded-md bg-[#f6f8f5] border border-black/10 p-1.5 flex items-center justify-center overflow-hidden">
-                                    <img src="/images/spare-parts/clean/tool-multimeter.webp" alt="Digital bench multimeter probe specimen" class="h-full w-full object-contain mix-blend-multiply scale-110">
+                                    <img src="/images/spare-parts/clean/tool-multimeter.webp" alt="Digital bench multimeter probe specimen" loading="lazy" decoding="async" class="h-full w-full object-contain mix-blend-multiply scale-110">
                                 </div>
                                 <div class="min-w-0 space-y-0.5">
                                     <div class="text-xs font-bold text-[var(--foreground)]">Pre- &amp; Post-Bench Rail Audit</div>
@@ -226,6 +226,8 @@
                     src="/images/about/knolling-calibration.svg"
                     alt=""
                     aria-hidden="true"
+                    loading="lazy"
+                    decoding="async"
                     class="w-full h-auto block bg-[#e9f0e6] text-[#1c3022] border-b border-[#c9d7c4]"
                 >
 
@@ -486,6 +488,7 @@
                             alt="Tamper-evident anti-static transit sleeve and dual-OTP custody manifest card"
                             class="about-plate-img w-full h-auto block"
                             loading="lazy"
+                            decoding="async"
                         >
                     </div>
                     <figcaption class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--card)] flex items-center justify-between gap-2 text-[10px] text-[var(--muted-foreground)] about-mono">

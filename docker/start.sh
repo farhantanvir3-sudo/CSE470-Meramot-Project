@@ -142,6 +142,8 @@ fi
 # Refresh caches and compile Blade views, then fix ownership for Apache (www-data)
 php artisan cache:clear || true
 php artisan config:cache
+php artisan route:cache
+php artisan event:cache
 php artisan view:cache
 
 chown -R www-data:www-data /var/www/meramot/backend/storage /var/www/meramot/backend/bootstrap/cache /var/www/meramot/backend/.env
