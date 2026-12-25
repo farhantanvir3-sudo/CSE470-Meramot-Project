@@ -7,6 +7,7 @@ use App\Models\DeliveryAgent;
 use App\Models\DeliveryJob;
 use App\Models\User;
 use App\Services\GmailApiService;
+use App\Services\SandboxDemoService;
 use App\Services\MediaUploadService;
 use App\Support\InputSanitizer;
 use Illuminate\Database\QueryException;
@@ -439,6 +440,7 @@ class AdminDeliveryController extends Controller
 
         $applicantName = $agent->applicant_name ?: ($agent->user?->name ?? 'Delivery Partner Applicant');
         $gmailService->sendDeliveryStatusOtpEmail($agent->personal_email, $applicantName, $otp);
+        SandboxDemoService::recordOtp('EMAIL', 'Rider Application Status OTP', $agent->personal_email, $otp, 'Application status check');
 
         $request->session()->forget(['delivery_status_verified_agent_id', 'delivery_status_verified_at']);
         $request->session()->put('delivery_status_pending_email', $agent->personal_email);

@@ -194,6 +194,7 @@ class UiPolishAndCopyHygieneTest extends TestCase
         $compiledCss = (string) file_get_contents(base_path('../frontend/src/styles/compiled.css'));
         $this->assertStringContainsString('.meramot-shop-tile', $compiledCss);
         $this->assertStringContainsString('.meramot-console-tile', $compiledCss);
+        $this->assertStringContainsString('.meramot-panel:focus-within', $compiledCss);
         $this->assertStringContainsString('#39ff7a', strtolower($compiledCss));
 
         $jsResp = $this->get('/js/console-motion.js')->assertStatus(200);
@@ -203,6 +204,7 @@ class UiPolishAndCopyHygieneTest extends TestCase
             $html = $this->get($uri)->assertStatus(200)->getContent();
             $this->assertStringContainsString('/js/console-motion.js', $html, "Missing console-motion.js on {$uri}");
             $this->assertStringContainsString('--tile-border-idle', $html, "Missing console tile tokens on {$uri}");
+            $this->assertStringContainsString('relative z-[80]', $html, "Header must elevate above main stacking contexts on {$uri}");
         }
 
         // Home and Explore render PS5-style .meramot-shop-tile cards when shops exist or layout CSS is present

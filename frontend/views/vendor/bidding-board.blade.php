@@ -151,7 +151,7 @@
                     ? ((str_starts_with($firstPhoto, 'http') || str_starts_with($firstPhoto, 'data:') || str_starts_with($firstPhoto, '/')) ? $firstPhoto : asset('storage/' . $firstPhoto))
                     : null;
             @endphp
-            <div id="ticket-{{ $req->id }}" class="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 meramot-panel p-4 sm:p-6">
+            <div id="ticket-{{ $req->id }}" class="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 meramot-console-tile p-4 sm:p-6">
                 <!-- Left: Active Request & AI Triage Card -->
                 <div class="flex flex-col justify-between space-y-3 min-w-0">
                     <div>

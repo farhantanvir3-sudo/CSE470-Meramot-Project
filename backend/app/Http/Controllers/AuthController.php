@@ -8,6 +8,7 @@ use App\Models\VendorProfile;
 use App\Services\GmailApiService;
 use App\Services\NotificationHubService;
 use App\Services\RecentSearchService;
+use App\Services\SandboxDemoService;
 use App\Services\SmsService;
 use App\Support\InputSanitizer;
 use Illuminate\Http\Request;
@@ -330,6 +331,7 @@ class AuthController extends Controller
         );
 
         $gmailService->sendVerificationOtpEmail($user->email, $user->name ?? 'Meramot User', $otp);
+        SandboxDemoService::recordOtp('EMAIL', 'Account Verification OTP', $user->email, $otp, 'Registration verification code');
 
         if ($request->boolean('verify_otp')) {
             return redirect()
@@ -386,10 +388,17 @@ class AuthController extends Controller
             Cache::forget("verify_otp_attempts:email:{$user->id}");
 
             $gmailService->sendVerificationOtpEmail($user->email, $user->name ?? 'Meramot User', $otp);
+            SandboxDemoService::recordOtp('EMAIL', 'Email Verification OTP', $user->email, $otp, 'Account email verification code');
 
-            return $request->expectsJson()
-                ? response()->json(['message' => 'Verification code sent to email.'])
-                : back()->with('success', '6-digit verification code sent to ' . $user->email . '.');
+            if ($request->expectsJson()) {
+                $resp = ['message' => 'Verification code sent to email.'];
+                if (SandboxDemoService::isEnabled()) {
+                    $resp['sandbox_otp'] = $otp;
+                }
+                return response()->json($resp);
+            }
+
+            return back()->with('success', '6-digit verification code sent to ' . $user->email . '.');
         }
 
         if ($channel === 'phone') {
@@ -457,10 +466,17 @@ class AuthController extends Controller
             Cache::forget("verify_otp_attempts:phone:{$user->id}");
 
             $smsService->sendVerificationOtpSms($targetPhone, $otp);
+            SandboxDemoService::recordOtp('SMS', 'Phone Verification OTP', $targetPhone, $otp, 'Account phone verification SMS');
 
-            return $request->expectsJson()
-                ? response()->json(['message' => 'Verification code sent to ' . $targetPhone . '.', 'phone' => $targetPhone])
-                : back()->with('success', '6-digit verification code sent to ' . $targetPhone . '.');
+            if ($request->expectsJson()) {
+                $resp = ['message' => 'Verification code sent to ' . $targetPhone . '.', 'phone' => $targetPhone];
+                if (SandboxDemoService::isEnabled()) {
+                    $resp['sandbox_otp'] = $otp;
+                }
+                return response()->json($resp);
+            }
+
+            return back()->with('success', '6-digit verification code sent to ' . $targetPhone . '.');
         }
 
         return $request->expectsJson()
@@ -1063,6 +1079,7 @@ class AuthController extends Controller
             } catch (\Throwable $e) {
                 // Keep response uniform and non-enumerating
             }
+            SandboxDemoService::recordOtp('EMAIL', 'Password Reset OTP', $user->email, $otp, 'Password recovery verification code');
         }
 
         $displayTarget = str_contains($lookup, '@')
@@ -1072,12 +1089,16 @@ class AuthController extends Controller
         $message = "Enter the 6-digit code sent to {$displayTarget}.";
 
         if ($request->expectsJson()) {
-            return response()->json([
+            $resp = [
                 'ok' => true,
                 'email' => $displayTarget,
                 'lookup' => $lookupValue,
                 'message' => $message,
-            ]);
+            ];
+            if ($eligibleUser && isset($otp) && SandboxDemoService::isEnabled()) {
+                $resp['sandbox_otp'] = $otp;
+            }
+            return response()->json($resp);
         }
 
         return redirect('/login?forgot=1')
@@ -1275,6 +1296,7 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
+        SandboxDemoService::revokeSessionAuthorization($request);
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

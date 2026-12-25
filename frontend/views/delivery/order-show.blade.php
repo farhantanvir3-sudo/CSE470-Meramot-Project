@@ -133,7 +133,7 @@
             <div class="meramot-inset p-4 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <p class="text-[10px] font-bold text-[var(--muted-foreground)] uppercase tracking-wider">Pickup</p>
-                    @if($delivery->pickup_otp && (session('dev_mode', false) || config('app.debug')))
+                    @if($delivery->pickup_otp && (\App\Services\SandboxDemoService::isDevModeEnabled() || \App\Services\SandboxDemoService::isEnabled() || config('app.debug')))
                         <details class="text-[11px]">
                             <summary class="cursor-pointer font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Demo OTP</summary>
                             <span class="font-mono font-bold bg-[var(--card)] text-[var(--foreground)] px-2 py-0.5 rounded border border-[var(--border)]">{{ $delivery->pickup_otp }}</span>
@@ -146,7 +146,7 @@
             <div class="meramot-inset p-4 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <p class="text-[10px] font-bold text-[var(--muted-foreground)] uppercase tracking-wider">Dropoff</p>
-                    @if($delivery->dropoff_otp && (session('dev_mode', false) || config('app.debug')))
+                    @if($delivery->dropoff_otp && (\App\Services\SandboxDemoService::isDevModeEnabled() || \App\Services\SandboxDemoService::isEnabled() || config('app.debug')))
                         <details class="text-[11px]">
                             <summary class="cursor-pointer font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Demo OTP</summary>
                             <span class="font-mono font-bold bg-[var(--card)] text-[var(--foreground)] px-2 py-0.5 rounded border border-[var(--border)]">{{ $delivery->dropoff_otp }}</span>
@@ -231,7 +231,7 @@
                         <div class="space-y-1.5">
                             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
                                 <span class="font-semibold text-[var(--foreground)]">{{ $otpPromptLabel }}</span>
-                                @if(!empty($queueNextAction['demo_otp']) && (session('dev_mode', false) || config('app.debug')))
+                                @if(!empty($queueNextAction['demo_otp']) && (\App\Services\SandboxDemoService::isDevModeEnabled() || \App\Services\SandboxDemoService::isEnabled() || config('app.debug')))
                                     <details class="text-[11px]">
                                         <summary class="cursor-pointer font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Demo OTP Helper</summary>
                                         <span class="ml-1 rounded bg-[var(--mint-100)] px-2 py-0.5 font-mono font-bold text-[var(--foreground)] border border-[var(--border)]">{{ $queueNextAction['demo_otp'] }}</span>

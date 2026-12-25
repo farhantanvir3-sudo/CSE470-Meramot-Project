@@ -45,6 +45,7 @@ use App\Http\Controllers\MediaProxyController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RealtimeAuthController;
+use App\Http\Controllers\SandboxDemoController;
 
 /*
 |--------------------------------------------------------------------------
@@ -244,6 +245,7 @@ Route::prefix('vendor')->group(function () {
         Route::post('/alert-settings/subscribe/bkash', [BkashGatewayController::class, 'initiateVendorSmsPro'])->name('vendor.sms-subscription.bkash');
 
         Route::get('/dashboard', [VendorBranchController::class, 'dashboard'])->name('vendor.dashboard');              // R15 + Multi-Branch + R18 Payouts Tab
+        Route::get('/reviews', [ReviewController::class, 'vendorReviews'])->name('vendor.reviews');                    // R9/R15 Dedicated Vendor Reviews Page
         Route::get('/analytics/export', [VendorAnalyticsController::class, 'exportCsv'])->name('vendor.analytics.export'); // R15 Analytics CSV Export
         Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching'])->name('vendor.branches.toggle');
         Route::post('/branches', [VendorBranchController::class, 'storeBranch'])->name('vendor.branches.store');
@@ -406,7 +408,17 @@ Route::post('/realtime/auth', [RealtimeAuthController::class, 'authenticate'])->
 Route::get('/support', [AdminModerationController::class, 'supportDesk'])->name('support.index');                         // R19
 Route::get('/help', [AdminModerationController::class, 'supportDesk'])->name('support.help');                             // R19
 
-Route::get('/terms', fn (Request $r) => app(ComingSoonController::class)->show($r, 'terms-of-service'));
-Route::get('/privacy', fn (Request $r) => app(ComingSoonController::class)->show($r, 'privacy-policy'));
+// -------------------------------------------------------------
+// Toggleable Sandbox Sprint Demo Mode (Paired with Dev Mode)
+// -------------------------------------------------------------
+Route::prefix('dev/sandbox-demo')->group(function () {
+    Route::post('/toggle', [SandboxDemoController::class, 'toggle'])->middleware('throttle:30,1,sandbox_toggle')->name('dev.sandbox-demo.toggle');
+    Route::get('/otps', [SandboxDemoController::class, 'otps'])->middleware('throttle:120,1,sandbox_otps')->name('dev.sandbox-demo.otps');
+    Route::post('/clear', [SandboxDemoController::class, 'clear'])->middleware('throttle:30,1,sandbox_clear')->name('dev.sandbox-demo.clear');
+    Route::get('/inbox', [SandboxDemoController::class, 'inbox'])->name('dev.sandbox-demo.inbox');
+});
+
+Route::view('/terms', 'pages.terms')->name('legal.terms');
+Route::view('/privacy', 'pages.privacy')->name('legal.privacy');
 
 Route::fallback([ComingSoonController::class, 'fallback']);

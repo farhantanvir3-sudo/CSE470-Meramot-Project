@@ -71,12 +71,23 @@ class ShopDiscoveryController extends Controller
 
         $popularPackages = ServicePackage::where('is_active', true)->where('is_popular', true)->take(4)->get();
 
+        $featuredSpareParts = SparePartListing::with('shop.vendorProfile')
+            ->where('is_active', true)
+            ->where('stock_quantity', '>', 0)
+            ->whereHas('shop', fn ($q) => $q->where('is_active', true)->where('is_public', true))
+            ->orderByDesc('offer_enabled')
+            ->orderByDesc('sold_count')
+            ->orderByDesc('id')
+            ->take(4)
+            ->get();
+
         return view('home', compact(
             'featuredShops',
             'offerCards',
             'popularCategories',
             'recentlyViewed',
-            'popularPackages'
+            'popularPackages',
+            'featuredSpareParts'
         ));
     }
 

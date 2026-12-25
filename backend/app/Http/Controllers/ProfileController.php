@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\IssuedWarranty;
+use App\Models\RepairRequest;
+use App\Models\ShopReview;
+use App\Models\SupportTicket;
 use App\Models\UserNotification;
 use App\Services\MediaUploadService;
 use App\Support\InputSanitizer;
@@ -52,7 +56,29 @@ class ProfileController extends Controller
         $rawFirst = trim((string) ($user->name ?: $user->username ?: 'User'));
         $firstName = explode(' ', $rawFirst)[0] ?: 'User';
 
-        return view('profile.show', compact('user', 'firstName'));
+        $customerStats = null;
+        $myReviews = collect();
+        if ($user->role === 'customer') {
+            $myReviews = ShopReview::with('shop')
+                ->where('customer_id', $user->id)
+                ->latest()
+                ->take(10)
+                ->get();
+
+            $customerStats = [
+                'orders' => RepairRequest::where('customer_id', $user->id)->count(),
+                'active_warranties' => IssuedWarranty::where('customer_id', $user->id)
+                    ->where('status', IssuedWarranty::STATUS_ACTIVE)
+                    ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', now()))
+                    ->count(),
+                'reviews' => ShopReview::where('customer_id', $user->id)->count(),
+                'open_tickets' => SupportTicket::where('user_id', $user->id)
+                    ->whereIn('status', ['OPEN', 'IN_PROGRESS', 'ESCALATED'])
+                    ->count(),
+            ];
+        }
+
+        return view('profile.show', compact('user', 'firstName', 'customerStats', 'myReviews'));
     }
 
     public function update(Request $request)

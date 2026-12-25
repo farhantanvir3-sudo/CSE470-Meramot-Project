@@ -519,12 +519,10 @@
             transform: scale(0.96);
         }
 
-        /* Academic defense mode toggle (Hidden by default unless ?dev=1 or Ctrl+Shift+D) */
+        /* Academic defense mode toggle (Strictly Admin or valid DEV_MODE_ACCESS_KEY) */
         @php
-            if (request()->has('dev')) {
-                session(['dev_mode' => request()->boolean('dev')]);
-            }
-            $isDevMode = session('dev_mode', false);
+            $isDevMode = \App\Services\SandboxDemoService::isDevModeEnabled();
+            $canSeeDevControls = \App\Services\SandboxDemoService::canSeeDevControls(request());
             $navCartCount = count(session('cart', []));
         @endphp
         @if(!$isDevMode)
@@ -1101,6 +1099,23 @@
                 <span class="opacity-40">|</span>
                 <a href="/admin" class="hover:underline flex items-center gap-1"><i class="fa-solid fa-shield-halved text-rose-300"></i> Admin Console</a>
                 <span class="opacity-40">|</span>
+                @php $isSandboxDemoOn = \App\Services\SandboxDemoService::isEnabled(); @endphp
+                <form method="POST" action="{{ route('dev.sandbox-demo.toggle') }}" class="inline">
+                    @csrf
+                    <input type="hidden" name="enabled" value="{{ $isSandboxDemoOn ? '0' : '1' }}">
+                    <button type="submit"
+                            title="Toggle Sandbox Sprint Demo OTP visibility (Ctrl+Shift+O)"
+                            class="px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer {{ $isSandboxDemoOn ? 'bg-[#39ff7a] text-[#07190d] hover:opacity-90' : 'bg-white/15 text-emerald-100 hover:bg-white/25' }}"
+                            data-console-plain>
+                        <i class="fa-solid fa-key mr-1"></i>Sandbox OTPs: {{ $isSandboxDemoOn ? 'ON' : 'OFF' }}
+                    </button>
+                </form>
+                @if($isSandboxDemoOn)
+                    <a href="/dev/sandbox-demo/inbox" target="_blank" rel="noopener" class="bg-emerald-500/30 hover:bg-emerald-500/45 text-emerald-100 border border-emerald-400/40 px-2 py-0.5 rounded text-[10px] font-semibold transition">
+                        <i class="fa-solid fa-inbox mr-1"></i>OTP Inbox
+                    </a>
+                @endif
+                <span class="opacity-40">|</span>
                 <a href="{{ request()->fullUrlWithQuery(['dev' => 0]) }}" class="bg-rose-600/80 hover:bg-rose-600 text-white px-2 py-0.5 rounded text-[10px] font-semibold transition"><i class="fa-solid fa-xmark mr-1"></i> Exit Dev Mode</a>
             </div>
         </div>
@@ -1120,11 +1135,11 @@
             'verify-otp'
         );
     @endphp
-    <header class="w-full border-b border-[var(--border)] bg-[var(--mint-100)]/85 dark:bg-[#0f1512]/85 backdrop-blur-xl pt-safe">
+    <header class="relative z-[80] w-full border-b border-[var(--border)] bg-[var(--mint-100)]/85 dark:bg-[#0f1512]/85 backdrop-blur-xl pt-safe">
         <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 md:gap-4 md:px-6 md:py-5">
             
             <!-- ── Row 1: Logo + hamburger (mobile) / Logo + location + actions (desktop) ── -->
-            <div class="meramot-header-top-row flex items-center justify-between gap-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3 lg:gap-4">
+            <div class="meramot-header-top-row relative z-30 flex items-center justify-between gap-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3 lg:gap-4">
                 
                 <!-- Hamburger — mobile only -->
                 <button
@@ -1190,7 +1205,7 @@
                             @click.away="notifOpen = false; openMenuId = null"
                             @keydown.escape.window="if (notifOpen) { notifOpen = false; openMenuId = null; }"
                             x-cloak
-                            class="absolute right-0 z-40 mt-2 w-96 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-xl text-xs"
+                            class="absolute right-0 z-[90] mt-2 w-96 overflow-hidden rounded-[20px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[#f7fef4] dark:bg-[#141e18] shadow-2xl text-xs"
                         >
                             @include('partials.notification-panel', ['mode' => 'dropdown'])
                         </div>
@@ -1279,7 +1294,7 @@
                                     x-show="userMenuOpen"
                                     @click.away="userMenuOpen = false"
                                     x-cloak
-                                    class="absolute right-0 z-30 mt-2 w-64 rounded-lg border border-[var(--border)] bg-[var(--card)] p-2 shadow-xl text-sm"
+                                    class="absolute right-0 z-[90] mt-2 w-64 rounded-[20px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[#f7fef4] dark:bg-[#141e18] p-2 shadow-2xl text-sm"
                                 >
                                     @if($isAdminAuth)
                                         <a href="/admin" class="block rounded-lg bg-[var(--mint-100)] px-4 py-2.5 font-bold text-[var(--accent-dark)] transition hover:bg-[var(--mint-200)]">
@@ -1293,6 +1308,15 @@
                                         </a>
                                         <a href="/admin/financial-overview" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             Financial Ledger
+                                        </a>
+                                        <a href="/admin/payouts/manage" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                            Payout Settlements
+                                        </a>
+                                        <a href="/admin/moderation" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                            Moderation &amp; Disputes
+                                        </a>
+                                        <a href="/admin/audit-logs" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                            Audit Logs
                                         </a>
                                         <div class="my-1.5 border-t border-[var(--border)]"></div>
                                         <a href="/spare-parts" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
@@ -1311,6 +1335,12 @@
                                         @if($navVendorReady)
                                             <a href="/vendor/bidding-board" class="mt-1 block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                                 Bidding Board
+                                            </a>
+                                            <a href="/vendor/reviews" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                                Customer Reviews
+                                            </a>
+                                            <a href="/vendor/alert-settings" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                                Alert &amp; SMS Settings
                                             </a>
                                         @endif
                                         @if($navVendorApproved)
@@ -1341,7 +1371,10 @@
                                         <a href="/delivery" class="block rounded-lg bg-[var(--mint-100)] px-4 py-2.5 font-bold text-[var(--accent-dark)] transition hover:bg-[var(--mint-200)]">
                                             <i class="fa-solid fa-motorcycle mr-1.5"></i> Rider Dashboard
                                         </a>
-                                        <a href="/delivery/map" class="mt-1 block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                        <a href="/delivery/jobs-queue" class="mt-1 block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                            Job Queue
+                                        </a>
+                                        <a href="/delivery/map" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             Delivery Map
                                         </a>
                                         <a href="/delivery/earnings" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
@@ -1360,6 +1393,12 @@
                                     @else
                                         <a href="/requests" class="block rounded-lg px-4 py-2.5 font-semibold text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
                                             {{ $isBannedCustomer ? 'Ongoing & Past Orders' : 'My Repair Requests' }}
+                                        </a>
+                                        <a href="/requests?filter=WARRANTY" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                            Active Warranties
+                                        </a>
+                                        <a href="/support" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]">
+                                            Support &amp; Disputes
                                         </a>
                                         @if(!$isBannedCustomer)
                                             <a href="/requests/create" class="block rounded-lg px-4 py-2.5 text-[var(--foreground)] transition hover:bg-[var(--mint-50)]" data-i18n="post_repair_request">
@@ -1421,7 +1460,7 @@
                                 x-show="langMenuOpen"
                                 @click.away="langMenuOpen = false"
                                 x-cloak
-                                class="absolute right-0 z-30 mt-2 w-44 rounded-lg border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-lg text-sm"
+                                class="absolute right-0 z-[90] mt-2 w-44 rounded-[18px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[#f7fef4] dark:bg-[#141e18] p-1.5 shadow-2xl text-sm"
                             >
                                 <button
                                     type="button"
@@ -1461,7 +1500,7 @@
             </div>
 
             <!-- ── Row 2: Mobile Location Button & Compact Search (Mobile Only) ── -->
-            <div class="mt-1 md:mt-0 md:hidden">
+            <div class="relative z-20 mt-1 md:mt-0 md:hidden">
                 <div class="flex items-center gap-2">
                     <button
                         type="button"
@@ -1520,7 +1559,7 @@
             </div>
 
             <!-- ── Row 3: Category Tabs + Search (Desktop) ── -->
-            <div class="mt-1 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center md:justify-between md:gap-4">
+            <div class="relative z-20 mt-1 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center md:justify-between md:gap-4">
                 @php
                     $activeCategory = request('category', '');
                     $isSparePartsNav = request()->is('spare-parts*') || $activeCategory === 'SPARE_PARTS';
@@ -2303,7 +2342,7 @@
     <!-- Main Dynamic Content Slot -->
     <main id="meramot-main-content"
           data-recent-searches='@json($recentlyViewed ?? \App\Services\RecentSearchService::getRecent(request()))'
-          class="flex-grow w-full min-w-0">
+          class="relative z-0 flex-grow w-full min-w-0">
         @yield('content')
     </main>
 
@@ -2376,9 +2415,13 @@
                     <a href="/ai-consultant/chat" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="ai_diagnostics">AI Diagnostics</a>
                     <a href="{{ route('about') }}" class="hover:text-[var(--foreground)] hover:underline transition">About Us</a>
                     <a href="/support" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="support_disputes">Support &amp; Disputes</a>
-                    <a href="{{ request()->fullUrlWithQuery(['dev' => $isDevMode ? '0' : '1']) }}" class="text-[10px] text-[var(--muted-foreground)] opacity-40 hover:opacity-100 transition" title="Toggle developer presentation mode (Ctrl+Shift+D)">
-                        <i class="fa-solid fa-code"></i> {{ $isDevMode ? 'Dev Mode (ON)' : 'Dev' }}
-                    </a>
+                    <a href="/terms" class="hover:text-[var(--foreground)] hover:underline transition">Terms</a>
+                    <a href="/privacy" class="hover:text-[var(--foreground)] hover:underline transition">Privacy</a>
+                    @if($canSeeDevControls)
+                        <a href="{{ request()->fullUrlWithQuery(['dev' => $isDevMode ? '0' : '1']) }}" class="text-[10px] text-[var(--muted-foreground)] opacity-40 hover:opacity-100 transition" title="Toggle developer presentation mode (Ctrl+Shift+D)">
+                            <i class="fa-solid fa-code"></i> {{ $isDevMode ? 'Dev Mode (ON)' : 'Dev' }}
+                        </a>
+                    @endif
                 </div>
             </div>
         </div>
@@ -2557,14 +2600,26 @@
     @endif
 
     <script>
+        @if($canSeeDevControls)
         document.addEventListener('keydown', function(e) {
             if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
                 e.preventDefault();
                 const targetUrl = new URL(window.location.href);
                 targetUrl.searchParams.set('dev', '{{ $isDevMode ? "0" : "1" }}');
                 window.location.href = targetUrl.toString();
+            } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'O' || e.key === 'o')) {
+                e.preventDefault();
+                fetch('/dev/sandbox-demo/toggle', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || ''
+                    },
+                    credentials: 'same-origin'
+                }).then(() => window.location.reload()).catch(() => {});
             }
         });
+        @endif
 
         // Automatic client-side image compression for multipart uploads (> 800 KB -> crisp <= 1600px JPEG)
         (function () {
@@ -4617,5 +4672,6 @@
             </div>
         </div>
     </div>
+    @include('partials.sandbox-demo-hud')
 </body>
 </html>

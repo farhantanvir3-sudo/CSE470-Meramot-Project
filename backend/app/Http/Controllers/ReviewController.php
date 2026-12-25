@@ -6,7 +6,9 @@ use App\Models\RepairRequest;
 use App\Models\RepairShop;
 use App\Models\ShopReview;
 use App\Models\User;
+use App\Models\VendorProfile;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -391,6 +393,118 @@ class ReviewController extends Controller
         return redirect()
             ->route('shops.show', $shop->slug)
             ->with('success', "Removed {$deletedCount} " . ($deletedCount === 1 ? 'review' : 'reviews') . '.');
+    }
+
+    /**
+     * Dedicated Vendor Customer Reviews & Ratings Inbox.
+     * Route: GET /vendor/reviews
+     */
+    public function vendorReviews(Request $request)
+    {
+        $user = $request->user();
+        if (!$user || $user->role !== 'vendor') {
+            abort(403, 'Vendor account required to view workshop reviews.');
+        }
+
+        $vendorProfile = VendorProfile::where('user_id', $user->id)->first();
+        if (!$vendorProfile || $vendorProfile->verification_status !== 'approved') {
+            return redirect('/vendor/onboarding')->with('warning', 'Complete vendor approval to access workshop reviews.');
+        }
+
+        $branches = $vendorProfile->shops()
+            ->orderBy('is_branch')
+            ->orderBy('id')
+            ->get();
+
+        $ownedShopIds = $branches->pluck('id')->all();
+        $selectedShopId = trim((string) $request->query('shop_id', 'all'));
+        $activeBranch = null;
+
+        if ($selectedShopId !== '' && $selectedShopId !== 'all') {
+            if (!ctype_digit($selectedShopId) || !in_array((int) $selectedShopId, $ownedShopIds, true)) {
+                abort(404, 'Workshop branch not found.');
+            }
+            $activeBranch = $branches->firstWhere('id', (int) $selectedShopId);
+            $scopedShopIds = [(int) $selectedShopId];
+        } else {
+            $selectedShopId = 'all';
+            $scopedShopIds = $ownedShopIds;
+        }
+
+        $baseQuery = ShopReview::query()
+            ->whereIn('repair_shop_id', $scopedShopIds ?: [-1])
+            ->where('is_hidden', false);
+
+        $totalReviews = (clone $baseQuery)->count();
+        $avgRating = $totalReviews > 0 ? round((float) (clone $baseQuery)->avg('rating'), 2) : 0.0;
+        $verifiedCount = (clone $baseQuery)->where('is_verified_purchase', true)->count();
+
+        $rawStarCounts = (clone $baseQuery)
+            ->selectRaw('rating, COUNT(*) as cnt')
+            ->groupBy('rating')
+            ->pluck('cnt', 'rating')
+            ->all();
+
+        $starDistribution = [];
+        foreach (['5', '4', '3', '2', '1'] as $s) {
+            $starDistribution[$s] = (int) ($rawStarCounts[(int) $s] ?? $rawStarCounts[$s] ?? 0);
+        }
+
+        $filtered = (clone $baseQuery)->with(['customer:id,name', 'shop']);
+
+        $selectedRating = null;
+        if ($request->filled('rating') && ctype_digit((string) $request->query('rating'))) {
+            $r = (int) $request->query('rating');
+            if ($r >= 1 && $r <= 5) {
+                $selectedRating = $r;
+                $filtered->where('rating', $r);
+            }
+        }
+
+        $verifiedOnly = $request->boolean('verified_only');
+        if ($verifiedOnly) {
+            $filtered->where('is_verified_purchase', true);
+        }
+
+        $search = trim((string) $request->query('q', ''));
+        if ($search !== '') {
+            $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $pattern = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $search) . '%';
+            $filtered->where(function ($q) use ($likeOp, $pattern) {
+                $q->where('review_comment', $likeOp, $pattern)
+                    ->orWhere('service_provided', $likeOp, $pattern)
+                    ->orWhereHas('customer', fn ($cq) => $cq->where('name', $likeOp, $pattern));
+            });
+        }
+
+        $sort = strtolower(trim((string) $request->query('sort', 'newest')));
+        if (!in_array($sort, ['newest', 'highest', 'lowest'], true)) {
+            $sort = 'newest';
+        }
+
+        match ($sort) {
+            'highest' => $filtered->orderByDesc('rating')->orderByDesc('created_at'),
+            'lowest' => $filtered->orderBy('rating')->orderByDesc('created_at'),
+            default => $filtered->orderByDesc('created_at'),
+        };
+
+        $reviews = $filtered->paginate(15)->withQueryString();
+
+        return view('vendor.reviews', compact(
+            'vendorProfile',
+            'branches',
+            'activeBranch',
+            'selectedShopId',
+            'reviews',
+            'totalReviews',
+            'avgRating',
+            'verifiedCount',
+            'starDistribution',
+            'selectedRating',
+            'verifiedOnly',
+            'search',
+            'sort'
+        ));
     }
 
     /**

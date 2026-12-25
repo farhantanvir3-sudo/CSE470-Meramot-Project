@@ -110,6 +110,7 @@ class SparePartPayloadNormalizer
             'specsOnly' => $filters['specsOnly'],
             'localOnly' => $filters['localOnly'],
             'onSaleOnly' => $filters['onSaleOnly'],
+            'withInstallationOnly' => $filters['withInstallationOnly'],
         ];
     }
 
@@ -493,6 +494,7 @@ class SparePartPayloadNormalizer
         $specsOnly = $request->boolean('has_specs');
         $localOnly = $request->boolean('local_only');
         $onSaleOnly = $request->boolean('on_sale');
+        $withInstallationOnly = $request->boolean('with_installation') || $request->boolean('installation');
 
         if ($wholesaleOnly) {
             $query->where('spare_part_listings.wholesale_enabled', true);
@@ -505,6 +507,29 @@ class SparePartPayloadNormalizer
         }
         if ($onSaleOnly) {
             $isPg ? $query->whereRaw($this->activeOfferSqlCondition()) : $query->where('spare_part_listings.offer_enabled', true);
+        }
+        if ($withInstallationOnly) {
+            $query->whereNotIn('spare_part_listings.part_category', SparePartListing::NON_INSTALLABLE_CATEGORIES);
+
+            if ($isPg) {
+                $query->whereRaw(
+                    "spare_part_listings.title !~* '(^|[^a-z0-9])(flux|solder|paste|screwdriver|tweezer|tape|glue|adhesive|multimeter|cleaner|isopropyl|mat|charger|power\\s*adapter|wall\\s*adapter)'"
+                );
+            } else {
+                foreach (['flux', 'solder', 'paste', 'screwdriver', 'tweezer', 'tape', 'glue', 'adhesive', 'multimeter', 'cleaner', 'isopropyl', 'mat', 'charger', 'power adapter', 'wall adapter'] as $kw) {
+                    $query->whereRaw('LOWER(spare_part_listings.title) NOT LIKE ?', ['%' . $kw . '%']);
+                }
+            }
+
+            $query->where(function ($shopQ) use ($isPg) {
+                $likeOp = $isPg ? 'ILIKE' : 'LIKE';
+                $catCol = $isPg ? 'repair_shops.categories::text' : 'repair_shops.categories';
+                $shopQ->whereNull('repair_shops.categories')
+                    ->orWhereRaw("{$catCol} {$likeOp} ?", ['%IN_SHOP_REPAIR%'])
+                    ->orWhereRaw("{$catCol} {$likeOp} ?", ['%COURIER_PICKUP%'])
+                    ->orWhere('vendor_profiles.provides_fixed_packages', true)
+                    ->orWhereRaw("NOT ({$catCol} {$likeOp} ?)", ['%SPARE_PARTS%']);
+            });
         }
 
         return compact(
@@ -519,7 +544,8 @@ class SparePartPayloadNormalizer
             'wholesaleOnly',
             'specsOnly',
             'localOnly',
-            'onSaleOnly'
+            'onSaleOnly',
+            'withInstallationOnly'
         );
     }
 
@@ -564,7 +590,8 @@ class SparePartPayloadNormalizer
             && !$filters['wholesaleOnly']
             && !$filters['specsOnly']
             && !$filters['localOnly']
-            && !$filters['onSaleOnly']);
+            && !$filters['onSaleOnly']
+            && !$filters['withInstallationOnly']);
 
         $countDistinct = static fn () => (clone $query)
             ->distinct('spare_part_listings.product_group_key')
@@ -732,6 +759,21 @@ class SparePartPayloadNormalizer
             $item->setAttribute('min_raw_price', $bench['min_raw_price']);
             $item->setAttribute('is_cheapest_raw_but_far', ($showBestDealContext && $isBestRawPrice && !$isBestDeal));
             $item->setAttribute('commission_rate_pct', $quote['platform_fee_rate_pct']);
+
+            $eligibleInstall = $item->isEligibleForInstallation($item->shop);
+            $fixedInstallFee = null;
+            if ($eligibleInstall) {
+                if ((float) ($item->assembly_fee ?? 0) > 0) {
+                    $fixedInstallFee = round((float) $item->assembly_fee, 2);
+                } elseif ($item->shop) {
+                    $catRate = $item->shop->getPartCategoryInstallationRate((string) ($item->part_category ?? ''));
+                    if ($catRate !== null && $catRate > 0) {
+                        $fixedInstallFee = round((float) $catRate, 2);
+                    }
+                }
+            }
+            $item->setAttribute('is_installable_part', $eligibleInstall);
+            $item->setAttribute('fixed_install_fee', $fixedInstallFee);
         }
     }
 

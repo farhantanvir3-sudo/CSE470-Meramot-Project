@@ -13,6 +13,8 @@ return [
 
     'demo_login_enabled' => (bool) env('DEMO_LOGIN_ENABLED', true),
 
+    'dev_mode_access_key' => env('DEV_MODE_ACCESS_KEY', ''),
+
     'url' => env('APP_URL', 'http://localhost'),
 
     'asset_url' => env('ASSET_URL'),

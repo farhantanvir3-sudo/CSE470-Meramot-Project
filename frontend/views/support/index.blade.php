@@ -75,7 +75,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                     @foreach($activeCourierChats as $chat)
                         <a
                             href="{{ $chat['url'] }}"
-                            class="meramot-inset flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 transition hover:bg-[var(--mint-200)]"
+                            class="meramot-console-tile flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5"
                         >
                             <div class="min-w-0">
                                 <p class="font-bold text-[var(--foreground)] truncate">{{ $chat['title'] }}</p>

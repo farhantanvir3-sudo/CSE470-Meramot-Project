@@ -139,21 +139,24 @@ class SmsService
         $simulateConfig = (bool) config('services.bulksms.simulate', false);
         $smsUrl = (string) config('services.bulksms.sms_url', self::DEFAULT_SMS_URL);
 
+        $isSandboxDemo = SandboxDemoService::isEnabled();
         $shouldSimulate = $forceSimulate
+            || $isSandboxDemo
             || $this->isTestingSimulationForced()
             || $simulateConfig
             || $this->isPlaceholderKey($apiKey)
             || $this->isDemoOrPlaceholderPhone($digits);
 
         if ($shouldSimulate) {
-            $simRef = 'SIM-SMS-' . strtoupper(substr(md5($digits . microtime(true) . $eventKey), 0, 10));
+            $simRef = ($isSandboxDemo ? 'SANDBOX-SMS-' : 'SIM-SMS-') . strtoupper(substr(md5($digits . microtime(true) . $eventKey), 0, 10));
+            $providerLabel = $isSandboxDemo ? 'BulkSMSBD (Sandbox Demo)' : 'BulkSMSBD (Simulated)';
             $this->recordLog(
                 $digits,
                 $eventKey,
                 $wireMessage,
                 'SENT',
                 $simRef,
-                'BulkSMSBD (Simulated)',
+                $providerLabel,
                 $repairRequestId,
                 $deliveryJobId
             );
@@ -163,7 +166,9 @@ class SmsService
                 'simulated' => true,
                 'code' => 202,
                 'provider_ref' => $simRef,
-                'reason' => $this->isPlaceholderKey($apiKey) ? 'simulated_no_api_key' : 'simulated_sandbox_mode',
+                'reason' => $isSandboxDemo
+                    ? 'sandbox_sprint_demo_mode'
+                    : ($this->isPlaceholderKey($apiKey) ? 'simulated_no_api_key' : 'simulated_sandbox_mode'),
             ];
         }
 

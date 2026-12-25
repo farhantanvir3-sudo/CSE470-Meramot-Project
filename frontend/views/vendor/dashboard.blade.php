@@ -180,6 +180,9 @@
                 <a href="/vendor/alert-settings" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--mint-200)] transition">
                     <i class="fa-solid fa-tower-broadcast"></i> SMS &amp; Alerts
                 </a>
+                <a href="{{ $activeBranch ? '/vendor/reviews?shop_id=' . $activeBranch->id : '/vendor/reviews' }}" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold bg-amber-100/90 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300/70 hover:opacity-90 transition">
+                    <i class="fa-solid fa-star text-amber-500"></i> Reviews
+                </a>
             </p>
         </div>
 
@@ -616,7 +619,7 @@
         class="space-y-4 sm:space-y-6"
     >
         <!-- R15 Analytics Toolbar -->
-        <div class="meramot-card p-3 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="meramot-panel p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2 text-xs min-w-0">
                 <span class="rounded bg-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--accent-foreground)]">
                     {{ $activeBranch ? ($activeBranch->display_branch_tag ?: $activeBranch->area) : (count($branches) > 1 ? 'Multi-Branch Rollup (' . count($branches) . ')' : 'Workshop Overview') }}
@@ -660,44 +663,46 @@
 
         <!-- 4 Summary KPI Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 tabular-nums">
-            <div class="meramot-console-tile p-3 sm:p-5 min-w-0">
+            <button type="button" @click="activeTab = 'payouts'" class="meramot-console-tile group p-3 sm:p-5 min-w-0 text-left w-full cursor-pointer">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Gross Inflow</span>
                     <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[12px] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-sack-dollar text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-[var(--accent-dark)] whitespace-nowrap">৳{{ number_format($branchMetrics['gross_inflow'] ?? 48500) }}</span>
-                <span class="text-[10px] text-[var(--muted-foreground)] block mt-0.5 sm:mt-1 truncate"><i class="fa-solid fa-arrow-trend-up text-[var(--accent-dark)]"></i> {{ $activeBranch ? ($activeBranch->display_branch_tag ?: $activeBranch->area) : 'Across ' . count($branches) . ' branches' }}</span>
-            </div>
-            <div class="meramot-console-tile p-3 sm:p-5 min-w-0">
+                <span class="text-[10px] text-[var(--muted-foreground)] group-hover:text-[var(--accent-dark)] block mt-0.5 sm:mt-1 truncate transition"><i class="fa-solid fa-arrow-trend-up text-[var(--accent-dark)]"></i> {{ $activeBranch ? ($activeBranch->display_branch_tag ?: $activeBranch->area) : 'Across ' . count($branches) . ' branches' }} &rarr;</span>
+            </button>
+            <button type="button" @click="activeTab = 'assigned_jobs'" class="meramot-console-tile group p-3 sm:p-5 min-w-0 text-left w-full cursor-pointer">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Active Repair Jobs</span>
                     <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[12px] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-screwdriver-wrench text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-[var(--foreground)]">{{ $branchMetrics['active_jobs_count'] ?? 8 }}</span>
-                <span class="text-[10px] text-[var(--muted-foreground)] block mt-0.5 sm:mt-1 truncate">Bench &amp; rider queue</span>
-            </div>
-            <div class="meramot-console-tile p-3 sm:p-5 min-w-0">
+                <span class="text-[10px] text-[var(--muted-foreground)] group-hover:text-[var(--accent-dark)] block mt-0.5 sm:mt-1 truncate transition">Open bench &amp; rider queue &rarr;</span>
+            </button>
+            <button type="button" @click="activeTab = 'branches'" class="meramot-console-tile group p-3 sm:p-5 min-w-0 text-left w-full cursor-pointer">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Active Shop Branches</span>
                     <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[12px] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-code-branch text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-[var(--foreground)]">{{ count($branches) }}</span>
-                <span class="text-[10px] text-[var(--accent-dark)] font-semibold block mt-0.5 sm:mt-1 truncate">{{ $vendorProfile->is_branched ? 'Branch Tags Active on Tiles' : 'Single Storefront Mode' }}</span>
-            </div>
-            <div class="meramot-console-tile p-3 sm:p-5 min-w-0">
+                <span class="text-[10px] text-[var(--accent-dark)] font-semibold block mt-0.5 sm:mt-1 truncate">{{ $vendorProfile->is_branched ? 'Manage branch storefronts' : 'Manage storefront' }} &rarr;</span>
+            </button>
+            <a href="{{ $activeBranch ? '/vendor/reviews?shop_id=' . $activeBranch->id : '/vendor/reviews' }}"
+               :href="shopId && shopId !== 'all' ? '/vendor/reviews?shop_id=' + encodeURIComponent(shopId) : '/vendor/reviews'"
+               class="meramot-console-tile group block p-3 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Customer Rating</span>
                     <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[12px] bg-amber-100 text-amber-700"><i class="fa-solid fa-star text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-amber-500 whitespace-nowrap">★ {{ number_format($branchMetrics['avg_rating'] ?? 4.9, 1) }}</span>
-                <span class="text-[10px] text-[var(--muted-foreground)] block mt-0.5 sm:mt-1 truncate">Based on {{ number_format($branchMetrics['total_reviews'] ?? 84) }} reviews</span>
-            </div>
+                <span class="text-[10px] text-[var(--muted-foreground)] group-hover:text-[var(--accent-dark)] block mt-0.5 sm:mt-1 truncate transition">Based on {{ number_format($branchMetrics['total_reviews'] ?? 84) }} reviews &rarr;</span>
+            </a>
         </div>
 
         <!-- R15 Detailed Performance KPI Cards (Win Rate, Net vs Offsets, Turnaround & SLA, Ratings Distribution) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 text-xs tabular-nums">
             <!-- Bid Win Rate -->
-            <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0 space-y-2">
+            <a href="/vendor/bidding-board" class="meramot-console-tile group block p-3.5 sm:p-5 min-w-0 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Bid Win Rate</span>
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-gavel text-xs"></i></span>
@@ -705,17 +710,17 @@
                 <div class="text-xl sm:text-2xl font-bold text-[var(--accent-dark)] font-mono" x-text="Number(analytics.bidding?.win_rate_pct ?? 0).toFixed(1) + '%'">
                     {{ number_format((float) ($vaBidding['win_rate_pct'] ?? 0), 1) }}%
                 </div>
-                <p class="text-[11px] font-semibold text-[var(--foreground)]" x-text="formatNumber(analytics.bidding?.accepted_bids ?? 0) + ' / ' + formatNumber(analytics.bidding?.total_bids ?? 0) + ' bids accepted'">
+                <p class="text-[11px] font-semibold text-[var(--foreground)] group-hover:text-[var(--accent-dark)] transition" x-text="formatNumber(analytics.bidding?.accepted_bids ?? 0) + ' / ' + formatNumber(analytics.bidding?.total_bids ?? 0) + ' bids accepted'">
                     {{ $vaBidding['accepted_bids'] ?? 0 }} / {{ $vaBidding['total_bids'] ?? 0 }} bids accepted
                 </p>
                 <div class="flex flex-wrap gap-1.5 text-[10px] text-[var(--muted-foreground)]">
                     <span class="rounded bg-[var(--mint-100)] px-1.5 py-0.5 border border-[var(--border)]" x-text="'Active: ' + formatNumber(analytics.bidding?.active_bids ?? 0)">Active: {{ $vaBidding['active_bids'] ?? 0 }}</span>
                     <span class="rounded bg-[var(--mint-100)] px-1.5 py-0.5 border border-[var(--border)]" x-text="'Declined: ' + formatNumber(analytics.bidding?.declined_bids ?? 0)">Declined: {{ $vaBidding['declined_bids'] ?? 0 }}</span>
                 </div>
-            </div>
+            </a>
 
             <!-- Revenue & Net Earnings vs Counter-Cash Offset -->
-            <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0 space-y-2">
+            <button type="button" @click="activeTab = 'payouts'" class="meramot-console-tile group p-3.5 sm:p-5 min-w-0 space-y-2 text-left w-full cursor-pointer">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Period Net After Offsets</span>
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800"><i class="fa-solid fa-scale-balanced text-xs"></i></span>
@@ -733,10 +738,10 @@
                         <span class="font-mono font-semibold text-amber-700" x-text="'-৳' + formatMoney(analytics.financials?.period_counter_cash_commission_offset ?? 0)">-৳{{ number_format((float) ($vaFin['period_counter_cash_commission_offset'] ?? 0), 2) }}</span>
                     </div>
                 </div>
-            </div>
+            </button>
 
             <!-- Turnaround & SLA Compliance -->
-            <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0 space-y-2">
+            <button type="button" @click="activeTab = 'assigned_jobs'" class="meramot-console-tile group p-3.5 sm:p-5 min-w-0 space-y-2 text-left w-full cursor-pointer">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Turnaround &amp; SLA</span>
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-stopwatch text-xs"></i></span>
@@ -763,18 +768,20 @@
                     <span class="rounded bg-[var(--mint-100)] px-1.5 py-0.5 border border-[var(--border)]" x-text="'Completed: ' + formatNumber(analytics.turnaround_sla?.completed_jobs ?? 0)">Completed: {{ $vaTurnaround['completed_jobs'] ?? 0 }}</span>
                     <span class="rounded bg-[var(--mint-100)] px-1.5 py-0.5 border border-[var(--border)]" x-text="'Active: ' + formatNumber(analytics.turnaround_sla?.active_jobs ?? 0)">Active: {{ $vaTurnaround['active_jobs'] ?? 0 }}</span>
                 </div>
-            </div>
+            </button>
 
             <!-- Ratings & 5->1 Star Distribution -->
             <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Ratings Breakdown</span>
+                <a href="{{ $activeBranch ? '/vendor/reviews?shop_id=' . $activeBranch->id : '/vendor/reviews' }}"
+                   :href="shopId && shopId !== 'all' ? '/vendor/reviews?shop_id=' + encodeURIComponent(shopId) : '/vendor/reviews'"
+                   class="flex items-center justify-between gap-2 group hover:opacity-90">
+                    <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] group-hover:text-[var(--accent-dark)] uppercase font-bold transition">Ratings Breakdown &rarr;</span>
                     <span class="flex items-center gap-1 font-bold text-amber-600 text-xs">
                         <span>★</span>
                         <span x-text="Number(analytics.ratings?.average_rating ?? 0).toFixed(2)">{{ number_format((float) ($vaRatings['average_rating'] ?? 0), 2) }}</span>
                         <span class="text-[10px] text-[var(--muted-foreground)] font-normal" x-text="'(' + formatNumber(analytics.ratings?.total_reviews ?? 0) + ')'">({{ $vaRatings['total_reviews'] ?? 0 }})</span>
                     </span>
-                </div>
+                </a>
                 <div class="space-y-1">
                     @foreach(['5', '4', '3', '2', '1'] as $starKey)
                         @php
@@ -782,21 +789,24 @@
                             $sCount = (int) ($sDist[$starKey] ?? 0);
                             $sSum = max(1, array_sum(array_map('intval', $sDist)));
                             $sWidth = $sCount > 0 ? round(($sCount / $sSum) * 100) : 0;
+                            $starReviewHref = '/vendor/reviews?rating=' . $starKey . ($activeBranch ? '&shop_id=' . $activeBranch->id : '');
                         @endphp
-                        <div class="flex items-center gap-2 text-[10px]">
+                        <a href="{{ $starReviewHref }}"
+                           :href="'/vendor/reviews?rating={{ $starKey }}' + (shopId && shopId !== 'all' ? '&shop_id=' + encodeURIComponent(shopId) : '')"
+                           class="flex items-center gap-2 text-[10px] rounded-md px-1 py-0.5 -mx-1 hover:bg-[var(--mint-100)] transition">
                             <span class="w-5 font-bold text-[var(--foreground)] shrink-0">{{ $starKey }}★</span>
                             <div class="flex-1 h-1.5 rounded-full bg-[var(--mint-100)] overflow-hidden">
                                 <div class="h-full rounded-full bg-amber-500 transition-all duration-300" style="width: {{ $sWidth }}%" :style="'width: ' + starBarWidth('{{ $starKey }}') + '%'"></div>
                             </div>
                             <span class="w-6 text-right font-mono text-[var(--muted-foreground)] shrink-0" x-text="formatNumber(analytics.ratings?.star_distribution?.['{{ $starKey }}'] ?? 0)">{{ $sCount }}</span>
-                        </div>
+                        </a>
                     @endforeach
                 </div>
             </div>
         </div>
 
         <!-- Financial Settlement Strip: Period vs Lifetime Escrow Wallet -->
-        <div class="meramot-card p-4 sm:p-5 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div class="meramot-panel p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
             <div class="rounded-lg border border-[var(--border)] p-3.5 space-y-2" style="background-color: color-mix(in srgb, var(--mint-100) 45%, transparent);">
                 <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
                     <h3 class="font-bold text-[var(--foreground)]">Period Financial Summary</h3>

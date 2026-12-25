@@ -11,6 +11,11 @@
     box-shadow: var(--tile-shadow-idle);
   }
 
+  .meramot-panel:focus-within {
+    position: relative;
+    z-index: 30;
+  }
+
   .meramot-inset {
     border-radius: 16px;
     border: 1px solid var(--border);

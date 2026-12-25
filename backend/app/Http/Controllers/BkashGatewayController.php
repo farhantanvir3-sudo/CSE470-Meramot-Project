@@ -8,6 +8,7 @@ use App\Models\VendorProfile;
 use App\Models\VendorSubscriptionRequest;
 use App\Services\MultiChannelNotificationService;
 use App\Services\PaymentSettlementService;
+use App\Services\SandboxDemoService;
 use App\Services\SmsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -288,8 +289,9 @@ class BkashGatewayController extends Controller
         );
 
         $isSimulated = !empty($smsRes['simulated']);
+        $sandboxEnabled = SandboxDemoService::isEnabled();
         $normalizedDigits = $smsService->normalizeBangladeshiPhone($localPhone);
-        $isDemoAllowed = app()->environment('testing') || $smsService->isDemoOrPlaceholderPhone($normalizedDigits);
+        $isDemoAllowed = $sandboxEnabled || app()->environment('testing') || $smsService->isDemoOrPlaceholderPhone($normalizedDigits);
 
         if (!($smsRes['sent'] ?? false) || ($isSimulated && !$isDemoAllowed)) {
             $errCode = (string) ($smsRes['code'] ?? '5002');
@@ -303,6 +305,17 @@ class BkashGatewayController extends Controller
 
         $masked = $this->maskBangladeshiPhone($localPhone);
         $nowTs = now()->timestamp;
+
+        if ($sandboxEnabled) {
+            $invoiceNo = $payment->invoice?->invoice_number ?? $payment->transaction_reference;
+            SandboxDemoService::recordOtp(
+                'BKASH_SMS',
+                'bKash Payment OTP',
+                $masked,
+                $otp,
+                "bKash verification for {$invoiceNo} (BDT {$amtFormatted})"
+            );
+        }
 
         Cache::put($cacheKey, [
             'otp_hash' => Hash::make($otp),
@@ -322,6 +335,7 @@ class BkashGatewayController extends Controller
             'sms_simulated' => $isSimulated,
             'sms_sent' => (bool) ($smsRes['sent'] ?? false),
             'demo_otp' => null,
+            'sandbox_otp' => $sandboxEnabled ? $otp : null,
         ]);
     }
 

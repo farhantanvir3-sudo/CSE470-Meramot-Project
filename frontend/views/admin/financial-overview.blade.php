@@ -74,7 +74,7 @@
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 sm:gap-y-5">
 
         <!-- Cumulative Credits -->
-        <div class="meramot-panel p-3.5 sm:p-5 transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
+        <div class="meramot-console-tile p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Inflow (Credits)</span>
@@ -97,7 +97,7 @@
         </div>
 
         <!-- Cumulative Debits -->
-        <div class="meramot-panel p-3.5 sm:p-5 transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
+        <div class="meramot-console-tile p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Outflow (Debits)</span>
@@ -128,7 +128,7 @@
         @endphp
 
         <!-- Dynamic Platform Commission Revenue (5%–10% Excl. Delivery) -->
-        <div class="meramot-panel p-3.5 sm:p-5 transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
+        <div class="meramot-console-tile p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Platform Fee</span>
@@ -151,7 +151,7 @@
         </div>
 
         <!-- Net Platform Reserve -->
-        <div class="rounded-lg sm:rounded-lg p-3.5 sm:p-5 shadow-sm border border-[var(--border)] bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 dark:from-[#0d1611] dark:via-[#14231b] dark:to-[#1b3125] text-white transition hover:scale-[1.01] flex flex-col justify-between min-w-0">
+        <div class="meramot-console-tile rounded-[22px] p-3.5 sm:p-5 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 dark:from-[#0d1611] dark:via-[#14231b] dark:to-[#1b3125] text-white flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-emerald-300">
                     <span class="sm:hidden">Net Reserve</span>

@@ -22,8 +22,9 @@
 
     $selectedSubCategory = $selectedSubCategory ?? '';
     $selectedSubCategoryLabel = $selectedSubCategoryLabel ?? '';
+    $withInstallationOnly = (bool) ($withInstallationOnly ?? false);
     $defaultSort = !empty($hasActiveSearchQuery) ? 'best_match' : (!empty($hasSearchContext) ? 'best_deal' : 'alphabetical');
-    $hasActiveFilters = ($search !== '' || $selectedCategory !== 'All' || $selectedSubCategory !== '' || $selectedBrand !== 'All' || $deviceType !== 'all' || $selectedGroup !== '' || $wholesaleOnly || $specsOnly || $localOnly || $onSaleOnly || $sort !== $defaultSort);
+    $hasActiveFilters = ($search !== '' || $selectedCategory !== 'All' || $selectedSubCategory !== '' || $selectedBrand !== 'All' || $deviceType !== 'all' || $selectedGroup !== '' || $wholesaleOnly || $specsOnly || $localOnly || $onSaleOnly || $withInstallationOnly || $sort !== $defaultSort);
 
     $sortOptions = !empty($hasActiveSearchQuery)
         ? [
@@ -113,7 +114,7 @@
 
     <div data-live-region="spare-parts-catalog" class="min-w-0 max-w-full overflow-x-clip">
     {{-- Unified Sleek Filter & Location Control Card --}}
-    <div x-data class="meramot-panel p-2.5 sm:p-3.5 mb-3 sm:mb-4 space-y-2 sm:space-y-2.5 select-none">
+    <div x-data class="relative z-30 meramot-panel p-2.5 sm:p-3.5 mb-3 sm:mb-4 space-y-2 sm:space-y-2.5 select-none">
 
         {{-- Row 1: Search Input (Desktop/Tablet; Mobile uses global header search) + 1-Line Delivery Location Controls --}}
         <div class="flex flex-col lg:flex-row lg:items-center gap-2">
@@ -137,6 +138,9 @@
                 @endif
                 @if($onSaleOnly)
                     <input type="hidden" name="on_sale" value="1">
+                @endif
+                @if($withInstallationOnly)
+                    <input type="hidden" name="with_installation" value="1">
                 @endif
 
                 <div class="relative flex-1 min-w-0"
@@ -211,6 +215,13 @@
                 <i class="fa-solid fa-tag text-[10px]"></i> Sale!
             </a>
         </div>
+        <div class="flex sm:hidden items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+            <a href="{{ $buildFilterUrl(['with_installation' => $withInstallationOnly ? null : '1', 'device_type' => ($deviceType === 'others' && !$withInstallationOnly) ? null : ($deviceType !== 'all' ? $deviceType : null)]) }}"
+               data-catalog-with-installation
+               class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border transition {{ $withInstallationOnly ? 'bg-emerald-900 text-white border-emerald-900 dark:bg-[#39ff7a] dark:text-[#07190d] shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)]' }}">
+                <i class="fa-solid fa-toolbox text-[10px]"></i> With Installation
+            </a>
+        </div>
 
         {{-- Desktop Catalog & Deal Toggles Row --}}
         <div class="hidden sm:flex items-center gap-2 min-w-0 border-t border-[var(--border)]/60 pt-2">
@@ -221,12 +232,19 @@
                     'pc' => ['icon' => 'fa-laptop', 'label' => 'Laptop & PC Parts'],
                     'others' => ['icon' => 'fa-screwdriver-wrench', 'label' => 'Tools & Soldering'],
                 ] as $dtKey => $dtMeta)
-                    <a href="{{ $buildFilterUrl(['device_type' => $deviceType === $dtKey ? null : $dtKey, 'part_category' => null, 'sub_category' => null]) }}"
+                    <a href="{{ $buildFilterUrl(['device_type' => $deviceType === $dtKey ? null : $dtKey, 'with_installation' => $dtKey === 'others' ? null : ($withInstallationOnly ? '1' : null), 'part_category' => null, 'sub_category' => null]) }}"
                        class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {{ $deviceType === $dtKey ? 'bg-emerald-900 text-white border-emerald-900 shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
                         <i class="fa-solid {{ $dtMeta['icon'] }} text-[11px] opacity-80"></i>
                         <span>{{ $dtMeta['label'] }}</span>
                     </a>
                 @endforeach
+
+                <a href="{{ $buildFilterUrl(['with_installation' => $withInstallationOnly ? null : '1', 'device_type' => ($deviceType === 'others' && !$withInstallationOnly) ? null : ($deviceType !== 'all' ? $deviceType : null)]) }}"
+                   data-catalog-with-installation
+                   class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {{ $withInstallationOnly ? 'bg-emerald-900 text-white border-emerald-900 dark:bg-[#39ff7a] dark:text-[#07190d] shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
+                    <i class="fa-solid fa-toolbox text-[11px] opacity-85"></i>
+                    <span>With Installation</span>
+                </a>
 
                 <span class="text-[var(--border)] px-0.5">|</span>
 
@@ -254,7 +272,7 @@
     </div>
 
     {{-- Active Filter Pill Bar, Result Summary & Clean Sort Dropdown Bar --}}
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4 px-0.5 text-[11px] sm:text-sm text-[var(--muted-foreground)]" data-active-filter-bar>
+    <div class="relative z-20 flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4 px-0.5 text-[11px] sm:text-sm text-[var(--muted-foreground)]" data-active-filter-bar>
         <div class="min-w-0 flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span class="tabular-nums">
                 Showing <strong class="text-[var(--foreground)] font-semibold">{{ number_format($listings->firstItem() ?? 0) }}–{{ number_format($listings->lastItem() ?? 0) }}</strong>
@@ -294,6 +312,12 @@
                 <a href="{{ $buildFilterUrl(['on_sale' => null]) }}"
                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 border border-red-200 text-red-800 text-[11px] font-semibold hover:bg-red-100">
                     On Sale <span aria-hidden="true" class="text-red-600 dark:text-rose-400 font-bold">×</span>
+                </a>
+            @endif
+            @if($withInstallationOnly)
+                <a href="{{ $buildFilterUrl(['with_installation' => null, 'installation' => null]) }}"
+                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/10 dark:bg-emerald-900/40 text-emerald-950 dark:text-emerald-200 text-[11px] font-semibold hover:bg-emerald-900/20">
+                    With Installation <span aria-hidden="true" class="text-red-600 dark:text-rose-400 font-bold">×</span>
                 </a>
             @endif
             @if($wholesaleOnly)
@@ -346,7 +370,7 @@
                 <div x-show="sortOpen"
                      x-cloak
                      x-transition.opacity.duration.120ms
-                     class="absolute right-0 mt-1.5 w-64 sm:w-72 rounded-lg bg-white dark:bg-[var(--card)] border border-[var(--border)] shadow-xl py-1.5 z-30">
+                     class="absolute right-0 mt-1.5 w-64 sm:w-72 rounded-[18px] bg-[#f7fef4] dark:bg-[#141e18] border border-[var(--tile-border-idle)] dark:border-[var(--border)] shadow-2xl py-1.5 z-50">
                     @foreach($sortOptions as $sKey => $sLabel)
                         @php
                             $isSortActive = $sort === $sKey;
@@ -691,6 +715,18 @@
                         <h2 class="text-xs sm:text-[13px] font-medium text-[var(--foreground)] leading-snug line-clamp-2 group-hover:text-[var(--accent-dark)] transition">
                             {{ $item->title }}
                         </h2>
+                        @if(!empty($item->is_installable_part))
+                            <div class="flex flex-wrap items-center gap-1">
+                                <span class="inline-flex items-center gap-1 rounded-full border border-emerald-700/25 dark:border-[#39ff7a]/35 bg-[var(--mint-100)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)] tabular-nums">
+                                    <i class="fa-solid fa-toolbox text-[9px]"></i>
+                                    @if(!empty($item->fixed_install_fee))
+                                        <span>+৳{{ number_format((float) $item->fixed_install_fee, 0) }} Install</span>
+                                    @else
+                                        <span>Install Available</span>
+                                    @endif
+                                </span>
+                            </div>
+                        @endif
 
                         <div class="space-y-1.5 min-w-0">
                             {{-- Part Price / Spec Range + Strikethrough Normal Price --}}

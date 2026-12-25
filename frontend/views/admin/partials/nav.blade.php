@@ -145,7 +145,7 @@
         });
     "
     @resize.window.debounce.100ms="updateScrollState()"
-    class="relative rounded-[22px] border border-[var(--border)] bg-[var(--mint-100)]/80 backdrop-blur-md p-2 sm:p-2.5 shadow-sm flex items-center gap-1.5 min-w-0"
+    class="relative z-40 rounded-[22px] border border-[var(--border)] bg-[var(--mint-100)]/80 backdrop-blur-md p-2 sm:p-2.5 shadow-sm flex items-center gap-1.5 min-w-0"
 >
     <!-- Scroll Left Arrow Button (Appears only when track is scrolled right) -->
     <button
@@ -235,7 +235,7 @@
             x-transition:leave="transition ease-in duration-100"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-95 translate-y-1"
-            class="absolute right-0 top-full mt-1.5 w-60 rounded-lg border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-xl z-50 divide-y divide-[var(--border)]/40"
+            class="absolute right-0 top-full mt-1.5 w-60 rounded-[18px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[#f7fef4] dark:bg-[#141e18] p-1.5 shadow-2xl z-50 divide-y divide-[var(--border)]/40"
         >
             <div class="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] flex items-center justify-between">
                 <span>Admin Modules</span>

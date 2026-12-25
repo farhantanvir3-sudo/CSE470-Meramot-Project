@@ -344,7 +344,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                     @if($nextAction['requires_otp'])
                                         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                             <span class="font-semibold text-[var(--foreground)]">{{ $nextAction['otp_prompt'] }}</span>
-                                            @if($nextAction['demo_otp'] && (session('dev_mode', false) || config('app.debug')))
+                                            @if($nextAction['demo_otp'] && (\App\Services\SandboxDemoService::isDevModeEnabled() || \App\Services\SandboxDemoService::isEnabled() || config('app.debug')))
                                                 <details class="text-[11px]">
                                                     <summary class="cursor-pointer font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Demo OTP Helper</summary>
                                                     <span class="ml-1 rounded bg-[var(--mint-100)] px-2 py-0.5 font-mono font-bold text-[var(--foreground)] border border-[var(--border)]">{{ $nextAction['demo_otp'] }}</span>

@@ -62,7 +62,7 @@
 
     <div data-live-region="packages-catalog" class="min-w-0 max-w-full overflow-x-clip">
     <!-- Search & Multi-Parameter Filter Bar -->
-    <div class="mb-5 meramot-panel p-3.5 md:p-4">
+    <div class="relative z-20 mb-5 meramot-panel p-3.5 md:p-4">
         <form method="GET" action="{{ route('packages.catalog') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] gap-2.5 items-center text-xs">
             <input type="hidden" name="src" value="search">
             <div class="relative sm:col-span-2 lg:col-span-1" x-data="{ pkgQuery: @js((string) request('q', '')) }">

@@ -395,5 +395,23 @@
         </div>
     </nav>
 
+    @include('partials.sandbox-demo-hud')
+    @if(\App\Services\SandboxDemoService::canSeeDevControls(request()))
+    <script>
+        document.addEventListener('keydown', function (e) {
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'O' || e.key === 'o')) {
+                e.preventDefault();
+                fetch('/dev/sandbox-demo/toggle', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || ''
+                    },
+                    credentials: 'same-origin'
+                }).then(() => window.location.reload()).catch(() => {});
+            }
+        });
+    </script>
+    @endif
 </body>
 </html>

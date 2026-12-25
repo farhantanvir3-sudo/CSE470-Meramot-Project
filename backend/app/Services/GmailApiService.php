@@ -118,8 +118,13 @@ class GmailApiService
         $providerRef = null;
         $status = 'QUEUED';
         $errorMsg = null;
+        $isSandboxDemo = SandboxDemoService::isEnabled();
+        $providerName = $isSandboxDemo ? 'GmailAPI (Sandbox Demo)' : 'GmailAPI';
 
-        if ($enabled && !app()->environment('testing')) {
+        if ($isSandboxDemo) {
+            $providerRef = 'sandbox_gmail_' . uniqid();
+            $status = 'SENT';
+        } elseif ($enabled && !app()->environment('testing')) {
             $accessToken = $this->getAccessToken();
 
             if ($accessToken) {
@@ -167,7 +172,7 @@ class GmailApiService
                 'recipient' => $to,
                 'subject' => $subject,
                 'body' => strip_tags($html),
-                'provider' => 'GmailAPI',
+                'provider' => $providerName,
                 'provider_ref' => $providerRef,
                 'status' => $status,
                 'sent_at' => $status === 'SENT' ? now() : null,

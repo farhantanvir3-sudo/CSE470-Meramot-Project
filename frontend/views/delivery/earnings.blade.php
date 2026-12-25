@@ -58,25 +58,25 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
 
     <!-- 4-Card Wallet KPI Strip -->
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
-        <div class="meramot-panel p-4 sm:p-5 min-w-0">
+        <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
             <span class="text-xs text-[var(--muted-foreground)] block font-semibold">Cumulative Lifetime Earned</span>
             <span class="text-2xl font-bold text-[var(--foreground)] mt-1.5 block font-mono tabular-nums">BDT {{ number_format($totalEarned ?? 0, 2) }}</span>
             <span class="text-[11px] text-[var(--muted-foreground)] mt-1 block tabular-nums">{{ isset($earnings) ? $earnings->count() : 0 }} completed courier trips</span>
         </div>
 
-        <div class="meramot-panel p-4 sm:p-5 border-emerald-300 dark:border-emerald-700/50 min-w-0">
+        <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
             <span class="text-xs text-emerald-800 dark:text-emerald-300 block font-bold">Available Unsettled Balance</span>
             <span class="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1.5 block font-mono tabular-nums">BDT {{ number_format($unsettledBalance ?? 0, 2) }}</span>
             <span class="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 mt-1 block tabular-nums">Min withdrawal: BDT {{ number_format($threshold, 0) }}</span>
         </div>
 
-        <div class="meramot-panel p-4 sm:p-5 min-w-0">
+        <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
             <span class="text-xs text-amber-800 dark:text-amber-300 block font-semibold">Pending Treasury Disbursement</span>
             <span class="text-2xl font-bold text-amber-700 dark:text-amber-400 mt-1.5 block font-mono tabular-nums">BDT {{ number_format($pendingWithdrawal ?? 0, 2) }}</span>
             <span class="text-[11px] text-[var(--muted-foreground)] mt-1 block">Awaiting Admin payout release</span>
         </div>
 
-        <div class="meramot-panel p-4 sm:p-5 min-w-0">
+        <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
             <span class="text-xs text-[var(--muted-foreground)] block font-semibold">Settled &amp; Paid Out</span>
             <span class="text-2xl font-bold text-[var(--foreground)] mt-1.5 block font-mono tabular-nums">BDT {{ number_format($settledBalance ?? 0, 2) }}</span>
             <span class="text-[11px] text-[var(--muted-foreground)] mt-1 block">Disbursed to mobile wallet</span>

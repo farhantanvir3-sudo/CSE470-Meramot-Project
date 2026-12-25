@@ -6,7 +6,7 @@
     @keydown.escape.window="if (open) close()"
     role="listbox"
     aria-label="Search suggestions"
-    class="absolute left-0 right-0 top-full mt-2 z-[95] rounded-[22px] bg-white/95 dark:bg-[var(--card)]/95 backdrop-blur-xl text-slate-900 dark:text-[var(--foreground)] border border-[var(--tile-border-idle)] dark:border-[var(--border)] shadow-2xl overflow-hidden max-h-[70vh] overflow-y-auto"
+    class="absolute left-0 right-0 top-full mt-2 z-[95] rounded-[22px] bg-[#f7fef4] dark:bg-[#141e18] text-slate-900 dark:text-[var(--foreground)] border border-[var(--tile-border-idle)] dark:border-[var(--border)] shadow-2xl overflow-hidden max-h-[70vh] overflow-y-auto"
 >
     {{-- Empty-query Focus State: User/Demo Recent Searches + Trending Quick-Chips --}}
     <template x-if="!(query && query.trim().length >= 2) && (recentSearches.length > 0 || (Array.isArray(trendingChips) && trendingChips.length > 0))">

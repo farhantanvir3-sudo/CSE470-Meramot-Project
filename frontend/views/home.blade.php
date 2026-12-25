@@ -44,6 +44,42 @@
             @endforeach
         </section>
 
+        <!-- ── 1B. Console Quick Launch Hub ── -->
+        @php
+            $homeUser = auth()->user();
+            $homeRole = $homeUser?->role;
+            $primaryTile = match ($homeRole) {
+                'vendor' => ['href' => '/vendor/dashboard', 'icon' => 'fa-store', 'title' => 'Vendor Console', 'meta' => 'Jobs, bids & reviews'],
+                'delivery_agent', 'delivery' => ['href' => '/delivery', 'icon' => 'fa-motorcycle', 'title' => 'Rider Dispatch', 'meta' => 'Queue, GPS & earnings'],
+                'admin' => ['href' => '/admin', 'icon' => 'fa-shield-halved', 'title' => 'Admin Console', 'meta' => 'Approvals & ledger'],
+                default => ['href' => '/requests/create', 'icon' => 'fa-screwdriver-wrench', 'title' => 'Post Repair Request', 'meta' => 'Compare shop quotes'],
+            };
+            $quickLaunchTiles = [
+                $primaryTile,
+                ['href' => '/spare-parts?with_installation=1', 'icon' => 'fa-toolbox', 'title' => 'Parts + Installation', 'meta' => 'Components with fitting'],
+                ['href' => '/packages/catalog', 'icon' => 'fa-box-open', 'title' => 'Fixed Packages', 'meta' => 'Upfront service pricing'],
+                ['href' => '/ai-consultant/chat', 'icon' => 'fa-microchip', 'title' => 'Mistri AI', 'meta' => 'Fault & cost guidance'],
+            ];
+        @endphp
+        <section aria-label="Quick Launch" data-home-quick-launch class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            @foreach($quickLaunchTiles as $qt)
+                <a href="{{ $qt['href'] }}" class="meramot-console-tile group flex items-center gap-3 p-3.5 sm:p-4 min-w-0">
+                    <span class="meramot-inset flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-[14px] text-[var(--accent-dark)] group-hover:scale-105 transition">
+                        <i class="fa-solid {{ $qt['icon'] }} text-sm sm:text-base"></i>
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="text-xs sm:text-sm font-bold text-[var(--foreground)] group-hover:text-[var(--accent-dark)] truncate transition-colors">
+                            {{ $qt['title'] }}
+                        </h3>
+                        <p class="text-[10px] sm:text-xs text-[var(--muted-foreground)] truncate mt-0.5">
+                            {{ $qt['meta'] }}
+                        </p>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-[var(--muted-foreground)] group-hover:text-[var(--accent-dark)] group-hover:translate-x-0.5 transition shrink-0"></i>
+                </a>
+            @endforeach
+        </section>
+
         <!-- ── 2. Featured Shops ── -->
         <section>
             <div class="mb-3 flex items-center justify-between gap-2 md:mb-4">
@@ -246,6 +282,114 @@
                 @endforeach
             </div>
         </section>
+
+        @if(isset($featuredSpareParts) && $featuredSpareParts->isNotEmpty())
+        <!-- ── 3B. Featured Spare Parts ── -->
+        <section class="space-y-3" data-home-featured-parts>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-bold text-[var(--foreground)] md:text-xl">
+                    Featured Spare Parts
+                </h2>
+                <div class="flex items-center gap-3 text-xs md:text-sm font-semibold">
+                    <a href="/spare-parts?with_installation=1" class="text-[var(--accent-dark)] hover:underline">
+                        With Installation &rarr;
+                    </a>
+                    <a href="/spare-parts" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:underline">
+                        View all &rarr;
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                @foreach($featuredSpareParts as $part)
+                    @php
+                        $partOffer = $part->isOfferActive();
+                        $partPrice = $part->effectiveBasePrice();
+                        $partNormal = $part->resolvedNormalBasePrice();
+                        $partInstallable = $part->isEligibleForInstallation($part->shop);
+                    @endphp
+                    <a href="{{ route('spare-parts.show', $part->slug) }}" class="meramot-shop-tile group flex flex-col min-w-0 overflow-hidden">
+                        <div data-keep-light class="relative aspect-[4/3] bg-white dark:bg-[#edf5ed] border-b border-[var(--border)]/30 p-3 flex items-center justify-center overflow-hidden">
+                            @if($partOffer)
+                                <span class="absolute top-2.5 left-2.5 z-10 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">Sale!</span>
+                            @endif
+                            @if($partInstallable)
+                                <span class="absolute top-2.5 right-2.5 z-10 rounded-full bg-[#163625] px-2 py-0.5 text-[9px] font-bold text-white shadow-sm">
+                                    <i class="fa-solid fa-toolbox mr-0.5 text-[8px]"></i> Installable
+                                </span>
+                            @endif
+                            <img src="{{ $part->image_url ?: $part->fallbackImageUrl() }}"
+                                 alt="{{ $part->title }}"
+                                 loading="lazy"
+                                 decoding="async"
+                                 onerror="this.onerror=null;this.src='{{ e($part->fallbackImageUrl()) }}';"
+                                 class="h-full w-full object-contain group-hover:scale-105 transition duration-300">
+                        </div>
+                        <div class="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-2 min-w-0">
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] truncate block">{{ $part->part_category }}</span>
+                                <h3 class="mt-0.5 text-xs sm:text-sm font-semibold text-[var(--foreground)] group-hover:text-[var(--accent-dark)] line-clamp-2 transition-colors">
+                                    {{ $part->title }}
+                                </h3>
+                            </div>
+                            <div class="flex items-end justify-between gap-2 pt-2 border-t border-[var(--border)]/50 tabular-nums">
+                                <div>
+                                    @if($partOffer && $partNormal > $partPrice)
+                                        <span class="text-[10px] text-[var(--muted-foreground)] line-through block leading-none">৳{{ number_format($partNormal, 0) }}</span>
+                                    @endif
+                                    <span class="text-sm sm:text-base font-bold {{ $partOffer ? 'text-red-600' : 'text-[var(--accent-dark)]' }}">
+                                        ৳{{ number_format($partPrice, 0) }}
+                                    </span>
+                                </div>
+                                @if($part->shop)
+                                    <span class="text-[10px] text-[var(--muted-foreground)] truncate max-w-[110px]">{{ $part->shop->name }}</span>
+                                @endif
+                            </div>
+                        </div>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+        @endif
+
+        @if(isset($popularPackages) && $popularPackages->isNotEmpty())
+        <!-- ── 3C. Popular Fixed Packages ── -->
+        <section class="space-y-3" data-home-popular-packages>
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-lg font-bold text-[var(--foreground)] md:text-xl">
+                    Popular Fixed Packages
+                </h2>
+                <a href="/packages/catalog" class="text-xs font-semibold text-[var(--accent-dark)] hover:underline md:text-sm">
+                    View all &rarr;
+                </a>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                @foreach($popularPackages as $pkg)
+                    <a href="/packages/catalog?q={{ urlencode($pkg->name) }}" class="meramot-console-tile group flex flex-col justify-between p-4 min-w-0">
+                        <div class="space-y-1.5 min-w-0">
+                            <span class="inline-flex items-center gap-1 rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--accent-dark)]">
+                                <i class="fa-solid fa-box-open text-[9px]"></i>
+                                {{ $pkg->category ?: 'Fixed Service' }}
+                            </span>
+                            <h3 class="text-sm font-bold text-[var(--foreground)] group-hover:text-[var(--accent-dark)] line-clamp-2 transition-colors">
+                                {{ $pkg->name }}
+                            </h3>
+                            @if(!empty($pkg->description))
+                                <p class="text-xs text-[var(--muted-foreground)] line-clamp-2 leading-relaxed">
+                                    {{ $pkg->description }}
+                                </p>
+                            @endif
+                        </div>
+                        <div class="mt-3 pt-2.5 border-t border-[var(--border)]/50 flex items-center justify-between gap-2 tabular-nums">
+                            <span class="text-base font-bold text-[var(--accent-dark)]">৳{{ number_format((float) ($pkg->price ?? 0), 0) }}</span>
+                            <span class="text-[11px] font-semibold text-[var(--muted-foreground)] group-hover:text-[var(--accent-dark)] transition">Book &rarr;</span>
+                        </div>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+        @endif
 
         @if(!empty($recentlyViewed))
         <!-- ── 4. Recent Searches ── -->

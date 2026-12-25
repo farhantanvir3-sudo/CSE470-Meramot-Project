@@ -27,7 +27,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
     @include('admin.partials.nav')
 
     <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-sm">
+    <div class="meramot-panel flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
         <div>
             <span class="inline-flex items-center gap-1.5 rounded bg-emerald-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900">
                 <i class="fa-solid fa-money-bill-transfer"></i> Meramot Treasury Disbursement Desk
@@ -58,22 +58,22 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
 
     <!-- 4 Treasury KPI Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 tabular-nums">
-        <div class="rounded-lg border border-amber-300 bg-amber-50/85 dark:bg-amber-950/35 dark:border-amber-700/60 p-3.5 sm:p-5 shadow-sm min-w-0">
-            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200">Pending Queue ({{ $k['pending_count'] }})</p>
-            <p class="text-lg sm:text-2xl font-bold text-amber-950 dark:text-amber-100 mt-1.5 truncate">৳{{ number_format($k['pending_amount'], 2) }}</p>
-            <p class="text-[10px] sm:text-[11px] text-amber-900/75 dark:text-amber-200/80 mt-1">Awaiting disbursement sign-off</p>
+        <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0">
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">Pending Queue ({{ $k['pending_count'] }})</p>
+            <p class="text-lg sm:text-2xl font-bold text-amber-900 dark:text-amber-200 mt-1.5 truncate">৳{{ number_format($k['pending_amount'], 2) }}</p>
+            <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1">Awaiting disbursement sign-off</p>
         </div>
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm min-w-0">
+        <a href="{{ route('admin.financial-overview') }}" class="meramot-console-tile group block p-3.5 sm:p-5 min-w-0">
             <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Unsettled Workshop Escrow</p>
             <p class="text-lg sm:text-2xl font-bold text-[var(--accent-dark)] mt-1.5 truncate">৳{{ number_format($k['unsettled_workshop_pool'], 2) }}</p>
-            <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1">Net allocated after platform fee</p>
-        </div>
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm min-w-0">
+            <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] group-hover:text-[var(--accent-dark)] mt-1 transition">Open ledger details &rarr;</p>
+        </a>
+        <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0">
             <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Total Disbursed to Shops</p>
-            <p class="text-lg sm:text-2xl font-bold text-emerald-800 mt-1.5 truncate">৳{{ number_format($k['vendor_paid_total'], 2) }}</p>
+            <p class="text-lg sm:text-2xl font-bold text-emerald-800 dark:text-emerald-400 mt-1.5 truncate">৳{{ number_format($k['vendor_paid_total'], 2) }}</p>
             <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1">Posted as VENDOR_PAYOUT debits</p>
         </div>
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm min-w-0">
+        <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0">
             <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Total Disbursed to Riders</p>
             <p class="text-lg sm:text-2xl font-bold text-[var(--foreground)] mt-1.5 truncate">৳{{ number_format($k['rider_paid_total'], 2) }}</p>
             <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1">Posted as DELIVERY_PAYOUT debits</p>
@@ -82,7 +82,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
 
     <!-- Eligible Unsettled Workshops (Direct Net Settlement) -->
     @if(isset($shopsWithEscrow) && $shopsWithEscrow->count() > 0)
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="meramot-panel p-5 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base font-bold text-[var(--foreground)]">Workshops Ready for 90% Net Escrow Settlement</h2>
@@ -96,7 +96,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                 @foreach($shopsWithEscrow as $shop)
                     @php $es = $shop->escrow_summary; @endphp
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/65 p-4 flex flex-col justify-between gap-3">
+                    <div class="meramot-shop-tile p-4 flex flex-col justify-between gap-3">
                         <div class="space-y-1">
                             <p class="font-bold text-sm text-[var(--foreground)]">{{ $shop->name }}</p>
                             <p class="text-[11px] text-[var(--muted-foreground)]">

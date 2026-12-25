@@ -54,7 +54,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
     @endif
 
     <!-- BulkSMS BD Gateway Telemetry Banner -->
-    <div class="meramot-panel p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+    <div class="meramot-console-tile p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
         <div class="flex items-start gap-3 min-w-0">
             <div class="h-11 w-11 rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center shrink-0">
                 <i class="fa-solid fa-tower-broadcast text-base"></i>
@@ -82,7 +82,7 @@ Controller: VendorNotificationController@settings, updateSettings, sendTestAlert
     </div>
 
     <!-- SMS Lead Pro Subscription Banner / bKash Payment Card -->
-    <div class="meramot-panel p-4 sm:p-5 text-xs space-y-4">
+    <div class="meramot-console-tile p-4 sm:p-5 text-xs space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="space-y-0.5">
                 <div class="flex flex-wrap items-center gap-2">

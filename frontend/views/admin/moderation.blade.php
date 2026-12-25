@@ -5,7 +5,7 @@
     @include('admin.partials.nav')
 
     {{-- Header --}}
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4 rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm">
+    <div class="meramot-panel flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4 p-4 sm:p-6">
         <div>
             <span class="inline-flex items-center gap-1.5 rounded bg-rose-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-rose-800">
                 <i class="fa-solid fa-shield-halved"></i> Trust &amp; Safety Governance
@@ -17,21 +17,21 @@
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 w-full md:w-auto md:flex items-center gap-2.5 sm:gap-3 shrink-0 tabular-nums">
-            <div class="meramot-inset px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
+            <a href="#moderation-disputes" class="meramot-console-tile px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
+                <div class="text-base sm:text-lg font-bold text-amber-700 dark:text-amber-300">{{ isset($disputes) ? $disputes->whereIn('status', ['OPEN', 'INVESTIGATING', 'WAITING_EVIDENCE', 'WAITING_RESPONSE'])->count() : 0 }}</div>
+                <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Open Disputes</div>
+            </a>
+            <div class="meramot-console-tile px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
                 <div class="text-base sm:text-lg font-bold text-[var(--foreground)]">{{ $reviews->count() }}</div>
                 <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Active Reviews</div>
             </div>
-            <div class="rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
-                <div class="text-base sm:text-lg font-bold text-amber-800">{{ isset($disputes) ? $disputes->whereIn('status', ['OPEN', 'INVESTIGATING', 'WAITING_EVIDENCE', 'WAITING_RESPONSE'])->count() : 0 }}</div>
-                <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-900">Open Disputes</div>
+            <div class="meramot-console-tile px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
+                <div class="text-base sm:text-lg font-bold text-sky-700 dark:text-sky-300">{{ isset($supportTickets) ? $supportTickets->whereIn('status', ['OPEN', 'IN_PROGRESS', 'ESCALATED'])->count() : 0 }}</div>
+                <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Open Tickets</div>
             </div>
-            <div class="rounded-md border border-sky-300 bg-sky-50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
-                <div class="text-base sm:text-lg font-bold text-sky-800">{{ isset($supportTickets) ? $supportTickets->whereIn('status', ['OPEN', 'IN_PROGRESS', 'ESCALATED'])->count() : 0 }}</div>
-                <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-sky-900">Open Tickets</div>
-            </div>
-            <div class="rounded-md border border-rose-300 bg-rose-50 px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
-                <div class="text-base sm:text-lg font-bold text-rose-700">{{ $bannedUsers->count() }}</div>
-                <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-rose-800">Banned Users</div>
+            <div class="meramot-console-tile px-3.5 py-2 sm:px-4 sm:py-2.5 text-center">
+                <div class="text-base sm:text-lg font-bold text-rose-700 dark:text-rose-400">{{ $bannedUsers->count() }}</div>
+                <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Banned Users</div>
             </div>
         </div>
     </div>
@@ -49,8 +49,8 @@
     @endif
 
     {{-- Section 0: Order Disputes & Governance Sanction Desk (Feature R19) --}}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section class="lg:col-span-7 rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4 text-xs">
+    <div id="moderation-disputes" class="grid grid-cols-1 lg:grid-cols-12 gap-5 scroll-mt-24">
+        <section class="lg:col-span-7 meramot-panel p-4 sm:p-6 space-y-4 text-xs">
             <div class="flex items-center justify-between gap-2">
                 <div>
                     <h2 class="text-lg font-bold text-[var(--foreground)]">Order Disputes</h2>
@@ -117,7 +117,7 @@
         </section>
 
         <!-- Governance Sanction Desk -->
-        <section class="lg:col-span-5 rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-4 text-xs"
+        <section class="lg:col-span-5 meramot-panel p-4 sm:p-6 space-y-4 text-xs"
                  x-data="{ targetType: 'user' }">
             <div>
                 <h2 class="text-lg font-bold text-[var(--foreground)]">Account &amp; Shop Moderation</h2>

@@ -200,6 +200,44 @@
         </div>
     @endif
 
+    @if($user->role === 'customer' && is_array($customerStats ?? null))
+        <!-- Customer Account Console Shortcuts -->
+        <section class="mb-6 grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+            <a href="/requests" class="meramot-console-tile group block p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">My Orders</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-[10px] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-box text-xs"></i></span>
+                </div>
+                <div class="mt-2 text-2xl font-bold text-[var(--foreground)]">{{ (int) ($customerStats['orders'] ?? 0) }}</div>
+                <span class="text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">Track orders &rarr;</span>
+            </a>
+            <a href="/requests?filter=WARRANTY" class="meramot-console-tile group block p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Warranties</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-[10px] bg-emerald-100 text-emerald-800"><i class="fa-solid fa-shield-halved text-xs"></i></span>
+                </div>
+                <div class="mt-2 text-2xl font-bold text-[var(--accent-dark)]">{{ (int) ($customerStats['active_warranties'] ?? 0) }}</div>
+                <span class="text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">Active coverage &rarr;</span>
+            </a>
+            <a href="#my-reviews" class="meramot-console-tile group block p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">My Reviews</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-[10px] bg-amber-100 text-amber-700"><i class="fa-solid fa-star text-xs"></i></span>
+                </div>
+                <div class="mt-2 text-2xl font-bold text-amber-500">{{ (int) ($customerStats['reviews'] ?? 0) }}</div>
+                <span class="text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">View ratings &rarr;</span>
+            </a>
+            <a href="/support" class="meramot-console-tile group block p-4">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase text-[var(--muted-foreground)]">Support</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-[10px] bg-sky-100 text-sky-800"><i class="fa-solid fa-headset text-xs"></i></span>
+                </div>
+                <div class="mt-2 text-2xl font-bold text-[var(--foreground)]">{{ (int) ($customerStats['open_tickets'] ?? 0) }}</div>
+                <span class="text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">Open help desk &rarr;</span>
+            </a>
+        </section>
+    @endif
+
     <!-- Main Profile Card (Matches Reference Profile Dashboard + Dual Address Picker) -->
     <form method="POST" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="meramot-panel p-4 sm:p-6 md:p-8">
         @csrf
@@ -743,6 +781,59 @@
             </div>
         </div>
     </div>
+
+    @if($user->role === 'customer')
+        <section id="my-reviews" class="mt-6 meramot-panel p-5 sm:p-6 space-y-4 scroll-mt-24">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">My Workshop Reviews</h2>
+                    <p class="text-xs text-[var(--muted-foreground)]">Ratings and verified feedback you have submitted on Meramot.</p>
+                </div>
+                <a href="/requests?filter=COMPLETED" class="meramot-btn-secondary px-3.5 py-1.5 text-xs">
+                    Review Completed Orders &rarr;
+                </a>
+            </div>
+
+            @if(($myReviews ?? collect())->isNotEmpty())
+                <div class="space-y-3">
+                    @foreach($myReviews as $mr)
+                        <article class="meramot-console-tile p-4 space-y-2 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if($mr->shop)
+                                        <a href="{{ route('shops.show', $mr->shop->slug) }}" class="font-bold text-sm text-[var(--foreground)] hover:text-[var(--accent-dark)] hover:underline">
+                                            {{ $mr->shop->name }}
+                                        </a>
+                                    @else
+                                        <span class="font-bold text-sm text-[var(--foreground)]">Workshop</span>
+                                    @endif
+                                    <span class="inline-flex items-center gap-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300 tabular-nums">
+                                        {{ str_repeat('★', (int) $mr->rating) }} {{ (int) $mr->rating }}.0
+                                    </span>
+                                    @if($mr->is_verified_purchase)
+                                        <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[10px] font-bold text-emerald-900 dark:text-emerald-300">Verified</span>
+                                    @endif
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="text-[11px] text-[var(--muted-foreground)]">{{ $mr->created_at?->format('M d, Y') }}</span>
+                                    @if($mr->shop)
+                                        <a href="{{ route('shops.show', $mr->shop->slug) }}?edit_review={{ $mr->id }}#review-{{ $mr->id }}" class="meramot-btn-secondary px-3 py-1 text-[11px]">
+                                            Edit
+                                        </a>
+                                    @endif
+                                </div>
+                            </div>
+                            <p class="text-[var(--foreground)] leading-relaxed">{{ $mr->review_comment }}</p>
+                        </article>
+                    @endforeach
+                </div>
+            @else
+                <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/50 p-6 text-center text-xs text-[var(--muted-foreground)]">
+                    You haven't submitted any workshop reviews yet. Once an order is completed, you can leave a verified review from <a href="/requests?filter=COMPLETED" class="font-semibold text-[var(--accent-dark)] underline">Past Orders</a>.
+                </div>
+            @endif
+        </section>
+    @endif
 
     <!-- OTP Verification Modal (Email or Phone) -->
     <div x-show="otpModalOpen" x-cloak class="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">

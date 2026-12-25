@@ -41,27 +41,30 @@
     @else
         <!-- 3 KPI Stat Cards -->
         <section class="grid gap-3.5 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-            <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
+            <a href="/delivery/jobs-queue?tab=active" class="meramot-console-tile group block p-4 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-semibold text-[var(--muted-foreground)]">Active deliveries</p>
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-motorcycle text-xs"></i></span>
                 </div>
                 <p class="mt-2 text-2xl sm:text-3xl font-bold text-[var(--foreground)] tabular-nums">{{ $activeCount }}</p>
-            </div>
-            <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
+                <span class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">View active queue &rarr;</span>
+            </a>
+            <a href="/delivery/jobs-queue?tab=completed" class="meramot-console-tile group block p-4 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-semibold text-[var(--muted-foreground)]">Completed trips</p>
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-emerald-300/60 bg-emerald-100 text-emerald-800"><i class="fa-solid fa-circle-check text-xs"></i></span>
                 </div>
                 <p class="mt-2 text-2xl sm:text-3xl font-bold text-[var(--foreground)] tabular-nums">{{ $completedCount }}</p>
-            </div>
-            <div class="meramot-console-tile p-4 sm:p-5 min-w-0 sm:col-span-2 xl:col-span-1">
+                <span class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">View trip history &rarr;</span>
+            </a>
+            <a href="/delivery/earnings" class="meramot-console-tile group block p-4 sm:p-5 min-w-0 sm:col-span-2 xl:col-span-1">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-semibold text-[var(--muted-foreground)]">Completed earnings</p>
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-amber-300/60 bg-amber-100 text-amber-800"><i class="fa-solid fa-wallet text-xs"></i></span>
                 </div>
                 <p class="mt-2 text-2xl xl:text-3xl font-bold text-[var(--foreground)] font-mono tabular-nums">BDT {{ number_format($completedEarnings, 2) }}</p>
-            </div>
+                <span class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-dark)] group-hover:underline">Open earnings ledger &rarr;</span>
+            </a>
         </section>
 
         @if(($openPoolCount ?? 0) > 0)
