@@ -1257,20 +1257,182 @@ class VendorAnalyticsService
             })->take(3)->values()->all(),
         ];
 
-        $spareParts = empty($scopedShopIds)
-            ? collect()
+        $totalPartsCount = empty($scopedShopIds)
+            ? 0
             : SparePartListing::whereIn('shop_id', $scopedShopIds)
                 ->where('is_active', true)
-                ->get(['id', 'shop_id', 'slug', 'title', 'part_category', 'brand', 'base_price', 'normal_price', 'offer_enabled', 'offer_price', 'offer_discount_pct', 'offer_starts_at', 'offer_ends_at', 'sold_count', 'returned_count', 'stock_quantity']);
+                ->count();
 
-        $partMetrics = $spareParts->map(function (SparePartListing $part) use ($paidLineItems, $reviews, $matchesItem, $cutoff) {
+        $sparePartColumns = [
+            'id', 'shop_id', 'slug', 'title', 'part_category', 'brand',
+            'base_price', 'normal_price', 'offer_enabled', 'offer_price',
+            'offer_discount_pct', 'offer_starts_at', 'offer_ends_at',
+            'sold_count', 'returned_count', 'stock_quantity',
+        ];
+
+        $preparedLineItems = [];
+        foreach ($paidLineItems as $li) {
+            $liTitle = strtolower(trim((string) $li->title));
+            if ($liTitle === '') {
+                continue;
+            }
+            $preparedLineItems[] = [
+                'title' => $liTitle,
+                'quantity' => (int) $li->quantity,
+                'total_price' => (float) $li->total_price,
+            ];
+        }
+
+        $keywordFamilies = [
+            ['display', 'screen', 'oled', 'amoled', 'lcd', 'glass', 'digitizer', 'backlight'],
+            ['battery', 'power', 'cell'],
+            ['keyboard', 'keycap', 'backlit'],
+            ['motherboard', 'logic', 'pmic', 'ic', 'mosfet', 'bga', 'board', 'short'],
+            ['fan', 'cooling', 'thermal', 'overheating', 'repaste', 'heatsink'],
+            ['charging', 'port', 'usb-c', 'type-c', 'lightning', 'tristar', 'charger', 'magsafe'],
+            ['ssd', 'nvme', 'storage', 'ram', 'memory'],
+            ['water', 'liquid', 'spill', 'ultrasonic', 'corrosion'],
+            ['solder', 'soldering', 'flux'],
+            ['hinge', 'ribbon', 'trackpad', 'touchpad', 'speaker'],
+        ];
+
+        $preparedPartReviews = [];
+        $activeReviewFamilyIndices = [];
+        foreach ($reviews as $rev) {
+            $revText = strtolower(trim(($rev->service_provided ?? '') . ' ' . ($rev->review_comment ?? '') . ' ' . ($rev->repairRequest?->title ?? '')));
+            if ($revText === '') {
+                continue;
+            }
+            $revFamSet = [];
+            foreach ($keywordFamilies as $fi => $fam) {
+                foreach ($fam as $kw) {
+                    if (str_contains($revText, $kw)) {
+                        $revFamSet[$fi] = true;
+                        $activeReviewFamilyIndices[$fi] = true;
+                        break;
+                    }
+                }
+            }
+            $preparedPartReviews[] = [
+                'text' => $revText,
+                'rating' => (int) $rev->rating,
+                'families' => $revFamSet,
+            ];
+        }
+        $activeReviewFamilyList = array_keys($activeReviewFamilyIndices);
+
+        if ($totalPartsCount === 0) {
+            $spareParts = collect();
+        } elseif ($totalPartsCount <= 250) {
+            $spareParts = SparePartListing::whereIn('shop_id', $scopedShopIds)
+                ->where('is_active', true)
+                ->get($sparePartColumns);
+        } else {
+            $topSoldIds = SparePartListing::whereIn('shop_id', $scopedShopIds)
+                ->where('is_active', true)
+                ->orderByDesc('sold_count')
+                ->orderBy('id')
+                ->limit(40)
+                ->pluck('id')
+                ->all();
+
+            $bottomSoldIds = SparePartListing::whereIn('shop_id', $scopedShopIds)
+                ->where('is_active', true)
+                ->orderBy('sold_count')
+                ->orderBy('id')
+                ->limit(40)
+                ->pluck('id')
+                ->all();
+
+            $lowestIdFallback = SparePartListing::whereIn('shop_id', $scopedShopIds)
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->limit(20)
+                ->pluck('id')
+                ->all();
+
+            $matchedPartIds = [];
+            if (!empty($preparedLineItems) || !empty($preparedPartReviews)) {
+                $liteParts = DB::table('spare_part_listings')
+                    ->whereIn('shop_id', $scopedShopIds)
+                    ->where('is_active', true)
+                    ->get(['id', 'title', 'part_category']);
+
+                foreach ($liteParts as $lp) {
+                    $titleLower = strtolower(trim((string) ($lp->title ?? '')));
+                    if ($titleLower === '') {
+                        continue;
+                    }
+
+                    $isMatched = false;
+                    foreach ($preparedLineItems as $li) {
+                        if (str_contains($li['title'], $titleLower)) {
+                            $isMatched = true;
+                            break;
+                        }
+                    }
+
+                    if (!$isMatched && !empty($preparedPartReviews)) {
+                        $catLower = strtolower(trim((string) ($lp->part_category ?? '')));
+                        $partFamHits = [];
+                        foreach ($activeReviewFamilyList as $fi) {
+                            foreach ($keywordFamilies[$fi] as $kw) {
+                                if (str_contains($titleLower, $kw) || ($catLower !== '' && str_contains($catLower, $kw))) {
+                                    $partFamHits[$fi] = true;
+                                    break;
+                                }
+                            }
+                        }
+
+                        foreach ($preparedPartReviews as $pr) {
+                            if (str_contains($pr['text'], $titleLower) || str_contains($titleLower, $pr['text'])) {
+                                $isMatched = true;
+                                break;
+                            }
+                            if (!empty($partFamHits)) {
+                                foreach ($partFamHits as $fi => $_) {
+                                    if (isset($pr['families'][$fi])) {
+                                        $isMatched = true;
+                                        break 2;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if ($isMatched) {
+                        $matchedPartIds[] = (int) $lp->id;
+                    }
+                }
+            }
+
+            $candidateIds = array_values(array_unique(array_merge(
+                array_map('intval', $topSoldIds),
+                array_map('intval', $bottomSoldIds),
+                array_map('intval', $lowestIdFallback),
+                $matchedPartIds
+            )));
+
+            $spareParts = empty($candidateIds)
+                ? collect()
+                : SparePartListing::whereIn('id', $candidateIds)
+                    ->where('is_active', true)
+                    ->get($sparePartColumns);
+        }
+
+        $partMetrics = $spareParts->map(function (SparePartListing $part) use ($preparedLineItems, $preparedPartReviews, $keywordFamilies, $cutoff) {
             $unitPrice = $part->effectiveBasePrice();
+            $titleLower = strtolower(trim((string) $part->title));
+            $catLower = strtolower(trim((string) ($part->part_category ?? '')));
+
             $invoiceQty = 0;
             $invoiceRevenue = 0.0;
-            foreach ($paidLineItems as $li) {
-                if (str_contains(strtolower((string) $li->title), strtolower($part->title))) {
-                    $invoiceQty += (int) $li->quantity;
-                    $invoiceRevenue += (float) $li->total_price;
+            if ($titleLower !== '') {
+                foreach ($preparedLineItems as $li) {
+                    if (str_contains($li['title'], $titleLower)) {
+                        $invoiceQty += $li['quantity'];
+                        $invoiceRevenue += $li['total_price'];
+                    }
                 }
             }
             if ($cutoff !== null) {
@@ -1282,10 +1444,30 @@ class VendorAnalyticsService
             }
 
             $matchedRatings = [];
-            foreach ($reviews as $rev) {
-                $revText = trim(($rev->service_provided ?? '') . ' ' . ($rev->review_comment ?? '') . ' ' . ($rev->repairRequest?->title ?? ''));
-                if ($matchesItem($revText, (string) $part->title, $part->part_category)) {
-                    $matchedRatings[] = (int) $rev->rating;
+            if ($titleLower !== '' && !empty($preparedPartReviews)) {
+                $partFamSet = [];
+                foreach ($keywordFamilies as $fi => $fam) {
+                    foreach ($fam as $kw) {
+                        if (str_contains($titleLower, $kw) || ($catLower !== '' && str_contains($catLower, $kw))) {
+                            $partFamSet[$fi] = true;
+                            break;
+                        }
+                    }
+                }
+
+                foreach ($preparedPartReviews as $pr) {
+                    $hit = str_contains($pr['text'], $titleLower) || str_contains($titleLower, $pr['text']);
+                    if (!$hit && !empty($partFamSet)) {
+                        foreach ($partFamSet as $fi => $_) {
+                            if (isset($pr['families'][$fi])) {
+                                $hit = true;
+                                break;
+                            }
+                        }
+                    }
+                    if ($hit) {
+                        $matchedRatings[] = $pr['rating'];
+                    }
                 }
             }
             $reviewCount = count($matchedRatings);
@@ -1311,7 +1493,7 @@ class VendorAnalyticsService
         $popularSourceParts = $reviewedParts->isNotEmpty() ? $reviewedParts : $partMetrics;
 
         $partsAnalytics = [
-            'total_count' => $partMetrics->count(),
+            'total_count' => $totalPartsCount,
             'most_demanding' => $partMetrics->sort(function ($a, $b) {
                 return ($b['sales_count'] <=> $a['sales_count'])
                     ?: ($b['revenue'] <=> $a['revenue']);
