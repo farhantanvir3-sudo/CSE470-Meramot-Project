@@ -112,7 +112,7 @@
         @endauth
     </div>
 
-    <div data-live-region="spare-parts-catalog" class="min-w-0 max-w-full overflow-x-clip">
+    <div data-live-region="spare-parts-catalog" class="min-w-0 max-w-full">
     {{-- Unified Sleek Filter & Location Control Card --}}
     <div x-data class="relative z-30 meramot-panel p-2.5 sm:p-3.5 mb-3 sm:mb-4 space-y-2 sm:space-y-2.5 select-none">
 

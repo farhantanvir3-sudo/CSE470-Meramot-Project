@@ -462,3 +462,36 @@ a, button, input, select, textarea, summary, label {
         position: sticky;
     }
 }
+
+/* Prevent hover-raised PlayStation/console tiles from clipping at side edges */
+[data-live-region]:has(.meramot-shop-tile, .meramot-console-tile) {
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+}
+
+.meramot-perf-card:hover,
+.meramot-perf-card:focus-within {
+    content-visibility: visible;
+}
+
+/* Inside strictly clipped scroll containers or rounded panels, keep lift crisp without slicing borders */
+.overflow-y-auto .meramot-console-tile:hover,
+.overflow-y-auto .meramot-console-tile:focus-visible,
+.overflow-y-auto .meramot-shop-tile:hover,
+.overflow-y-auto .meramot-shop-tile:focus-visible,
+.overflow-hidden .meramot-console-tile:hover,
+.overflow-hidden .meramot-console-tile:focus-visible,
+.overflow-hidden .meramot-shop-tile:hover,
+.overflow-hidden .meramot-shop-tile:focus-visible {
+    transform: translateY(-3px) scale(1.005);
+}
+
+/* On narrow desktop windows (<640px) with pointer hover, keep single-column tiles clear of viewport edges */
+@media (max-width: 639px) and (hover: hover) {
+    .meramot-shop-tile:hover,
+    .meramot-shop-tile:focus-visible,
+    .meramot-console-tile:hover,
+    .meramot-console-tile:focus-visible {
+        transform: translateY(-4px) scale(1.006);
+    }
+}

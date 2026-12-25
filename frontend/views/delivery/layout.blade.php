@@ -141,6 +141,33 @@
             max-width: none !important;
             max-height: none !important;
         }
+        /* Prevent hover-raised PlayStation/console tiles from clipping at side edges */
+        [data-live-region]:has(.meramot-shop-tile, .meramot-console-tile) {
+            overflow-x: visible !important;
+            overflow-y: visible !important;
+        }
+        .meramot-perf-card:hover,
+        .meramot-perf-card:focus-within {
+            content-visibility: visible;
+        }
+        .overflow-y-auto .meramot-console-tile:hover,
+        .overflow-y-auto .meramot-console-tile:focus-visible,
+        .overflow-y-auto .meramot-shop-tile:hover,
+        .overflow-y-auto .meramot-shop-tile:focus-visible,
+        .overflow-hidden .meramot-console-tile:hover,
+        .overflow-hidden .meramot-console-tile:focus-visible,
+        .overflow-hidden .meramot-shop-tile:hover,
+        .overflow-hidden .meramot-shop-tile:focus-visible {
+            transform: translateY(-3px) scale(1.005);
+        }
+        @media (max-width: 639px) and (hover: hover) {
+            .meramot-shop-tile:hover,
+            .meramot-shop-tile:focus-visible,
+            .meramot-console-tile:hover,
+            .meramot-console-tile:focus-visible {
+                transform: translateY(-4px) scale(1.006);
+            }
+        }
     </style>
 </head>
 <body class="min-h-[100dvh] flex flex-col md:flex-row bg-[var(--background)] text-[var(--foreground)] antialiased" x-data="{

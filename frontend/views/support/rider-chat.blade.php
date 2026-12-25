@@ -142,7 +142,7 @@
                     </span>
                 </div>
 
-                <div class="space-y-1.5 max-h-72 overflow-y-auto">
+                <div class="space-y-1.5 max-h-72 overflow-y-auto -mx-2 px-2 py-2">
                     @if(in_array($callerRole, ['admin', 'delivery'], true))
                         <a
                             href="{{ route('support.rider-chat.show', ['riderId' => $riderId]) }}"

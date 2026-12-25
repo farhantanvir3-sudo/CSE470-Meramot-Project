@@ -60,7 +60,7 @@
         </div>
     @endif
 
-    <div data-live-region="packages-catalog" class="min-w-0 max-w-full overflow-x-clip">
+    <div data-live-region="packages-catalog" class="min-w-0 max-w-full">
     <!-- Search & Multi-Parameter Filter Bar -->
     <div class="relative z-30 focus-within:z-30 mb-5 meramot-panel p-3.5 md:p-4">
         <form method="GET" action="{{ route('packages.catalog') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] gap-2.5 items-center text-xs">

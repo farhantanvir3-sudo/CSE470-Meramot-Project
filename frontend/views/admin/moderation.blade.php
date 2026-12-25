@@ -61,7 +61,7 @@
                 </span>
             </div>
 
-            <div class="space-y-3 max-h-[440px] overflow-y-auto pr-1">
+            <div class="space-y-3 max-h-[440px] overflow-y-auto -mx-2.5 px-2.5 py-2">
                 @forelse($disputes ?? [] as $dc)
                     @php
                         $isOpenCase = in_array($dc->status, ['OPEN', 'INVESTIGATING', 'WAITING_EVIDENCE', 'WAITING_RESPONSE'], true);
