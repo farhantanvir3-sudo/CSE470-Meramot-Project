@@ -662,23 +662,7 @@ class DeliveryLifecycleService
             $this->syncParentLifecycle($delivery, $next, $isToCustomer, $now);
 
             if ($next === 'DELIVERED') {
-                $fee = (float) ($delivery->fee ?? 150.00);
-                RiderEarnings::updateOrCreate(
-                    [
-                        'delivery_agent_id' => $agent->id,
-                        'delivery_job_id' => $delivery->id,
-                    ],
-                    [
-                        'trip_fee' => $fee,
-                        'bonus_amount' => 0.00,
-                        'total_earned' => $fee,
-                        'payout_status' => 'unpaid',
-                    ]
-                );
-
-                $agent->update([
-                    'total_earnings' => (float) RiderEarnings::where('delivery_agent_id', $agent->id)->sum('total_earned'),
-                ]);
+                $this->recordCodCollectionOnDelivery($delivery, $agent, $now);
             }
 
             $hasRemainingActiveTrips = DeliveryJob::where('delivery_agent_id', $agent->id)
@@ -688,6 +672,34 @@ class DeliveryLifecycleService
 
             return $delivery->fresh(['repairRequest.customer', 'repairJob.shop.vendorProfile', 'deliveryAgent.user']);
         });
+    }
+
+    /**
+     * Record COD collection metadata and credit rider trip earnings upon completed delivery.
+     */
+    protected function recordCodCollectionOnDelivery(DeliveryJob $delivery, DeliveryAgent $agent, $now): void
+    {
+        if ((bool) $delivery->is_cod && !$delivery->cod_collected_at) {
+            $delivery->update(['cod_collected_at' => $now]);
+        }
+
+        $fee = (float) ($delivery->fee ?? 150.00);
+        RiderEarnings::updateOrCreate(
+            [
+                'delivery_agent_id' => $agent->id,
+                'delivery_job_id' => $delivery->id,
+            ],
+            [
+                'trip_fee' => $fee,
+                'bonus_amount' => 0.00,
+                'total_earned' => $fee,
+                'payout_status' => 'unpaid',
+            ]
+        );
+
+        $agent->update([
+            'total_earnings' => (float) RiderEarnings::where('delivery_agent_id', $agent->id)->sum('total_earned'),
+        ]);
     }
 
     /**
@@ -701,296 +713,360 @@ class DeliveryLifecycleService
             return;
         }
 
-        $req->loadMissing(['customer', 'requestedShop.vendorProfile', 'payments']);
-        $vendorUserId = $rJob?->shop?->vendorProfile?->user_id ?? $req->requestedShop?->vendorProfile?->user_id;
-        $shopId = $rJob?->shop?->id ?? $req->requested_shop_id;
-        $shopName = $rJob?->shop?->name ?? $req->requestedShop?->name ?? 'the workshop';
-        $code = $delivery->tracking_code ?: ('Trip #' . $delivery->id);
-        $buyerUser = $req->customer;
-        $isVendorBuyer = $buyerUser && strtolower((string) $buyerUser->role) === 'vendor';
-        $buyerSourceKey = $isVendorBuyer ? 'vendor_bulk_purchases' : 'tracking';
-        $buyerSourceLabel = $isVendorBuyer ? 'Bulk Parts Purchases' : 'Tracking Updates';
-        $sellerSourceKey = $isVendorBuyer ? 'vendor_b2b_incoming' : 'job_tracking';
-        $sellerSourceLabel = $isVendorBuyer ? 'Vendor Orders Received' : 'Job & Courier Tracking';
-        $shipCopy = OrderWorkflowResolver::shipmentCopy($req, $delivery->direction);
-        $isPartsDelivery = $isToCustomer && (
-            strtoupper((string) ($delivery->shipment_purpose ?? '')) === 'PARTS_DELIVERY'
-            || OrderWorkflowResolver::isPureSparePart($req)
-        );
-        $isWarrantyReplacement = $isToCustomer
-            && strtoupper((string) ($delivery->shipment_purpose ?? '')) === 'WARRANTY_REPLACEMENT';
+        $ctx = $this->buildParentLifecycleContext($delivery, $req, $rJob);
 
         if (!$isToCustomer) {
-            if (in_array($next, ['SCHEDULED', 'DISPATCHED'], true) && strtoupper((string) $req->status) === 'ASSIGNED') {
-                $req->update(['status' => 'PICKUP_SCHEDULED']);
-                if ($rJob && in_array(strtoupper((string) $rJob->status), ['CREATED', 'ASSIGNED'], true)) {
-                    $rJob->update(['status' => 'PICKUP_SCHEDULED']);
-                }
-                Tracking::recordEvent($req->fresh(), 'PICKUP_SCHEDULED', $shipCopy['accepted_title'], [
-                    'delivery_job_id' => $delivery->id,
-                    'tracking_code' => $code,
-                    'location_text' => $delivery->pickup_address,
-                ]);
-            } elseif (in_array($next, ['PICKED_UP', 'IN_TRANSIT'], true)) {
-                $req->update(['status' => 'PICKED_UP']);
-                if ($rJob) {
-                    $rJob->update(['status' => 'PICKED_UP']);
-                }
-                $trackingRow = Tracking::recordEvent(
-                    $req->fresh(),
-                    $next,
-                    $shipCopy['in_transit_title'],
-                    [
-                        'delivery_job_id' => $delivery->id,
-                        'tracking_code' => $code,
-                        'location_text' => $delivery->dropoff_address,
-                    ]
-                );
-                if ($next === 'PICKED_UP') {
-                    $this->notifyUser(
-                        $req->customer_id,
-                        'delivery_milestone',
-                        'info',
-                        $shipCopy['in_transit_title'],
-                        "{$shipCopy['in_transit_body']} ({$code})",
-                        '/requests/' . $req->id . '/track',
-                        $buyerSourceKey,
-                        $buyerSourceLabel,
-                        $trackingRow?->order_id,
-                        $trackingRow?->id,
-                        $shopId ? 'shop' : null,
-                        $shopId,
-                        $shopId ? ['shop_name' => $shopName] : []
-                    );
-                }
-            } elseif ($next === 'DELIVERED') {
-                $req->update(['status' => 'AT_SHOP']);
-                if ($rJob) {
-                    $rJob->update(['status' => 'AT_SHOP']);
-                }
-                $trackingRow = Tracking::recordEvent($req->fresh(), 'AT_SHOP', $shipCopy['delivered_title'], [
-                    'delivery_job_id' => $delivery->id,
-                    'tracking_code' => $code,
-                    'location_text' => $shopName,
-                ]);
+            $this->syncToShopArrival($delivery, $next, $ctx);
+            return;
+        }
 
+        if (strtoupper((string) ($delivery->shipment_purpose ?? '')) === 'WARRANTY_REPLACEMENT') {
+            $this->syncWarrantyReplacementLifecycle($delivery, $next, $ctx);
+            return;
+        }
+
+        $isPartsDelivery = strtoupper((string) ($delivery->shipment_purpose ?? '')) === 'PARTS_DELIVERY'
+            || OrderWorkflowResolver::isPureSparePart($req);
+
+        if ($isPartsDelivery) {
+            $this->syncSparePartCompletion($delivery, $next, $now, $ctx);
+            return;
+        }
+
+        $this->syncToCustomerDelivery($delivery, $next, $now, $ctx);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildParentLifecycleContext(DeliveryJob $delivery, $req, $rJob): array
+    {
+        $req->loadMissing(['customer', 'requestedShop.vendorProfile', 'payments']);
+        $buyerUser = $req->customer;
+        $isVendorBuyer = $buyerUser && strtolower((string) $buyerUser->role) === 'vendor';
+
+        return [
+            'req' => $req,
+            'rJob' => $rJob,
+            'vendorUserId' => $rJob?->shop?->vendorProfile?->user_id ?? $req->requestedShop?->vendorProfile?->user_id,
+            'shopId' => $rJob?->shop?->id ?? $req->requested_shop_id,
+            'shopName' => $rJob?->shop?->name ?? $req->requestedShop?->name ?? 'the workshop',
+            'code' => $delivery->tracking_code ?: ('Trip #' . $delivery->id),
+            'buyerSourceKey' => $isVendorBuyer ? 'vendor_bulk_purchases' : 'tracking',
+            'buyerSourceLabel' => $isVendorBuyer ? 'Bulk Parts Purchases' : 'Tracking Updates',
+            'sellerSourceKey' => $isVendorBuyer ? 'vendor_b2b_incoming' : 'job_tracking',
+            'sellerSourceLabel' => $isVendorBuyer ? 'Vendor Orders Received' : 'Job & Courier Tracking',
+            'shipCopy' => OrderWorkflowResolver::shipmentCopy($req, $delivery->direction),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $ctx
+     */
+    protected function syncToShopArrival(DeliveryJob $delivery, string $next, array $ctx): void
+    {
+        $req = $ctx['req'];
+        $rJob = $ctx['rJob'];
+        $shipCopy = $ctx['shipCopy'];
+        $code = $ctx['code'];
+        $shopId = $ctx['shopId'];
+        $shopName = $ctx['shopName'];
+
+        if (in_array($next, ['SCHEDULED', 'DISPATCHED'], true) && strtoupper((string) $req->status) === 'ASSIGNED') {
+            $req->update(['status' => 'PICKUP_SCHEDULED']);
+            if ($rJob && in_array(strtoupper((string) $rJob->status), ['CREATED', 'ASSIGNED'], true)) {
+                $rJob->update(['status' => 'PICKUP_SCHEDULED']);
+            }
+            Tracking::recordEvent($req->fresh(), 'PICKUP_SCHEDULED', $shipCopy['accepted_title'], [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->pickup_address,
+            ]);
+            return;
+        }
+
+        if (in_array($next, ['PICKED_UP', 'IN_TRANSIT'], true)) {
+            $req->update(['status' => 'PICKED_UP']);
+            if ($rJob) {
+                $rJob->update(['status' => 'PICKED_UP']);
+            }
+            $trackingRow = Tracking::recordEvent($req->fresh(), $next, $shipCopy['in_transit_title'], [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->dropoff_address,
+            ]);
+            if ($next === 'PICKED_UP') {
                 $this->notifyUser(
                     $req->customer_id,
                     'delivery_milestone',
-                    'success',
-                    $shipCopy['delivered_title'],
-                    "{$shipCopy['delivered_body']} ({$code})",
+                    'info',
+                    $shipCopy['in_transit_title'],
+                    "{$shipCopy['in_transit_body']} ({$code})",
                     '/requests/' . $req->id . '/track',
-                    $buyerSourceKey,
-                    $buyerSourceLabel,
+                    $ctx['buyerSourceKey'],
+                    $ctx['buyerSourceLabel'],
                     $trackingRow?->order_id,
                     $trackingRow?->id,
                     $shopId ? 'shop' : null,
                     $shopId,
                     $shopId ? ['shop_name' => $shopName] : []
                 );
-
-                $this->notifyUser(
-                    $vendorUserId,
-                    'delivery_milestone',
-                    'info',
-                    $shipCopy['vendor_delivered_title'],
-                    "Courier handed over Request #{$req->id} ({$req->title}) at your reception bench.",
-                    '/vendor/dashboard?tab=assigned_jobs',
-                    $sellerSourceKey,
-                    $sellerSourceLabel,
-                    $trackingRow?->order_id,
-                    $trackingRow?->id
-                );
             }
-
             return;
         }
 
-        if ($isWarrantyReplacement) {
-            if (in_array($next, ['SCHEDULED', 'DISPATCHED'], true)) {
-                Tracking::recordEvent($req->fresh(), 'WARRANTY_REPLACEMENT_DISPATCHED', 'Warranty replacement courier assigned', [
-                    'delivery_job_id' => $delivery->id,
-                    'tracking_code' => $code,
-                    'location_text' => $delivery->pickup_address,
-                ]);
-            } elseif (in_array($next, ['PICKED_UP', 'IN_TRANSIT'], true)) {
-                $trackingRow = Tracking::recordEvent(
-                    $req->fresh(),
-                    $next === 'IN_TRANSIT' ? 'OUT_FOR_DELIVERY' : 'PICKED_UP',
-                    $next === 'IN_TRANSIT' ? 'Warranty replacement out for delivery' : 'Warranty replacement picked up from store',
-                    [
-                        'delivery_job_id' => $delivery->id,
-                        'tracking_code' => $code,
-                        'location_text' => $delivery->dropoff_address,
-                    ]
-                );
-                if ($next === 'IN_TRANSIT') {
-                    $this->notifyUser(
-                        $req->customer_id,
-                        'delivery_milestone',
-                        'info',
-                        'Warranty Replacement Out for Delivery',
-                        "Your replacement parcel ({$code}) is out for delivery. Share code {$delivery->dropoff_otp} on arrival.",
-                        '/requests/' . $req->id . '/track',
-                        $buyerSourceKey,
-                        $buyerSourceLabel,
-                        $trackingRow?->order_id,
-                        $trackingRow?->id
-                    );
-                }
-            } elseif ($next === 'DELIVERED') {
-                $trackingRow = Tracking::recordEvent($req->fresh(), 'WARRANTY_REPLACEMENT_DELIVERED', 'Warranty replacement delivered', [
+        if ($next === 'DELIVERED') {
+            $req->update(['status' => 'AT_SHOP']);
+            if ($rJob) {
+                $rJob->update(['status' => 'AT_SHOP']);
+            }
+            $trackingRow = Tracking::recordEvent($req->fresh(), 'AT_SHOP', $shipCopy['delivered_title'], [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $shopName,
+            ]);
+
+            $this->notifyUser(
+                $req->customer_id,
+                'delivery_milestone',
+                'success',
+                $shipCopy['delivered_title'],
+                "{$shipCopy['delivered_body']} ({$code})",
+                '/requests/' . $req->id . '/track',
+                $ctx['buyerSourceKey'],
+                $ctx['buyerSourceLabel'],
+                $trackingRow?->order_id,
+                $trackingRow?->id,
+                $shopId ? 'shop' : null,
+                $shopId,
+                $shopId ? ['shop_name' => $shopName] : []
+            );
+
+            $this->notifyUser(
+                $ctx['vendorUserId'],
+                'delivery_milestone',
+                'info',
+                $shipCopy['vendor_delivered_title'],
+                "Courier handed over Request #{$req->id} ({$req->title}) at your reception bench.",
+                '/vendor/dashboard?tab=assigned_jobs',
+                $ctx['sellerSourceKey'],
+                $ctx['sellerSourceLabel'],
+                $trackingRow?->order_id,
+                $trackingRow?->id
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $ctx
+     */
+    protected function syncWarrantyReplacementLifecycle(DeliveryJob $delivery, string $next, array $ctx): void
+    {
+        $req = $ctx['req'];
+        $code = $ctx['code'];
+
+        if (in_array($next, ['SCHEDULED', 'DISPATCHED'], true)) {
+            Tracking::recordEvent($req->fresh(), 'WARRANTY_REPLACEMENT_DISPATCHED', 'Warranty replacement courier assigned', [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->pickup_address,
+            ]);
+            return;
+        }
+
+        if (in_array($next, ['PICKED_UP', 'IN_TRANSIT'], true)) {
+            $trackingRow = Tracking::recordEvent(
+                $req->fresh(),
+                $next === 'IN_TRANSIT' ? 'OUT_FOR_DELIVERY' : 'PICKED_UP',
+                $next === 'IN_TRANSIT' ? 'Warranty replacement out for delivery' : 'Warranty replacement picked up from store',
+                [
                     'delivery_job_id' => $delivery->id,
                     'tracking_code' => $code,
                     'location_text' => $delivery->dropoff_address,
-                ]);
-                $this->notifyUser(
-                    $req->customer_id,
-                    'delivery_milestone',
-                    'success',
-                    'Warranty Replacement Delivered',
-                    "Your warranty replacement parcel ({$code}) has been delivered.",
-                    '/requests/' . $req->id . '/track',
-                    $buyerSourceKey,
-                    $buyerSourceLabel,
-                    $trackingRow?->order_id,
-                    $trackingRow?->id
-                );
-                $this->notifyUser(
-                    $vendorUserId,
-                    'delivery_milestone',
-                    'success',
-                    'Warranty Replacement Delivered',
-                    "Replacement parcel for Order #{$req->id} ({$code}) was delivered to the customer.",
-                    '/vendor/dashboard?tab=spare_parts',
-                    $sellerSourceKey,
-                    $sellerSourceLabel,
-                    $trackingRow?->order_id,
-                    $trackingRow?->id
-                );
-            }
-
-            return;
-        }
-
-        if ($isPartsDelivery) {
-            if (in_array($next, ['SCHEDULED', 'DISPATCHED'], true)) {
-                if (!in_array(strtoupper((string) $req->status), ['OUT_FOR_DELIVERY', 'RETURNING', 'COMPLETED', 'RETURNED_TO_CUSTOMER'], true)) {
-                    $req->update(['status' => 'READY_FOR_DISPATCH']);
-                }
-                if ($rJob && !in_array(strtoupper((string) $rJob->status), ['RETURNING', 'COMPLETED'], true)) {
-                    $rJob->update(['status' => 'READY_TO_RETURN']);
-                }
-                Tracking::recordEvent(
-                    $req->fresh(),
-                    'READY_FOR_DISPATCH',
-                    $next === 'DISPATCHED' ? 'Courier heading to store' : $shipCopy['accepted_title'],
-                    [
-                        'delivery_job_id' => $delivery->id,
-                        'tracking_code' => $code,
-                        'location_text' => $delivery->pickup_address,
-                    ]
-                );
-            } elseif ($next === 'PICKED_UP') {
-                Tracking::recordEvent(
-                    $req->fresh(),
-                    'PICKED_UP',
-                    'Parcel picked up from store',
-                    [
-                        'delivery_job_id' => $delivery->id,
-                        'tracking_code' => $code,
-                        'location_text' => $delivery->pickup_address,
-                    ]
-                );
-            } elseif ($next === 'IN_TRANSIT') {
-                $req->update(['status' => 'OUT_FOR_DELIVERY']);
-                if ($rJob) {
-                    $rJob->update(['status' => 'RETURNING']);
-                }
-                $trackingRow = Tracking::recordEvent(
-                    $req->fresh(),
-                    'OUT_FOR_DELIVERY',
-                    $shipCopy['in_transit_title'],
-                    [
-                        'delivery_job_id' => $delivery->id,
-                        'tracking_code' => $code,
-                        'location_text' => $delivery->dropoff_address,
-                    ]
-                );
-
+                ]
+            );
+            if ($next === 'IN_TRANSIT') {
                 $this->notifyUser(
                     $req->customer_id,
                     'delivery_milestone',
                     'info',
-                    $shipCopy['in_transit_title'],
-                    "{$shipCopy['in_transit_body']} ({$code}) — Code: {$delivery->dropoff_otp}.",
+                    'Warranty Replacement Out for Delivery',
+                    "Your replacement parcel ({$code}) is out for delivery. Share code {$delivery->dropoff_otp} on arrival.",
                     '/requests/' . $req->id . '/track',
-                    $buyerSourceKey,
-                    $buyerSourceLabel,
-                    $trackingRow?->order_id,
-                    $trackingRow?->id,
-                    $shopId ? 'shop' : null,
-                    $shopId,
-                    $shopId ? ['shop_name' => $shopName] : []
-                );
-            } elseif ($next === 'DELIVERED') {
-                $req->update(['status' => 'COMPLETED']);
-
-                if ($rJob) {
-                    $rJob->update([
-                        'status' => 'COMPLETED',
-                        'completed_at' => $rJob->completed_at ?? $now,
-                    ]);
-
-                    VendorBranchController::settleCompletedJobFinancials(
-                        $rJob->fresh(['repairRequest', 'shop.vendorProfile'])
-                    );
-                }
-
-                $trackingRow = Tracking::recordEvent(
-                    $req->fresh(),
-                    'COMPLETED',
-                    $shipCopy['delivered_title'],
-                    [
-                        'delivery_job_id' => $delivery->id,
-                        'tracking_code' => $code,
-                        'location_text' => $delivery->dropoff_address,
-                    ]
-                );
-
-                $this->notifyUser(
-                    $req->customer_id,
-                    'delivery_milestone',
-                    'success',
-                    $shipCopy['delivered_title'],
-                    "{$shipCopy['delivered_body']} ({$code})",
-                    '/requests/' . $req->id . '/track',
-                    $buyerSourceKey,
-                    $buyerSourceLabel,
-                    $trackingRow?->order_id,
-                    $trackingRow?->id,
-                    $shopId ? 'shop' : null,
-                    $shopId,
-                    $shopId ? ['shop_name' => $shopName] : []
-                );
-
-                $this->notifyUser(
-                    $vendorUserId,
-                    'delivery_milestone',
-                    'success',
-                    $shipCopy['vendor_delivered_title'],
-                    "Spare parts order #{$req->id} ({$code}) was delivered to the customer and records updated.",
-                    '/vendor/dashboard?tab=spare_parts',
-                    $sellerSourceKey,
-                    $sellerSourceLabel,
+                    $ctx['buyerSourceKey'],
+                    $ctx['buyerSourceLabel'],
                     $trackingRow?->order_id,
                     $trackingRow?->id
                 );
             }
-
             return;
         }
+
+        if ($next === 'DELIVERED') {
+            $trackingRow = Tracking::recordEvent($req->fresh(), 'WARRANTY_REPLACEMENT_DELIVERED', 'Warranty replacement delivered', [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->dropoff_address,
+            ]);
+            $this->notifyUser(
+                $req->customer_id,
+                'delivery_milestone',
+                'success',
+                'Warranty Replacement Delivered',
+                "Your warranty replacement parcel ({$code}) has been delivered.",
+                '/requests/' . $req->id . '/track',
+                $ctx['buyerSourceKey'],
+                $ctx['buyerSourceLabel'],
+                $trackingRow?->order_id,
+                $trackingRow?->id
+            );
+            $this->notifyUser(
+                $ctx['vendorUserId'],
+                'delivery_milestone',
+                'success',
+                'Warranty Replacement Delivered',
+                "Replacement parcel for Order #{$req->id} ({$code}) was delivered to the customer.",
+                '/vendor/dashboard?tab=spare_parts',
+                $ctx['sellerSourceKey'],
+                $ctx['sellerSourceLabel'],
+                $trackingRow?->order_id,
+                $trackingRow?->id
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $ctx
+     */
+    protected function syncSparePartCompletion(DeliveryJob $delivery, string $next, $now, array $ctx): void
+    {
+        $req = $ctx['req'];
+        $rJob = $ctx['rJob'];
+        $shipCopy = $ctx['shipCopy'];
+        $code = $ctx['code'];
+        $shopId = $ctx['shopId'];
+        $shopName = $ctx['shopName'];
+
+        if (in_array($next, ['SCHEDULED', 'DISPATCHED'], true)) {
+            if (!in_array(strtoupper((string) $req->status), ['OUT_FOR_DELIVERY', 'RETURNING', 'COMPLETED', 'RETURNED_TO_CUSTOMER'], true)) {
+                $req->update(['status' => 'READY_FOR_DISPATCH']);
+            }
+            if ($rJob && !in_array(strtoupper((string) $rJob->status), ['RETURNING', 'COMPLETED'], true)) {
+                $rJob->update(['status' => 'READY_TO_RETURN']);
+            }
+            Tracking::recordEvent(
+                $req->fresh(),
+                'READY_FOR_DISPATCH',
+                $next === 'DISPATCHED' ? 'Courier heading to store' : $shipCopy['accepted_title'],
+                [
+                    'delivery_job_id' => $delivery->id,
+                    'tracking_code' => $code,
+                    'location_text' => $delivery->pickup_address,
+                ]
+            );
+            return;
+        }
+
+        if ($next === 'PICKED_UP') {
+            Tracking::recordEvent($req->fresh(), 'PICKED_UP', 'Parcel picked up from store', [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->pickup_address,
+            ]);
+            return;
+        }
+
+        if ($next === 'IN_TRANSIT') {
+            $req->update(['status' => 'OUT_FOR_DELIVERY']);
+            if ($rJob) {
+                $rJob->update(['status' => 'RETURNING']);
+            }
+            $trackingRow = Tracking::recordEvent($req->fresh(), 'OUT_FOR_DELIVERY', $shipCopy['in_transit_title'], [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->dropoff_address,
+            ]);
+
+            $this->notifyUser(
+                $req->customer_id,
+                'delivery_milestone',
+                'info',
+                $shipCopy['in_transit_title'],
+                "{$shipCopy['in_transit_body']} ({$code}) — Code: {$delivery->dropoff_otp}.",
+                '/requests/' . $req->id . '/track',
+                $ctx['buyerSourceKey'],
+                $ctx['buyerSourceLabel'],
+                $trackingRow?->order_id,
+                $trackingRow?->id,
+                $shopId ? 'shop' : null,
+                $shopId,
+                $shopId ? ['shop_name' => $shopName] : []
+            );
+            return;
+        }
+
+        if ($next === 'DELIVERED') {
+            $req->update(['status' => 'COMPLETED']);
+
+            if ($rJob) {
+                $rJob->update([
+                    'status' => 'COMPLETED',
+                    'completed_at' => $rJob->completed_at ?? $now,
+                ]);
+
+                VendorBranchController::settleCompletedJobFinancials(
+                    $rJob->fresh(['repairRequest', 'shop.vendorProfile'])
+                );
+            }
+
+            $trackingRow = Tracking::recordEvent($req->fresh(), 'COMPLETED', $shipCopy['delivered_title'], [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->dropoff_address,
+            ]);
+
+            $this->notifyUser(
+                $req->customer_id,
+                'delivery_milestone',
+                'success',
+                $shipCopy['delivered_title'],
+                "{$shipCopy['delivered_body']} ({$code})",
+                '/requests/' . $req->id . '/track',
+                $ctx['buyerSourceKey'],
+                $ctx['buyerSourceLabel'],
+                $trackingRow?->order_id,
+                $trackingRow?->id,
+                $shopId ? 'shop' : null,
+                $shopId,
+                $shopId ? ['shop_name' => $shopName] : []
+            );
+
+            $this->notifyUser(
+                $ctx['vendorUserId'],
+                'delivery_milestone',
+                'success',
+                $shipCopy['vendor_delivered_title'],
+                "Spare parts order #{$req->id} ({$code}) was delivered to the customer and records updated.",
+                '/vendor/dashboard?tab=spare_parts',
+                $ctx['sellerSourceKey'],
+                $ctx['sellerSourceLabel'],
+                $trackingRow?->order_id,
+                $trackingRow?->id
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $ctx
+     */
+    protected function syncToCustomerDelivery(DeliveryJob $delivery, string $next, $now, array $ctx): void
+    {
+        $req = $ctx['req'];
+        $rJob = $ctx['rJob'];
+        $shipCopy = $ctx['shipCopy'];
+        $code = $ctx['code'];
+        $shopId = $ctx['shopId'];
+        $shopName = $ctx['shopName'];
 
         if (in_array($next, ['SCHEDULED', 'DISPATCHED'], true)) {
             $req->update(['status' => 'RETURN_SCHEDULED']);
@@ -1007,32 +1083,28 @@ class DeliveryLifecycleService
                     'location_text' => $delivery->pickup_address,
                 ]
             );
-        } elseif ($next === 'PICKED_UP') {
-            Tracking::recordEvent(
-                $req->fresh(),
-                'PICKED_UP',
-                'Picked up from workshop',
-                [
-                    'delivery_job_id' => $delivery->id,
-                    'tracking_code' => $code,
-                    'location_text' => $delivery->pickup_address,
-                ]
-            );
-        } elseif ($next === 'IN_TRANSIT') {
+            return;
+        }
+
+        if ($next === 'PICKED_UP') {
+            Tracking::recordEvent($req->fresh(), 'PICKED_UP', 'Picked up from workshop', [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->pickup_address,
+            ]);
+            return;
+        }
+
+        if ($next === 'IN_TRANSIT') {
             $req->update(['status' => 'RETURNING']);
             if ($rJob) {
                 $rJob->update(['status' => 'RETURNING']);
             }
-            $trackingRow = Tracking::recordEvent(
-                $req->fresh(),
-                'RETURNING',
-                $shipCopy['in_transit_title'],
-                [
-                    'delivery_job_id' => $delivery->id,
-                    'tracking_code' => $code,
-                    'location_text' => $delivery->dropoff_address,
-                ]
-            );
+            $trackingRow = Tracking::recordEvent($req->fresh(), 'RETURNING', $shipCopy['in_transit_title'], [
+                'delivery_job_id' => $delivery->id,
+                'tracking_code' => $code,
+                'location_text' => $delivery->dropoff_address,
+            ]);
 
             $this->notifyUser(
                 $req->customer_id,
@@ -1041,17 +1113,20 @@ class DeliveryLifecycleService
                 $shipCopy['in_transit_title'],
                 "{$shipCopy['in_transit_body']} ({$code}) — Code: {$delivery->dropoff_otp}.",
                 '/requests/' . $req->id . '/track',
-                $buyerSourceKey,
-                $buyerSourceLabel,
+                $ctx['buyerSourceKey'],
+                $ctx['buyerSourceLabel'],
                 $trackingRow?->order_id,
                 $trackingRow?->id,
                 $shopId ? 'shop' : null,
                 $shopId,
                 $shopId ? ['shop_name' => $shopName] : []
             );
-        } elseif ($next === 'DELIVERED') {
-            $wasDeclinedQuote2 = $rJob && $rJob->customer_approved === false;
-            $req->update(['status' => $wasDeclinedQuote2 ? 'RETURNED_TO_CUSTOMER' : 'COMPLETED']);
+            return;
+        }
+
+        if ($next === 'DELIVERED') {
+            $wasDeclinedQuote = $rJob && $rJob->customer_approved === false;
+            $req->update(['status' => $wasDeclinedQuote ? 'RETURNED_TO_CUSTOMER' : 'COMPLETED']);
 
             if ($rJob) {
                 $rJob->update([
@@ -1059,7 +1134,7 @@ class DeliveryLifecycleService
                     'completed_at' => $rJob->completed_at ?? $now,
                 ]);
 
-                if (!$wasDeclinedQuote2) {
+                if (!$wasDeclinedQuote) {
                     VendorBranchController::settleCompletedJobFinancials(
                         $rJob->fresh(['repairRequest', 'shop.vendorProfile'])
                     );
@@ -1068,8 +1143,8 @@ class DeliveryLifecycleService
 
             $trackingRow = Tracking::recordEvent(
                 $req->fresh(),
-                $wasDeclinedQuote2 ? 'RETURNED_TO_CUSTOMER' : 'COMPLETED',
-                $wasDeclinedQuote2 ? 'Returned to customer' : $shipCopy['delivered_title'],
+                $wasDeclinedQuote ? 'RETURNED_TO_CUSTOMER' : 'COMPLETED',
+                $wasDeclinedQuote ? 'Returned to customer' : $shipCopy['delivered_title'],
                 [
                     'delivery_job_id' => $delivery->id,
                     'tracking_code' => $code,
@@ -1081,13 +1156,13 @@ class DeliveryLifecycleService
                 $req->customer_id,
                 'delivery_milestone',
                 'success',
-                $wasDeclinedQuote2 ? 'Device Returned' : $shipCopy['delivered_title'],
-                $wasDeclinedQuote2
+                $wasDeclinedQuote ? 'Device Returned' : $shipCopy['delivered_title'],
+                $wasDeclinedQuote
                     ? "Your un-repaired device ({$code}) has been returned and signed off."
                     : "{$shipCopy['delivered_body']} ({$code})",
                 '/requests/' . $req->id . '/track',
-                $buyerSourceKey,
-                $buyerSourceLabel,
+                $ctx['buyerSourceKey'],
+                $ctx['buyerSourceLabel'],
                 $trackingRow?->order_id,
                 $trackingRow?->id,
                 $shopId ? 'shop' : null,
@@ -1096,14 +1171,14 @@ class DeliveryLifecycleService
             );
 
             $this->notifyUser(
-                $vendorUserId,
+                $ctx['vendorUserId'],
                 'delivery_milestone',
                 'success',
                 $shipCopy['vendor_delivered_title'],
                 "Request #{$req->id} ({$code}) was delivered to the customer and order records updated.",
                 '/vendor/dashboard?tab=assigned_jobs',
-                $sellerSourceKey,
-                $sellerSourceLabel,
+                $ctx['sellerSourceKey'],
+                $ctx['sellerSourceLabel'],
                 $trackingRow?->order_id,
                 $trackingRow?->id
             );

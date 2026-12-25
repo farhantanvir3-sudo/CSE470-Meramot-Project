@@ -30,6 +30,19 @@ class VendorAnalyticsService
 {
     public const VALID_PERIODS = ['7d', '30d', '90d', 'all'];
 
+    private const KEYWORD_FAMILIES = [
+        ['display', 'screen', 'oled', 'amoled', 'lcd', 'glass', 'digitizer', 'backlight'],
+        ['battery', 'power', 'cell'],
+        ['keyboard', 'keycap', 'backlit'],
+        ['motherboard', 'logic', 'pmic', 'ic', 'mosfet', 'bga', 'board', 'short'],
+        ['fan', 'cooling', 'thermal', 'overheating', 'repaste', 'heatsink'],
+        ['charging', 'port', 'usb-c', 'type-c', 'lightning', 'tristar', 'charger', 'magsafe'],
+        ['ssd', 'nvme', 'storage', 'ram', 'memory'],
+        ['water', 'liquid', 'spill', 'ultrasonic', 'corrosion'],
+        ['solder', 'soldering', 'flux'],
+        ['hinge', 'ribbon', 'trackpad', 'touchpad', 'speaker'],
+    ];
+
     /**
      * Build complete analytics payload for a vendor profile, optionally scoped to a single branch and period.
      */
@@ -911,53 +924,78 @@ class VendorAnalyticsService
         ?Carbon $cutoff,
         string $period
     ): array {
+        $reviews = empty($scopedShopIds)
+            ? collect()
+            : ShopReview::with('repairRequest:id,title,issue_category,device_type')
+                ->whereIn('repair_shop_id', $scopedShopIds)
+                ->where('is_hidden', false)
+                ->when($cutoff !== null, fn ($q) => $q->where('created_at', '>=', $cutoff))
+                ->get(['id', 'repair_shop_id', 'repair_request_id', 'rating', 'service_provided', 'review_comment']);
+
+        $paidLineItems = empty($scopedShopIds)
+            ? collect()
+            : InvoiceLineItem::whereHas('invoice', function ($iq) use ($scopedShopIds, $cutoff) {
+                $iq->whereIn('shop_id', $scopedShopIds)->where('status', 'PAID');
+                if ($cutoff !== null) {
+                    $iq->whereRaw('COALESCE(paid_at, issued_at, created_at) >= ?', [$cutoff]);
+                }
+            })->get(['invoice_id', 'shop_service_id', 'title', 'description', 'quantity', 'total_price']);
+
+        return [
+            'earnings_trend' => $this->buildMonthlyPerformanceSeries($scopedShopIds, $cutoff, $period),
+            'services' => $this->buildCatalogHealthStats($scopedShopIds, $cutoff, $reviews, $paidLineItems),
+            'spare_parts' => $this->buildTopItemsAndRevenueSplit($scopedShopIds, $cutoff, $reviews, $paidLineItems),
+        ];
+    }
+
+    /**
+     * Build chronological earnings, counter-cash offset, and order-count trend series with SVG coordinates.
+     */
+    protected function buildMonthlyPerformanceSeries(array $scopedShopIds, ?Carbon $cutoff, string $period): array
+    {
         $hasHiddenAt = Schema::hasColumn('financial_ledgers', 'hidden_at');
+        $vendorLedgers = empty($scopedShopIds) ? collect() : FinancialLedger::whereIn('shop_id', $scopedShopIds)
+            ->where('entry_type', 'VENDOR_EARNING')
+            ->when($hasHiddenAt, fn ($q) => $q->whereNull('hidden_at'))
+            ->when($cutoff !== null, fn ($q) => $q->whereRaw('COALESCE(effective_at, created_at) >= ?', [$cutoff]))
+            ->get(['amount', 'effective_at', 'created_at']);
 
-        $vendorLedgers = empty($scopedShopIds)
-            ? collect()
-            : FinancialLedger::whereIn('shop_id', $scopedShopIds)
-                ->where('entry_type', 'VENDOR_EARNING')
-                ->when($hasHiddenAt, fn ($q) => $q->whereNull('hidden_at'))
-                ->when($cutoff !== null, fn ($q) => $q->whereRaw('COALESCE(effective_at, created_at) >= ?', [$cutoff]))
-                ->get(['amount', 'effective_at', 'created_at']);
+        $offsetLedgers = empty($scopedShopIds) ? collect() : FinancialLedger::whereIn('shop_id', $scopedShopIds)
+            ->where('entry_type', 'ADJUSTMENT')->where('direction', 'DEBIT')
+            ->when($hasHiddenAt, fn ($q) => $q->whereNull('hidden_at'))
+            ->where(function ($q) {
+                $q->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", ['%counter cash commission offset%'])
+                    ->orWhereHas('payment', fn ($pq) => $pq->where('payment_method', 'CASH'));
+            })
+            ->when($cutoff !== null, fn ($q) => $q->whereRaw('COALESCE(effective_at, created_at) >= ?', [$cutoff]))
+            ->get(['amount', 'effective_at', 'created_at']);
 
-        $offsetLedgers = empty($scopedShopIds)
-            ? collect()
-            : FinancialLedger::whereIn('shop_id', $scopedShopIds)
-                ->where('entry_type', 'ADJUSTMENT')
-                ->where('direction', 'DEBIT')
-                ->when($hasHiddenAt, fn ($q) => $q->whereNull('hidden_at'))
-                ->where(function ($q) {
-                    $q->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", ['%counter cash commission offset%'])
-                        ->orWhereHas('payment', fn ($pq) => $pq->where('payment_method', 'CASH'));
-                })
-                ->when($cutoff !== null, fn ($q) => $q->whereRaw('COALESCE(effective_at, created_at) >= ?', [$cutoff]))
-                ->get(['amount', 'effective_at', 'created_at']);
+        $paidInvoices = empty($scopedShopIds) ? collect() : Invoice::whereIn('shop_id', $scopedShopIds)
+            ->where('status', 'PAID')
+            ->when($cutoff !== null, fn ($q) => $q->whereRaw('COALESCE(paid_at, issued_at, created_at) >= ?', [$cutoff]))
+            ->get(['id', 'subtotal_amount', 'paid_at', 'issued_at', 'created_at']);
 
-        $paidInvoices = empty($scopedShopIds)
-            ? collect()
-            : Invoice::whereIn('shop_id', $scopedShopIds)
-                ->where('status', 'PAID')
-                ->when($cutoff !== null, fn ($q) => $q->whereRaw('COALESCE(paid_at, issued_at, created_at) >= ?', [$cutoff]))
-                ->get(['id', 'subtotal_amount', 'paid_at', 'issued_at', 'created_at']);
+        $datedEarnings = $vendorLedgers->map(fn ($r) => ['date' => Carbon::parse($r->effective_at ?: $r->created_at ?: now()), 'amount' => (float) $r->amount]);
+        $datedOffsets = $offsetLedgers->map(fn ($r) => ['date' => Carbon::parse($r->effective_at ?: $r->created_at ?: now()), 'amount' => (float) $r->amount]);
+        $datedInvoices = $paidInvoices->map(fn ($inv) => ['date' => Carbon::parse($inv->paid_at ?: $inv->issued_at ?: $inv->created_at ?: now()), 'amount' => (float) $inv->subtotal_amount]);
 
-        $datedEarnings = $vendorLedgers->map(fn ($row) => [
-            'date' => Carbon::parse($row->effective_at ?: $row->created_at ?: now()),
-            'amount' => (float) $row->amount,
-        ]);
-        $datedOffsets = $offsetLedgers->map(fn ($row) => [
-            'date' => Carbon::parse($row->effective_at ?: $row->created_at ?: now()),
-            'amount' => (float) $row->amount,
-        ]);
-        $datedInvoices = $paidInvoices->map(fn ($inv) => [
-            'date' => Carbon::parse($inv->paid_at ?: $inv->issued_at ?: $inv->created_at ?: now()),
-            'amount' => (float) $inv->subtotal_amount,
-        ]);
+        [$buckets, $granularityLabel] = $this->buildTrendBuckets($datedEarnings, $datedOffsets, $datedInvoices, $cutoff, $period);
+        $this->accumulateTrendBuckets($buckets, $datedEarnings, $datedOffsets, $datedInvoices);
 
-        $allDates = $datedEarnings->pluck('date')
-            ->merge($datedInvoices->pluck('date'))
-            ->merge($datedOffsets->pluck('date'));
+        return $this->formatEarningsTrendChart($buckets, $granularityLabel);
+    }
 
+    /**
+     * @return array{0: array<int, array<string, mixed>>, 1: string}
+     */
+    private function buildTrendBuckets(
+        Collection $datedEarnings,
+        Collection $datedOffsets,
+        Collection $datedInvoices,
+        ?Carbon $cutoff,
+        string $period
+    ): array {
+        $allDates = $datedEarnings->pluck('date')->merge($datedInvoices->pluck('date'))->merge($datedOffsets->pluck('date'));
         $nowEnd = now()->copy()->endOfDay();
         $defaultStart = match ($period) {
             '7d' => now()->copy()->startOfDay()->subDays(6),
@@ -966,10 +1004,7 @@ class VendorAnalyticsService
             default => now()->copy()->subWeeks(5)->startOfWeek(),
         };
 
-        $minDate = $allDates->isNotEmpty() ? $allDates->min()->copy()->startOfDay() : $defaultStart;
-        if ($cutoff !== null) {
-            $minDate = $cutoff->copy()->startOfDay();
-        }
+        $minDate = $cutoff !== null ? $cutoff->copy()->startOfDay() : ($allDates->isNotEmpty() ? $allDates->min()->copy()->startOfDay() : $defaultStart);
         $maxDate = $allDates->isNotEmpty() ? $allDates->max()->copy()->endOfDay() : $nowEnd;
         if ($maxDate->lt($nowEnd->copy()->startOfDay())) {
             $maxDate = $nowEnd;
@@ -985,91 +1020,74 @@ class VendorAnalyticsService
                 $startDay = $minDate->copy()->startOfDay();
                 $dayCount = min(10, max(5, (int) $startDay->diffInDays($maxDate) + 1));
             }
-            $granularityLabel = 'Daily';
             for ($i = 0; $i < $dayCount; $i++) {
                 $dStart = $startDay->copy()->addDays($i)->startOfDay();
-                $buckets[] = [
-                    'label' => $dStart->format('d M'),
-                    'start' => $dStart,
-                    'end' => $dStart->copy()->endOfDay(),
-                    'earning' => 0.0,
-                    'orders' => 0,
-                    'counter_cash_offset' => 0.0,
-                ];
+                $buckets[] = ['label' => $dStart->format('d M'), 'start' => $dStart, 'end' => $dStart->copy()->endOfDay(), 'earning' => 0.0, 'orders' => 0, 'counter_cash_offset' => 0.0];
             }
-        } else {
-            $bucketCount = match ($period) {
-                '30d' => 6,
-                '90d' => 10,
-                default => min(10, max(5, (int) ceil($totalDays / 7))),
-            };
-            $granularityLabel = ($totalDays <= 70 && $period !== '30d' && $period !== '90d') ? 'Weekly' : 'Multi-Day';
-
-            $baseSpan = intdiv($totalDays, $bucketCount);
-            $remainder = $totalDays % $bucketCount;
-            $cursor = $minDate->copy()->startOfDay();
-
-            for ($i = 0; $i < $bucketCount; $i++) {
-                $daysInBucket = max(1, $baseSpan + ($i < $remainder ? 1 : 0));
-                $bStart = $cursor->copy()->startOfDay();
-                $bEnd = ($i === $bucketCount - 1)
-                    ? $maxDate->copy()->endOfDay()
-                    : $bStart->copy()->addDays($daysInBucket - 1)->endOfDay();
-
-                $buckets[] = [
-                    'label' => $bStart->format('d M'),
-                    'start' => $bStart,
-                    'end' => $bEnd,
-                    'earning' => 0.0,
-                    'orders' => 0,
-                    'counter_cash_offset' => 0.0,
-                ];
-
-                $cursor = $bEnd->copy()->addSecond()->startOfDay();
-            }
+            return [$buckets, 'Daily'];
         }
+
+        $bucketCount = match ($period) {
+            '30d' => 6,
+            '90d' => 10,
+            default => min(10, max(5, (int) ceil($totalDays / 7))),
+        };
+        $granularityLabel = ($totalDays <= 70 && $period !== '30d' && $period !== '90d') ? 'Weekly' : 'Multi-Day';
+        $baseSpan = intdiv($totalDays, $bucketCount);
+        $remainder = $totalDays % $bucketCount;
+        $cursor = $minDate->copy()->startOfDay();
+
+        for ($i = 0; $i < $bucketCount; $i++) {
+            $daysInBucket = max(1, $baseSpan + ($i < $remainder ? 1 : 0));
+            $bStart = $cursor->copy()->startOfDay();
+            $bEnd = ($i === $bucketCount - 1) ? $maxDate->copy()->endOfDay() : $bStart->copy()->addDays($daysInBucket - 1)->endOfDay();
+            $buckets[] = ['label' => $bStart->format('d M'), 'start' => $bStart, 'end' => $bEnd, 'earning' => 0.0, 'orders' => 0, 'counter_cash_offset' => 0.0];
+            $cursor = $bEnd->copy()->addSecond()->startOfDay();
+        }
+
+        return [$buckets, $granularityLabel];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $buckets
+     */
+    private function accumulateTrendBuckets(array &$buckets, Collection $datedEarnings, Collection $datedOffsets, Collection $datedInvoices): void
+    {
+        $assign = static function (array &$buckets, Carbon $date, callable $updater): void {
+            foreach ($buckets as $bi => $b) {
+                if ($date->betweenIncluded($b['start'], $b['end'])) {
+                    $updater($buckets[$bi]);
+                    return;
+                }
+            }
+        };
 
         foreach ($datedEarnings as $e) {
-            foreach ($buckets as $bi => $b) {
-                if ($e['date']->betweenIncluded($b['start'], $b['end'])) {
-                    $buckets[$bi]['earning'] = round($buckets[$bi]['earning'] + $e['amount'], 2);
-                    break;
-                }
-            }
+            $assign($buckets, $e['date'], static fn (array &$b) => $b['earning'] = round($b['earning'] + $e['amount'], 2));
         }
         foreach ($datedOffsets as $off) {
-            foreach ($buckets as $bi => $b) {
-                if ($off['date']->betweenIncluded($b['start'], $b['end'])) {
-                    $buckets[$bi]['counter_cash_offset'] = round($buckets[$bi]['counter_cash_offset'] + $off['amount'], 2);
-                    break;
-                }
-            }
+            $assign($buckets, $off['date'], static fn (array &$b) => $b['counter_cash_offset'] = round($b['counter_cash_offset'] + $off['amount'], 2));
         }
         foreach ($datedInvoices as $inv) {
-            foreach ($buckets as $bi => $b) {
-                if ($inv['date']->betweenIncluded($b['start'], $b['end'])) {
-                    $buckets[$bi]['orders']++;
-                    break;
+            $assign($buckets, $inv['date'], static function (array &$b) use ($datedEarnings, $inv): void {
+                $b['orders']++;
+                if ($datedEarnings->isEmpty()) {
+                    $b['earning'] = round($b['earning'] + $inv['amount'], 2);
                 }
-            }
+            });
         }
-        if ($datedEarnings->isEmpty() && $datedInvoices->isNotEmpty()) {
-            foreach ($datedInvoices as $inv) {
-                foreach ($buckets as $bi => $b) {
-                    if ($inv['date']->betweenIncluded($b['start'], $b['end'])) {
-                        $buckets[$bi]['earning'] = round($buckets[$bi]['earning'] + $inv['amount'], 2);
-                        break;
-                    }
-                }
-            }
-        }
+    }
 
+    /**
+     * @param  array<int, array<string, mixed>>  $buckets
+     */
+    private function formatEarningsTrendChart(array $buckets, string $granularityLabel): array
+    {
         $svgW = 640;
         $svgH = 170;
         $padX = 34;
         $padTop = 18;
-        $padBottom = 24;
-        $plotH = $svgH - $padTop - $padBottom;
+        $plotH = $svgH - $padTop - 24;
         $plotW = $svgW - (2 * $padX);
         $maxEarning = max(100.0, ...array_map(fn ($b) => (float) $b['earning'], $buckets));
         $ptCount = max(1, count($buckets));
@@ -1089,449 +1107,330 @@ class VendorAnalyticsService
                 'y' => $y,
             ];
         }
+
         $firstX = $seriesPoints[0]['x'] ?? $padX;
         $lastX = $seriesPoints[count($seriesPoints) - 1]['x'] ?? ($svgW - $padX);
         $baseY = $padTop + $plotH;
-        $areaPoints = "{$firstX},{$baseY} " . implode(' ', $svgPts) . " {$lastX},{$baseY}";
-
         $mid = max(1, (int) floor(count($seriesPoints) / 2));
         $firstHalf = array_slice($seriesPoints, 0, $mid);
         $secondHalf = array_slice($seriesPoints, $mid);
         $prevAvg = count($firstHalf) > 0 ? array_sum(array_column($firstHalf, 'earning')) / count($firstHalf) : 0.0;
         $recentAvg = count($secondHalf) > 0 ? array_sum(array_column($secondHalf, 'earning')) / count($secondHalf) : 0.0;
-        $deltaPct = $prevAvg > 0.01
-            ? round((($recentAvg - $prevAvg) / $prevAvg) * 100, 1)
-            : ($recentAvg > 0 ? 100.0 : 0.0);
+        $deltaPct = $prevAvg > 0.01 ? round((($recentAvg - $prevAvg) / $prevAvg) * 100, 1) : ($recentAvg > 0 ? 100.0 : 0.0);
         $direction = $deltaPct > 1.0 ? 'UP' : ($deltaPct < -1.0 ? 'DOWN' : 'STEADY');
-        $trendLabel = $direction === 'UP' ? 'Going Up ▲' : ($direction === 'DOWN' ? 'Going Down ▼' : 'Steady ●');
 
-        // 2. Reviews & Paid Line Items for Demand / Popularity Ranking
-        $reviews = empty($scopedShopIds)
-            ? collect()
-            : ShopReview::with('repairRequest:id,title,issue_category,device_type')
-                ->whereIn('repair_shop_id', $scopedShopIds)
-                ->where('is_hidden', false)
-                ->when($cutoff !== null, fn ($q) => $q->where('created_at', '>=', $cutoff))
-                ->get(['id', 'repair_shop_id', 'repair_request_id', 'rating', 'service_provided', 'review_comment']);
+        return [
+            'granularity' => $granularityLabel,
+            'direction' => $direction,
+            'trend_label' => $direction === 'UP' ? 'Going Up ▲' : ($direction === 'DOWN' ? 'Going Down ▼' : 'Steady ●'),
+            'rate_delta_pct' => $deltaPct,
+            'total_earning' => round(array_sum(array_column($seriesPoints, 'earning')), 2),
+            'total_orders' => array_sum(array_column($seriesPoints, 'orders')),
+            'total_counter_cash_offset' => round(array_sum(array_column($seriesPoints, 'counter_cash_offset')), 2),
+            'svg_width' => $svgW,
+            'svg_height' => $svgH,
+            'polyline_earning' => implode(' ', $svgPts),
+            'area_earning' => "{$firstX},{$baseY} " . implode(' ', $svgPts) . " {$lastX},{$baseY}",
+            'points' => $seriesPoints,
+        ];
+    }
 
-        $paidLineItems = empty($scopedShopIds)
-            ? collect()
-            : InvoiceLineItem::whereHas('invoice', function ($iq) use ($scopedShopIds, $cutoff) {
-                $iq->whereIn('shop_id', $scopedShopIds)->where('status', 'PAID');
-                if ($cutoff !== null) {
-                    $iq->whereRaw('COALESCE(paid_at, issued_at, created_at) >= ?', [$cutoff]);
-                }
-            })->get(['invoice_id', 'shop_service_id', 'title', 'description', 'quantity', 'total_price']);
+    /**
+     * Build shop repair-service catalog health, demand, and rating metrics.
+     */
+    protected function buildCatalogHealthStats(
+        array $scopedShopIds,
+        ?Carbon $cutoff,
+        Collection $reviews,
+        Collection $paidLineItems
+    ): array {
+        $completedRequests = empty($scopedShopIds) ? collect() : RepairRequest::whereIn('requested_shop_id', $scopedShopIds)
+            ->where('status', 'COMPLETED')
+            ->when($cutoff !== null, fn ($q) => $q->where('created_at', '>=', $cutoff))
+            ->get(['id', 'title', 'issue_category', 'device_type', 'quoted_final_amount']);
 
-        $completedRequests = empty($scopedShopIds)
-            ? collect()
-            : RepairRequest::whereIn('requested_shop_id', $scopedShopIds)
-                ->where('status', 'COMPLETED')
-                ->when($cutoff !== null, fn ($q) => $q->where('created_at', '>=', $cutoff))
-                ->get(['id', 'title', 'issue_category', 'device_type', 'quoted_final_amount']);
-
-        $matchesItem = function (string $needleText, string $targetTitle, ?string $targetCategory = null): bool {
-            $hay = strtolower(trim($needleText));
-            $tgt = strtolower(trim($targetTitle));
-            $cat = strtolower(trim((string) $targetCategory));
-            if ($hay === '' || $tgt === '') {
-                return false;
-            }
-            if (str_contains($hay, $tgt) || str_contains($tgt, $hay)) {
-                return true;
-            }
-            $families = [
-                ['display', 'screen', 'oled', 'amoled', 'lcd', 'glass', 'digitizer', 'backlight'],
-                ['battery', 'power', 'cell'],
-                ['keyboard', 'keycap', 'backlit'],
-                ['motherboard', 'logic', 'pmic', 'ic', 'mosfet', 'bga', 'board', 'short'],
-                ['fan', 'cooling', 'thermal', 'overheating', 'repaste', 'heatsink'],
-                ['charging', 'port', 'usb-c', 'type-c', 'lightning', 'tristar', 'charger', 'magsafe'],
-                ['ssd', 'nvme', 'storage', 'ram', 'memory'],
-                ['water', 'liquid', 'spill', 'ultrasonic', 'corrosion'],
-                ['solder', 'soldering', 'flux'],
-                ['hinge', 'ribbon', 'trackpad', 'touchpad', 'speaker'],
-            ];
-            foreach ($families as $fam) {
-                $inHay = false;
-                $inTgt = false;
-                foreach ($fam as $kw) {
-                    if (str_contains($hay, $kw)) {
-                        $inHay = true;
-                    }
-                    if (str_contains($tgt, $kw) || ($cat !== '' && str_contains($cat, $kw))) {
-                        $inTgt = true;
-                    }
-                }
-                if ($inHay && $inTgt) {
-                    return true;
-                }
-            }
-            return false;
-        };
-
-        $shopServices = empty($scopedShopIds)
-            ? collect()
-            : ShopService::with('shop:id,name,branch_name')
-                ->whereIn('shop_id', $scopedShopIds)
-                ->where('is_active', true)
-                ->orderBy('sort_order')
-                ->get();
+        $shopServices = empty($scopedShopIds) ? collect() : ShopService::with('shop:id,name,branch_name')
+            ->whereIn('shop_id', $scopedShopIds)->where('is_active', true)->orderBy('sort_order')->get();
 
         $svcStatsById = [];
         foreach ($paidLineItems as $li) {
-            if ($li->shop_service_id) {
-                $sid = (int) $li->shop_service_id;
-                if (!isset($svcStatsById[$sid])) {
-                    $svcStatsById[$sid] = ['invoices' => [], 'revenue' => 0.0];
-                }
-                $svcStatsById[$sid]['invoices'][(int) $li->invoice_id] = max(
-                    $svcStatsById[$sid]['invoices'][(int) $li->invoice_id] ?? 0,
-                    max(1, (int) $li->quantity)
-                );
-                $svcStatsById[$sid]['revenue'] = round($svcStatsById[$sid]['revenue'] + (float) $li->total_price, 2);
-            }
-        }
-
-        $serviceMetrics = $shopServices->map(function (ShopService $svc) use ($svcStatsById, $completedRequests, $reviews, $matchesItem) {
-            $stat = $svcStatsById[$svc->id] ?? null;
-            $salesCount = $stat ? array_sum($stat['invoices']) : 0;
-            $revenue = $stat ? (float) $stat['revenue'] : 0.0;
-
-            if ($salesCount === 0 && $completedRequests->isNotEmpty()) {
-                foreach ($completedRequests as $cr) {
-                    if ($matchesItem((string) ($cr->title . ' ' . $cr->issue_category), (string) $svc->name, $svc->issue_category)) {
-                        $salesCount++;
-                        $revenue += (float) ($cr->quoted_final_amount ?? $svc->base_price ?? 0);
-                    }
-                }
-            }
-
-            $matchedRatings = [];
-            foreach ($reviews as $rev) {
-                $revText = trim(($rev->service_provided ?? '') . ' ' . ($rev->repairRequest?->title ?? '') . ' ' . ($rev->repairRequest?->issue_category ?? ''));
-                if ($matchesItem($revText, (string) $svc->name, $svc->issue_category)) {
-                    $matchedRatings[] = (int) $rev->rating;
-                }
-            }
-
-            $reviewCount = count($matchedRatings);
-            $avgRating = $reviewCount > 0 ? round(array_sum($matchedRatings) / $reviewCount, 2) : null;
-
-            return [
-                'id' => (int) $svc->id,
-                'name' => $svc->name,
-                'category' => $svc->issue_category ?: $svc->device_type ?: 'Repair Service',
-                'price' => (float) ($svc->base_price ?? 0),
-                'sales_count' => $salesCount,
-                'revenue' => round($revenue, 2),
-                'avg_rating' => $avgRating,
-                'review_count' => $reviewCount,
-            ];
-        })->values();
-
-        $reviewedServices = $serviceMetrics->filter(fn ($s) => $s['review_count'] > 0)->values();
-        $popularSourceSvcs = $reviewedServices->isNotEmpty() ? $reviewedServices : $serviceMetrics;
-
-        $servicesAnalytics = [
-            'total_count' => $serviceMetrics->count(),
-            'most_demanding' => $serviceMetrics->sort(function ($a, $b) {
-                return ($b['sales_count'] <=> $a['sales_count'])
-                    ?: ($b['revenue'] <=> $a['revenue'])
-                    ?: ($b['price'] <=> $a['price']);
-            })->take(3)->values()->all(),
-            'least_demanding' => $serviceMetrics->sort(function ($a, $b) {
-                return ($a['sales_count'] <=> $b['sales_count'])
-                    ?: ($a['revenue'] <=> $b['revenue'])
-                    ?: ($a['id'] <=> $b['id']);
-            })->take(3)->values()->all(),
-            'most_popular' => $popularSourceSvcs->sort(function ($a, $b) {
-                return (($b['avg_rating'] ?? 0) <=> ($a['avg_rating'] ?? 0))
-                    ?: ($b['review_count'] <=> $a['review_count'])
-                    ?: ($b['sales_count'] <=> $a['sales_count']);
-            })->take(3)->values()->all(),
-            'least_popular' => $popularSourceSvcs->sort(function ($a, $b) {
-                return (($a['avg_rating'] ?? 5.0) <=> ($b['avg_rating'] ?? 5.0))
-                    ?: ($b['review_count'] <=> $a['review_count'])
-                    ?: ($a['sales_count'] <=> $b['sales_count']);
-            })->take(3)->values()->all(),
-        ];
-
-        $totalPartsCount = empty($scopedShopIds)
-            ? 0
-            : SparePartListing::whereIn('shop_id', $scopedShopIds)
-                ->where('is_active', true)
-                ->count();
-
-        $sparePartColumns = [
-            'id', 'shop_id', 'slug', 'title', 'part_category', 'brand',
-            'base_price', 'normal_price', 'offer_enabled', 'offer_price',
-            'offer_discount_pct', 'offer_starts_at', 'offer_ends_at',
-            'sold_count', 'returned_count', 'stock_quantity',
-        ];
-
-        $preparedLineItems = [];
-        foreach ($paidLineItems as $li) {
-            $liTitle = strtolower(trim((string) $li->title));
-            if ($liTitle === '') {
+            if (!$li->shop_service_id) {
                 continue;
             }
-            $preparedLineItems[] = [
-                'title' => $liTitle,
-                'quantity' => (int) $li->quantity,
-                'total_price' => (float) $li->total_price,
-            ];
+            $sid = (int) $li->shop_service_id;
+            $svcStatsById[$sid] ??= ['invoices' => [], 'revenue' => 0.0];
+            $svcStatsById[$sid]['invoices'][(int) $li->invoice_id] = max($svcStatsById[$sid]['invoices'][(int) $li->invoice_id] ?? 0, max(1, (int) $li->quantity));
+            $svcStatsById[$sid]['revenue'] = round($svcStatsById[$sid]['revenue'] + (float) $li->total_price, 2);
         }
 
-        $keywordFamilies = [
-            ['display', 'screen', 'oled', 'amoled', 'lcd', 'glass', 'digitizer', 'backlight'],
-            ['battery', 'power', 'cell'],
-            ['keyboard', 'keycap', 'backlit'],
-            ['motherboard', 'logic', 'pmic', 'ic', 'mosfet', 'bga', 'board', 'short'],
-            ['fan', 'cooling', 'thermal', 'overheating', 'repaste', 'heatsink'],
-            ['charging', 'port', 'usb-c', 'type-c', 'lightning', 'tristar', 'charger', 'magsafe'],
-            ['ssd', 'nvme', 'storage', 'ram', 'memory'],
-            ['water', 'liquid', 'spill', 'ultrasonic', 'corrosion'],
-            ['solder', 'soldering', 'flux'],
-            ['hinge', 'ribbon', 'trackpad', 'touchpad', 'speaker'],
-        ];
+        $serviceMetrics = $shopServices->map(fn (ShopService $svc) => $this->computeServiceMetricRow($svc, $svcStatsById[$svc->id] ?? null, $completedRequests, $reviews))->values();
 
-        $preparedPartReviews = [];
-        $activeReviewFamilyIndices = [];
+        return $this->assembleDemandPopularitySplits($serviceMetrics, $serviceMetrics->count(), true);
+    }
+
+    private function computeServiceMetricRow(ShopService $svc, ?array $stat, Collection $completedRequests, Collection $reviews): array
+    {
+        $salesCount = $stat ? array_sum($stat['invoices']) : 0;
+        $revenue = $stat ? (float) $stat['revenue'] : 0.0;
+
+        if ($salesCount === 0) {
+            foreach ($completedRequests as $cr) {
+                if ($this->matchesCatalogKeywords((string) ($cr->title . ' ' . $cr->issue_category), (string) $svc->name, $svc->issue_category)) {
+                    $salesCount++;
+                    $revenue += (float) ($cr->quoted_final_amount ?? $svc->base_price ?? 0);
+                }
+            }
+        }
+
+        $matchedRatings = [];
+        foreach ($reviews as $rev) {
+            $revText = trim(($rev->service_provided ?? '') . ' ' . ($rev->repairRequest?->title ?? '') . ' ' . ($rev->repairRequest?->issue_category ?? ''));
+            if ($this->matchesCatalogKeywords($revText, (string) $svc->name, $svc->issue_category)) {
+                $matchedRatings[] = (int) $rev->rating;
+            }
+        }
+
+        $reviewCount = count($matchedRatings);
+
+        return [
+            'id' => (int) $svc->id,
+            'name' => $svc->name,
+            'category' => $svc->issue_category ?: $svc->device_type ?: 'Repair Service',
+            'price' => (float) ($svc->base_price ?? 0),
+            'sales_count' => $salesCount,
+            'revenue' => round($revenue, 2),
+            'avg_rating' => $reviewCount > 0 ? round(array_sum($matchedRatings) / $reviewCount, 2) : null,
+            'review_count' => $reviewCount,
+        ];
+    }
+
+    /**
+     * Build spare-parts demand, popularity, and revenue split analytics.
+     */
+    protected function buildTopItemsAndRevenueSplit(
+        array $scopedShopIds,
+        ?Carbon $cutoff,
+        Collection $reviews,
+        Collection $paidLineItems
+    ): array {
+        $totalPartsCount = empty($scopedShopIds) ? 0 : SparePartListing::whereIn('shop_id', $scopedShopIds)->where('is_active', true)->count();
+        $preparedLineItems = $this->preparePaidLineItemsForParts($paidLineItems);
+        [$preparedPartReviews, $activeFamilies] = $this->preparePartReviewSignals($reviews);
+        $spareParts = $this->fetchCandidateSpareParts($scopedShopIds, $totalPartsCount, $preparedLineItems, $preparedPartReviews, $activeFamilies);
+
+        $partMetrics = $spareParts->map(fn (SparePartListing $part) => $this->computePartMetricRow($part, $preparedLineItems, $preparedPartReviews, $cutoff))->values();
+
+        return $this->assembleDemandPopularitySplits($partMetrics, $totalPartsCount, false);
+    }
+
+    private function preparePaidLineItemsForParts(Collection $paidLineItems): array
+    {
+        $prepared = [];
+        foreach ($paidLineItems as $li) {
+            $liTitle = strtolower(trim((string) $li->title));
+            if ($liTitle !== '') {
+                $prepared[] = ['title' => $liTitle, 'quantity' => (int) $li->quantity, 'total_price' => (float) $li->total_price];
+            }
+        }
+        return $prepared;
+    }
+
+    /**
+     * @return array{0: array<int, array<string, mixed>>, 1: array<int, int>}
+     */
+    private function preparePartReviewSignals(Collection $reviews): array
+    {
+        $prepared = [];
+        $activeFamilies = [];
         foreach ($reviews as $rev) {
             $revText = strtolower(trim(($rev->service_provided ?? '') . ' ' . ($rev->review_comment ?? '') . ' ' . ($rev->repairRequest?->title ?? '')));
             if ($revText === '') {
                 continue;
             }
-            $revFamSet = [];
-            foreach ($keywordFamilies as $fi => $fam) {
-                foreach ($fam as $kw) {
-                    if (str_contains($revText, $kw)) {
-                        $revFamSet[$fi] = true;
-                        $activeReviewFamilyIndices[$fi] = true;
-                        break;
-                    }
-                }
+            $revFamSet = $this->detectKeywordFamilies($revText);
+            foreach ($revFamSet as $fi => $_) {
+                $activeFamilies[$fi] = true;
             }
-            $preparedPartReviews[] = [
-                'text' => $revText,
-                'rating' => (int) $rev->rating,
-                'families' => $revFamSet,
-            ];
+            $prepared[] = ['text' => $revText, 'rating' => (int) $rev->rating, 'families' => $revFamSet];
         }
-        $activeReviewFamilyList = array_keys($activeReviewFamilyIndices);
+        return [$prepared, array_keys($activeFamilies)];
+    }
 
-        if ($totalPartsCount === 0) {
-            $spareParts = collect();
-        } elseif ($totalPartsCount <= 250) {
-            $spareParts = SparePartListing::whereIn('shop_id', $scopedShopIds)
-                ->where('is_active', true)
-                ->get($sparePartColumns);
-        } else {
-            $topSoldIds = SparePartListing::whereIn('shop_id', $scopedShopIds)
-                ->where('is_active', true)
-                ->orderByDesc('sold_count')
-                ->orderBy('id')
-                ->limit(40)
-                ->pluck('id')
-                ->all();
-
-            $bottomSoldIds = SparePartListing::whereIn('shop_id', $scopedShopIds)
-                ->where('is_active', true)
-                ->orderBy('sold_count')
-                ->orderBy('id')
-                ->limit(40)
-                ->pluck('id')
-                ->all();
-
-            $lowestIdFallback = SparePartListing::whereIn('shop_id', $scopedShopIds)
-                ->where('is_active', true)
-                ->orderBy('id')
-                ->limit(20)
-                ->pluck('id')
-                ->all();
-
-            $matchedPartIds = [];
-            if (!empty($preparedLineItems) || !empty($preparedPartReviews)) {
-                $liteParts = DB::table('spare_part_listings')
-                    ->whereIn('shop_id', $scopedShopIds)
-                    ->where('is_active', true)
-                    ->get(['id', 'title', 'part_category']);
-
-                foreach ($liteParts as $lp) {
-                    $titleLower = strtolower(trim((string) ($lp->title ?? '')));
-                    if ($titleLower === '') {
-                        continue;
-                    }
-
-                    $isMatched = false;
-                    foreach ($preparedLineItems as $li) {
-                        if (str_contains($li['title'], $titleLower)) {
-                            $isMatched = true;
-                            break;
-                        }
-                    }
-
-                    if (!$isMatched && !empty($preparedPartReviews)) {
-                        $catLower = strtolower(trim((string) ($lp->part_category ?? '')));
-                        $partFamHits = [];
-                        foreach ($activeReviewFamilyList as $fi) {
-                            foreach ($keywordFamilies[$fi] as $kw) {
-                                if (str_contains($titleLower, $kw) || ($catLower !== '' && str_contains($catLower, $kw))) {
-                                    $partFamHits[$fi] = true;
-                                    break;
-                                }
-                            }
-                        }
-
-                        foreach ($preparedPartReviews as $pr) {
-                            if (str_contains($pr['text'], $titleLower) || str_contains($titleLower, $pr['text'])) {
-                                $isMatched = true;
-                                break;
-                            }
-                            if (!empty($partFamHits)) {
-                                foreach ($partFamHits as $fi => $_) {
-                                    if (isset($pr['families'][$fi])) {
-                                        $isMatched = true;
-                                        break 2;
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if ($isMatched) {
-                        $matchedPartIds[] = (int) $lp->id;
-                    }
-                }
-            }
-
-            $candidateIds = array_values(array_unique(array_merge(
-                array_map('intval', $topSoldIds),
-                array_map('intval', $bottomSoldIds),
-                array_map('intval', $lowestIdFallback),
-                $matchedPartIds
-            )));
-
-            $spareParts = empty($candidateIds)
-                ? collect()
-                : SparePartListing::whereIn('id', $candidateIds)
-                    ->where('is_active', true)
-                    ->get($sparePartColumns);
+    private function fetchCandidateSpareParts(
+        array $scopedShopIds,
+        int $totalPartsCount,
+        array $preparedLineItems,
+        array $preparedPartReviews,
+        array $activeFamilyList
+    ): Collection {
+        if ($totalPartsCount === 0 || empty($scopedShopIds)) {
+            return collect();
         }
-
-        $partMetrics = $spareParts->map(function (SparePartListing $part) use ($preparedLineItems, $preparedPartReviews, $keywordFamilies, $cutoff) {
-            $unitPrice = $part->effectiveBasePrice();
-            $titleLower = strtolower(trim((string) $part->title));
-            $catLower = strtolower(trim((string) ($part->part_category ?? '')));
-
-            $invoiceQty = 0;
-            $invoiceRevenue = 0.0;
-            if ($titleLower !== '') {
-                foreach ($preparedLineItems as $li) {
-                    if (str_contains($li['title'], $titleLower)) {
-                        $invoiceQty += $li['quantity'];
-                        $invoiceRevenue += $li['total_price'];
-                    }
-                }
-            }
-            if ($cutoff !== null) {
-                $salesCount = $invoiceQty;
-                $revenue = round($invoiceRevenue, 2);
-            } else {
-                $salesCount = $invoiceQty > 0 ? $invoiceQty : (int) $part->sold_count;
-                $revenue = $invoiceQty > 0 ? round($invoiceRevenue, 2) : round($salesCount * $unitPrice, 2);
-            }
-
-            $matchedRatings = [];
-            if ($titleLower !== '' && !empty($preparedPartReviews)) {
-                $partFamSet = [];
-                foreach ($keywordFamilies as $fi => $fam) {
-                    foreach ($fam as $kw) {
-                        if (str_contains($titleLower, $kw) || ($catLower !== '' && str_contains($catLower, $kw))) {
-                            $partFamSet[$fi] = true;
-                            break;
-                        }
-                    }
-                }
-
-                foreach ($preparedPartReviews as $pr) {
-                    $hit = str_contains($pr['text'], $titleLower) || str_contains($titleLower, $pr['text']);
-                    if (!$hit && !empty($partFamSet)) {
-                        foreach ($partFamSet as $fi => $_) {
-                            if (isset($pr['families'][$fi])) {
-                                $hit = true;
-                                break;
-                            }
-                        }
-                    }
-                    if ($hit) {
-                        $matchedRatings[] = $pr['rating'];
-                    }
-                }
-            }
-            $reviewCount = count($matchedRatings);
-            $avgRating = $reviewCount > 0 ? round(array_sum($matchedRatings) / $reviewCount, 2) : null;
-
-            return [
-                'id' => (int) $part->id,
-                'slug' => $part->slug,
-                'title' => $part->title,
-                'category' => $part->part_category,
-                'brand' => $part->brand,
-                'price' => $unitPrice,
-                'stock_quantity' => (int) $part->stock_quantity,
-                'sales_count' => $salesCount,
-                'returned_count' => (int) ($part->returned_count ?? 0),
-                'revenue' => $revenue,
-                'avg_rating' => $avgRating,
-                'review_count' => $reviewCount,
-            ];
-        })->values();
-
-        $reviewedParts = $partMetrics->filter(fn ($p) => $p['review_count'] > 0)->values();
-        $popularSourceParts = $reviewedParts->isNotEmpty() ? $reviewedParts : $partMetrics;
-
-        $partsAnalytics = [
-            'total_count' => $totalPartsCount,
-            'most_demanding' => $partMetrics->sort(function ($a, $b) {
-                return ($b['sales_count'] <=> $a['sales_count'])
-                    ?: ($b['revenue'] <=> $a['revenue']);
-            })->take(3)->values()->all(),
-            'least_demanding' => $partMetrics->sort(function ($a, $b) {
-                return ($a['sales_count'] <=> $b['sales_count'])
-                    ?: ($a['revenue'] <=> $b['revenue'])
-                    ?: ($a['id'] <=> $b['id']);
-            })->take(3)->values()->all(),
-            'most_popular' => $popularSourceParts->sort(function ($a, $b) {
-                return (($b['avg_rating'] ?? 0) <=> ($a['avg_rating'] ?? 0))
-                    ?: ($b['review_count'] <=> $a['review_count'])
-                    ?: ($b['sales_count'] <=> $a['sales_count']);
-            })->take(3)->values()->all(),
-            'least_popular' => $popularSourceParts->sort(function ($a, $b) {
-                return (($a['avg_rating'] ?? 5.0) <=> ($b['avg_rating'] ?? 5.0))
-                    ?: ($b['review_count'] <=> $a['review_count'])
-                    ?: ($a['sales_count'] <=> $b['sales_count']);
-            })->take(3)->values()->all(),
+        $columns = [
+            'id', 'shop_id', 'slug', 'title', 'part_category', 'brand',
+            'base_price', 'normal_price', 'offer_enabled', 'offer_price',
+            'offer_discount_pct', 'offer_starts_at', 'offer_ends_at',
+            'sold_count', 'returned_count', 'stock_quantity',
         ];
+        if ($totalPartsCount <= 250) {
+            return SparePartListing::whereIn('shop_id', $scopedShopIds)->where('is_active', true)->get($columns);
+        }
+
+        $topSoldIds = SparePartListing::whereIn('shop_id', $scopedShopIds)->where('is_active', true)->orderByDesc('sold_count')->orderBy('id')->limit(40)->pluck('id')->all();
+        $bottomSoldIds = SparePartListing::whereIn('shop_id', $scopedShopIds)->where('is_active', true)->orderBy('sold_count')->orderBy('id')->limit(40)->pluck('id')->all();
+        $lowestIdFallback = SparePartListing::whereIn('shop_id', $scopedShopIds)->where('is_active', true)->orderBy('id')->limit(20)->pluck('id')->all();
+        $matchedIds = $this->matchSparePartIdsToSignals($scopedShopIds, $preparedLineItems, $preparedPartReviews, $activeFamilyList);
+        $candidateIds = array_values(array_unique(array_merge(array_map('intval', $topSoldIds), array_map('intval', $bottomSoldIds), array_map('intval', $lowestIdFallback), $matchedIds)));
+
+        return empty($candidateIds) ? collect() : SparePartListing::whereIn('id', $candidateIds)->where('is_active', true)->get($columns);
+    }
+
+    private function matchSparePartIdsToSignals(array $scopedShopIds, array $preparedLineItems, array $preparedPartReviews, array $activeFamilyList): array
+    {
+        if (empty($preparedLineItems) && empty($preparedPartReviews)) {
+            return [];
+        }
+        $liteParts = DB::table('spare_part_listings')->whereIn('shop_id', $scopedShopIds)->where('is_active', true)->get(['id', 'title', 'part_category']);
+        $matchedIds = [];
+
+        foreach ($liteParts as $lp) {
+            $titleLower = strtolower(trim((string) ($lp->title ?? '')));
+            if ($titleLower === '') {
+                continue;
+            }
+            $catLower = strtolower(trim((string) ($lp->part_category ?? '')));
+            if ($this->partMatchesLineOrReviewSignals($titleLower, $catLower, $preparedLineItems, $preparedPartReviews, $activeFamilyList)) {
+                $matchedIds[] = (int) $lp->id;
+            }
+        }
+        return $matchedIds;
+    }
+
+    private function partMatchesLineOrReviewSignals(
+        string $titleLower,
+        string $catLower,
+        array $preparedLineItems,
+        array $preparedPartReviews,
+        array $activeFamilyList
+    ): bool {
+        foreach ($preparedLineItems as $li) {
+            if (str_contains($li['title'], $titleLower)) {
+                return true;
+            }
+        }
+        if (empty($preparedPartReviews)) {
+            return false;
+        }
+        $partFamHits = $this->detectKeywordFamilies($titleLower . ' ' . $catLower, $activeFamilyList);
+        foreach ($preparedPartReviews as $pr) {
+            if (str_contains($pr['text'], $titleLower) || str_contains($titleLower, $pr['text'])) {
+                return true;
+            }
+            if (array_intersect_key($partFamHits, $pr['families']) !== []) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function computePartMetricRow(SparePartListing $part, array $preparedLineItems, array $preparedPartReviews, ?Carbon $cutoff): array
+    {
+        $unitPrice = $part->effectiveBasePrice();
+        $titleLower = strtolower(trim((string) $part->title));
+        $catLower = strtolower(trim((string) ($part->part_category ?? '')));
+
+        $invoiceQty = 0;
+        $invoiceRevenue = 0.0;
+        if ($titleLower !== '') {
+            foreach ($preparedLineItems as $li) {
+                if (str_contains($li['title'], $titleLower)) {
+                    $invoiceQty += $li['quantity'];
+                    $invoiceRevenue += $li['total_price'];
+                }
+            }
+        }
+        $salesCount = $cutoff !== null ? $invoiceQty : ($invoiceQty > 0 ? $invoiceQty : (int) $part->sold_count);
+        $revenue = $cutoff !== null ? round($invoiceRevenue, 2) : ($invoiceQty > 0 ? round($invoiceRevenue, 2) : round($salesCount * $unitPrice, 2));
+
+        $matchedRatings = [];
+        if ($titleLower !== '' && !empty($preparedPartReviews)) {
+            $partFamSet = $this->detectKeywordFamilies($titleLower . ' ' . $catLower);
+            foreach ($preparedPartReviews as $pr) {
+                if (str_contains($pr['text'], $titleLower) || str_contains($titleLower, $pr['text']) || array_intersect_key($partFamSet, $pr['families']) !== []) {
+                    $matchedRatings[] = $pr['rating'];
+                }
+            }
+        }
+        $reviewCount = count($matchedRatings);
 
         return [
-            'earnings_trend' => [
-                'granularity' => $granularityLabel,
-                'direction' => $direction,
-                'trend_label' => $trendLabel,
-                'rate_delta_pct' => $deltaPct,
-                'total_earning' => round(array_sum(array_column($seriesPoints, 'earning')), 2),
-                'total_orders' => array_sum(array_column($seriesPoints, 'orders')),
-                'total_counter_cash_offset' => round(array_sum(array_column($seriesPoints, 'counter_cash_offset')), 2),
-                'svg_width' => $svgW,
-                'svg_height' => $svgH,
-                'polyline_earning' => implode(' ', $svgPts),
-                'area_earning' => $areaPoints,
-                'points' => $seriesPoints,
-            ],
-            'services' => $servicesAnalytics,
-            'spare_parts' => $partsAnalytics,
+            'id' => (int) $part->id,
+            'slug' => $part->slug,
+            'title' => $part->title,
+            'category' => $part->part_category,
+            'brand' => $part->brand,
+            'price' => $unitPrice,
+            'stock_quantity' => (int) $part->stock_quantity,
+            'sales_count' => $salesCount,
+            'returned_count' => (int) ($part->returned_count ?? 0),
+            'revenue' => $revenue,
+            'avg_rating' => $reviewCount > 0 ? round(array_sum($matchedRatings) / $reviewCount, 2) : null,
+            'review_count' => $reviewCount,
+        ];
+    }
+
+    /**
+     * @param  array<int, int>|null  $restrictToFamilyIndices
+     * @return array<int, bool>
+     */
+    private function detectKeywordFamilies(string $text, ?array $restrictToFamilyIndices = null): array
+    {
+        $hits = [];
+        $indices = $restrictToFamilyIndices ?? array_keys(self::KEYWORD_FAMILIES);
+        foreach ($indices as $fi) {
+            foreach (self::KEYWORD_FAMILIES[$fi] as $kw) {
+                if (str_contains($text, $kw)) {
+                    $hits[$fi] = true;
+                    break;
+                }
+            }
+        }
+        return $hits;
+    }
+
+    private function matchesCatalogKeywords(string $needleText, string $targetTitle, ?string $targetCategory = null): bool
+    {
+        $hay = strtolower(trim($needleText));
+        $tgt = strtolower(trim($targetTitle));
+        $cat = strtolower(trim((string) $targetCategory));
+        if ($hay === '' || $tgt === '') {
+            return false;
+        }
+        if (str_contains($hay, $tgt) || str_contains($tgt, $hay)) {
+            return true;
+        }
+        return array_intersect_key($this->detectKeywordFamilies($hay), $this->detectKeywordFamilies($tgt . ' ' . $cat)) !== [];
+    }
+
+    private function assembleDemandPopularitySplits(Collection $metrics, int $totalCount, bool $tieBreakMostDemandingByPrice): array
+    {
+        $reviewed = $metrics->filter(fn ($m) => $m['review_count'] > 0)->values();
+        $popularSource = $reviewed->isNotEmpty() ? $reviewed : $metrics;
+
+        return [
+            'total_count' => $totalCount,
+            'most_demanding' => $metrics->sort(fn ($a, $b) => ($b['sales_count'] <=> $a['sales_count'])
+                ?: ($b['revenue'] <=> $a['revenue'])
+                ?: ($tieBreakMostDemandingByPrice ? ($b['price'] <=> $a['price']) : 0))->take(3)->values()->all(),
+            'least_demanding' => $metrics->sort(fn ($a, $b) => ($a['sales_count'] <=> $b['sales_count'])
+                ?: ($a['revenue'] <=> $b['revenue'])
+                ?: ($a['id'] <=> $b['id']))->take(3)->values()->all(),
+            'most_popular' => $popularSource->sort(fn ($a, $b) => (($b['avg_rating'] ?? 0) <=> ($a['avg_rating'] ?? 0))
+                ?: ($b['review_count'] <=> $a['review_count'])
+                ?: ($b['sales_count'] <=> $a['sales_count']))->take(3)->values()->all(),
+            'least_popular' => $popularSource->sort(fn ($a, $b) => (($a['avg_rating'] ?? 5.0) <=> ($b['avg_rating'] ?? 5.0))
+                ?: ($b['review_count'] <=> $a['review_count'])
+                ?: ($a['sales_count'] <=> $b['sales_count']))->take(3)->values()->all(),
         ];
     }
 

@@ -166,8 +166,9 @@
                     @endif
 
                     <img id="spMainProductImage"
-                         src="{{ $gallery[0] }}"
+                         src="{{ $gallery[0] ?: $listing->fallbackImageUrl() }}"
                          alt="{{ $listing->title }}"
+                         decoding="async"
                          onerror="this.onerror=null;this.src='{{ e($listing->fallbackImageUrl()) }}';"
                          class="w-full h-full object-contain transition duration-300">
                 </div>
@@ -180,8 +181,10 @@
                                     onclick="window.spSwitchGalleryImage('{{ e($gUrl) }}', this)"
                                     data-keep-light
                                     class="sp-thumb-btn w-16 h-16 rounded-xl border-2 {{ $gIdx === 0 ? 'border-emerald-800 ring-2 ring-emerald-700/25' : 'border-emerald-900/15 opacity-80 hover:opacity-100' }} bg-white dark:bg-[#edf5ed] p-1.5 shrink-0 overflow-hidden transition">
-                                <img src="{{ $gUrl }}"
+                                <img src="{{ $gUrl ?: $listing->fallbackImageUrl() }}"
                                      alt="Thumbnail {{ $gIdx + 1 }}"
+                                     loading="lazy"
+                                     decoding="async"
                                      onerror="this.onerror=null;this.src='{{ e($listing->fallbackImageUrl()) }}';"
                                      class="w-full h-full object-contain">
                             </button>
@@ -899,9 +902,10 @@
                                     Sale!
                                 </span>
                             @endif
-                            <img src="{{ $rel->image_url }}"
+                            <img src="{{ $rel->image_url ?: $rel->fallbackImageUrl() }}"
                                  alt="{{ $rel->title }}"
                                  loading="lazy"
+                                 decoding="async"
                                  onerror="this.onerror=null;this.src='{{ e($rel->fallbackImageUrl()) }}';"
                                  class="w-full h-full object-contain group-hover:scale-105 transition">
                         </div>

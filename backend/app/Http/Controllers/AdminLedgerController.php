@@ -42,32 +42,64 @@ class AdminLedgerController extends Controller
      * ------------------------------------------------------------------------ */
     public function index(Request $request)
     {
-        // 1. Industry-Standard Treasury Cash Flows (External Cash Inflows vs Cash Outflows)
-        // Sub-ledger allocations (PLATFORM_COMMISSION, VENDOR_EARNING) partition customer inflow
-        // internally and must NOT be double-counted as separate cash credits/debits.
+        // 1. Consolidate Treasury Cash Flows & Sub-Ledger Rollups into 1 grouped query
         $cashInflowTypes  = ['CUSTOMER_PAYMENT', 'DELIVERY_FEE'];
         $cashOutflowTypes = ['VENDOR_PAYOUT', 'DELIVERY_PAYOUT', 'REFUND'];
 
-        $totalCredits = (float) FinancialLedger::where('direction', 'CREDIT')
-            ->whereIn('entry_type', array_merge($cashInflowTypes, ['ADJUSTMENT']))
-            ->sum('amount');
+        $ledgerAgg = FinancialLedger::select(
+            'entry_type',
+            'direction',
+            DB::raw('COUNT(*) as entry_count'),
+            DB::raw('SUM(amount) as total_amount')
+        )
+            ->groupBy('entry_type', 'direction')
+            ->get();
 
-        $totalDebits = (float) FinancialLedger::where('direction', 'DEBIT')
-            ->whereIn('entry_type', array_merge($cashOutflowTypes, ['ADJUSTMENT']))
-            ->sum('amount');
+        $totalCredits = 0.0;
+        $totalDebits = 0.0;
+        $grossCommissionEarned = 0.0;
+        $commissionReversals = 0.0;
+        $totalCustomerInflow = 0.0;
+        $totalDeliveryFees = 0.0;
+        $totalVendorDisbursed = 0.0;
+        $totalVendorAllocated = 0.0;
+        $totalRiderDisbursed = 0.0;
+        $totalRefunds = 0.0;
+        $distByType = [];
+
+        foreach ($ledgerAgg as $agg) {
+            $type = (string) $agg->entry_type;
+            $dir = strtoupper((string) $agg->direction);
+            $amt = (float) $agg->total_amount;
+            $cnt = (int) $agg->entry_count;
+
+            if ($dir === 'CREDIT' && (in_array($type, $cashInflowTypes, true) || $type === 'ADJUSTMENT')) {
+                $totalCredits += $amt;
+            }
+            if ($dir === 'DEBIT' && (in_array($type, $cashOutflowTypes, true) || $type === 'ADJUSTMENT')) {
+                $totalDebits += $amt;
+            }
+
+            match ($type) {
+                'PLATFORM_COMMISSION' => $dir === 'DEBIT' ? ($commissionReversals += $amt) : ($grossCommissionEarned += $amt),
+                'CUSTOMER_PAYMENT' => $totalCustomerInflow += $amt,
+                'DELIVERY_FEE' => $dir === 'CREDIT' ? ($totalDeliveryFees += $amt) : null,
+                'VENDOR_PAYOUT' => $totalVendorDisbursed += $amt,
+                'VENDOR_EARNING' => $totalVendorAllocated += $amt,
+                'DELIVERY_PAYOUT' => $totalRiderDisbursed += $amt,
+                'REFUND' => $totalRefunds += $amt,
+                default => null,
+            };
+
+            if (!isset($distByType[$type])) {
+                $distByType[$type] = ['entry_type' => $type, 'entry_count' => 0, 'total_amount' => 0.0];
+            }
+            $distByType[$type]['entry_count'] += $cnt;
+            $distByType[$type]['total_amount'] += $amt;
+        }
 
         // Actual Cash Treasury Balance held by Platform (Commission Reserve + Unsettled Vendor Escrow + Delivery Float)
         $netPlatformBalance = round($totalCredits - $totalDebits, 2);
-
-        // 2. Dynamic Platform Fee (5%–10% excl. delivery) & 100% Vendor Listed-Price Escrow Accounting
-        $grossCommissionEarned  = (float) FinancialLedger::where('entry_type', 'PLATFORM_COMMISSION')->where('direction', 'CREDIT')->sum('amount');
-        $commissionReversals    = (float) FinancialLedger::where('entry_type', 'PLATFORM_COMMISSION')->where('direction', 'DEBIT')->sum('amount');
-        $totalCustomerInflow    = (float) FinancialLedger::where('entry_type', 'CUSTOMER_PAYMENT')->sum('amount');
-        $totalDeliveryFees      = (float) FinancialLedger::where('entry_type', 'DELIVERY_FEE')->where('direction', 'CREDIT')->sum('amount');
-        $totalVendorDisbursed   = (float) FinancialLedger::where('entry_type', 'VENDOR_PAYOUT')->sum('amount');
-        $totalVendorAllocated   = (float) FinancialLedger::where('entry_type', 'VENDOR_EARNING')->sum('amount');
-        $totalRiderDisbursed    = (float) FinancialLedger::where('entry_type', 'DELIVERY_PAYOUT')->sum('amount');
-        $totalRefunds           = (float) FinancialLedger::where('entry_type', 'REFUND')->sum('amount');
 
         // Compute exact net commission & vendor clawbacks across dynamic 5%–10% shop rates
         $refundClawbackSummary  = self::computeRefundAccountingSummary();
@@ -87,30 +119,26 @@ class AdminLedgerController extends Controller
         // Platform Income Trend & Best Performing Workshops
         $biMetrics = self::buildShopPerformanceAndIncomeMetrics();
 
-        // Fund Distribution breakdown by entry_type (Ported from Original Meramot AdminFinancePage)
-        $rawDistribution = FinancialLedger::select(
-            'entry_type',
-            DB::raw('COUNT(*) as entry_count'),
-            DB::raw('SUM(amount) as total_amount')
-        )
-            ->groupBy('entry_type')
-            ->orderByDesc('total_amount')
-            ->get();
+        // Fund Distribution breakdown by entry_type
+        $rawDistribution = collect($distByType)
+            ->sortByDesc('total_amount')
+            ->values();
 
         $maxDistAmount = max(1.0, (float) ($rawDistribution->max('total_amount') ?? 1));
         $fundDistribution = $rawDistribution->map(function ($row) use ($maxDistAmount) {
             return [
-                'type' => $row->entry_type,
-                'label' => FinancialLedger::ENTRY_TYPES[$row->entry_type] ?? $row->entry_type,
-                'count' => (int) $row->entry_count,
-                'amount' => (float) $row->total_amount,
-                'share_pct' => round(((float) $row->total_amount / $maxDistAmount) * 100, 1),
+                'type' => $row['entry_type'],
+                'label' => FinancialLedger::ENTRY_TYPES[$row['entry_type']] ?? $row['entry_type'],
+                'count' => (int) $row['entry_count'],
+                'amount' => (float) $row['total_amount'],
+                'share_pct' => round(((float) $row['total_amount'] / $maxDistAmount) * 100, 1),
             ];
         });
 
         // 3. Filterable Query for Ledger Journal Table (Nawshad — Commit 4742c9c, fixed for PostgreSQL)
-        $query = FinancialLedger::with(['shop', 'payment'])
-            ->when(Schema::hasColumn('financial_ledgers', 'hidden_at'), fn ($q) => $q->whereNull('hidden_at'))
+        $hasHiddenAtCol = self::hasLedgerColumnCached('financial_ledgers', 'hidden_at');
+        $query = FinancialLedger::with(['shop:id,name', 'payment:id,payer_phone,payment_method,transaction_reference'])
+            ->when($hasHiddenAtCol, fn ($q) => $q->whereNull('hidden_at'))
             ->orderBy('id', 'asc');
 
         $colEntryId = ltrim(trim((string) $request->query('col_entry_id', '')), '#');
@@ -187,7 +215,7 @@ class AdminLedgerController extends Controller
             });
         }
 
-        $hasPayerPhone = Schema::hasColumn('payment_transactions', 'payer_phone');
+        $hasPayerPhone = self::hasLedgerColumnCached('payment_transactions', 'payer_phone');
 
         if ($colDescription !== '') {
             $descNeedle = '%' . strtolower($colDescription) . '%';
@@ -430,17 +458,25 @@ class AdminLedgerController extends Controller
     {
         $limit = max(1, min(50, (int) $request->input('limit', 20)));
 
-        $unsettledShops = FinancialLedger::query()
-            ->select('shop_id')
+        $candidateShopIds = FinancialLedger::query()
             ->whereNotNull('shop_id')
             ->whereIn('entry_type', ['VENDOR_EARNING', 'VENDOR_PAYOUT'])
-            ->groupBy('shop_id')
+            ->distinct()
             ->orderBy('shop_id', 'asc')
-            ->get()
-            ->map(function ($row) {
-                $summary = VendorPayoutController::computeShopEscrowSummary([(int) $row->shop_id]);
-                $row->unsettled_amount = (float) ($summary['unsettled_balance'] ?? 0.0);
-                return $row;
+            ->pluck('shop_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $batchSummaries = !empty($candidateShopIds)
+            ? VendorPayoutController::computeShopEscrowSummaryBatch($candidateShopIds)
+            : [];
+
+        $unsettledShops = collect($candidateShopIds)
+            ->map(function (int $shopId) use ($batchSummaries) {
+                return (object) [
+                    'shop_id' => $shopId,
+                    'unsettled_amount' => (float) ($batchSummaries[$shopId]['unsettled_balance'] ?? 0.0),
+                ];
             })
             ->filter(fn ($row) => $row->unsettled_amount > 0.009)
             ->take($limit)
@@ -770,21 +806,28 @@ class AdminLedgerController extends Controller
     }
 
     /**
-     * Count how many workshops currently hold a positive unsettled escrow balance.
+     * Count how many workshops currently hold a positive unsettled escrow balance (batched).
      */
     public static function countUnsettledShops(): int
     {
-        return FinancialLedger::query()
-            ->select('shop_id')
+        $candidateShopIds = FinancialLedger::query()
             ->whereNotNull('shop_id')
-            ->whereIn('entry_type', ['VENDOR_EARNING', 'VENDOR_PAYOUT'])
-            ->groupBy('shop_id')
-            ->get()
-            ->filter(function ($row) {
-                $summary = VendorPayoutController::computeShopEscrowSummary([(int) $row->shop_id]);
-                return ((float) ($summary['unsettled_balance'] ?? 0.0)) > 0.009;
-            })
-            ->count();
+            ->where('entry_type', 'VENDOR_EARNING')
+            ->distinct()
+            ->pluck('shop_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if (empty($candidateShopIds)) {
+            return 0;
+        }
+
+        $summaries = VendorPayoutController::computeShopEscrowSummaryBatch($candidateShopIds);
+
+        return count(array_filter(
+            $summaries,
+            fn (array $s) => ((float) ($s['unsettled_balance'] ?? 0.0)) > 0.009
+        ));
     }
 
     /**
@@ -878,9 +921,13 @@ class AdminLedgerController extends Controller
                 ->keyBy('payment_id')
             : collect();
 
-        $shopRates = RepairShop::with('vendorProfile')
-            ->get()
-            ->mapWithKeys(fn ($s) => [(int) $s->id => ServicePackageController::resolveCommissionRatePct($s) / 100.0]);
+        $refundShopIds = $refundRows->pluck('shop_id')->filter()->unique()->values()->all();
+        $shopRates = empty($refundShopIds)
+            ? collect()
+            : RepairShop::with('vendorProfile:id,commission_rate')
+                ->whereIn('id', $refundShopIds)
+                ->get(['id', 'vendor_profile_id'])
+                ->mapWithKeys(fn ($s) => [(int) $s->id => ServicePackageController::resolveCommissionRatePct($s) / 100.0]);
 
         $byShop = [];
         $totalVendor = 0.0;
@@ -972,14 +1019,28 @@ class AdminLedgerController extends Controller
         );
     }
 
+    private static function hasLedgerColumnCached(string $table, string $column): bool
+    {
+        static $cache = [];
+        $key = "{$table}.{$column}";
+        if (array_key_exists($key, $cache) && !app()->environment('testing')) {
+            return $cache[$key];
+        }
+        $exists = Schema::hasColumn($table, $column);
+        if (!app()->environment('testing')) {
+            $cache[$key] = $exists;
+        }
+        return $exists;
+    }
+
     /**
      * Build ranked Best Performing Workshops & chronological Platform Income Rate Trend Analytics.
      */
     public static function buildShopPerformanceAndIncomeMetrics(): array
     {
-        $shops = RepairShop::with('vendorProfile')
+        $shops = RepairShop::with('vendorProfile:id,verification_status,commission_rate')
             ->where('is_active', true)
-            ->get();
+            ->get(['id', 'vendor_profile_id', 'name', 'city', 'area', 'rating', 'review_count']);
 
         $ledgerByShop = FinancialLedger::whereNotNull('shop_id')
             ->whereIn('entry_type', ['VENDOR_EARNING', 'PLATFORM_COMMISSION', 'DELIVERY_FEE'])

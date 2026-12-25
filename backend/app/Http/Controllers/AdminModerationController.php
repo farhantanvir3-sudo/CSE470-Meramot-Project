@@ -130,12 +130,12 @@ class AdminModerationController extends Controller
             }
 
             if ($banUser && $author && $author->role !== 'admin') {
-                $author->update([
+                $author->forceFill([
                     'status' => 'banned',
                     'ban_reason' => $reason,
                     'banned_at' => now(),
                     'is_active' => true,
-                ]);
+                ])->save();
 
                 Cart::where('user_id', $author->id)->where('status', 'ACTIVE')->delete();
             }
@@ -225,7 +225,7 @@ class AdminModerationController extends Controller
             : 'The review has been deleted, the workshop rating has been recalculated, and the author has been notified via email and in-app alert.';
 
         $redirectTo = (string) ($validated['redirect_to'] ?? '');
-        if ($redirectTo !== '' && str_starts_with($redirectTo, '/')) {
+        if ($redirectTo !== '' && str_starts_with($redirectTo, '/') && !str_starts_with($redirectTo, '//') && !str_contains($redirectTo, '\\')) {
             return redirect($redirectTo)->with('success', $flash);
         }
 
@@ -252,12 +252,12 @@ class AdminModerationController extends Controller
         $admin = $request->user();
 
         DB::transaction(function () use ($target, $reason, $admin, $request) {
-            $target->update([
+            $target->forceFill([
                 'status' => 'banned',
                 'ban_reason' => $reason,
                 'banned_at' => now(),
                 'is_active' => true,
-            ]);
+            ])->save();
 
             Cart::where('user_id', $target->id)->where('status', 'ACTIVE')->delete();
 
@@ -319,12 +319,12 @@ class AdminModerationController extends Controller
 
         DB::transaction(function () use ($target, $admin, $request) {
             $prevReason = $target->ban_reason;
-            $target->update([
+            $target->forceFill([
                 'status' => 'active',
                 'ban_reason' => null,
                 'banned_at' => null,
                 'is_active' => true,
-            ]);
+            ])->save();
 
             ModerationLog::create([
                 'admin_id' => $admin->id,
@@ -411,11 +411,11 @@ class AdminModerationController extends Controller
 
             DB::transaction(function () use ($targetUser, $action, $violation, $reason, $admin, $request) {
                 if ($action === 'suspend') {
-                    $targetUser->update([
+                    $targetUser->forceFill([
                         'status' => 'banned',
                         'ban_reason' => "[Suspended] {$reason}",
                         'banned_at' => now(),
-                    ]);
+                    ])->save();
                     Cart::where('user_id', $targetUser->id)->where('status', 'ACTIVE')->delete();
                 }
 

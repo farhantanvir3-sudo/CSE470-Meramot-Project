@@ -27,6 +27,98 @@ use Illuminate\Support\Str;
 class VendorPayoutController extends Controller
 {
     /**
+     * Compute deterministic 100% Vendor Net / Platform Fee escrow summary per shop ID in 4 batched queries.
+     *
+     * @param  int[]  $shopIds  Empty array computes summaries across all shops with ledger/payout activity.
+     * @return array<int, array<string, float>>
+     */
+    public static function computeShopEscrowSummaryBatch(array $shopIds = []): array
+    {
+        $normalizedIds = array_values(array_unique(array_filter(array_map('intval', $shopIds), fn (int $id) => $id > 0)));
+
+        $ledgerRows = FinancialLedger::query()
+            ->whereNotNull('shop_id')
+            ->when($normalizedIds !== [], fn ($q) => $q->whereIn('shop_id', $normalizedIds))
+            ->whereIn('entry_type', ['CUSTOMER_PAYMENT', 'PLATFORM_COMMISSION', 'VENDOR_EARNING', 'VENDOR_PAYOUT'])
+            ->select('shop_id', 'entry_type', 'direction', DB::raw('SUM(amount) as total_amount'))
+            ->groupBy('shop_id', 'entry_type', 'direction')
+            ->get();
+
+        $codOwedByShop = FinancialLedger::query()
+            ->whereNotNull('shop_id')
+            ->when($normalizedIds !== [], fn ($q) => $q->whereIn('shop_id', $normalizedIds))
+            ->where('entry_type', 'ADJUSTMENT')
+            ->where('direction', 'DEBIT')
+            ->where(function ($q) {
+                $q->whereRaw("LOWER(COALESCE(description, '')) LIKE ?", ['%counter cash commission offset%'])
+                  ->orWhereHas('payment', fn ($pq) => $pq->where('payment_method', 'CASH'));
+            })
+            ->select('shop_id', DB::raw('SUM(amount) as total_amount'))
+            ->groupBy('shop_id')
+            ->pluck('total_amount', 'shop_id');
+
+        $pendingByShop = VendorPayout::query()
+            ->whereNotNull('shop_id')
+            ->when($normalizedIds !== [], fn ($q) => $q->whereIn('shop_id', $normalizedIds))
+            ->where('status', 'PENDING')
+            ->select('shop_id', DB::raw('SUM(amount) as total_amount'))
+            ->groupBy('shop_id')
+            ->pluck('total_amount', 'shop_id');
+
+        $clawbacksByShop = AdminLedgerController::computeShopVendorClawbacks($normalizedIds);
+
+        $ledgerGrouped = [];
+        foreach ($ledgerRows as $row) {
+            $sid = (int) $row->shop_id;
+            $type = (string) $row->entry_type;
+            $dir = strtoupper((string) $row->direction);
+            $amt = (float) $row->total_amount;
+
+            $ledgerGrouped[$sid][$type] = ($ledgerGrouped[$sid][$type] ?? 0.0) + $amt;
+            $ledgerGrouped[$sid]["{$type}:{$dir}"] = ($ledgerGrouped[$sid]["{$type}:{$dir}"] ?? 0.0) + $amt;
+        }
+
+        $targetShopIds = $normalizedIds !== []
+            ? $normalizedIds
+            : array_values(array_unique(array_merge(
+                array_keys($ledgerGrouped),
+                array_map('intval', $codOwedByShop->keys()->all()),
+                array_map('intval', $pendingByShop->keys()->all()),
+                array_map('intval', array_keys($clawbacksByShop))
+            )));
+
+        $summaries = [];
+        foreach ($targetShopIds as $sid) {
+            $sLedger = $ledgerGrouped[$sid] ?? [];
+            $grossInflow = (float) ($sLedger['CUSTOMER_PAYMENT'] ?? 0.0);
+            $commissionCredit = (float) ($sLedger['PLATFORM_COMMISSION:CREDIT'] ?? 0.0);
+            $commissionDebit = (float) ($sLedger['PLATFORM_COMMISSION:DEBIT'] ?? 0.0);
+            $vendorAllocated = (float) ($sLedger['VENDOR_EARNING'] ?? 0.0);
+            $paidOut = round((float) ($sLedger['VENDOR_PAYOUT'] ?? 0.0), 2);
+            $refundClawback = (float) ($clawbacksByShop[$sid] ?? 0.0);
+
+            $netAllocated = max(0.0, round($vendorAllocated - $refundClawback, 2));
+            $pendingRequested = round((float) ($pendingByShop[$sid] ?? 0.0), 2);
+            $codCommissionOwed = round((float) ($codOwedByShop[$sid] ?? 0.0), 2);
+            $unsettledBalance = max(0.0, round($netAllocated - $paidOut - $codCommissionOwed, 2));
+            $availableToRequest = max(0.0, round($unsettledBalance - $pendingRequested, 2));
+
+            $summaries[$sid] = [
+                'gross_inflow' => round($grossInflow, 2),
+                'commission_deducted' => max(0.0, round($commissionCredit - $commissionDebit, 2)),
+                'cod_commission_owed' => $codCommissionOwed,
+                'net_allocated' => $netAllocated,
+                'paid_out' => $paidOut,
+                'pending_requested' => $pendingRequested,
+                'unsettled_balance' => $unsettledBalance,
+                'available_to_request' => $availableToRequest,
+            ];
+        }
+
+        return $summaries;
+    }
+
+    /**
      * Compute deterministic 90% Vendor Net / 10% Platform Commission escrow summary for shop IDs.
      */
     public static function computeShopEscrowSummary(array $shopIds): array
@@ -44,30 +136,48 @@ class VendorPayoutController extends Controller
             ];
         }
 
-        $grossInflow = (float) FinancialLedger::whereIn('shop_id', $shopIds)
-            ->where('entry_type', 'CUSTOMER_PAYMENT')
-            ->sum('amount');
+        if (count($shopIds) === 1) {
+            $sid = (int) reset($shopIds);
+            return self::computeShopEscrowSummaryBatch([$sid])[$sid] ?? [
+                'gross_inflow' => 0.0,
+                'commission_deducted' => 0.0,
+                'cod_commission_owed' => 0.0,
+                'net_allocated' => 0.0,
+                'paid_out' => 0.0,
+                'pending_requested' => 0.0,
+                'unsettled_balance' => 0.0,
+                'available_to_request' => 0.0,
+            ];
+        }
 
-        $commissionCredit = (float) FinancialLedger::whereIn('shop_id', $shopIds)
-            ->where('entry_type', 'PLATFORM_COMMISSION')
-            ->where('direction', 'CREDIT')
-            ->sum('amount');
+        $ledgerRows = FinancialLedger::whereIn('shop_id', $shopIds)
+            ->whereIn('entry_type', ['CUSTOMER_PAYMENT', 'PLATFORM_COMMISSION', 'VENDOR_EARNING', 'VENDOR_PAYOUT'])
+            ->select('entry_type', 'direction', DB::raw('SUM(amount) as total_amount'))
+            ->groupBy('entry_type', 'direction')
+            ->get();
 
-        $commissionDebit = (float) FinancialLedger::whereIn('shop_id', $shopIds)
-            ->where('entry_type', 'PLATFORM_COMMISSION')
-            ->where('direction', 'DEBIT')
-            ->sum('amount');
+        $grossInflow = 0.0;
+        $commissionCredit = 0.0;
+        $commissionDebit = 0.0;
+        $vendorAllocated = 0.0;
+        $paidOutRaw = 0.0;
 
-        $vendorAllocated = (float) FinancialLedger::whereIn('shop_id', $shopIds)
-            ->where('entry_type', 'VENDOR_EARNING')
-            ->sum('amount');
+        foreach ($ledgerRows as $row) {
+            $amt = (float) $row->total_amount;
+            $dir = strtoupper((string) $row->direction);
+            match ($row->entry_type) {
+                'CUSTOMER_PAYMENT' => $grossInflow += $amt,
+                'PLATFORM_COMMISSION' => $dir === 'DEBIT' ? ($commissionDebit += $amt) : ($commissionCredit += $amt),
+                'VENDOR_EARNING' => $vendorAllocated += $amt,
+                'VENDOR_PAYOUT' => $paidOutRaw += $amt,
+                default => null,
+            };
+        }
 
         $refundClawback = AdminLedgerController::computeTotalVendorClawback($shopIds);
 
         $netAllocated = max(0.0, round($vendorAllocated - $refundClawback, 2));
-        $paidOut = round((float) FinancialLedger::whereIn('shop_id', $shopIds)
-            ->where('entry_type', 'VENDOR_PAYOUT')
-            ->sum('amount'), 2);
+        $paidOut = round($paidOutRaw, 2);
 
         $pendingRequested = round((float) VendorPayout::whereIn('shop_id', $shopIds)
             ->where('status', 'PENDING')
@@ -219,24 +329,40 @@ class VendorPayoutController extends Controller
             'statuses' => $statuses,
         ];
 
-        // Eligible unsettled workshops for 1-click Admin direct settlement
-        $shopsWithEscrow = RepairShop::with('vendorProfile.user')
-            ->orderBy('name')
-            ->get()
-            ->map(function (RepairShop $shop) {
-                $summary = self::computeShopEscrowSummary([$shop->id]);
-                $shop->escrow_summary = $summary;
-                return $shop;
-            })
-            ->filter(fn (RepairShop $shop) => $shop->escrow_summary['unsettled_balance'] > 0.009)
-            ->values();
+        // Eligible unsettled workshops for 1-click Admin direct settlement (batched GROUP BY shop_id)
+        $escrowSummaries = self::computeShopEscrowSummaryBatch();
+        $unsettledShopIds = array_keys(array_filter(
+            $escrowSummaries,
+            fn (array $s) => ($s['unsettled_balance'] ?? 0.0) > 0.009
+        ));
+
+        $shopsWithEscrow = empty($unsettledShopIds)
+            ? collect()
+            : RepairShop::with('vendorProfile.user')
+                ->whereIn('id', $unsettledShopIds)
+                ->orderBy('name')
+                ->get()
+                ->map(function (RepairShop $shop) use ($escrowSummaries) {
+                    $shop->escrow_summary = $escrowSummaries[$shop->id];
+                    return $shop;
+                })
+                ->values();
+
+        $pendingStats = VendorPayout::where('status', 'PENDING')
+            ->selectRaw('COUNT(*) as pending_count, COALESCE(SUM(amount), 0) as pending_amount')
+            ->first();
+
+        $payoutTotals = FinancialLedger::whereIn('entry_type', ['VENDOR_PAYOUT', 'DELIVERY_PAYOUT'])
+            ->select('entry_type', DB::raw('COALESCE(SUM(amount), 0) as total_amount'))
+            ->groupBy('entry_type')
+            ->pluck('total_amount', 'entry_type');
 
         $kpis = [
-            'pending_count' => VendorPayout::where('status', 'PENDING')->count(),
-            'pending_amount' => round((float) VendorPayout::where('status', 'PENDING')->sum('amount'), 2),
+            'pending_count' => (int) ($pendingStats->pending_count ?? 0),
+            'pending_amount' => round((float) ($pendingStats->pending_amount ?? 0.0), 2),
             'unsettled_workshop_pool' => round((float) $shopsWithEscrow->sum(fn ($s) => $s->escrow_summary['unsettled_balance']), 2),
-            'vendor_paid_total' => round((float) FinancialLedger::where('entry_type', 'VENDOR_PAYOUT')->sum('amount'), 2),
-            'rider_paid_total' => round((float) FinancialLedger::where('entry_type', 'DELIVERY_PAYOUT')->sum('amount'), 2),
+            'vendor_paid_total' => round((float) ($payoutTotals['VENDOR_PAYOUT'] ?? 0.0), 2),
+            'rider_paid_total' => round((float) ($payoutTotals['DELIVERY_PAYOUT'] ?? 0.0), 2),
         ];
 
         return view('admin.payouts.manage', compact(
@@ -478,12 +604,26 @@ class VendorPayoutController extends Controller
     {
         $user = $request->user();
         if (!$user) {
-            return redirect('/login');
+            return $request->expectsJson()
+                ? response()->json(['status' => 'error', 'message' => 'Authentication required.'], 401)
+                : redirect('/login');
+        }
+
+        if ($user->role !== 'vendor' && $user->role !== 'admin') {
+            abort(403, 'Approved vendor account required.');
         }
 
         $vp = VendorProfile::where('user_id', $user->id)->first();
         if (!$vp) {
-            return redirect()->back()->with('error', 'Vendor profile not found.');
+            return $request->expectsJson()
+                ? response()->json(['status' => 'error', 'message' => 'Vendor profile not found.'], 403)
+                : redirect()->route('vendor.apply')->with('error', 'Vendor profile not found.');
+        }
+
+        if ($user->role === 'vendor' && $vp->verification_status !== 'approved') {
+            return $request->expectsJson()
+                ? response()->json(['status' => 'error', 'message' => 'Vendor approval is required before configuring payouts.'], 403)
+                : redirect()->route('vendor.onboarding')->with('warning', 'Your vendor profile must be approved before configuring payouts.');
         }
 
         $validated = $request->validate([
@@ -514,12 +654,32 @@ class VendorPayoutController extends Controller
     {
         $user = $request->user();
         if (!$user) {
-            return redirect('/login');
+            return $request->expectsJson()
+                ? response()->json(['status' => 'error', 'message' => 'Authentication required.'], 401)
+                : redirect('/login');
+        }
+
+        if ($user->role !== 'vendor' && $user->role !== 'admin') {
+            abort(403, 'Approved vendor account required.');
         }
 
         $vp = VendorProfile::with('shops')->where('user_id', $user->id)->first();
+        if ($user->role === 'vendor') {
+            if (!$vp) {
+                return $request->expectsJson()
+                    ? response()->json(['status' => 'error', 'message' => 'Vendor profile not found.'], 403)
+                    : redirect()->route('vendor.apply');
+            }
+            if ($vp->verification_status !== 'approved') {
+                return $request->expectsJson()
+                    ? response()->json(['status' => 'error', 'message' => 'Vendor approval is required before requesting payouts.'], 403)
+                    : redirect()->route('vendor.onboarding')->with('warning', 'Your vendor profile must be approved before requesting payouts.');
+            }
+        }
         if (!$vp || $vp->shops->isEmpty()) {
-            return redirect('/vendor/dashboard?tab=payouts')->with('error', 'No workshop branch available for payout withdrawal.');
+            return $request->expectsJson()
+                ? response()->json(['status' => 'error', 'message' => 'No workshop branch available for payout withdrawal.'], 403)
+                : redirect('/vendor/dashboard?tab=payouts')->with('error', 'No workshop branch available for payout withdrawal.');
         }
 
         $validated = $request->validate([
@@ -537,18 +697,6 @@ class VendorPayoutController extends Controller
             abort(403, 'Selected branch does not belong to your vendor profile.');
         }
 
-        $summary = self::computeShopEscrowSummary([$targetShop->id]);
-        $available = $summary['available_to_request'];
-
-        if ($available < 100.0) {
-            return redirect('/vendor/dashboard?tab=payouts&shop_id=' . $targetShop->id)
-                ->with('warning', "Available withdrawable net balance for {$targetShop->name} is ৳" . number_format($available, 2) . " (minimum ৳100.00 required).");
-        }
-
-        $requestAmount = isset($validated['amount']) && (float) $validated['amount'] > 0
-            ? min($available, round((float) $validated['amount'], 2))
-            : $available;
-
         $method = strtoupper((string) ($validated['payout_method'] ?? $vp->payout_method ?? 'BKASH'));
         $account = trim((string) ($validated['payout_account_number'] ?? $vp->payout_account_number ?? $vp->phone ?? $user->phone ?? ''));
 
@@ -558,49 +706,89 @@ class VendorPayoutController extends Controller
             ]);
         }
 
-        $vp->update([
-            'payout_method' => $method,
-            'payout_account_number' => $account,
-        ]);
+        $txResult = DB::transaction(function () use ($targetShop, $vp, $validated, $method, $account, $user) {
+            /** @var RepairShop $lockedShop */
+            $lockedShop = RepairShop::with('vendorProfile')
+                ->whereKey($targetShop->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $ratePct = ServicePackageController::resolveCommissionRatePct($targetShop);
-        $commissionRef = round($requestAmount * ($ratePct / 100.0), 2);
-        $grossRef = round($requestAmount + $commissionRef, 2);
-        $refCode = 'VND-PYT-' . $targetShop->id . '-' . strtoupper(Str::random(5));
+            $summary = self::computeShopEscrowSummary([$lockedShop->id]);
+            $available = $summary['available_to_request'];
 
-        $payout = VendorPayout::create([
-            'shop_id' => $targetShop->id,
-            'amount' => $requestAmount,
-            'gross_reference_amount' => $grossRef,
-            'commission_deducted' => $commissionRef,
-            'currency' => 'BDT',
-            'payout_method' => $method,
-            'payout_account' => $account,
-            'status' => 'PENDING',
-            'reference_code' => $refCode,
-            'notes' => "Vendor withdrawal request for {$targetShop->name} (100% vendor price earning; {$ratePct}% buyer platform fee excl. delivery)",
-        ]);
+            if ($available < 100.0) {
+                return [
+                    'ok' => false,
+                    'available' => $available,
+                    'shop_name' => $lockedShop->name,
+                ];
+            }
 
-        AuditLog::create([
-            'actor_id' => $user->id,
-            'action' => 'vendor_payout_requested',
-            'target_resource' => "vendor_payouts:{$payout->id}",
-            'payload_before' => ['available_balance' => $available],
-            'payload_after' => [
-                'reference_code' => $refCode,
+            $requestAmount = isset($validated['amount']) && (float) $validated['amount'] > 0
+                ? min($available, round((float) $validated['amount'], 2))
+                : $available;
+
+            $vp->update([
+                'payout_method' => $method,
+                'payout_account_number' => $account,
+            ]);
+
+            $ratePct = ServicePackageController::resolveCommissionRatePct($lockedShop);
+            $commissionRef = round($requestAmount * ($ratePct / 100.0), 2);
+            $grossRef = round($requestAmount + $commissionRef, 2);
+            $refCode = 'VND-PYT-' . $lockedShop->id . '-' . strtoupper(Str::random(5));
+
+            $payout = VendorPayout::create([
+                'shop_id' => $lockedShop->id,
                 'amount' => $requestAmount,
-                'method' => $method,
-                'shop_id' => $targetShop->id,
-            ],
-            'ip_address' => request()->ip() ?? '127.0.0.1',
-        ]);
+                'gross_reference_amount' => $grossRef,
+                'commission_deducted' => $commissionRef,
+                'currency' => 'BDT',
+                'payout_method' => $method,
+                'payout_account' => $account,
+                'status' => 'PENDING',
+                'reference_code' => $refCode,
+                'notes' => "Vendor withdrawal request for {$lockedShop->name} (100% vendor price earning; {$ratePct}% buyer platform fee excl. delivery)",
+            ]);
+
+            AuditLog::create([
+                'actor_id' => $user->id,
+                'action' => 'vendor_payout_requested',
+                'target_resource' => "vendor_payouts:{$payout->id}",
+                'payload_before' => ['available_balance' => $available],
+                'payload_after' => [
+                    'reference_code' => $refCode,
+                    'amount' => $requestAmount,
+                    'method' => $method,
+                    'shop_id' => $lockedShop->id,
+                ],
+                'ip_address' => request()->ip() ?? '127.0.0.1',
+            ]);
+
+            return [
+                'ok' => true,
+                'payout' => $payout,
+                'ref_code' => $refCode,
+                'request_amount' => $requestAmount,
+                'shop_name' => $lockedShop->name,
+                'shop_id' => $lockedShop->id,
+            ];
+        });
+
+        if (!$txResult['ok']) {
+            return redirect('/vendor/dashboard?tab=payouts&shop_id=' . $targetShop->id)
+                ->with('warning', "Available withdrawable net balance for {$txResult['shop_name']} is ৳" . number_format($txResult['available'], 2) . " (minimum ৳100.00 required).");
+        }
+
+        $refCode = $txResult['ref_code'];
+        $requestAmount = $txResult['request_amount'];
 
         try {
             $notifier->notifyUser(
                 user: $user,
                 eventType: 'VENDOR_PAYOUT_REQUESTED',
                 title: "Payout Request Queued ({$refCode})",
-                message: "Your net withdrawal request of BDT " . number_format($requestAmount, 2) . " for {$targetShop->name} has been submitted to Meramot Treasury.",
+                message: "Your net withdrawal request of BDT " . number_format($requestAmount, 2) . " for {$txResult['shop_name']} has been submitted to Meramot Treasury.",
                 actionUrl: '/vendor/dashboard?tab=payouts',
                 severity: 'info',
                 sendEmail: true,
@@ -610,7 +798,7 @@ class VendorPayoutController extends Controller
             // Non-blocking notification
         }
 
-        return redirect('/vendor/dashboard?tab=payouts&shop_id=' . $targetShop->id)->with(
+        return redirect('/vendor/dashboard?tab=payouts&shop_id=' . $txResult['shop_id'])->with(
             'success',
             "Withdrawal request {$refCode} for ৳" . number_format($requestAmount, 2) . " queued for Admin disbursement ({$method} • {$account})."
         );

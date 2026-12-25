@@ -23,7 +23,7 @@ class VendorSmsSubscriptionAndMatchingTest extends TestCase
         static $counter = 1;
         $idx = $counter++;
 
-        $user = User::create([
+        $user = (new User())->forceFill([
             'name' => $overrides['owner_name'] ?? "Vendor User {$idx}",
             'email' => $overrides['email'] ?? "vendor{$idx}@example.org",
             'password' => Hash::make('Password123!'),
@@ -34,6 +34,7 @@ class VendorSmsSubscriptionAndMatchingTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $user->save();
 
         $profile = VendorProfile::create([
             'user_id' => $user->id,
@@ -89,7 +90,7 @@ class VendorSmsSubscriptionAndMatchingTest extends TestCase
     /** @test */
     public function relevant_vendor_matching_filters_irrelevant_shops_and_gates_sms_to_pro_subscribers(): void
     {
-        $customer = User::create([
+        $customer = (new User())->forceFill([
             'name' => 'Customer One',
             'email' => 'customer1@example.org',
             'password' => Hash::make('Password123!'),
@@ -97,6 +98,7 @@ class VendorSmsSubscriptionAndMatchingTest extends TestCase
             'phone' => '01812000111',
             'is_email_verified' => true,
         ]);
+        $customer->save();
 
         // 1. Relevant Dhaka Phone + Pro Subscriber -> In-App + Email + SMS
         [$proUser, $proProfile, $proShop] = $this->createVendorFixture([
@@ -214,7 +216,7 @@ class VendorSmsSubscriptionAndMatchingTest extends TestCase
     /** @test */
     public function vendor_bkash_trx_submission_admin_approval_rejection_and_manual_toggle_work(): void
     {
-        $admin = User::create([
+        $admin = (new User())->forceFill([
             'name' => 'Meramot Admin',
             'email' => 'admin@example.org',
             'password' => Hash::make('Password123!'),
@@ -223,6 +225,7 @@ class VendorSmsSubscriptionAndMatchingTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $admin->save();
 
         [$vendorUser, $vendorProfile] = $this->createVendorFixture([
             'shop_name' => 'Free Tier Workshop',
@@ -354,7 +357,7 @@ class VendorSmsSubscriptionAndMatchingTest extends TestCase
             'phone' => '',
             'is_phone_verified' => false,
         ]);
-        $vendorUser->update(['phone' => null, 'is_phone_verified' => false]);
+        $vendorUser->forceFill(['phone' => null, 'is_phone_verified' => false])->save();
         $vendorProfile->update(['phone' => null, 'alert_phone' => null]);
 
         $this->actingAs($vendorUser)

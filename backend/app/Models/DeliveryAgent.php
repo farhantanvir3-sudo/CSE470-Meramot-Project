@@ -57,6 +57,7 @@ class DeliveryAgent extends Model
     protected $hidden = [
         'company_password_vault',
         'status_otp_code',
+        'status_otp_expires_at',
     ];
 
     protected $casts = [

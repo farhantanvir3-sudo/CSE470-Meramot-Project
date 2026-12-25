@@ -94,6 +94,8 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
             <form method="POST" action="{{ route('payment.success') }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="tran_id" value="{{ $payment->transaction_reference }}">
+                <input type="hidden" name="mode" value="sandbox_simulator">
+                <input type="hidden" name="sandbox_sig" value="{{ $sandboxSigSuccess ?? \App\Http\Controllers\PaymentGatewayController::generateSandboxSignature($payment->transaction_reference, 'success') }}">
                 <input type="hidden" name="channel" :value="tab">
                 <input type="hidden" name="gateway_mode" value="meramot_sandbox_escrow">
                 <input type="hidden" name="wallet_masked" :value="tab === 'CARD' ? '4321-****-****-4242' : walletNumber">
@@ -146,6 +148,7 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
                 <form method="POST" action="{{ route('payment.fail') }}">
                     @csrf
                     <input type="hidden" name="tran_id" value="{{ $payment->transaction_reference }}">
+                    <input type="hidden" name="sandbox_sig" value="{{ $sandboxSigFail ?? \App\Http\Controllers\PaymentGatewayController::generateSandboxSignature($payment->transaction_reference, 'fail') }}">
                     <input type="hidden" name="error_reason" value="Simulated issuer decline / insufficient wallet balance">
                     <button type="submit" class="w-full rounded-md border border-red-300 bg-red-50 hover:bg-red-100 text-red-800 py-2.5 px-4 text-xs font-bold transition">
                         <i class="fa-solid fa-ban mr-1"></i> Simulate Declined Payment
@@ -155,6 +158,7 @@ Controller: PaymentGatewayController@showSandbox, handleSuccess, handleFail, han
                 <form method="POST" action="{{ route('payment.cancel') }}">
                     @csrf
                     <input type="hidden" name="tran_id" value="{{ $payment->transaction_reference }}">
+                    <input type="hidden" name="sandbox_sig" value="{{ $sandboxSigCancel ?? \App\Http\Controllers\PaymentGatewayController::generateSandboxSignature($payment->transaction_reference, 'cancel') }}">
                     <button type="submit" class="w-full rounded-md border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] text-[var(--foreground)] py-2.5 px-4 text-xs font-bold transition">
                         <i class="fa-solid fa-arrow-rotate-left mr-1"></i> Cancel &amp; Return to Checkout
                     </button>

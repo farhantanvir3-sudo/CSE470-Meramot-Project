@@ -328,7 +328,7 @@ class VendorFixedPriceServicesTest extends TestCase
 
         // Approve vendor & complete post-approval setup updating package selection to [$pkgB, $pkgC]
         $profile->update(['verification_status' => 'approved']);
-        $vendor->update(['role' => 'vendor']);
+        $vendor->forceFill(['role' => 'vendor'])->save();
         $shop->update(['is_active' => true, 'is_public' => true, 'accepts_direct_orders' => true]);
 
         $this->actingAs($vendor)->get('/vendor/setup-shop')->assertOk()->assertSee($pkgA->title);

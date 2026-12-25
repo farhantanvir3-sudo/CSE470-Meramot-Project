@@ -65,16 +65,24 @@
     <div class="mb-5 rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 md:p-4 shadow-sm">
         <form method="GET" action="{{ route('packages.catalog') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] gap-2.5 items-center text-xs">
             <input type="hidden" name="src" value="search">
-            <div class="relative sm:col-span-2 lg:col-span-1">
+            <div class="relative sm:col-span-2 lg:col-span-1" x-data="{ pkgQuery: @js((string) request('q', '')) }">
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"></i>
                 <input
                     type="text"
                     name="q"
+                    x-model="pkgQuery"
                     value="{{ request('q') }}"
                     placeholder="Search OS setup, cleaning, tune-up..."
                     data-i18n-placeholder="search_packages_placeholder"
-                    class="w-full rounded-md border border-[var(--border)] bg-white/85 dark:bg-[var(--mint-100)] pl-9 pr-4 py-2 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition"
+                    class="w-full rounded-md border border-[var(--border)] bg-white/85 dark:bg-[var(--mint-100)] pl-9 pr-8 py-2 text-xs text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition"
                 >
+                <button type="button"
+                        x-show="pkgQuery.trim().length > 0"
+                        x-cloak
+                        @click="pkgQuery = ''; $el.closest('div').querySelector('input[name=q]')?.focus()"
+                        aria-label="Clear package search"
+                        class="absolute right-2 top-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                        title="Clear search">✕</button>
             </div>
 
             <select name="category" class="w-full min-w-0 max-w-full truncate rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-medium text-[var(--foreground)] outline-none">
@@ -138,9 +146,9 @@
             @endphp
             <div data-package-card="{{ $pkgId }}" class="relative rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 min-w-0 shadow-sm hover:border-[var(--accent-dark)]/50 hover:shadow-md transition flex flex-col justify-between group">
                 <div>
-                    <!-- Category, Deal, Popularity & Best Deal Badges -->
+                    <!-- Category Kicker & Max-2 Deal/Highlight Badges -->
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] whitespace-nowrap">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)] truncate">
                             {{ $pkg->device_category }}
                         </span>
                         <div class="flex items-center gap-1.5 flex-wrap justify-end">
@@ -151,8 +159,7 @@
                                 <span class="text-[10px] font-semibold bg-emerald-800 text-white px-2 py-0.5 rounded whitespace-nowrap">
                                     Best Deal
                                 </span>
-                            @endif
-                            @if($pkg->is_popular)
+                            @elseif($pkg->is_popular)
                                 <span class="text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded inline-flex items-center gap-1 whitespace-nowrap">
                                     <i class="fa-solid fa-star text-[9px] text-amber-600"></i> Popular
                                 </span>
@@ -302,9 +309,18 @@
             <div class="col-span-full text-center py-12 rounded-lg border border-[var(--border)] bg-[var(--card)] p-8">
                 <i class="fa-solid fa-box-open text-2xl text-[var(--muted-foreground)] mb-3"></i>
                 <p class="text-sm font-semibold text-[var(--foreground)]" data-i18n="no_packages_found">No service packages match your filters.</p>
-                <a href="{{ route('packages.catalog') }}" class="mt-4 inline-flex rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)]" data-i18n="view_all_packages">
-                    View All Packages
-                </a>
+                <p class="mt-1 text-xs text-[var(--muted-foreground)]">Clear filters or browse spare parts and verified repair shops.</p>
+                <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <a href="{{ route('packages.catalog') }}" class="inline-flex rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)]" data-i18n="view_all_packages">
+                        View All Packages
+                    </a>
+                    <a href="/shops" class="inline-flex rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                        Explore Workshops
+                    </a>
+                    <a href="/spare-parts" class="inline-flex rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                        Browse Spare Parts
+                    </a>
+                </div>
             </div>
         @endforelse
     </div>

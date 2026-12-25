@@ -29,7 +29,7 @@ class VendorAnalyticsR15Test extends TestCase
 
     private function createUser(string $role, string $name = 'R15 User'): User
     {
-        return User::create([
+        return tap(new User(), fn (User $u) => $u->forceFill([
             'name' => $name,
             'email' => strtolower($role) . '-' . uniqid() . '@meramot.test',
             'password' => Hash::make('Password123!'),
@@ -39,7 +39,7 @@ class VendorAnalyticsR15Test extends TestCase
             'is_phone_verified' => true,
             'is_active' => true,
             'status' => 'active',
-        ]);
+        ])->save());
     }
 
     private function createVendorProfile(string $shopName, bool $isBranched = false, float $commissionRate = 8.0): array

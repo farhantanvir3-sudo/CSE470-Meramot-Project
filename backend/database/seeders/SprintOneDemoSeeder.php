@@ -80,17 +80,15 @@ class SprintOneDemoSeeder extends Seeder
          * 1. Feature R11: Pending & Rejected Vendor Applications for Admin Desk
          *    (Strictly 0.00 rating, 0 reviews, hidden & non-bookable before approval!)
          * -------------------------------------------------------------------- */
-        $pendingVendorUser1 = User::updateOrCreate(
-            ['email' => 'electrobench.applicant@meramot.demo'],
-            [
-                'name' => 'Tanvir Ahmed (ElectroBench Applicant)',
-                'username' => 'electrobench_applicant',
-                'password' => $passwordHash,
-                'phone' => '+8801715001122',
-                'role' => 'vendor',
-                'is_active' => true,
-            ]
-        );
+        $pendingVendorUser1 = User::firstOrNew(['email' => 'electrobench.applicant@meramot.demo']);
+        $pendingVendorUser1->forceFill([
+            'name' => 'Tanvir Ahmed (ElectroBench Applicant)',
+            'username' => 'electrobench_applicant',
+            'password' => $passwordHash,
+            'phone' => '+8801715001122',
+            'role' => 'vendor',
+            'is_active' => true,
+        ])->save();
 
         $pendingProfile1 = VendorProfile::updateOrCreate(
             ['user_id' => $pendingVendorUser1->id],
@@ -159,17 +157,15 @@ class SprintOneDemoSeeder extends Seeder
             $pendingShop1->servicePackages()->sync($electroPackageIds);
         }
 
-        $pendingVendorUser2 = User::updateOrCreate(
-            ['email' => 'ctg.microsolder@meramot.demo'],
-            [
-                'name' => 'Ariful Islam (Chattogram Applicant)',
-                'username' => 'karnaphuli_applicant',
-                'password' => $passwordHash,
-                'phone' => '+8801819003344',
-                'role' => 'vendor',
-                'is_active' => true,
-            ]
-        );
+        $pendingVendorUser2 = User::firstOrNew(['email' => 'ctg.microsolder@meramot.demo']);
+        $pendingVendorUser2->forceFill([
+            'name' => 'Ariful Islam (Chattogram Applicant)',
+            'username' => 'karnaphuli_applicant',
+            'password' => $passwordHash,
+            'phone' => '+8801819003344',
+            'role' => 'vendor',
+            'is_active' => true,
+        ])->save();
 
         $pendingProfile2 = VendorProfile::updateOrCreate(
             ['user_id' => $pendingVendorUser2->id],
@@ -233,17 +229,15 @@ class SprintOneDemoSeeder extends Seeder
             ]
         );
 
-        $rejectedVendorUser = User::updateOrCreate(
-            ['email' => 'unverified.corner@meramot.demo'],
-            [
-                'name' => 'Rashed Mia (Rejected Applicant)',
-                'username' => 'quickpatch_applicant',
-                'password' => $passwordHash,
-                'phone' => '+8801914005566',
-                'role' => 'vendor',
-                'is_active' => true,
-            ]
-        );
+        $rejectedVendorUser = User::firstOrNew(['email' => 'unverified.corner@meramot.demo']);
+        $rejectedVendorUser->forceFill([
+            'name' => 'Rashed Mia (Rejected Applicant)',
+            'username' => 'quickpatch_applicant',
+            'password' => $passwordHash,
+            'phone' => '+8801914005566',
+            'role' => 'vendor',
+            'is_active' => true,
+        ])->save();
 
         $rejectedAt = $now->copy()->subDays(2);
         $rejectedProfile = VendorProfile::updateOrCreate(

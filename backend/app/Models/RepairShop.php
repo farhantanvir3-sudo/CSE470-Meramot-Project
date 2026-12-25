@@ -131,11 +131,28 @@ class RepairShop extends Model
         return $this->hasMany(AiServiceSuggestion::class, 'repair_shop_id');
     }
 
+    public static function hasPackageDealColumns(): bool
+    {
+        static $cached = null;
+        if ($cached !== null && !app()->environment('testing')) {
+            return $cached;
+        }
+
+        $exists = Schema::hasTable('repair_shop_service_package')
+            && Schema::hasColumn('repair_shop_service_package', 'deal_enabled');
+
+        if (!app()->environment('testing')) {
+            $cached = $exists;
+        }
+
+        return $exists;
+    }
+
     public function servicePackages()
     {
         $relation = $this->belongsToMany(ServicePackage::class, 'repair_shop_service_package')->withTimestamps();
 
-        if (Schema::hasTable('repair_shop_service_package') && Schema::hasColumn('repair_shop_service_package', 'deal_enabled')) {
+        if (static::hasPackageDealColumns()) {
             $relation->withPivot([
                 'deal_enabled',
                 'deal_price',
@@ -203,6 +220,30 @@ class RepairShop extends Model
         }
 
         return collect([$this->area, $this->city])->filter()->implode(', ') ?: 'Bangladesh';
+    }
+
+    /**
+     * Externalized safe image URL for shop logos (proxies raster data URIs via MediaProxyController).
+     */
+    public function getDisplayLogoSrcAttribute(): ?string
+    {
+        $raw = trim((string) ($this->logo_url ?? ''));
+        if ($raw === '' || preg_match('/[\x00-\x1F\x7F]/', $raw)) {
+            return null;
+        }
+
+        if (preg_match('/^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i', $raw)) {
+            return route('media.shop-logo', [
+                'shop' => $this->id,
+                'v' => substr(md5($raw), 0, 10),
+            ]);
+        }
+
+        if (str_starts_with($raw, '//') || preg_match('/^(?:data|javascript|vbscript):/i', $raw)) {
+            return null;
+        }
+
+        return $raw;
     }
 
     /**
@@ -509,8 +550,7 @@ class RepairShop extends Model
 
         if (
             $hasPackageDeal === null
-            && Schema::hasTable('repair_shop_service_package')
-            && Schema::hasColumn('repair_shop_service_package', 'deal_enabled')
+            && static::hasPackageDealColumns()
         ) {
             return $this->servicePackages()
                 ->where('service_packages.is_active', true)
@@ -528,8 +568,7 @@ class RepairShop extends Model
      */
     public function scopeHasActiveServiceDeals(\Illuminate\Database\Eloquent\Builder $query, ?\Illuminate\Support\Carbon $at = null): \Illuminate\Database\Eloquent\Builder
     {
-        $hasPkgDealsCol = Schema::hasTable('repair_shop_service_package')
-            && Schema::hasColumn('repair_shop_service_package', 'deal_enabled');
+        $hasPkgDealsCol = static::hasPackageDealColumns();
 
         return $query->where(function ($q) use ($at, $hasPkgDealsCol) {
             $q->whereHas('services', function ($sQ) use ($at) {

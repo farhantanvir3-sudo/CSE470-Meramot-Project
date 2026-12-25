@@ -118,6 +118,13 @@ class AISummaryController extends Controller
             abort(403, 'Only approved workshops or administrators can trigger AI fault triage.');
         }
 
+        if ($user->role === 'vendor') {
+            $vp = VendorProfile::where('user_id', $user->id)->first();
+            if (!$vp || $vp->verification_status !== 'approved') {
+                abort(403, 'Your workshop must be approved before triggering AI fault triage.');
+            }
+        }
+
         $repairRequest = RepairRequest::findOrFail($id);
         $result = $this->summaryService->summarize($repairRequest, $user->id, true);
 
@@ -136,10 +143,35 @@ class AISummaryController extends Controller
      */
     public function generateSummary(Request $request, $requestId)
     {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Authentication required.',
+            ], 401);
+        }
+
         $repairRequest = RepairRequest::findOrFail($requestId);
+
+        $isOwnerCustomer = (int) $repairRequest->customer_id === (int) $user->id;
+        $isAdmin = $user->role === 'admin';
+        $isApprovedVendor = false;
+
+        if ($user->role === 'vendor') {
+            $vp = VendorProfile::where('user_id', $user->id)->first();
+            $isApprovedVendor = $vp && $vp->verification_status === 'approved';
+        }
+
+        if (!$isOwnerCustomer && !$isAdmin && !$isApprovedVendor) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unauthorized to view or generate AI summary for this request.',
+            ], 403);
+        }
+
         $result = $this->summaryService->summarize(
             $repairRequest,
-            $request->user()?->id,
+            $user->id,
             true
         );
 

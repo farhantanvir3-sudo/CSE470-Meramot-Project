@@ -41,8 +41,8 @@ Route::get('/geolocation/device-fix', [ShopDiscoveryController::class, 'detectLo
 
 // Feature R10: AI-Powered Repair Diagnostic Chat & Smart Form Suggestions (Gemini 4 Hydrogen)
 Route::prefix('ai-consultant')->group(function () {
-    Route::post('/message', [AIChatController::class, 'sendMessage']);
-    Route::post('/nearby-shops', [AIChatController::class, 'nearbyShops']);
+    Route::post('/message', [AIChatController::class, 'sendMessage'])->middleware('throttle:20,1,api_ai_chat_msg');
+    Route::post('/nearby-shops', [AIChatController::class, 'nearbyShops'])->middleware('throttle:20,1,api_ai_chat_shops');
 });
 Route::prefix('ai')->middleware('throttle:60,1')->group(function () {
     Route::get('/status', [AiFeatureController::class, 'status']);
@@ -54,8 +54,8 @@ Route::prefix('ai')->middleware('throttle:60,1')->group(function () {
 // Feature R11 & R15: Vendor Onboarding, Dual-Address & Multi-Branch Expansion
 Route::prefix('vendors')->group(function () {
     Route::get('/onboarding', [VendorOnboardingController::class, 'show']);
-    Route::post('/onboarding', [VendorOnboardingController::class, 'store'])->middleware('throttle:25,1');
     Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/onboarding', [VendorOnboardingController::class, 'store'])->middleware('throttle:25,1,api_vendor_onboarding');
         Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching']);
         Route::post('/branches', [VendorBranchController::class, 'storeBranch']);
         Route::patch('/branches/{shopId}', [VendorBranchController::class, 'updateBranchAddresses']);

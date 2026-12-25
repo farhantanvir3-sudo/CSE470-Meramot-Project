@@ -187,19 +187,19 @@
             <button
                 type="button"
                 @click="activeTab = 'branches'"
-                class="justify-center rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-[11px] sm:text-xs font-bold px-2.5 py-1.5 sm:px-4 sm:py-2 flex items-center gap-1 sm:gap-1.5 shadow-sm hover:opacity-90 transition whitespace-nowrap"
+                class="min-h-[40px] sm:min-h-0 justify-center rounded-md bg-[var(--accent-dark)] text-[var(--accent-foreground)] text-[11px] sm:text-xs font-bold px-2.5 py-2 sm:px-4 flex items-center gap-1 sm:gap-1.5 shadow-sm hover:opacity-90 transition whitespace-nowrap"
             >
                 <i class="fa-solid fa-code-branch"></i>
                 <span class="sm:hidden">Branches</span>
                 <span class="hidden sm:inline">Manage Branches</span>
             </button>
-            <a href="{{ $activeBranch ? '/vendor/setup-shop?shop_id=' . $activeBranch->id : '/vendor/setup-shop' }}" class="justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition flex items-center gap-1 whitespace-nowrap">
+            <a href="{{ $activeBranch ? '/vendor/setup-shop?shop_id=' . $activeBranch->id : '/vendor/setup-shop' }}" class="min-h-[40px] sm:min-h-0 justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition flex items-center gap-1 whitespace-nowrap">
                 <i class="fa-solid fa-sliders"></i>
                 <span class="sm:hidden">Pricing</span>
                 <span class="hidden sm:inline">Pricing &amp; Services</span>
             </a>
             @if($publicPreviewShop)
-                <a href="/shops/{{ $publicPreviewShop->slug }}" class="justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)] transition flex items-center whitespace-nowrap">
+                <a href="/shops/{{ $publicPreviewShop->slug }}" class="min-h-[40px] sm:min-h-0 justify-center rounded-md border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 sm:px-4 text-[11px] sm:text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-50)] transition flex items-center whitespace-nowrap">
                     <span class="sm:hidden">Public Shop &rarr;</span>
                     <span class="hidden sm:inline">View Public Shop &rarr;</span>
                 </a>
@@ -269,7 +269,7 @@
                 <a
                     href="/vendor/dashboard?shop_id=all"
                     :href="'/vendor/dashboard?shop_id=all&tab=' + activeTab"
-                    class="shrink-0 whitespace-nowrap rounded-md px-3 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold transition {{ $selectedShopId === 'all' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
+                    class="min-h-[40px] sm:min-h-0 inline-flex items-center shrink-0 whitespace-nowrap rounded-md px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold transition {{ $selectedShopId === 'all' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
                 >
                     All Branches ({{ count($branches) }})
                 </a>
@@ -277,7 +277,7 @@
                     <a
                         href="/vendor/dashboard?shop_id={{ $bItem->id }}"
                         :href="'/vendor/dashboard?shop_id={{ $bItem->id }}&tab=' + activeTab"
-                        class="shrink-0 whitespace-nowrap rounded-md px-3 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 {{ (string) $selectedShopId === (string) $bItem->id ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
+                        class="min-h-[40px] sm:min-h-0 shrink-0 whitespace-nowrap rounded-md px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 {{ (string) $selectedShopId === (string) $bItem->id ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
                     >
                         <i class="fa-solid fa-code-branch text-[10px]"></i>
                         <span>{{ $bItem->display_branch_tag ?: ($bItem->area . ' Shop') }}</span>
@@ -297,12 +297,12 @@
     </div>
 
     <!-- ── Dashboard Navigation Tabs ── -->
-    <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-1.5 lg:gap-2 border-b border-[var(--border)] pb-2.5 sm:pb-3 mb-3.5 sm:mb-6 text-[11px] sm:text-xs xl:text-sm">
+    <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-1.5 lg:gap-2 border-b border-[var(--border)] pb-2.5 sm:pb-3 mb-3.5 sm:mb-6 text-[11px] sm:text-xs xl:text-sm min-w-0">
         <button
             type="button"
             @click="activeTab = 'overview'"
             :class="activeTab === 'overview' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-chart-pie text-xs shrink-0"></i>
@@ -314,7 +314,7 @@
             type="button"
             @click="activeTab = 'branches'"
             :class="activeTab === 'branches' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-code-branch text-xs text-[var(--accent-dark)] shrink-0"></i>
@@ -328,7 +328,7 @@
             type="button"
             @click="activeTab = 'marketplace'"
             :class="activeTab === 'marketplace' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-gavel text-xs text-amber-600 shrink-0"></i>
@@ -342,7 +342,7 @@
             type="button"
             @click="activeTab = 'direct_orders'"
             :class="activeTab === 'direct_orders' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-box text-xs text-emerald-700 shrink-0"></i>
@@ -355,7 +355,7 @@
             type="button"
             @click="activeTab = 'assigned_jobs'"
             :class="activeTab === 'assigned_jobs' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-screwdriver-wrench text-xs text-[var(--accent-dark)] shrink-0"></i>
@@ -374,7 +374,7 @@
             @click="activeTab = 'services_deals'"
             data-vendor-services-deals-tab-btn
             :class="activeTab === 'services_deals' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-tags text-xs text-red-600 shrink-0"></i>
@@ -390,7 +390,7 @@
             type="button"
             @click="activeTab = 'spare_parts'"
             :class="activeTab === 'spare_parts' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-microchip text-xs text-rose-600 shrink-0"></i>
@@ -404,7 +404,7 @@
             @click="activeTab = 'vouchers'"
             data-vendor-vouchers-tab-btn
             :class="activeTab === 'vouchers' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-ticket text-xs text-[var(--accent-dark)] shrink-0"></i>
@@ -417,7 +417,7 @@
             type="button"
             @click="activeTab = 'payouts'"
             :class="activeTab === 'payouts' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border border-[var(--accent-dark)]/40 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-50)] border border-[var(--border)]/60 sm:border-transparent'"
-            class="justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-1.5 sm:py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-xl sm:rounded-md md:rounded-t-2xl px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-money-bill-transfer text-xs text-emerald-700 shrink-0"></i>
@@ -648,16 +648,18 @@
                 <a
                     href="{{ $vaExportHref }}"
                     :href="exportUrl"
-                    class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition whitespace-nowrap"
+                    x-data="{ exporting: false }"
+                    @click="exporting = true; setTimeout(() => { exporting = false; }, 1800)"
+                    class="min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition whitespace-nowrap"
                 >
-                    <i class="fa-solid fa-file-csv"></i>
-                    <span>Export CSV</span>
+                    <i class="fa-solid" :class="exporting ? 'fa-circle-notch fa-spin' : 'fa-file-csv'"></i>
+                    <span x-text="exporting ? 'Exporting...' : 'Export CSV'">Export CSV</span>
                 </a>
             </div>
         </div>
 
         <!-- 4 Summary KPI Cards -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 tabular-nums">
             <div class="meramot-card p-3 sm:p-5 min-w-0 shadow-sm">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Gross Inflow</span>
@@ -2127,14 +2129,45 @@
                 </template>
             </div>
         </div>
-        <div class="meramot-card p-4 sm:p-6 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="meramot-card p-4 sm:p-6 shadow-sm" x-data="{ orderQ: '', orderMode: 'all' }">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
                     <h3 class="font-bold text-base text-[var(--foreground)]">Incoming Direct Orders</h3>
                     <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Fixed-price package and workshop service bookings awaiting confirmation.</p>
                 </div>
                 <a href="/packages/catalog" class="text-xs font-bold text-[var(--accent-dark)] hover:underline whitespace-nowrap">View Service Packages &rarr;</a>
             </div>
+            @if(($directOrders ?? collect())->isNotEmpty())
+                <div class="mb-4 flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/70 p-2.5 text-xs">
+                    <div class="relative flex-1 min-w-0">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--muted-foreground)]"></i>
+                        <input type="text"
+                               x-model="orderQ"
+                               placeholder="Filter direct orders by #ID, title, or customer..."
+                               class="w-full min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                        <button type="button"
+                                x-show="orderQ.trim().length > 0"
+                                x-cloak
+                                @click="orderQ = ''"
+                                aria-label="Clear direct order filter"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <select x-model="orderMode" class="min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none">
+                            <option value="all">All Handovers</option>
+                            <option value="courier">Courier</option>
+                            <option value="inshop">In-Shop / Pickup</option>
+                        </select>
+                        <button type="button"
+                                x-show="orderQ.trim().length > 0 || orderMode !== 'all'"
+                                x-cloak
+                                @click="orderQ = ''; orderMode = 'all'"
+                                class="min-h-[40px] sm:min-h-[34px] rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            @endif
             <div class="space-y-3 sm:space-y-4 text-xs">
                 @forelse($directOrders ?? [] as $order)
                     @php
@@ -2177,7 +2210,8 @@
                             ->first(fn ($it) => !empty($it['include_installation']))['installation_fee_per_unit']
                             ?? ($quotedInstallQty > 0 ? round(((float) ($orderPricing['quoted_installation_subtotal'] ?? 0)) / $quotedInstallQty, 2) : null);
                     @endphp
-                    <div class="p-3.5 sm:p-4 rounded-lg bg-[var(--mint-100)] border-2 border-emerald-600 flex flex-col gap-3 shadow-sm">
+                    <div x-show="(!orderQ.trim() || @js(strtolower('#' . $order->id . ' ' . $order->title . ' ' . ($order->customer->name ?? ''))).includes(orderQ.trim().toLowerCase())) && (orderMode === 'all' || (orderMode === 'courier' && {{ $orderNeedsCourier ? 'true' : 'false' }}) || (orderMode === 'inshop' && {{ $orderNeedsCourier ? 'false' : 'true' }}))"
+                         class="p-3.5 sm:p-4 rounded-lg bg-[var(--mint-100)] border-2 border-emerald-600 flex flex-col gap-3 shadow-sm">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -2348,7 +2382,7 @@
         @endphp
 
         <!-- Section A: Pure Spare Parts Orders (E-Commerce Workflow) -->
-        <div class="meramot-card p-3.5 sm:p-6 shadow-sm space-y-4">
+        <div class="meramot-card p-3.5 sm:p-6 shadow-sm space-y-4" x-data="{ spOrderQ: '', spOrderStatus: 'all' }">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="font-bold text-base text-[var(--foreground)] flex items-center gap-2">
@@ -2361,6 +2395,37 @@
                     {{ $spOrdersTotal }} Order{{ $spOrdersTotal === 1 ? '' : 's' }}
                 </span>
             </div>
+            @if($spOrdersTotal > 0)
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/70 p-2.5 text-xs">
+                    <div class="relative flex-1 min-w-0">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--muted-foreground)]"></i>
+                        <input type="text"
+                               x-model="spOrderQ"
+                               placeholder="Search spare parts orders by #ID, item, or customer..."
+                               class="w-full min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                        <button type="button"
+                                x-show="spOrderQ.trim().length > 0"
+                                x-cloak
+                                @click="spOrderQ = ''"
+                                aria-label="Clear spare parts order filter"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <select x-model="spOrderStatus" class="min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none">
+                            <option value="all">All Statuses</option>
+                            <option value="active">Active</option>
+                            <option value="completed">Completed</option>
+                        </select>
+                        <button type="button"
+                                x-show="spOrderQ.trim().length > 0 || spOrderStatus !== 'all'"
+                                x-cloak
+                                @click="spOrderQ = ''; spOrderStatus = 'all'"
+                                class="min-h-[40px] sm:min-h-[34px] rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            @endif
 
             <div class="divide-y divide-[var(--border)] text-xs">
                 @forelse($spOrdersList as $spOrder)
@@ -2401,7 +2466,8 @@
                             && !$spActiveDelivery
                             && !$spCanPack;
                     @endphp
-                    <div class="py-4 space-y-3">
+                    <div x-show="(!spOrderQ.trim() || @js(strtolower('#' . ($spReq?->id ?? $spOrder->id) . ' ' . ($spReq?->title ?? '') . ' ' . ($spReq?->customer?->name ?? ''))).includes(spOrderQ.trim().toLowerCase())) && (spOrderStatus === 'all' || (spOrderStatus === 'completed' && {{ $spStatusUpper === 'COMPLETED' ? 'true' : 'false' }}) || (spOrderStatus === 'active' && {{ $spStatusUpper !== 'COMPLETED' ? 'true' : 'false' }}))"
+                         class="py-4 space-y-3">
                         <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                             <div class="min-w-0 flex-1 space-y-1.5">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -2564,13 +2630,48 @@
         </div>
 
         <!-- Section B: Repair & Installation Jobs (Workshop Bench Workflow) -->
-        <div class="meramot-card p-3.5 sm:p-6 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="meramot-card p-3.5 sm:p-6 shadow-sm" x-data="{ jobQ: '', jobStatus: 'all' }">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
                     <h3 class="font-bold text-base text-[var(--foreground)]">Repair &amp; Installation Jobs</h3>
                     <p class="text-xs text-[var(--muted-foreground)]">Update bench status, issue diagnostic quotes on custom repairs, or mark jobs completed to settle workshop escrow.</p>
                 </div>
             </div>
+            @if(($activeJobs ?? collect())->isNotEmpty())
+                <div class="mb-3 flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--mint-50)]/70 p-2.5 text-xs">
+                    <div class="relative flex-1 min-w-0">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--muted-foreground)]"></i>
+                        <input type="text"
+                               x-model="jobQ"
+                               placeholder="Search bench jobs by #ID, device, or customer..."
+                               class="w-full min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                        <button type="button"
+                                x-show="jobQ.trim().length > 0"
+                                x-cloak
+                                @click="jobQ = ''"
+                                aria-label="Clear job filter"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <select x-model="jobStatus" class="min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none">
+                            <option value="all">All Stages</option>
+                            <option value="AT_SHOP">At Shop</option>
+                            <option value="DIAGNOSING">Diagnosing</option>
+                            <option value="WAITING_APPROVAL">Waiting Approval</option>
+                            <option value="REPAIRING">Repairing</option>
+                            <option value="RETURN_SCHEDULED">Ready / Return</option>
+                            <option value="COMPLETED">Completed</option>
+                        </select>
+                        <button type="button"
+                                x-show="jobQ.trim().length > 0 || jobStatus !== 'all'"
+                                x-cloak
+                                @click="jobQ = ''; jobStatus = 'all'"
+                                class="min-h-[40px] sm:min-h-[34px] rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            @endif
             <div class="divide-y divide-[var(--border)] text-xs">
                 @include('vendor.partials.quote-builder-script')
                 @forelse($activeJobs ?? [] as $job)
@@ -2622,6 +2723,7 @@
                     @endphp
                     <div
                         class="py-4 space-y-3"
+                        x-show="(!jobQ.trim() || @js(strtolower('#' . $job->id . ' ' . ($job->repairRequest?->brand ?? '') . ' ' . ($job->repairRequest?->model_name ?? '') . ' ' . ($job->repairRequest?->title ?? '') . ' ' . ($job->repairRequest?->customer?->name ?? ''))).includes(jobQ.trim().toLowerCase())) && (jobStatus === 'all' || jobStatus === @js($initialSelectStatus))"
                         x-data="window.meramotJobQuoteForm({
                             initialStatus: @js($initialSelectStatus),
                             openInitially: @js($isCustomRepair && $initialSelectStatus === 'WAITING_APPROVAL'),

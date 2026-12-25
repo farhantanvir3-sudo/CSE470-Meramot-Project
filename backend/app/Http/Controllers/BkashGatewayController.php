@@ -2,17 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AuditLog;
 use App\Models\Invoice;
 use App\Models\PaymentTransaction;
 use App\Models\VendorProfile;
 use App\Models\VendorSubscriptionRequest;
 use App\Services\MultiChannelNotificationService;
+use App\Services\PaymentSettlementService;
 use App\Services\SmsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -128,8 +127,8 @@ class BkashGatewayController extends Controller
         }
 
         $vp = VendorProfile::where('user_id', $user->id)->first();
-        if (!$vp) {
-            abort(403, 'A vendor profile is required to subscribe to SMS Lead Pro.');
+        if (!$vp || $vp->verification_status !== 'approved') {
+            abort(403, 'An approved vendor profile is required to subscribe to SMS Lead Pro.');
         }
 
         if ($vp->hasActiveSmsLeadSubscription()) {
@@ -241,6 +240,15 @@ class BkashGatewayController extends Controller
             ], 422);
         }
 
+        if ($payment->status !== 'PENDING') {
+            return response()->json([
+                'ok' => false,
+                'statusCode' => '2056',
+                'statusMessage' => 'This bKash payment session is no longer active. Please start a new checkout session.',
+                'redirect_url' => $this->resolveReturnUrl($payment),
+            ], 422);
+        }
+
         $rawPhone = trim((string) $request->input('phone', ''));
         $localPhone = $this->normalizeToLocalPhone($rawPhone, $smsService);
         if ($localPhone === null) {
@@ -331,6 +339,15 @@ class BkashGatewayController extends Controller
                 'ok' => false,
                 'statusMessage' => 'Payment already completed.',
                 'redirect_url' => $this->resolveSuccessUrl($payment),
+            ], 422);
+        }
+
+        if ($payment->status !== 'PENDING') {
+            return response()->json([
+                'ok' => false,
+                'statusCode' => '2056',
+                'statusMessage' => 'This bKash payment session is no longer active. Please start a new checkout session.',
+                'redirect_url' => $this->resolveReturnUrl($payment),
             ], 422);
         }
 
@@ -426,7 +443,8 @@ class BkashGatewayController extends Controller
         Request $request,
         string $transactionRef,
         SmsService $smsService,
-        MultiChannelNotificationService $notifier
+        MultiChannelNotificationService $notifier,
+        PaymentSettlementService $settlementService
     ): JsonResponse {
         $payment = PaymentTransaction::with([
             'repairRequest.customer',
@@ -452,6 +470,15 @@ class BkashGatewayController extends Controller
             ]);
         }
 
+        if ($payment->status !== 'PENDING') {
+            return response()->json([
+                'ok' => false,
+                'statusCode' => '2056',
+                'statusMessage' => 'This bKash payment session is no longer active. Please start a new checkout session.',
+                'redirect_url' => $this->resolveReturnUrl($payment),
+            ], 422);
+        }
+
         $cacheKey = self::OTP_CACHE_PREFIX . $transactionRef;
         $state = Cache::get($cacheKey);
         if (!is_array($state) || empty($state['otp_verified'])) {
@@ -464,115 +491,42 @@ class BkashGatewayController extends Controller
         }
 
         $scenario = $validated['demo_scenario'] ?? 'success';
-        $meta = json_decode((string) $payment->gateway_response, true) ?: [];
         $masked = (string) ($state['masked'] ?? '');
         $phone = (string) ($state['phone'] ?? '');
-        $purpose = $this->resolvePurpose($payment);
 
-        if ($scenario === 'insufficient_balance') {
-            $payment->update([
-                'status' => 'FAILED',
-                'gateway_response' => json_encode(array_merge($meta, [
-                    'mode' => 'bkash_tokenized_checkout',
-                    'channel' => 'BKASH',
-                    'statusCode' => '2023',
-                    'statusMessage' => 'Insufficient balance',
-                    'wallet_masked' => $masked,
-                    'failed_at' => now()->toIso8601String(),
-                ])),
-            ]);
-
-            Cache::forget($cacheKey);
-            $request->session()->flash('error', 'bKash payment failed: Insufficient balance.');
-
-            return response()->json([
-                'ok' => false,
-                'outcome' => 'failed',
-                'statusCode' => '2023',
-                'title' => 'Payment Failed',
-                'message' => 'Insufficient balance',
-                'redirect_url' => $this->resolveReturnUrl($payment),
-            ]);
-        }
-
-        if ($scenario === 'wrong_pin') {
-            $state['pin_attempts'] = (int) ($state['pin_attempts'] ?? 0) + 1;
-
-            if ($state['pin_attempts'] < self::MAX_PIN_ATTEMPTS) {
-                Cache::put($cacheKey, $state, now()->addMinutes(5));
-
-                return response()->json([
-                    'ok' => false,
-                    'outcome' => 'retry',
-                    'statusCode' => '2015',
-                    'statusMessage' => 'Wrong PIN. Please enter your correct bKash PIN.',
-                    'attempts_remaining' => self::MAX_PIN_ATTEMPTS - $state['pin_attempts'],
-                    'locked' => false,
-                ], 422);
-            }
-
-            $payment->update([
-                'status' => 'FAILED',
-                'gateway_response' => json_encode(array_merge($meta, [
-                    'mode' => 'bkash_tokenized_checkout',
-                    'channel' => 'BKASH',
-                    'statusCode' => '2015',
-                    'statusMessage' => 'Wrong PIN count exceeded',
-                    'wallet_masked' => $masked,
-                    'failed_at' => now()->toIso8601String(),
-                ])),
-            ]);
-
-            Cache::forget($cacheKey);
-            $request->session()->flash('error', 'bKash payment failed: Wrong PIN count exceeded (Code 2015).');
-
-            return response()->json([
-                'ok' => false,
-                'outcome' => 'failed',
-                'locked' => true,
-                'statusCode' => '2015',
-                'title' => 'Payment Failed',
-                'message' => 'Wrong PIN count exceeded',
-                'redirect_url' => $this->resolveReturnUrl($payment),
-            ]);
+        if ($scenario !== 'success') {
+            return $this->handlePinFailureScenario($request, $payment, $cacheKey, $state, $scenario, $masked);
         }
 
         $trxId = 'BK' . strtoupper(Str::random(8));
         $paymentId = 'TR0011' . strtoupper(Str::random(8));
         Cache::forget($cacheKey);
 
-        if ($purpose === 'repair_order') {
-            $invoice = app(PaymentGatewayController::class)->settleSuccessfulPayment(
-                $payment,
-                [
-                    'gateway_mode' => 'bkash_tokenized_checkout',
-                    'channel' => 'BKASH',
-                    'wallet_masked' => $masked,
-                    'payer_phone' => $phone,
-                    'val_id' => $paymentId,
-                    'bank_tran_id' => $trxId,
-                    'statusCode' => '0000',
-                    'statusMessage' => 'Successful',
-                ],
-                $notifier
-            );
-
-            $payment->refresh();
-            $settledMeta = json_decode((string) $payment->gateway_response, true) ?: [];
-            $payment->update([
+        if ($this->resolvePurpose($payment) === 'repair_order') {
+            $alreadySettled = false;
+            $invoice = $settlementService->settleRepairOrderPayment($payment, [
+                'purpose' => 'repair_order',
+                'gateway_mode' => 'bkash_tokenized_checkout',
+                'channel' => 'BKASH',
+                'wallet_masked' => $masked,
                 'payer_phone' => $phone,
-                'gateway_response' => json_encode(array_merge($settledMeta, [
-                    'purpose' => 'repair_order',
-                    'mode' => 'bkash_tokenized_checkout',
-                    'channel' => 'BKASH',
-                    'wallet_masked' => $masked,
-                    'payer_phone' => $phone,
-                    'bkash_trx_id' => $trxId,
-                    'bkash_payment_id' => $paymentId,
+                'val_id' => $paymentId,
+                'bank_tran_id' => $trxId,
+                'bkash_trx_id' => $trxId,
+                'bkash_payment_id' => $paymentId,
+                'statusCode' => '0000',
+                'statusMessage' => 'Successful',
+            ], $notifier, $alreadySettled);
+
+            if ($alreadySettled) {
+                return response()->json([
+                    'ok' => true,
+                    'outcome' => 'success',
                     'statusCode' => '0000',
-                    'statusMessage' => 'Successful',
-                ])),
-            ]);
+                    'title' => 'Payment Successful',
+                    'redirect_url' => $this->resolveSuccessUrl($payment, $invoice),
+                ]);
+            }
 
             $successRedirect = $this->resolveSuccessUrl($payment, $invoice);
             $request->session()->flash(
@@ -580,82 +534,25 @@ class BkashGatewayController extends Controller
                 "bKash payment received (TrxID: {$trxId}). Official receipt {$invoice->invoice_number} is ready."
             );
         } else {
-            DB::transaction(function () use ($payment, $meta, $trxId, $paymentId, $masked, $phone) {
-                $vp = VendorProfile::with('shops')->findOrFail($meta['vendor_profile_id']);
-                $now = now();
-                $baseStart = ($vp->sms_lead_subscription_expires_at && $vp->sms_lead_subscription_expires_at->isFuture())
-                    ? $vp->sms_lead_subscription_expires_at->copy()
-                    : $now->copy();
-                $expiresAt = $baseStart->copy()->addDays(VendorSubscriptionRequest::DEFAULT_DURATION_DAYS);
+            $subResult = $settlementService->settleVendorSmsProSubscription($payment, [
+                'gateway_mode' => 'bkash_tokenized_checkout',
+                'wallet_masked' => $masked,
+                'payer_phone' => $phone,
+                'bkash_trx_id' => $trxId,
+                'bkash_payment_id' => $paymentId,
+                'statusCode' => '0000',
+                'statusMessage' => 'Successful',
+            ]);
 
-                $payment->update([
-                    'payment_method' => 'BKASH',
-                    'status' => 'PAID',
-                    'payer_phone' => $phone,
-                    'paid_at' => $now,
-                    'gateway_response' => json_encode(array_merge($meta, [
-                        'purpose' => 'vendor_sms_pro',
-                        'vendor_profile_id' => $vp->id,
-                        'mode' => 'bkash_tokenized_checkout',
-                        'channel' => 'BKASH',
-                        'statusCode' => '0000',
-                        'statusMessage' => 'Successful',
-                        'bkash_trx_id' => $trxId,
-                        'bkash_payment_id' => $paymentId,
-                        'wallet_masked' => $masked,
-                        'payer_phone' => $phone,
-                        'authorized_at' => $now->toIso8601String(),
-                    ])),
+            if ($subResult['already_settled']) {
+                return response()->json([
+                    'ok' => true,
+                    'outcome' => 'success',
+                    'statusCode' => '0000',
+                    'title' => 'Payment Successful',
+                    'redirect_url' => route('vendor.alert-settings'),
                 ]);
-
-                VendorSubscriptionRequest::create([
-                    'vendor_profile_id' => $vp->id,
-                    'plan_code' => VendorSubscriptionRequest::PLAN_SMS_LEAD_PRO_MONTHLY,
-                    'amount_bdt' => (float) $payment->amount,
-                    'duration_days' => VendorSubscriptionRequest::DEFAULT_DURATION_DAYS,
-                    'payment_channel' => 'BKASH_GATEWAY',
-                    'merchant_number' => VendorSubscriptionRequest::MERCHANT_BKASH_NUMBER,
-                    'sender_phone' => $phone,
-                    'transaction_id' => $trxId,
-                    'status' => VendorSubscriptionRequest::STATUS_APPROVED,
-                    'starts_at' => $now,
-                    'expires_at' => $expiresAt,
-                    'reviewed_at' => $now,
-                    'admin_note' => "Auto-approved via bKash Tokenized Checkout ({$paymentId}).",
-                ]);
-
-                $vp->update([
-                    'sms_lead_subscription_expires_at' => $expiresAt,
-                    'sms_lead_plan_code' => VendorSubscriptionRequest::PLAN_SMS_LEAD_PRO_MONTHLY,
-                    'notify_sms_enabled' => true,
-                ]);
-
-                AdminLedgerController::logEntry(
-                    'PLATFORM_COMMISSION',
-                    'CREDIT',
-                    (float) $payment->amount,
-                    "Vendor SMS Lead Pro subscription via bKash ({$trxId}) • bKash {$phone}",
-                    [
-                        'shop_id' => $vp->shops->first()?->id,
-                        'payment_id' => (int) $payment->id,
-                    ]
-                );
-
-                AuditLog::create([
-                    'actor_id' => auth()->id() ?? $payment->user_id,
-                    'action' => 'vendor_sms_pro_bkash_activated',
-                    'target_resource' => "payment_transactions:{$payment->id}",
-                    'payload_before' => ['status' => 'PENDING'],
-                    'payload_after' => [
-                        'status' => 'PAID',
-                        'channel' => 'BKASH',
-                        'amount' => (float) $payment->amount,
-                        'bkash_trx_id' => $trxId,
-                        'expires_at' => $expiresAt->toIso8601String(),
-                    ],
-                    'ip_address' => request()->ip() ?? '127.0.0.1',
-                ]);
-            });
+            }
 
             $successRedirect = route('vendor.alert-settings');
             $request->session()->flash(
@@ -692,6 +589,88 @@ class BkashGatewayController extends Controller
             'title' => 'Payment Successful',
             'message' => "Payment received — TrxID: {$trxId}",
             'redirect_url' => $successRedirect,
+        ]);
+    }
+
+    /**
+     * Handle bKash demo/failure PIN outcomes (insufficient balance & wrong PIN lockout).
+     *
+     * @param  array<string, mixed>  $state
+     */
+    protected function handlePinFailureScenario(
+        Request $request,
+        PaymentTransaction $payment,
+        string $cacheKey,
+        array $state,
+        string $scenario,
+        string $masked
+    ): JsonResponse {
+        $meta = json_decode((string) $payment->gateway_response, true) ?: [];
+
+        if ($scenario === 'insufficient_balance') {
+            $payment->update([
+                'status' => 'FAILED',
+                'gateway_response' => json_encode(array_merge($meta, [
+                    'mode' => 'bkash_tokenized_checkout',
+                    'channel' => 'BKASH',
+                    'statusCode' => '2023',
+                    'statusMessage' => 'Insufficient balance',
+                    'wallet_masked' => $masked,
+                    'failed_at' => now()->toIso8601String(),
+                ])),
+            ]);
+
+            Cache::forget($cacheKey);
+            $request->session()->flash('error', 'bKash payment failed: Insufficient balance.');
+
+            return response()->json([
+                'ok' => false,
+                'outcome' => 'failed',
+                'statusCode' => '2023',
+                'title' => 'Payment Failed',
+                'message' => 'Insufficient balance',
+                'redirect_url' => $this->resolveReturnUrl($payment),
+            ]);
+        }
+
+        $state['pin_attempts'] = (int) ($state['pin_attempts'] ?? 0) + 1;
+
+        if ($state['pin_attempts'] < self::MAX_PIN_ATTEMPTS) {
+            Cache::put($cacheKey, $state, now()->addMinutes(5));
+
+            return response()->json([
+                'ok' => false,
+                'outcome' => 'retry',
+                'statusCode' => '2015',
+                'statusMessage' => 'Wrong PIN. Please enter your correct bKash PIN.',
+                'attempts_remaining' => self::MAX_PIN_ATTEMPTS - $state['pin_attempts'],
+                'locked' => false,
+            ], 422);
+        }
+
+        $payment->update([
+            'status' => 'FAILED',
+            'gateway_response' => json_encode(array_merge($meta, [
+                'mode' => 'bkash_tokenized_checkout',
+                'channel' => 'BKASH',
+                'statusCode' => '2015',
+                'statusMessage' => 'Wrong PIN count exceeded',
+                'wallet_masked' => $masked,
+                'failed_at' => now()->toIso8601String(),
+            ])),
+        ]);
+
+        Cache::forget($cacheKey);
+        $request->session()->flash('error', 'bKash payment failed: Wrong PIN count exceeded (Code 2015).');
+
+        return response()->json([
+            'ok' => false,
+            'outcome' => 'failed',
+            'locked' => true,
+            'statusCode' => '2015',
+            'title' => 'Payment Failed',
+            'message' => 'Wrong PIN count exceeded',
+            'redirect_url' => $this->resolveReturnUrl($payment),
         ]);
     }
 

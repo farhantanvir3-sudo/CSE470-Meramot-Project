@@ -60,11 +60,20 @@ class DeliveryPortalController extends Controller
     public function resolveAuthenticatedAgent(Request $request): ?DeliveryAgent
     {
         $user = $request->user();
-        if (!$user || !in_array($user->role, ['delivery_agent', 'delivery'], true)) {
+        if (!$user || !$user->is_active || !in_array($user->role, ['delivery_agent', 'delivery'], true)) {
             return null;
         }
 
-        return DeliveryAgent::with('user')->where('user_id', $user->id)->first();
+        $agent = DeliveryAgent::with('user')->where('user_id', $user->id)->first();
+        if (
+            !$agent
+            || strtoupper((string) $agent->registration_status) !== 'APPROVED'
+            || !$agent->is_active
+        ) {
+            return null;
+        }
+
+        return $agent;
     }
 
     /**
@@ -72,15 +81,7 @@ class DeliveryPortalController extends Controller
      */
     public function showLogin(Request $request)
     {
-        $user = $request->user();
-        $agent = $this->resolveAuthenticatedAgent($request);
-        if (
-            $user
-            && $user->is_active
-            && $agent
-            && strtoupper((string) $agent->registration_status) === 'APPROVED'
-            && $agent->is_active
-        ) {
+        if ($this->resolveAuthenticatedAgent($request)) {
             return redirect('/delivery');
         }
 

@@ -273,7 +273,7 @@ class AuthController extends Controller
             ? trim($validated['username'])
             : $this->generateUniqueUsername($validated['name'], 'customer');
 
-        $user = User::create([
+        $user = (new User())->forceFill([
             'name' => trim($validated['name']),
             'username' => $username,
             'email' => $email,
@@ -286,6 +286,7 @@ class AuthController extends Controller
             'email_otp_expires_at' => now()->addMinutes(10),
             'is_active' => true,
         ]);
+        $user->save();
 
         self::clearTransientAuthSession($request);
         Auth::login($user);
@@ -385,10 +386,10 @@ class AuthController extends Controller
 
                 if ($currentDigits !== $normalizedLocal) {
                     $phoneChanged = true;
-                    $user->update([
+                    $user->forceFill([
                         'phone' => $normalizedLocal,
                         'is_phone_verified' => false,
-                    ]);
+                    ])->save();
                     $user->refresh();
                 }
 
@@ -494,11 +495,11 @@ class AuthController extends Controller
             }
 
             Cache::forget($attemptKey);
-            $user->update([
+            $user->forceFill([
                 'is_email_verified' => true,
                 'email_otp_code' => null,
                 'email_otp_expires_at' => null,
-            ]);
+            ])->save();
 
             return $request->expectsJson()
                 ? response()->json(['message' => 'Email verified.'])
@@ -537,11 +538,11 @@ class AuthController extends Controller
             }
 
             Cache::forget($attemptKey);
-            $user->update([
+            $user->forceFill([
                 'is_phone_verified' => true,
                 'phone_otp_code' => null,
                 'phone_otp_expires_at' => null,
-            ]);
+            ])->save();
             if ($user->vendorProfile && empty($user->vendorProfile->alert_phone) && !empty($user->phone)) {
                 $user->vendorProfile->update(['alert_phone' => $user->phone]);
             }
@@ -723,10 +724,10 @@ class AuthController extends Controller
                     ]);
                 }
 
-                $user->update([
+                $user->forceFill([
                     'is_email_verified' => true,
                     'avatar_url' => $user->avatar_url ?: $avatar,
-                ]);
+                ])->save();
 
                 self::clearTransientAuthSession($request);
                 Auth::login($user, true);
@@ -765,7 +766,7 @@ class AuthController extends Controller
 
             if ($user && $user->status === 'deleted') {
                 // Re-activate previously deleted account cleanly as a fresh Google customer
-                $user->update([
+                $user->forceFill([
                     'name' => $name,
                     'google_id' => $resolvedGoogleId,
                     'auth_provider' => 'google',
@@ -777,11 +778,11 @@ class AuthController extends Controller
                     'is_phone_verified' => false,
                     'status' => 'active',
                     'is_active' => true,
-                ]);
+                ])->save();
             } else {
                 $username = $this->generateUniqueUsername($name ?: explode('@', $email)[0], 'customer');
 
-                $user = User::create([
+                $user = (new User())->forceFill([
                     'name' => $name,
                     'username' => $username,
                     'email' => $email,
@@ -796,6 +797,7 @@ class AuthController extends Controller
                     'status' => 'active',
                     'is_active' => true,
                 ]);
+                $user->save();
 
                 app(NotificationHubService::class)->notifyAdmins(
                     sourceKey: 'user_signups',
@@ -824,6 +826,10 @@ class AuthController extends Controller
      */
     public function demoLogin(Request $request)
     {
+        if (!config('app.demo_login_enabled', true)) {
+            abort(403, 'Demo sign-in is disabled in this environment.');
+        }
+
         $role = $request->get('role', 'customer');
 
         if ($role === 'delivery') {

@@ -41,6 +41,7 @@ use App\Http\Controllers\AuditLogController;           // R20 - Nawshad
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ComingSoonController;
 use App\Http\Controllers\FrontendAssetController;
+use App\Http\Controllers\MediaProxyController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RealtimeAuthController;
@@ -52,6 +53,8 @@ use App\Http\Controllers\RealtimeAuthController;
 */
 Route::get('/js/{filename}', [FrontendAssetController::class, 'js'])->where('filename', '[A-Za-z0-9._-]+');
 Route::get('/styles/{filename}', [FrontendAssetController::class, 'style'])->where('filename', '[A-Za-z0-9._-]+');
+Route::get('/media/shops/{shop}/logo', [MediaProxyController::class, 'shopLogo'])->whereNumber('shop')->name('media.shop-logo');
+Route::any('/media/{any?}', fn () => abort(404))->where('any', '.*');
 
 /*
 |--------------------------------------------------------------------------
@@ -67,31 +70,31 @@ Route::get('/', [ShopDiscoveryController::class, 'home'])->name('home');
 // Authentication Routes (Ported from AuthCard.tsx at commit 8e44218)
 // -------------------------------------------------------------
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:25,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:25,1,login');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:25,1');
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:25,1,register');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-Route::get('/auth/demo', [AuthController::class, 'demoLogin'])->name('auth.demo');
+Route::get('/auth/demo', [AuthController::class, 'demoLogin'])->middleware('throttle:20,1,demo_login')->name('auth.demo');
 Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('auth.google');
 Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
 Route::get('/verify-email-otp', [AuthController::class, 'showVerifyOtp'])->name('auth.verify-otp.form');
-Route::post('/verify-email-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:25,1')->name('auth.verify-otp.submit');
-Route::post('/verify-email-otp/send', [AuthController::class, 'sendVerificationOtp'])->middleware('throttle:25,1')->name('auth.verify-otp.send');
-Route::post('/api/verification/send-otp', [AuthController::class, 'sendVerificationOtp'])->middleware('throttle:25,1');
-Route::post('/api/verification/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:25,1');
+Route::post('/verify-email-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1,verify_otp_submit')->name('auth.verify-otp.submit');
+Route::post('/verify-email-otp/send', [AuthController::class, 'sendVerificationOtp'])->middleware('throttle:8,1,verify_otp_send')->name('auth.verify-otp.send');
+Route::post('/api/verification/send-otp', [AuthController::class, 'sendVerificationOtp'])->middleware('throttle:8,1,api_verify_otp_send');
+Route::post('/api/verification/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1,api_verify_otp_submit');
 Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
 Route::get('/reset-password', [AuthController::class, 'showForgotPassword'])->name('password.reset.form');
-Route::post('/forgot-password', [AuthController::class, 'sendForgotPasswordEmail'])->middleware('throttle:25,1')->name('password.email');
-Route::post('/forgot-password/verify-otp', [AuthController::class, 'verifyForgotPasswordOtp'])->middleware('throttle:25,1')->name('password.verify-otp');
-Route::post('/forgot-password/reset', [AuthController::class, 'resetPasswordWithOtp'])->middleware('throttle:25,1')->name('password.update');
+Route::post('/forgot-password', [AuthController::class, 'sendForgotPasswordEmail'])->middleware('throttle:8,1,forgot_pw_send')->name('password.email');
+Route::post('/forgot-password/verify-otp', [AuthController::class, 'verifyForgotPasswordOtp'])->middleware('throttle:10,1,forgot_pw_verify')->name('password.verify-otp');
+Route::post('/forgot-password/reset', [AuthController::class, 'resetPasswordWithOtp'])->middleware('throttle:10,1,forgot_pw_reset')->name('password.update');
 
 // -------------------------------------------------------------
 // MODULE: Delivery & Rider Logistics (Assigned: Md. Nafiul Islam [22299035])
 // -------------------------------------------------------------
 Route::prefix('delivery')->group(function () {
     Route::get('/login', [DeliveryPortalController::class, 'showLogin'])->name('delivery.login');       // R1 Company Login
-    Route::post('/login', [DeliveryPortalController::class, 'login'])->middleware('throttle:25,1')->name('delivery.login.submit');   // R1 Company Login
-    Route::post('/forgot-credentials', [DeliveryPortalController::class, 'sendForgotCredentials'])->middleware('throttle:25,1')->name('delivery.forgot-credentials');
+    Route::post('/login', [DeliveryPortalController::class, 'login'])->middleware('throttle:25,1,delivery_login')->name('delivery.login.submit');   // R1 Company Login
+    Route::post('/forgot-credentials', [DeliveryPortalController::class, 'sendForgotCredentials'])->middleware('throttle:25,1,delivery_forgot_creds')->name('delivery.forgot-credentials');
     Route::post('/logout', [DeliveryPortalController::class, 'logout'])->name('delivery.logout');       // R1 Sign Out
     Route::get('/', [DeliveryPortalController::class, 'dashboard'])->name('delivery.dashboard');        // R1/R2 Rider Dashboard
     Route::get('/map', [DeliveryPortalController::class, 'map'])->name('delivery.map');                 // R4 Live Rider Map
@@ -122,12 +125,12 @@ Route::middleware('admin.access')->group(function () {
 });
 
 Route::get('/delivery-agent/register', [AdminDeliveryController::class, 'create'])->name('delivery.register');                            // R1
-Route::post('/delivery-agent/register', [AdminDeliveryController::class, 'store'])->name('delivery.register.store');                      // R1
+Route::post('/delivery-agent/register', [AdminDeliveryController::class, 'store'])->middleware('throttle:10,1,delivery_register')->name('delivery.register.store');                      // R1
 Route::get('/delivery-agent/status', [AdminDeliveryController::class, 'showStatus'])->name('delivery.status');                            // R1 OTP Status
-Route::post('/delivery-agent/status/send-otp', [AdminDeliveryController::class, 'sendStatusOtp'])->middleware('throttle:25,1')->name('delivery.status.send-otp');      // R1
-Route::post('/delivery-agent/status/verify-otp', [AdminDeliveryController::class, 'verifyStatusOtp'])->middleware('throttle:25,1')->name('delivery.status.verify-otp'); // R1
+Route::post('/delivery-agent/status/send-otp', [AdminDeliveryController::class, 'sendStatusOtp'])->middleware('throttle:8,1,delivery_status_send_otp')->name('delivery.status.send-otp');      // R1
+Route::post('/delivery-agent/status/verify-otp', [AdminDeliveryController::class, 'verifyStatusOtp'])->middleware('throttle:10,1,delivery_status_verify_otp')->name('delivery.status.verify-otp'); // R1
 Route::post('/delivery-agent/status/reset', [AdminDeliveryController::class, 'resetStatusCheck'])->name('delivery.status.reset');          // R1
-Route::post('/delivery-agent/status/resend-credentials', [AdminDeliveryController::class, 'resendCompanyCredentials'])->name('delivery.status.resend-credentials'); // R1 Forgot Credentials
+Route::post('/delivery-agent/status/resend-credentials', [AdminDeliveryController::class, 'resendCompanyCredentials'])->middleware('throttle:5,1,delivery_resend_creds')->name('delivery.status.resend-credentials'); // R1 Forgot Credentials
 Route::get('/delivery-agent/edit', [AdminDeliveryController::class, 'editApplication'])->name('delivery.edit');                           // R1 Unlimited Edit
 Route::post('/delivery-agent/edit', [AdminDeliveryController::class, 'updateApplication'])->name('delivery.edit.update');                 // R1
 
@@ -162,7 +165,7 @@ Route::get('/api/shops/{slug}/spare-parts', [ShopDiscoveryController::class, 'sh
 Route::get('/search', [SparePartController::class, 'smartSearch'])->name('search.smart');
 Route::get('/api/search/suggest', [SparePartController::class, 'suggest'])->middleware('throttle:60,1')->name('api.search.suggest');
 Route::get('/api/search/recent', [RecentSearchController::class, 'index'])->name('api.search.recent');
-Route::post('/recent-searches', [RecentSearchController::class, 'store'])->name('recent-searches.store');
+Route::post('/recent-searches', [RecentSearchController::class, 'store'])->middleware('throttle:40,1,recent_searches')->name('recent-searches.store');
 Route::delete('/recent-searches/item', [RecentSearchController::class, 'destroyItem'])->name('recent-searches.destroy-item');
 Route::delete('/recent-searches', [RecentSearchController::class, 'clear'])->name('recent-searches.clear');
 Route::get('/spare-parts', [SparePartController::class, 'index'])->name('spare-parts.index');
@@ -184,45 +187,45 @@ Route::post('/requests/{id}/cancel', [StatusTransitionController::class, 'cancel
 Route::post('/requests/{id}/return-parts', [StatusTransitionController::class, 'returnSparePartOrder'])->middleware('auth')->name('requests.return-parts');
 Route::post('/warranties/{warranty}/claims', [WarrantyClaimController::class, 'store'])->middleware('auth')->name('warranties.claims.store');
 
-Route::post('/location/sync', [ServicePackageController::class, 'syncCustomerLocation'])->name('location.sync');
+Route::post('/location/sync', [ServicePackageController::class, 'syncCustomerLocation'])->middleware('throttle:40,1,location_sync')->name('location.sync');
 Route::get('/packages/catalog', [ServicePackageController::class, 'index'])->name('packages.catalog'); // R8
-Route::post('/cart/add', [ServicePackageController::class, 'addToCart'])->name('cart.add');            // R8
-Route::post('/cart/shop', [ServicePackageController::class, 'selectCartShop'])->name('cart.shop');     // R8 Quickmatch shop
+Route::post('/cart/add', [ServicePackageController::class, 'addToCart'])->middleware('throttle:40,1,cart_add')->name('cart.add');            // R8
+Route::post('/cart/shop', [ServicePackageController::class, 'selectCartShop'])->middleware('throttle:40,1,cart_shop')->name('cart.shop');     // R8 Quickmatch shop
 Route::get('/cart', [ServicePackageController::class, 'viewCart'])->name('cart.view');                 // R8
 Route::delete('/cart/remove/{packageId}', [ServicePackageController::class, 'removeFromCart'])->name('cart.remove'); // R8
-Route::patch('/cart/update/{packageId}', [ServicePackageController::class, 'updateCartQuantity'])->name('cart.update'); // R8
-Route::patch('/cart/installation/{packageId}', [ServicePackageController::class, 'toggleCartInstallation'])->name('cart.installation'); // Spare-part installation toggle
+Route::patch('/cart/update/{packageId}', [ServicePackageController::class, 'updateCartQuantity'])->middleware('throttle:40,1,cart_update')->name('cart.update'); // R8
+Route::patch('/cart/installation/{packageId}', [ServicePackageController::class, 'toggleCartInstallation'])->middleware('throttle:40,1,cart_install')->name('cart.installation'); // Spare-part installation toggle
 Route::post('/cart/clear', [ServicePackageController::class, 'clearCart'])->name('cart.clear');        // R8
-Route::post('/cart/voucher/apply', [ServicePackageController::class, 'applyVoucher'])->name('cart.voucher.apply');   // R8
+Route::post('/cart/voucher/apply', [ServicePackageController::class, 'applyVoucher'])->middleware('throttle:40,1,cart_voucher')->name('cart.voucher.apply');   // R8
 Route::match(['post', 'delete'], '/cart/voucher/remove', [ServicePackageController::class, 'removeVoucher'])->name('cart.voucher.remove'); // R8
 Route::get('/cart/checkout', [ServicePackageController::class, 'checkout'])->name('cart.checkout');    // R8
 Route::post('/cart/checkout/place', [ServicePackageController::class, 'placeDirectOrder'])->name('cart.place'); // R8 Direct Order
 
 Route::get('/reviews/create/{shopId}', [ReviewController::class, 'create'])->name('reviews.create');   // R9
-Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');                    // R9
+Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:15,1,reviews_store')->name('reviews.store');                    // R9
 Route::put('/reviews/{id}', [ReviewController::class, 'update'])->name('reviews.update');              // R9 Edit own review
 Route::delete('/reviews/{id}', [ReviewController::class, 'destroy'])->name('reviews.destroy');         // R9 Delete own review
 Route::post('/reviews/bulk-delete', [ReviewController::class, 'bulkDestroy'])->name('reviews.bulk-destroy'); // R9 Bulk delete own reviews
 Route::get('/ai-consultant/chat', [AIChatController::class, 'index'])->name('ai-consultant.chat');     // R10
-Route::post('/ai-consultant/message', [AIChatController::class, 'sendMessage'])->name('ai-consultant.message');
-Route::post('/ai-consultant/nearby-shops', [AIChatController::class, 'nearbyShops'])->name('ai-consultant.nearby-shops');
+Route::post('/ai-consultant/message', [AIChatController::class, 'sendMessage'])->middleware('throttle:20,1,ai_chat_msg')->name('ai-consultant.message');
+Route::post('/ai-consultant/nearby-shops', [AIChatController::class, 'nearbyShops'])->middleware('throttle:20,1,ai_chat_shops')->name('ai-consultant.nearby-shops');
 Route::post('/ai-consultant/actions/execute', [AIChatController::class, 'executeAction'])->name('ai-consultant.actions.execute');
 Route::get('/ai-consultant/sessions', [AIChatController::class, 'sessions'])->name('ai-consultant.sessions.index');
 Route::post('/ai-consultant/sessions', [AIChatController::class, 'createSession'])->name('ai-consultant.sessions.store');
 Route::delete('/ai-consultant/sessions/{sessionId}', [AIChatController::class, 'deleteSession'])->name('ai-consultant.sessions.destroy');
-Route::post('/ai/summarize-issue', [AiFeatureController::class, 'summarizeIssue'])->middleware('throttle:20,1')->name('ai.summarize-issue');
+Route::post('/ai/summarize-issue', [AiFeatureController::class, 'summarizeIssue'])->middleware('throttle:20,1,ai_summarize')->name('ai.summarize-issue');
 
 // -------------------------------------------------------------
 // MODULE: Vendor Onboarding, Bidding, AI Triage & Alerts (Assigned: Farhan Tanvir - Lead)
 // -------------------------------------------------------------
-Route::get('/api/vendors/check-email', [VendorOnboardingController::class, 'checkEmail'])->name('vendor.check-email');
+Route::get('/api/vendors/check-email', [VendorOnboardingController::class, 'checkEmail'])->middleware('throttle:20,1,vendor_check_email')->name('vendor.check-email');
 Route::prefix('vendor')->group(function () {
     Route::get('/apply', [VendorOnboardingController::class, 'showApply'])->name('vendor.apply');                   // R11 Dedicated Vendor Sign-Up
-    Route::post('/apply', [VendorOnboardingController::class, 'storeApply'])->name('vendor.apply.store');           // R11
+    Route::post('/apply', [VendorOnboardingController::class, 'storeApply'])->middleware('throttle:10,1,vendor_apply')->name('vendor.apply.store');           // R11
     Route::get('/apply/success', [VendorOnboardingController::class, 'showApplySuccess'])->name('vendor.apply.success'); // R11
     Route::get('/status', [VendorOnboardingController::class, 'showStatus'])->name('vendor.status');                // R11
     Route::get('/onboarding', [VendorOnboardingController::class, 'show'])->name('vendor.onboarding');             // R11
-    Route::post('/onboarding', [VendorOnboardingController::class, 'store'])->middleware('throttle:25,1')->name('vendor.onboarding.store'); // R11
+    Route::post('/onboarding', [VendorOnboardingController::class, 'store'])->middleware('throttle:25,1,vendor_onboarding')->name('vendor.onboarding.store'); // R11
     Route::get('/analytics', [VendorAnalyticsController::class, 'webMetrics'])->name('vendor.analytics');          // R15 Analytics JSON (self-enforced 401/403 JSON)
     Route::middleware('auth')->group(function () {
         Route::get('/setup-shop', [VendorOnboardingController::class, 'showSetupShop'])->name('vendor.setup-shop');     // R11 Post-Approval Shop Setup
@@ -236,7 +239,7 @@ Route::prefix('vendor')->group(function () {
 
         Route::get('/alert-settings', [VendorNotificationController::class, 'settings'])->name('vendor.alert-settings'); // R14
         Route::post('/alert-settings', [VendorNotificationController::class, 'updateSettings'])->name('vendor.alert-settings.update'); // R14
-        Route::post('/alert-settings/test', [VendorNotificationController::class, 'sendTestAlert'])->name('vendor.alert-settings.test'); // R14
+        Route::post('/alert-settings/test', [VendorNotificationController::class, 'sendTestAlert'])->middleware('throttle:5,1,vendor_alert_test')->name('vendor.alert-settings.test'); // R14
         Route::post('/alert-settings/subscribe', [VendorNotificationController::class, 'submitSmsSubscription'])->name('vendor.sms-subscription.submit');
         Route::post('/alert-settings/subscribe/bkash', [BkashGatewayController::class, 'initiateVendorSmsPro'])->name('vendor.sms-subscription.bkash');
 
@@ -391,9 +394,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/mute', [NotificationController::class, 'muteSource'])->name('notifications.mute');
     Route::post('/notifications/unmute', [NotificationController::class, 'unmuteSource'])->name('notifications.unmute');
 
-    Route::post('/disputes', [AdminModerationController::class, 'storeDispute'])->name('disputes.store');                     // R19
+    Route::post('/disputes', [AdminModerationController::class, 'storeDispute'])->middleware('throttle:10,1,disputes_store')->name('disputes.store');                     // R19
     Route::post('/disputes/{id}/notes', [AdminModerationController::class, 'addDisputeNote'])->name('disputes.notes.store');  // R19
-    Route::post('/support/tickets', [AdminModerationController::class, 'storeSupportTicket'])->name('support.tickets.store'); // R19
+    Route::post('/support/tickets', [AdminModerationController::class, 'storeSupportTicket'])->middleware('throttle:10,1,support_tickets_store')->name('support.tickets.store'); // R19
     Route::post('/support/tickets/{id}/reply', [AdminModerationController::class, 'replySupportTicket'])->name('support.tickets.reply'); // R19
 });
 Route::get('/notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');

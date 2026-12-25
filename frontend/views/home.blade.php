@@ -62,9 +62,10 @@
                         <a href="/shops/{{ $shop->slug }}" class="flex h-full flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm transition hover:border-[var(--accent-dark)]/55 hover:shadow-md md:p-5">
                             <div>
                                 <div class="flex items-start gap-3">
+                                    @php $shopLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
                                     <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-lg font-bold text-[var(--accent-dark)] overflow-hidden md:h-14 md:w-14">
-                                        @if($shop->logo_url)
-                                            <img src="{{ $shop->logo_url }}" alt="{{ $shop->name }}" class="h-full w-full object-cover">
+                                        @if($shopLogoSrc)
+                                            <img src="{{ $shopLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover">
                                         @else
                                             {{ strtoupper(substr($shop->name, 0, 1)) }}
                                         @endif
@@ -112,10 +113,11 @@
 
                             @php
                                 $homeShopVouchers = $shop->availableVouchers();
+                                $homeShowCount = $homeShopVouchers->count() > 2 ? 1 : 2;
                             @endphp
                             <div class="mt-3.5 pt-3 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex flex-wrap gap-1.5 min-w-0">
-                                    @foreach($homeShopVouchers->take(2) as $hv)
+                                    @foreach($homeShopVouchers->take($homeShowCount) as $hv)
                                         <span data-shop-voucher-badge="{{ $hv->code }}" class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs max-w-full">
                                             <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
                                             <span class="truncate">{{ $hv->advertisedBadgeText() }}</span>
@@ -123,10 +125,9 @@
                                     @endforeach
                                     @if($homeShopVouchers->count() > 2)
                                         <span class="inline-flex items-center rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs">
-                                            +{{ $homeShopVouchers->count() - 2 }}
+                                            +{{ $homeShopVouchers->count() - 1 }}
                                         </span>
-                                    @endif
-                                    @if(!$shop->supportsCourierPickup() && $shop->supportsInShopRepair())
+                                    @elseif($homeShopVouchers->isEmpty() && !$shop->supportsCourierPickup() && $shop->supportsInShopRepair())
                                         <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-dark)]" data-i18n="in_shop_walk_in">
                                             In-Shop Walk-In
                                         </span>
@@ -152,10 +153,11 @@
                     @endphp
                     <a href="/shops/{{ $shop->slug }}" class="relative flex flex-col justify-between overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 shadow-sm transition hover:border-[var(--accent-dark)]/50 min-h-[144px]">
                         <!-- Top Row: Logo & Rating -->
+                        @php $mobLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
                         <div class="flex items-start justify-between gap-2">
                             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-xs font-bold text-[var(--accent-dark)] overflow-hidden">
-                                @if($shop->logo_url)
-                                    <img src="{{ $shop->logo_url }}" alt="{{ $shop->name }}" class="h-full w-full object-cover">
+                                @if($mobLogoSrc)
+                                    <img src="{{ $mobLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover">
                                 @else
                                     {{ strtoupper(substr($shop->name, 0, 1)) }}
                                 @endif

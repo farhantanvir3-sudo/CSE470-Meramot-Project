@@ -14,7 +14,7 @@ class MobileAndThemeStandardsTest extends TestCase
 
     private function createUser(string $role, string $email): User
     {
-        return User::create([
+        return tap(new User(), fn (User $u) => $u->forceFill([
             'name' => ucfirst($role) . ' Mobile Tester',
             'email' => $email,
             'password' => Hash::make('Password123!'),
@@ -22,7 +22,7 @@ class MobileAndThemeStandardsTest extends TestCase
             'is_email_verified' => true,
             'is_active' => true,
             'status' => 'active',
-        ]);
+        ])->save());
     }
 
     /** @test */

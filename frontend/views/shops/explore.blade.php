@@ -423,7 +423,7 @@
                             class="min-w-[54px] text-center select-none rounded-md border px-2 py-0.5 text-[11px] tabular-nums transition cursor-pointer"
                         >
                             <span x-show="!active && !dragging" data-i18n="any_distance">Any</span>
-                            <span x-show="active || dragging" x-cloak>&le; <span x-text="dist">{{ (int) request('maxDistanceKm', request('max_distance_km', 12)) }}</span> km</span>
+                            <span x-show="active || dragging" x-cloak x-text="'≤ ' + dist + ' km'">&le; {{ (int) request('maxDistanceKm', request('max_distance_km', 12)) }} km</span>
                         </button>
                         <button
                             type="button"
@@ -439,37 +439,70 @@
                 </div>
             </div>
 
-            <!-- Active Results Counter & Filter Summary -->
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] px-1">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="tabular-nums">Showing <strong class="text-[var(--foreground)]">{{ $shops->total() }}</strong> verified repair shops</span>
-                    @if(request('category'))
-                        <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">
-                            {{ ucwords(strtolower(str_replace('_', ' ', request('category')))) }}
-                        </span>
-                    @endif
-                    @if(request('city') && request('city') !== 'All')
-                        <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">
-                            {{ request('city') }}
-                        </span>
-                    @endif
-                    @if(request('area') && request('area') !== 'All')
-                        <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">
-                            {{ request('area') }}
-                        </span>
-                    @endif
-                    @if(request()->filled('maxDistanceKm') || request()->filled('max_distance_km'))
-                        <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)] tabular-nums">
-                            &le; {{ (int) request('maxDistanceKm', request('max_distance_km')) }} km
-                        </span>
-                    @endif
+            <!-- Active Results Counter & Removable Filter Pill Bar -->
+            @php
+                $shopFilterPills = [];
+                $baseExploreQuery = request()->query();
+                $dropShopParam = function (array $keys) use ($baseExploreQuery) {
+                    $q = $baseExploreQuery;
+                    foreach ($keys as $k) {
+                        unset($q[$k]);
+                    }
+                    $q['page'] = 1;
+                    $qs = http_build_query(array_filter($q, fn ($v) => $v !== null && $v !== ''));
+                    return '/shops' . ($qs ? ('?' . $qs) : '');
+                };
+                if (request()->filled('q')) {
+                    $shopFilterPills[] = ['label' => 'Search: "' . request('q') . '"', 'href' => $dropShopParam(['q'])];
+                }
+                if (request()->filled('category')) {
+                    $shopFilterPills[] = ['label' => ucwords(strtolower(str_replace('_', ' ', request('category')))), 'href' => $dropShopParam(['category'])];
+                }
+                if (request('city') && request('city') !== 'All') {
+                    $shopFilterPills[] = ['label' => request('city'), 'href' => $dropShopParam(['city', 'area', 'lat', 'lng'])];
+                }
+                if (request('area') && request('area') !== 'All') {
+                    $shopFilterPills[] = ['label' => request('area'), 'href' => $dropShopParam(['area', 'lat', 'lng'])];
+                }
+                if (request()->filled('maxDistanceKm') || request()->filled('max_distance_km')) {
+                    $shopFilterPills[] = ['label' => '≤ ' . (int) request('maxDistanceKm', request('max_distance_km')) . ' km', 'href' => $dropShopParam(['maxDistanceKm', 'max_distance_km'])];
+                }
+                if ($hasBranched) {
+                    $shopFilterPills[] = ['label' => 'Multi-Branch', 'href' => $dropShopParam(['branched'])];
+                }
+                if ($hasVoucher) {
+                    $shopFilterPills[] = ['label' => 'Shop Vouchers', 'href' => $dropShopParam(['voucher', 'has_voucher'])];
+                }
+                if ($hasDeals) {
+                    $shopFilterPills[] = ['label' => 'Service Deals', 'href' => $dropShopParam(['deals', 'has_deals'])];
+                }
+                if ($hasSale) {
+                    $shopFilterPills[] = ['label' => 'Parts on Sale', 'href' => $dropShopParam(['sale', 'has_sale'])];
+                }
+                if ($hasFreeDel) {
+                    $shopFilterPills[] = ['label' => 'Free Delivery', 'href' => $dropShopParam(['freeDelivery', 'free_delivery'])];
+                }
+                $hasAnyExploreFilter = count($shopFilterPills) > 0 || request()->filled('lat');
+            @endphp
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] px-1" data-active-filter-bar>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="tabular-nums mr-1">Showing <strong class="text-[var(--foreground)]">{{ $shops->total() }}</strong> verified repair shops</span>
+                    @foreach($shopFilterPills as $pill)
+                        <a href="{{ $pill['href'] }}"
+                           class="inline-flex items-center gap-1 rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                            <span>{{ $pill['label'] }}</span>
+                            <span aria-hidden="true" class="text-rose-600 font-bold">×</span>
+                        </a>
+                    @endforeach
                 </div>
-                <div class="flex items-center gap-3">
-                    @if(request('q'))
-                        <span>Search: <strong class="text-[var(--foreground)]">"{{ request('q') }}"</strong></span>
-                    @endif
-                    @if(request()->anyFilled(['q', 'city', 'area', 'branched', 'voucher', 'freeDelivery', 'deals', 'category', 'maxDistanceKm', 'lat']))
-                        <a href="/shops" class="select-none font-semibold text-rose-700 hover:underline" data-i18n="clear_all_filters">Clear all filters</a>
+                <div class="flex items-center gap-2 shrink-0">
+                    @if($hasAnyExploreFilter)
+                        <a href="/shops"
+                           class="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition select-none"
+                           data-i18n="clear_all_filters">
+                            <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                            <span>Clear filters</span>
+                        </a>
                     @endif
                 </div>
             </div>
@@ -484,10 +517,11 @@
                         class="group flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-sm transition hover:border-[var(--accent-dark)]/55 hover:shadow-md md:p-4 min-w-0"
                     >
                         <!-- Top row: logo + name/rating + price -->
+                        @php $exploreLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
                         <div class="flex items-start gap-3 min-w-0">
                             <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-[var(--mint-100)] text-lg font-bold text-[var(--accent-dark)] border border-[var(--border)] md:h-14 md:w-14 md:text-xl overflow-hidden">
-                                @if($shop->logo_url)
-                                    <img src="{{ $shop->logo_url }}" alt="{{ $shop->name }}" class="h-full w-full object-cover" />
+                                @if($exploreLogoSrc)
+                                    <img src="{{ $exploreLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover" />
                                 @else
                                     {{ strtoupper(substr($shop->name, 0, 1)) }}
                                 @endif
@@ -580,63 +614,78 @@
                             <i class="fa-solid fa-store text-[9px] opacity-75 mr-1"></i>{{ $shop->public_address }}
                         </p>
 
-                        <!-- Capability Badges -->
-                        <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-[var(--accent-dark)] md:text-[11px]">
-                            @if($shop->supportsCourierPickup())
-                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-emerald-950 dark:text-emerald-200" data-i18n="nav_courier_pickup">Courier Pickup</span>
-                            @endif
-                            @if($shop->supportsInShopRepair())
-                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-teal-950 dark:text-teal-200" data-i18n="in_shop_walk_in">In-Shop Repair</span>
-                            @endif
-                            @if($shop->supportsSpareParts())
-                                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-sky-950 dark:text-sky-200" data-i18n="nav_spare_parts">Spare Parts</span>
-                            @endif
-                            @if($shop->hasActiveServiceDeals())
+                        <!-- Concise Capability Summary & Max-2 Highlight Pills -->
+                        @php
+                            $tileVouchers = $shop->availableVouchers();
+                            $capLabels = [];
+                            if ($shop->supportsCourierPickup()) $capLabels[] = 'Courier Pickup';
+                            if ($shop->supportsInShopRepair()) $capLabels[] = 'In-Shop Repair';
+                            if ($shop->supportsSpareParts()) $capLabels[] = 'Spare Parts';
+                            $capSummaryText = implode(' · ', array_slice($capLabels, 0, 3));
+                            $pillsUsed = 0;
+                        @endphp
+                        <div class="mt-2 flex items-center justify-between gap-2 text-[10px] md:text-[11px] text-[var(--muted-foreground)]">
+                            <span class="truncate">{{ $capSummaryText ?: 'Verified Repair Shop' }}</span>
+                            <span class="shrink-0 font-semibold text-[var(--accent-dark)] tabular-nums">{{ str_repeat('৳', $shop->price_level ?? 2) }}</span>
+                        </div>
+
+                        <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] md:text-[11px]" data-shop-tile-vouchers>
+                            @if($shop->hasActiveServiceDeals() && $pillsUsed < 2)
+                                @php $pillsUsed++; @endphp
                                 <span class="rounded bg-rose-100 border border-rose-300 px-2 py-0.5 font-bold text-rose-800" data-shop-deal-badge>
                                     <i class="fa-solid fa-fire mr-0.5 text-[9px] text-rose-600"></i>Active Deal
                                 </span>
                             @endif
-                            @if($shop->hasSparePartsOnSale())
+                            @if($shop->hasSparePartsOnSale() && $pillsUsed < 2)
+                                @php $pillsUsed++; @endphp
                                 <span class="rounded bg-rose-100 border border-rose-300 px-2 py-0.5 font-bold text-rose-800" data-shop-sale-badge>
                                     <i class="fa-solid fa-bolt mr-0.5 text-[9px] text-rose-600"></i>Active Sale
                                 </span>
                             @endif
-                            <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-semibold">
-                                {{ str_repeat('৳', $shop->price_level ?? 2) }}
-                            </span>
-                        </div>
-
-                        <!-- Available Vouchers (Foodpanda Alfresco Format: Offer + Code) -->
-                        @php
-                            $tileVouchers = $shop->availableVouchers();
-                        @endphp
-                        @if($tileVouchers->isNotEmpty())
-                            <div class="mt-2 flex flex-wrap items-center gap-1.5" data-shop-tile-vouchers>
-                                @foreach($tileVouchers->take(3) as $tv)
+                            @foreach($tileVouchers as $tv)
+                                @if($pillsUsed < 2)
+                                    @php $pillsUsed++; @endphp
                                     <span
                                         data-shop-voucher-badge="{{ $tv->code }}"
-                                        class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-1 text-[10px] md:text-[11px] font-bold text-[var(--accent-dark)] shadow-2xs max-w-full"
+                                        class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-0.5 font-bold text-[var(--accent-dark)] shadow-2xs max-w-full"
                                     >
                                         <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
                                         <span class="truncate">{{ $tv->advertisedBadgeText() }}</span>
                                     </span>
-                                @endforeach
-                                @if($tileVouchers->count() > 3)
-                                    <span class="inline-flex items-center rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-2xs">
-                                        +{{ $tileVouchers->count() - 3 }} more
-                                    </span>
                                 @endif
-                            </div>
-                        @endif
+                            @endforeach
+                            @if($pillsUsed === 0)
+                                @if($shop->supportsCourierPickup() && $pillsUsed < 2)
+                                    @php $pillsUsed++; @endphp
+                                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-emerald-950 dark:text-emerald-200" data-i18n="nav_courier_pickup">Courier Pickup</span>
+                                @endif
+                                @if($shop->supportsInShopRepair() && $pillsUsed < 2)
+                                    @php $pillsUsed++; @endphp
+                                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-teal-950 dark:text-teal-200" data-i18n="in_shop_walk_in">In-Shop Repair</span>
+                                @endif
+                                @if($shop->supportsSpareParts() && $pillsUsed < 2)
+                                    @php $pillsUsed++; @endphp
+                                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-sky-950 dark:text-sky-200" data-i18n="nav_spare_parts">Spare Parts</span>
+                                @endif
+                            @endif
+                        </div>
                     </a>
                 @empty
                     <div class="col-span-2 py-12 text-center rounded-lg border border-[var(--border)] bg-[var(--card)] p-8">
                         <i class="fa-solid fa-magnifying-glass text-2xl text-[var(--muted-foreground)] mb-3"></i>
                         <h3 class="text-base font-bold text-[var(--foreground)]" data-i18n="no_workshops_found">No matching workshops found</h3>
-                        <p class="text-xs text-[var(--muted-foreground)] mt-1">Adjust your filters or clear selection to view available shops.</p>
-                        <a href="/shops" class="inline-block mt-4 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-white" data-i18n="clear_all_filters">
-                            Reset All Filters
-                        </a>
+                        <p class="text-xs text-[var(--muted-foreground)] mt-1">Adjust your filters or explore spare parts and fixed-price service packages.</p>
+                        <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                            <a href="/shops" class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 transition" data-i18n="clear_all_filters">
+                                Clear Filters
+                            </a>
+                            <a href="/spare-parts{{ request('q') ? '?q=' . urlencode(request('q')) : '' }}" class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                                Browse Spare Parts
+                            </a>
+                            <a href="/packages/catalog" class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                                Fixed Packages
+                            </a>
+                        </div>
                     </div>
                 @endforelse
             </div>

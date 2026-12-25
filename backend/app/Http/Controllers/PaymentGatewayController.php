@@ -15,10 +15,10 @@ use App\Models\VendorProfile;
 use App\Services\MultiChannelNotificationService;
 use App\Services\OrderPricingEngine;
 use App\Services\OrderWorkflowResolver;
+use App\Services\PaymentSettlementService;
 use App\Services\PdfInvoiceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
@@ -454,6 +454,23 @@ class PaymentGatewayController extends Controller
      */
     public function payViaAjax(Request $request)
     {
+        $origin = trim((string) $request->headers->get('Origin', ''));
+        $referer = trim((string) $request->headers->get('Referer', ''));
+        $requestHost = strtolower((string) $request->getHost());
+
+        if ($origin !== '') {
+            $originHost = strtolower((string) (parse_url($origin, PHP_URL_HOST) ?? ''));
+            if ($originHost === '' || !hash_equals($requestHost, $originHost)) {
+                abort(403, 'Cross-origin payment request rejected.');
+            }
+        }
+        if ($referer !== '') {
+            $refererHost = strtolower((string) (parse_url($referer, PHP_URL_HOST) ?? ''));
+            if ($refererHost === '' || !hash_equals($requestHost, $refererHost)) {
+                abort(403, 'Cross-origin payment request rejected.');
+            }
+        }
+
         $user = $request->user();
         if (!$user) {
             return response()->json(['status' => 'fail', 'data' => null, 'message' => 'Unauthenticated.'], 401);
@@ -764,7 +781,40 @@ class PaymentGatewayController extends Controller
             $activeChannel = 'BKASH';
         }
 
-        return view('checkout.sandbox-gateway', compact('payment', 'activeChannel'));
+        $sandboxSigSuccess = self::generateSandboxSignature($payment->transaction_reference, 'success');
+        $sandboxSigFail = self::generateSandboxSignature($payment->transaction_reference, 'fail');
+        $sandboxSigCancel = self::generateSandboxSignature($payment->transaction_reference, 'cancel');
+
+        return view('checkout.sandbox-gateway', compact(
+            'payment',
+            'activeChannel',
+            'sandboxSigSuccess',
+            'sandboxSigFail',
+            'sandboxSigCancel'
+        ));
+    }
+
+    public static function generateSandboxSignature(string $tranRef, string $mode = 'sandbox'): string
+    {
+        return hash_hmac('sha256', $tranRef . '|' . $mode, (string) config('app.key'));
+    }
+
+    protected function hasValidSandboxSignature(Request $request, string $tranRef, string $expectedMode): bool
+    {
+        $sig = trim((string) ($request->input('sandbox_sig') ?: $request->input('sig') ?: $request->query('sig') ?: ''));
+        if ($sig === '') {
+            return false;
+        }
+
+        if (hash_equals(self::generateSandboxSignature($tranRef, $expectedMode), $sig)) {
+            return true;
+        }
+
+        if (hash_equals(self::generateSandboxSignature($tranRef, 'sandbox'), $sig)) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -784,6 +834,28 @@ class PaymentGatewayController extends Controller
             'invoice',
         ])->where('transaction_reference', $tranRef)->firstOrFail();
 
+        $isLiveGateway = $this->shouldCallLiveSslCommerzGateway();
+        if ($isLiveGateway) {
+            if ($request->input('mode') === 'sandbox_simulator' || !$request->filled('val_id')) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'ok' => false,
+                        'message' => 'Missing or invalid SSLCommerz validation token (val_id).',
+                    ], 422);
+                }
+
+                return redirect()
+                    ->route('payment.checkout', $payment->repair_request_id)
+                    ->with('error', 'Missing or invalid SSLCommerz validation token.');
+            }
+        } else {
+            $user = $request->user();
+            $isOwnerOrAdmin = $user && ((int) $payment->user_id === (int) $user->id || $user->role === 'admin');
+            if (!$isOwnerOrAdmin && !$this->hasValidSandboxSignature($request, $tranRef, 'success')) {
+                abort(403, 'Unauthorized sandbox payment callback.');
+            }
+        }
+
         $payload = $request->all();
         if ($payment->status === 'PAID' && $payment->invoice_id) {
             return redirect()
@@ -791,11 +863,7 @@ class PaymentGatewayController extends Controller
                 ->with('success', "Transaction already verified! Official receipt {$payment->invoice?->invoice_number} is ready.");
         }
 
-        $shouldValidate = $request->filled('val_id')
-            && $request->input('mode') !== 'sandbox_simulator'
-            && (!app()->runningUnitTests() || (bool) config('sslcommerz.force_live_in_tests', false));
-
-        if ($shouldValidate) {
+        if ($isLiveGateway) {
             $sslc = new SslCommerzNotification();
             $valid = $sslc->orderValidate($request->all(), $tranRef, (float) $payment->amount, $payment->currency ?: 'BDT');
             if (!$valid) {
@@ -838,7 +906,23 @@ class PaymentGatewayController extends Controller
     public function handleFail(Request $request)
     {
         $tranRef = (string) ($request->input('tran_id') ?: $request->input('transaction_reference'));
+        if ($tranRef === '') {
+            return redirect('/')->with('error', 'Missing payment transaction reference.');
+        }
+
         $payment = PaymentTransaction::where('transaction_reference', $tranRef)->firstOrFail();
+
+        $user = $request->user();
+        $isOwnerOrAdmin = $user && ((int) $payment->user_id === (int) $user->id || $user->role === 'admin');
+        if ($this->shouldCallLiveSslCommerzGateway()) {
+            $storeId = (string) config('sslcommerz.apiCredentials.store_id', '');
+            $isGatewayCallback = $storeId !== '' && hash_equals($storeId, (string) $request->input('store_id', ''));
+            if (!$isOwnerOrAdmin && !$isGatewayCallback) {
+                abort(403, 'Unauthorized payment callback.');
+            }
+        } elseif (!$isOwnerOrAdmin && !$this->hasValidSandboxSignature($request, $tranRef, 'fail')) {
+            abort(403, 'Unauthorized sandbox payment callback.');
+        }
 
         if ($payment->status !== 'PAID') {
             $payment->update([
@@ -864,7 +948,23 @@ class PaymentGatewayController extends Controller
     public function handleCancel(Request $request)
     {
         $tranRef = (string) ($request->input('tran_id') ?: $request->input('transaction_reference'));
+        if ($tranRef === '') {
+            return redirect('/')->with('error', 'Missing payment transaction reference.');
+        }
+
         $payment = PaymentTransaction::where('transaction_reference', $tranRef)->firstOrFail();
+
+        $user = $request->user();
+        $isOwnerOrAdmin = $user && ((int) $payment->user_id === (int) $user->id || $user->role === 'admin');
+        if ($this->shouldCallLiveSslCommerzGateway()) {
+            $storeId = (string) config('sslcommerz.apiCredentials.store_id', '');
+            $isGatewayCallback = $storeId !== '' && hash_equals($storeId, (string) $request->input('store_id', ''));
+            if (!$isOwnerOrAdmin && !$isGatewayCallback) {
+                abort(403, 'Unauthorized payment callback.');
+            }
+        } elseif (!$isOwnerOrAdmin && !$this->hasValidSandboxSignature($request, $tranRef, 'cancel')) {
+            abort(403, 'Unauthorized sandbox payment callback.');
+        }
 
         if ($payment->status === 'PENDING') {
             $payment->update([
@@ -903,6 +1003,21 @@ class PaymentGatewayController extends Controller
             return response()->json(['ok' => false, 'message' => 'Transaction not found'], 404);
         }
 
+        $isLiveGateway = $this->shouldCallLiveSslCommerzGateway();
+        if (!$isLiveGateway) {
+            $user = $request->user();
+            $isOwnerOrAdmin = $user && ((int) $payment->user_id === (int) $user->id || $user->role === 'admin');
+            if (!$isOwnerOrAdmin && !$this->hasValidSandboxSignature($request, $tranRef, 'ipn')) {
+                return response()->json(['ok' => false, 'message' => 'Unauthorized sandbox IPN callback.'], 403);
+            }
+        } elseif ($request->input('mode') === 'sandbox_simulator') {
+            return response()->json([
+                'ok' => false,
+                'status' => 'FAILED',
+                'message' => 'Sandbox mode rejected on live gateway.',
+            ], 422);
+        }
+
         if ($payment->status === 'PAID') {
             return response()->json([
                 'ok' => true,
@@ -915,11 +1030,15 @@ class PaymentGatewayController extends Controller
         $gatewayStatus = strtoupper((string) $request->input('status', 'VALID'));
         $payload = $request->all();
 
-        $shouldValidate = $request->filled('val_id')
-            && $request->input('mode') !== 'sandbox_simulator'
-            && (!app()->runningUnitTests() || (bool) config('sslcommerz.force_live_in_tests', false));
+        if ($isLiveGateway && in_array($gatewayStatus, ['VALID', 'VALIDATED', 'PAID', 'SUCCESS'], true)) {
+            if (!$request->filled('val_id')) {
+                return response()->json([
+                    'ok' => false,
+                    'status' => 'FAILED',
+                    'message' => 'Missing val_id for live SSLCommerz validation.',
+                ], 422);
+            }
 
-        if ($shouldValidate && in_array($gatewayStatus, ['VALID', 'VALIDATED', 'PAID', 'SUCCESS'], true)) {
             $sslc = new SslCommerzNotification();
             if (!$sslc->orderValidate($request->all(), $tranRef, (float) $payment->amount, $payment->currency ?: 'BDT')) {
                 $payment->update([
@@ -1136,292 +1255,7 @@ class PaymentGatewayController extends Controller
         array $payload,
         MultiChannelNotificationService $notifier
     ): Invoice {
-        $wasAlreadyPaid = $payment->status === 'PAID';
-
-        $invoice = DB::transaction(function () use ($payment, $payload) {
-            $now = now();
-            $req = $payment->repairRequest;
-            $job = $req?->repairJob;
-            $selectedChannel = strtoupper((string) ($payload['channel'] ?? $payload['card_type'] ?? $payment->payment_method ?? 'SSLCOMMERZ'));
-            $dbMethod = in_array($selectedChannel, ['BKASH', 'NAGAD', 'CARD', 'CASH', 'SSLCOMMERZ'], true)
-                ? $selectedChannel
-                : 'SSLCOMMERZ';
-
-            $shopId = $payment->invoice?->shop_id
-                ?? $job?->shop_id
-                ?? $req?->requested_shop_id
-                ?? $req?->bids?->firstWhere('id', $req->selected_bid_id)?->shop_id;
-
-            $invoice = $payment->invoice;
-            if (!$invoice) {
-                $breakdown = $req ? self::computeCheckoutBreakdown($req) : [
-                    'invoice_subtotal' => (float) $payment->amount,
-                    'escrow_fee' => 0.0,
-                    'delivery_fee' => 0.0,
-                    'discount_amount' => 0.0,
-                    'total_payable' => (float) $payment->amount,
-                    'line_items' => [[
-                        'shop_service_id' => null,
-                        'title' => $req?->title ?: 'Repair Payment',
-                        'description' => 'Verified workshop service & hardware listing',
-                        'quantity' => 1,
-                        'unit_price' => (float) $payment->amount,
-                        'total_price' => (float) $payment->amount,
-                    ]],
-                ];
-
-                $invoice = Invoice::create([
-                    'repair_request_id' => $req?->id,
-                    'repair_job_id' => $job?->id,
-                    'shop_id' => $shopId,
-                    'type' => 'FINAL',
-                    'status' => 'PAID',
-                    'invoice_number' => 'INV-' . $now->format('Y') . '-' . str_pad((string) ($req?->id ?? $payment->id), 4, '0', STR_PAD_LEFT) . '-' . strtoupper(Str::random(3)),
-                    'subtotal_amount' => $breakdown['invoice_subtotal'],
-                    'delivery_amount' => $breakdown['delivery_fee'],
-                    'discount_amount' => $breakdown['discount_amount'],
-                    'commission_amount' => round((float) ($breakdown['escrow_fee'] ?? 0), 2),
-                    'total_amount' => $breakdown['total_payable'],
-                    'issued_at' => $now,
-                    'due_at' => $now,
-                    'paid_at' => $now,
-                ]);
-
-                foreach ($breakdown['line_items'] as $li) {
-                    $invoice->lineItems()->create($li);
-                }
-            } else {
-                $invoice->update([
-                    'status' => 'PAID',
-                    'shop_id' => $invoice->shop_id ?? $shopId,
-                    'repair_job_id' => $invoice->repair_job_id ?? $job?->id,
-                    'paid_at' => $invoice->paid_at ?? $now,
-                ]);
-            }
-
-            $bankTxnId = (string) ($payload['bank_tran_id'] ?? ('SBX-BNK-' . strtoupper(Str::random(8))));
-            $valId = (string) ($payload['val_id'] ?? ('SBX-VAL-' . strtoupper(Str::random(8))));
-            $payerPhone = !empty($payload['payer_phone']) ? trim((string) $payload['payer_phone']) : null;
-            $payerSuffix = $payerPhone ? " • bKash {$payerPhone}" : '';
-
-            $payment->update([
-                'invoice_id' => $invoice->id,
-                'payment_method' => $dbMethod,
-                'status' => 'PAID',
-                'payer_phone' => $payerPhone ?: $payment->payer_phone,
-                'paid_at' => $payment->paid_at ?? $now,
-                'gateway_response' => json_encode([
-                    'mode' => $payload['gateway_mode'] ?? 'meramot_sandbox_escrow',
-                    'channel' => $selectedChannel,
-                    'wallet_masked' => $payload['wallet_masked'] ?? '017****0000',
-                    'payer_phone' => $payerPhone,
-                    'val_id' => $valId,
-                    'bank_tran_id' => $bankTxnId,
-                    'authorized_at' => $now->toIso8601String(),
-                ]),
-            ]);
-
-            if ($req) {
-                $stalePending = PaymentTransaction::where('repair_request_id', $req->id)
-                    ->where('id', '!=', $payment->id)
-                    ->where('status', 'PENDING')
-                    ->get();
-
-                foreach ($stalePending as $staleTxn) {
-                    $staleMeta = json_decode((string) $staleTxn->gateway_response, true);
-                    if (!is_array($staleMeta)) {
-                        $staleMeta = $staleTxn->gateway_response ? ['raw_gateway_response' => (string) $staleTxn->gateway_response] : [];
-                    }
-                    $staleMeta['void_reason'] = 'Superseded by completed online payment';
-                    $staleMeta['superseded_by_payment_id'] = (int) $payment->id;
-                    $staleMeta['superseded_at'] = $now->toIso8601String();
-                    $staleTxn->update([
-                        'status' => 'FAILED',
-                        'gateway_response' => json_encode($staleMeta),
-                    ]);
-                }
-
-                $reqUpdates = ['payment_method' => $dbMethod];
-                if (is_string($req->description) && preg_match('/Payment:\s*(BKASH|NAGAD|CARD|CASH|SSLCOMMERZ)\b/i', $req->description)) {
-                    $syncedDescription = preg_replace(
-                        '/Payment:\s*(BKASH|NAGAD|CARD|CASH|SSLCOMMERZ)\b/i',
-                        'Payment: ' . $dbMethod,
-                        $req->description
-                    );
-                    if (is_string($syncedDescription) && $syncedDescription !== $req->description) {
-                        $reqUpdates['description'] = $syncedDescription;
-                    }
-                }
-
-                $req->update($reqUpdates);
-                Order::syncFromRepairRequest($req->fresh(), ['payment_method' => $dbMethod]);
-            }
-
-            $vendorNet = round((float) $invoice->subtotal_amount, 2);
-            $shopForRate = $job?->shop ?? ($shopId ? RepairShop::with('vendorProfile')->find($shopId) : null);
-            $ratePct = ServicePackageController::resolveCommissionRatePct($shopForRate);
-            $rateDecimal = $ratePct / 100.0;
-            $commission = (float) $invoice->commission_amount > 0
-                ? round((float) $invoice->commission_amount, 2)
-                : round($vendorNet * $rateDecimal, 2);
-            $effectiveRateDecimal = $vendorNet > 0 ? ($commission / $vendorNet) : $rateDecimal;
-            $subtotalGross = round($vendorNet + $commission, 2);
-            $vendorUserId = $job?->shop?->vendorProfile?->user_id
-                ?? $invoice->shop?->vendorProfile?->user_id;
-
-            $hasHold = DB::table('escrow_ledgers')
-                ->where('payment_id', $payment->id)
-                ->where('action', 'HOLD')
-                ->exists();
-
-            if (!$hasHold) {
-                DB::table('escrow_ledgers')->insert([
-                    'payment_id' => $payment->id,
-                    'repair_request_id' => $req?->id,
-                    'customer_user_id' => $payment->user_id,
-                    'vendor_user_id' => $vendorUserId,
-                    'amount' => (float) $payment->amount,
-                    'gross_amount' => $subtotalGross,
-                    'platform_commission_amount' => $commission,
-                    'vendor_net_amount' => $vendorNet,
-                    'action' => 'HOLD',
-                    'note' => "Online {$selectedChannel} payment secured in Meramot Escrow ({$payment->transaction_reference})",
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-            }
-
-            $isJobAlreadyCompleted = ($req?->status === 'COMPLETED') || ($job?->status === 'COMPLETED');
-
-            $hasCustomerLedger = FinancialLedger::where('payment_id', $payment->id)
-                ->where('entry_type', 'CUSTOMER_PAYMENT')
-                ->exists();
-
-            if (!$hasCustomerLedger) {
-                if ($isJobAlreadyCompleted && $shopId) {
-                    AdminLedgerController::settleOrderWithCommission(
-                        $vendorNet,
-                        (int) $shopId,
-                        (int) $payment->id,
-                        (int) $invoice->id,
-                        $effectiveRateDecimal,
-                        "Online {$selectedChannel} settlement ({$payment->transaction_reference}){$payerSuffix}"
-                    );
-                } else {
-                    AdminLedgerController::logEntry(
-                        'CUSTOMER_PAYMENT',
-                        'CREDIT',
-                        $subtotalGross,
-                        "Online {$selectedChannel} escrow inflow received (Vendor ৳{$vendorNet} + Fee ৳{$commission}) ({$payment->transaction_reference}){$payerSuffix}",
-                        [
-                            'shop_id' => $shopId ? (int) $shopId : null,
-                            'payment_id' => (int) $payment->id,
-                            'invoice_id' => (int) $invoice->id,
-                        ]
-                    );
-                }
-
-                $deliveryAmt = round((float) ($invoice->delivery_amount ?? 0), 2);
-                $voucherCodeUpper = strtoupper((string) ($req?->voucher_code ?? ''));
-                $isFreeCourierVoucher = in_array($voucherCodeUpper, ['FREEDELIVERY', 'SHOPFREE', 'FREECOURIER'], true);
-                if (!$isFreeCourierVoucher && $voucherCodeUpper !== '' && \Illuminate\Support\Facades\Schema::hasTable('vouchers')) {
-                    $vRow = $req?->voucher_id
-                        ? \App\Models\Voucher::find($req->voucher_id)
-                        : \App\Models\Voucher::where('code', $voucherCodeUpper)->first();
-                    $isFreeCourierVoucher = $vRow && $vRow->discount_type === \App\Models\Voucher::DISCOUNT_FREE_COURIER;
-                }
-                $deliveryDiscounted = $isFreeCourierVoucher
-                    ? min($deliveryAmt, (float) ($invoice->discount_amount ?? 0))
-                    : 0.0;
-                $netLogisticsInflow = max(0.0, round($deliveryAmt - $deliveryDiscounted, 2));
-                if ($netLogisticsInflow > 0.009) {
-                    AdminLedgerController::logEntry(
-                        'DELIVERY_FEE',
-                        'CREDIT',
-                        $netLogisticsInflow,
-                        "Platform pickup & delivery logistics fee collected via {$selectedChannel} ({$payment->transaction_reference}){$payerSuffix}",
-                        [
-                            'shop_id' => $shopId ? (int) $shopId : null,
-                            'payment_id' => (int) $payment->id,
-                            'invoice_id' => (int) $invoice->id,
-                        ]
-                    );
-                }
-            }
-
-            if ($isJobAlreadyCompleted) {
-                $hasRelease = DB::table('escrow_ledgers')
-                    ->where('payment_id', $payment->id)
-                    ->where('action', 'RELEASE')
-                    ->exists();
-
-                if (!$hasRelease) {
-                    DB::table('escrow_ledgers')->insert([
-                        'payment_id' => $payment->id,
-                        'repair_request_id' => $req?->id,
-                        'customer_user_id' => $payment->user_id,
-                        'vendor_user_id' => $vendorUserId,
-                        'amount' => (float) $payment->amount,
-                        'gross_amount' => $subtotalGross,
-                        'platform_commission_amount' => $commission,
-                        'vendor_net_amount' => $vendorNet,
-                        'action' => 'RELEASE',
-                        'note' => "Escrow released for completed Repair Request #{$req?->id}",
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-                }
-            }
-
-            $auditPayloadAfter = [
-                'status' => 'PAID',
-                'channel' => $selectedChannel,
-                'amount' => (float) $payment->amount,
-                'invoice_number' => $invoice->invoice_number,
-            ];
-            if ($payerPhone !== null) {
-                $auditPayloadAfter['payer_phone'] = $payerPhone;
-            }
-
-            AuditLog::create([
-                'actor_id' => auth()->id() ?? $payment->user_id,
-                'action' => 'online_escrow_payment_authorized',
-                'target_resource' => "payment_transactions:{$payment->id}",
-                'payload_before' => ['status' => 'PENDING'],
-                'payload_after' => $auditPayloadAfter,
-                'ip_address' => request()->ip() ?? '127.0.0.1',
-            ]);
-
-            return $invoice;
-        });
-
-        if (!$wasAlreadyPaid && $payment->repairRequest?->customer) {
-            try {
-                $reqForCopy = $payment->repairRequest;
-                $isPurePart = OrderWorkflowResolver::isPureSparePart($reqForCopy);
-                $protectionHoldMsg = $isPurePart
-                    ? ($reqForCopy->hasReturnCourierLeg()
-                        ? 'until your spare parts are delivered.'
-                        : 'until you collect your spare parts at the store.')
-                    : 'until your repair is complete.';
-
-                $notifier->notifyUser(
-                    user: $reqForCopy->customer,
-                    eventType: 'PAYMENT_CONFIRMED',
-                    title: "Payment Confirmed ({$invoice->invoice_number})",
-                    message: "Your payment of BDT " . number_format((float) $payment->amount, 2) . " ({$payment->transaction_reference}) is held safely by Meramot {$protectionHoldMsg}",
-                    actionUrl: "/invoices/{$invoice->id}",
-                    repairRequestId: $payment->repair_request_id,
-                    severity: 'success',
-                    sendEmail: true,
-                    sendSms: true
-                );
-            } catch (\Throwable $e) {
-                // Non-blocking notification dispatch
-            }
-        }
-
-        return $invoice;
+        return app(PaymentSettlementService::class)->settleRepairOrderPayment($payment, $payload, $notifier);
     }
 
     protected function authorizeInvoiceViewer(Request $request, Invoice $invoice): void

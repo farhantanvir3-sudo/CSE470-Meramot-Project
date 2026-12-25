@@ -54,6 +54,7 @@ class DeliveryAgentOnboardingTest extends TestCase
     /** @test */
     public function it_displays_pending_applications_with_nid_and_license_on_admin_page()
     {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $user = User::factory()->create(['name' => 'Kamal Rider']);
         DeliveryAgent::create([
             'user_id' => $user->id,
@@ -64,7 +65,7 @@ class DeliveryAgentOnboardingTest extends TestCase
             'status' => 'OFFLINE',
         ]);
 
-        $response = $this->get('/admin/delivery-agents/pending');
+        $response = $this->actingAs($admin)->get('/admin/delivery-agents/pending');
 
         $response->assertStatus(200);
         $response->assertSee('Kamal Rider');
@@ -75,6 +76,7 @@ class DeliveryAgentOnboardingTest extends TestCase
     /** @test */
     public function admin_can_approve_delivery_agent_application()
     {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $user = User::factory()->create(['role' => 'customer']);
         $agent = DeliveryAgent::create([
             'user_id' => $user->id,
@@ -85,7 +87,7 @@ class DeliveryAgentOnboardingTest extends TestCase
             'status' => 'OFFLINE',
         ]);
 
-        $response = $this->post("/admin/delivery-agents/{$agent->id}/approve");
+        $response = $this->actingAs($admin)->post("/admin/delivery-agents/{$agent->id}/approve");
 
         $response->assertRedirect();
         $this->assertDatabaseHas('delivery_agents', [
@@ -97,6 +99,7 @@ class DeliveryAgentOnboardingTest extends TestCase
     /** @test */
     public function admin_can_reject_delivery_agent_application_with_rejection_reason()
     {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $user = User::factory()->create(['role' => 'customer']);
         $agent = DeliveryAgent::create([
             'user_id' => $user->id,
@@ -107,7 +110,7 @@ class DeliveryAgentOnboardingTest extends TestCase
             'status' => 'OFFLINE',
         ]);
 
-        $response = $this->post("/admin/delivery-agents/{$agent->id}/reject", [
+        $response = $this->actingAs($admin)->post("/admin/delivery-agents/{$agent->id}/reject", [
             'rejection_reason' => 'License number does not match BRTA registry.',
         ]);
 
@@ -122,6 +125,7 @@ class DeliveryAgentOnboardingTest extends TestCase
     /** @test */
     public function admin_rejection_requires_rejection_reason()
     {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $user = User::factory()->create(['role' => 'customer']);
         $agent = DeliveryAgent::create([
             'user_id' => $user->id,
@@ -132,7 +136,7 @@ class DeliveryAgentOnboardingTest extends TestCase
             'status' => 'OFFLINE',
         ]);
 
-        $response = $this->post("/admin/delivery-agents/{$agent->id}/reject", []);
+        $response = $this->actingAs($admin)->post("/admin/delivery-agents/{$agent->id}/reject", []);
 
         $response->assertSessionHasErrors(['rejection_reason']);
         $this->assertDatabaseHas('delivery_agents', [

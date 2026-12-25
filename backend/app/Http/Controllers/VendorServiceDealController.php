@@ -418,7 +418,7 @@ class VendorServiceDealController extends Controller
             return redirect()->route('login');
         }
 
-        if ($user->role === 'vendor' || $user->role === 'customer') {
+        if ($user->role === 'vendor') {
             $owned = VendorProfile::where('user_id', $user->id)->first();
             if (!$owned) {
                 if ($request->expectsJson()) {

@@ -53,6 +53,11 @@ class DeliveryJob extends Model
         'milestone_timestamps',
     ];
 
+    protected $hidden = [
+        'pickup_otp',
+        'dropoff_otp',
+    ];
+
     protected $casts = [
         'distance_km' => 'decimal:2',
         'fee' => 'decimal:2',

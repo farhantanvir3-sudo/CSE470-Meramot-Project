@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\GeolocationService;
+use App\Services\SparePartCatalogClassifier;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -841,11 +842,7 @@ class SparePartListing extends Model
      */
     public static function canonicalizeGroupKey(string $rawTitle): string
     {
-        $clean = trim($rawTitle);
-        $clean = preg_replace('/^(Original|Genuine|Brand\s+New|OEM|100%\s+Original|Replacement)\s+/i', '', (string) $clean);
-        $clean = preg_replace('/\s+(Price\s+in\s+Bangladesh|In\s+Bangladesh|In\s+BD).*$/i', '', (string) $clean);
-
-        return \Illuminate\Support\Str::slug((string) $clean);
+        return SparePartCatalogClassifier::canonicalizeGroupKey($rawTitle);
     }
 
     /**
@@ -854,51 +851,7 @@ class SparePartListing extends Model
      */
     public static function cleanCatalogTitle(string $rawTitle, string $partCategory = ''): string
     {
-        $title = trim(preg_replace('/\s+/u', ' ', $rawTitle) ?? '');
-        if ($title === '') {
-            return '';
-        }
-
-        // Strip scraped storefront wrappers
-        $title = preg_replace('/^buy\s+/i', '', $title) ?? $title;
-        $title = preg_replace(
-            '/(\.?\s*semsotai\s+ssd\s+price\s+in\s+bd|\s+laptopbd\.net\s+laptopbd|\s+at\s+laptop\s*bd|\s+price\s+in\s+bangladesh|\s+in\s+bangladesh|\s+in\s+bd)\.?\s*$/iu',
-            '',
-            $title
-        ) ?? $title;
-
-        // Fix common scraped catalog typos cleanly
-        $replacements = [
-            '/\bmohterboard\b/i' => 'Motherboard',
-            '/\bspekaer\b/i' => 'Speaker',
-            '/\bspeakr\b/i' => 'Speaker',
-            '/\bspeker\b/i' => 'Speaker',
-            '/\bkeybaord\b/i' => 'Keyboard',
-            '/\bkeybord\b/i' => 'Keyboard',
-            '/\bbatter\b/i' => 'Battery',
-            '/\bscrow\s+driver\b/i' => 'Screwdriver',
-            '/\bduble\s+fan\b/i' => 'Dual Fan',
-            '/\bnew\s+coolin\b/i' => 'Cooling Fan',
-            '/\bfron\s+part\b/i' => 'FRONT PART',
-            '/\bhings\s+cover\b/i' => 'Hinge Cover',
-            '/\bverticle\b/i' => 'Vertical',
-            '/^00hw(\d+)/i' => '00HW$1',
-        ];
-
-        $title = preg_replace(array_keys($replacements), array_values($replacements), $title) ?? $title;
-        $title = trim(preg_replace('/\s+/u', ' ', $title) ?? $title);
-
-        if ($partCategory === 'Laptop Battery' && preg_match('/\b(battery|cell)\b/i', $title) !== 1) {
-            $title = trim(preg_replace('/\s+laptops$/i', '', $title) ?? $title) . ' Laptop Battery';
-        } elseif ($partCategory === 'Camera & Lens' && preg_match('/\b(camera|lens|glass)\b/i', $title) !== 1) {
-            $title .= ' Camera Glass Lens';
-        } elseif ($partCategory === 'Laptop Speaker' && preg_match('/\bspeaker\b/i', $title) !== 1) {
-            $title .= ' Laptop Speaker';
-        } elseif ($partCategory === 'Laptop Cooling Fan' && preg_match('/\b(fan|cooler|heatsink)\b/i', $title) !== 1) {
-            $title .= ' Laptop Cooling Fan';
-        }
-
-        return trim($title);
+        return SparePartCatalogClassifier::cleanTitle($rawTitle, $partCategory);
     }
 
     /**
@@ -910,79 +863,7 @@ class SparePartListing extends Model
         string $rawCategory = '',
         float $basePrice = 0.0
     ): bool {
-        $title = self::cleanCatalogTitle($rawTitle);
-        if ($title === '' || $basePrice <= 10.0) {
-            return true;
-        }
-
-        // Exclude QA / POS dummy records & repair service ads
-        if (
-            preg_match('/^QA\s/i', $title) === 1
-            || preg_match('/\b(mobile_pos|mobile_erp|tablet_pos|tablet_erp|desktop_pos|desktop_erp|test\s+product|service\s+in\s+bd|repair\s+service)\b/i', $title) === 1
-        ) {
-            return true;
-        }
-
-        // Exclude external desk stands, cooling pads, rechargeable desk fans, USB hubs, docks, Bose Bluetooth speakers, and laptop bags
-        if (preg_match('/\b(laptop\s+stand|notebook\s+stand|desk\s+stand|tray\s+stand|folding\s+laptop\s+table|laptop\s+table|cooling\s+pad|cooler\s+pad|notepal|wind\s+pal|multi\s+core\s+x6|u\s+pal|rechargeable\s+fan|mini\s+fan|table\s+fan|desk\s+fan|stand\s+fan|usb\s+hub|docking\s+station|bose\s+mini|bose\s+soundlink|laptop\s+bag|backpack|sleeve|earbuds|neckband|smart\s*watch|power\s+bank|mouse|headphone|router)\b/i', $title) === 1) {
-            return true;
-        }
-
-        // External aftermarket USB laptop cooler pads inside Laptop Cooling Fan category
-        if (
-            strcasecmp($rawCategory, 'Laptop Cooling Fan') === 0
-            && preg_match('/\b(havit|fantech|redragon|gamdias|rapoo|cooler\s+master|deepcool|xtrike|aptech|blackcat|suntech|xtreme|logic\s+x1|a\.?tech|orico\s+nb15|wiwu\s+s400|nb339|n-191|phone\s+stand|fan\s+for\s+laptop\s+cooler)\b/i', $title) === 1
-        ) {
-            return true;
-        }
-
-        $isBoardOrCaddy = preg_match('/\b(motherboard|mainboard|logic\s+board|sub\s+board|caddy|enclosure|hdd\s+connector|display\s+part|casing|bottom\s+case)\b/i', $title) === 1;
-
-        // Exclude full computers / laptops / Mini PCs / used full-box units unless it is a motherboard or drive caddy
-        if (
-            !$isBoardOrCaddy
-            && preg_match('/\b(core[\s-]*i[3579]|core\s+[357]\b|dual\s+core|core\s*2\s*duo|quad\s+core|ryzen\s*[3579]?|celeron|pentium|ultra\s+[579]\b|rtx\s*\d+|gtx\s*\d+|radeon|grafix|dedicated\s+gpu|mac\s*mini|macmini|mini\s+pc|compaq\s+cq|touch\s+screen|full\s+box|battery\s+\d+%|8\/256|16\/512|16\/256|512\/16|256\/16)\b/i', $title) === 1
-        ) {
-            return true;
-        }
-
-        // Exclude titles bundling BOTH system RAM and SSD/HDD storage (full laptop listings)
-        if (
-            !$isBoardOrCaddy
-            && preg_match('/\b(\d+\s*gb\s+(?:ddr\d\w*\s+)?ram|ram\s+\d+\s*gb)\b/i', $title) === 1
-            && preg_match('/\b(\d+\s*(gb|tb)\s*(ssd|hdd|nvme|storage)|(ssd|hdd|nvme|storage)\s+\d+\s*(gb|tb))\b/i', $title) === 1
-        ) {
-            return true;
-        }
-
-        // Exclude whole laptops misfiled under SSD, RAM & Storage (unless it's explicitly a motherboard or caddy)
-        if (
-            strcasecmp($rawCategory, 'SSD, RAM & Storage') === 0
-            && !$isBoardOrCaddy
-            && preg_match('/\b(macbook|thinkpad|elitebook|probook|zbook|latitude|inspiron|vostro|xps|pavilion|spectre|envy|vivobook|zenbook|expertbook|legion|ideapad|yoga|surface\s+laptop|surface\s+pro)\b/i', $title) === 1
-        ) {
-            return true;
-        }
-
-        // Reject entire phones/tablets or uncategorized hub pages lacking any part or repair-tool keyword
-        $partOrToolPattern = '/\b(display|lcd|oled|amoled|screen|touch|digitizer|glass|battery|cell|charging|charger|adapter|power\s+cord|power\s+cable|dc\s+port|dc\s+jack|power\s+jack|power\s+socket|usb\s*port|connector|flex|ribbon|cable|lvds|logic|board|pcb|motherboard|mainboard|ic|chip|camera|webcam|lens|backshell|back\s+cover|housing|frame|bezel|palmrest|hinge|hinges|casing|case\s+cover|touchpad|trackpad|sim|tray|holder|slot|speaker|loudspeaker|ringer|earpiece|buzzer|mic|microphone|vibrator|motor|sensor|fingerprint|button|key|keypad|keyboard|fan|cooler|heatsink|ssd|nvme|hdd|hard\s+disk|hard\s+drive|caddy|enclosure|ram|ddr[2345]|so-?dimm|screwdriver|solder|flux|paste|tweezer|tape|glue|adhesive|multimeter|tool|spudger|b-?7000|separator|rework)\b/i';
-        $oemPartCodePattern = '/\b(b21n\d+|b31n\d+|c21n\d+|c31n\d+|a32n\d+|pa50\d+|00hw\d+|01av\d+|g3hta\d+|0chnhw|chnhw|pk230\d+|mm02xl|pl02xl|sd03xl|ss03xl|tf03xl|tt03xl|vr03xl|sp04xl|cm03xl|bt04xl|sn03xl|st03xl|33ydh|wdxor|f3ygt|4gvmp|3hwpp|3dddg|trhff|5sb0\w+|01yn\d+|al14a\d+)\b/i';
-
-        if (
-            in_array($rawCategory, ['Mobile Spare Parts', 'Accessories & Chargers', 'PC & Laptop Parts', ''], true)
-            && preg_match($partOrToolPattern, $title) !== 1
-            && preg_match($oemPartCodePattern, $title) !== 1
-        ) {
-            return true;
-        }
-
-        // Even inside specific categories like PC & Laptop Parts, reject bare laptop model pages with only Satellite A200 etc. unless battery/part context exists
-        if (strcasecmp($rawCategory, 'Mobile Spare Parts') === 0) {
-            // Remaining valid Mobile Spare Parts items must match a concrete component/tool keyword
-            return preg_match($partOrToolPattern, $title) !== 1;
-        }
-
-        return false;
+        return SparePartCatalogClassifier::isWholeDeviceOrInvalidSeedItem($rawTitle, $rawCategory, $basePrice);
     }
 
     /**
@@ -990,90 +871,7 @@ class SparePartListing extends Model
      */
     public static function normalizePartCategory(string $rawCategory, string $title = ''): string
     {
-        $cleanTitle = self::cleanCatalogTitle($title);
-        $cat = trim($rawCategory);
-
-        // Repair tools, soldering & adhesives always belong to Tools, Consumables & Soldering
-        if (preg_match('/\b(screwdriver|solder|soldering|flux|tweezer|tweezers|multimeter|spudger|pry|b-?7000|separator|rework|repair\s+mat|mounting\s+tape|repair\s+kit)\b/i', $cleanTitle) === 1) {
-            return 'Tools, Consumables & Soldering';
-        }
-
-        // Misplaced motherboards or HDD connectors inside SSD, RAM & Storage
-        if ($cat === 'SSD, RAM & Storage' && preg_match('/\b(motherboard|mainboard|hdd\s+connector)\b/i', $cleanTitle) === 1) {
-            return 'PC Display, Cable & Board';
-        }
-
-        // Misplaced loudspeakers inside Display & Touch
-        if ($cat === 'Display & Touch' && preg_match('/\bloudspeaker\b/i', $cleanTitle) === 1) {
-            return 'SIM Tray & Small Parts';
-        }
-
-        // Misplaced pure batteries inside Display & Touch
-        if (
-            $cat === 'Display & Touch'
-            && preg_match('/\bbattery\b/i', $cleanTitle) === 1
-            && preg_match('/\b(display|touch|lcd|oled|amoled|digitizer|screen)\b/i', $cleanTitle) !== 1
-        ) {
-            return 'Battery';
-        }
-
-        // Misplaced mobile backshells, SIM trays & charging logic across sibling mobile categories
-        $mobileCats = ['Battery', 'Display & Touch', 'Charging Port & Flex', 'Backshell & Housing', 'Mobile Spare Parts'];
-        if (in_array($cat, $mobileCats, true)) {
-            if (
-                preg_match('/\b(backshell|back\s*shell|middle\s*frame|back\s*cover)\b/i', $cleanTitle) === 1
-                && preg_match('/\b(display|lcd|oled|amoled|screen|touch|digitizer)\b/i', $cleanTitle) !== 1
-            ) {
-                return 'Backshell & Housing';
-            }
-            if (
-                preg_match('/\b(sim\s*tray|sim\s*card\s*tray|sim\s*holder)\b/i', $cleanTitle) === 1
-                && preg_match('/\b(display|lcd|screen|backshell|housing|flex)\b/i', $cleanTitle) !== 1
-            ) {
-                return 'SIM Tray & Small Parts';
-            }
-            if (
-                preg_match('/\bcharging\s*(?:logic|port\s*flex|flex|sub\s*board)\b/i', $cleanTitle) === 1
-                && preg_match('/\bbattery\b/i', $cleanTitle) !== 1
-            ) {
-                return 'Charging Port & Flex';
-            }
-        }
-
-        // Reclassify legacy catch-all categories
-        if (in_array($cat, ['', 'Accessories & Chargers', 'PC & Laptop Parts', 'Mobile Spare Parts', 'Spare Part'], true)) {
-            if (preg_match('/\b(dc\s+port|dc\s+power\s+jack|charging\s+port\s+dc|power\s+jack|lvds|display\s+cable|motherboard|mainboard|camera|webcam|hdd\s+connector|power\s+cable|power\s+cord)\b/i', $cleanTitle) === 1) {
-                return 'PC Display, Cable & Board';
-            }
-            if (preg_match('/\b(ssd|nvme|m\.2|hdd|hard\s+disk|hard\s+drive|sata|ddr[2345]|so-?dimm|ram|caddy|enclosure)\b/i', $cleanTitle) === 1) {
-                return 'SSD, RAM & Storage';
-            }
-            if (preg_match('/\b(battery|cell|b21n\d+|b31n\d+|c31n\d+|pa50\d+|00hw\d+|01av\d+|g3hta\d+|satellite\s+a200)\b/i', $cleanTitle) === 1) {
-                return 'Laptop Battery';
-            }
-            if (preg_match('/\b(keyboard|backlight)\b/i', $cleanTitle) === 1) {
-                return 'Laptop Keyboard';
-            }
-            if (preg_match('/\b(fan|cooler|heatsink)\b/i', $cleanTitle) === 1) {
-                return 'Laptop Cooling Fan';
-            }
-            if (preg_match('/\b(speaker)\b/i', $cleanTitle) === 1) {
-                return 'Laptop Speaker';
-            }
-            if (preg_match('/\b(casing|hinge|touchpad|trackpad|palmrest|bezel|bottom\s+case)\b/i', $cleanTitle) === 1) {
-                return 'Laptop Casing & Touchpad';
-            }
-            if (preg_match('/\b(display|lcd|oled|amoled|digitizer)\b/i', $cleanTitle) === 1) {
-                return 'Display & Touch';
-            }
-            if (preg_match('/\b(adapter|charger|magsafe)\b/i', $cleanTitle) === 1) {
-                return 'Adapter & Charger';
-            }
-
-            return 'PC Display, Cable & Board';
-        }
-
-        return $cat;
+        return SparePartCatalogClassifier::normalizeCategory($rawCategory, $title);
     }
 
     /**
@@ -1082,125 +880,12 @@ class SparePartListing extends Model
      */
     public static function resolveCategoryFallbackImage(string $category, string $title = '', string $brand = ''): string
     {
-        $normCat = self::normalizePartCategory($category, $title);
-        $cleanTitle = self::cleanCatalogTitle($title);
-
-        if ($normCat === 'Tools, Consumables & Soldering') {
-            if (preg_match('/\b(hot\s*air|rework|861dw)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-hot-air-station.webp';
-            }
-            if (preg_match('/\bflux\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-solder-flux.webp';
-            }
-            if (preg_match('/\b(solder\s*wire|rosin\s*core)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-solder-wire.webp';
-            }
-            if (preg_match('/\bmultimeter\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-multimeter.webp';
-            }
-            if (preg_match('/\b(b-?7000|adhesive|glue)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-b7000-adhesive.webp';
-            }
-            if (preg_match('/\b(spudger|pry|opening)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-pry-spudger-set.webp';
-            }
-            if (preg_match('/\b(separator|heating|s-918e)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-screen-separator.webp';
-            }
-            if (preg_match('/\b(tweezer|tweezers)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-precision-tweezers.webp';
-            }
-            if (preg_match('/\b(silicone|repair\s*mat|s-160)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-silicone-repair-mat.webp';
-            }
-            if (preg_match('/\b(tape|300lse)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/tool-mounting-tape.webp';
-            }
-            return '/images/spare-parts/clean/tool-screwdriver-kit.webp';
-        }
-
-        if ($normCat === 'Adapter & Charger') {
-            if (stripos($cleanTitle, 'surface') !== false) {
-                return '/images/spare-parts/clean/charger-surface-magnetic.webp';
-            }
-            if (preg_match('/\b(type-c|usb-c|pd|magsafe)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/charger-usbc-adapter.webp';
-            }
-            return '/images/spare-parts/clean/charger-barrel-adapter.webp';
-        }
-
-        if ($normCat === 'Laptop Battery') {
-            return '/images/spare-parts/clean/laptop-battery-internal.webp';
-        }
-
-        if ($normCat === 'Laptop Keyboard') {
-            return '/images/spare-parts/clean/laptop-keyboard-us.webp';
-        }
-
-        if ($normCat === 'Laptop Cooling Fan') {
-            return '/images/spare-parts/clean/laptop-cooling-fan.webp';
-        }
-
-        if ($normCat === 'Laptop Speaker') {
-            return '/images/spare-parts/clean/laptop-speaker-set.webp';
-        }
-
-        if ($normCat === 'SSD, RAM & Storage') {
-            if (preg_match('/\b(ram|ddr\d|ddr3l|so-?dimm|memory)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/ram-sodimm-module.webp';
-            }
-            if (preg_match('/\b(hdd|hard\s*disk|hard\s*drive|2\.5\s*sata|sata\s*hdd|caddy|enclosure)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/hdd-sata-25.webp';
-            }
-            return '/images/spare-parts/clean/ssd-nvme-m2.webp';
-        }
-
-        if ($normCat === 'Laptop Casing & Touchpad') {
-            if (preg_match('/\b(touchpad|trackpad)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/laptop-trackpad.webp';
-            }
-            return '/images/spare-parts/clean/laptop-casing-bezel.webp';
-        }
-
-        if ($normCat === 'PC Display, Cable & Board') {
-            if (preg_match('/\b(dc|jack|charging\s+port|power\s+port|power\s+socket)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/laptop-dc-jack-cable.webp';
-            }
-            if (preg_match('/\b(cable|lvds|edp|ribbon|flex|connector)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/laptop-lvds-cable.webp';
-            }
-            if (preg_match('/\b(motherboard|mainboard|logic\s+board)\b/i', $cleanTitle) === 1) {
-                return '/images/spare-parts/clean/laptop-motherboard.webp';
-            }
-            return '/images/spare-parts/clean/laptop-lcd-panel.webp';
-        }
-
-        if ($normCat === 'Battery') {
-            return '/images/spare-parts/clean/mobile-battery-cell.webp';
-        }
-
-        if ($normCat === 'Camera & Lens') {
-            return '/images/spare-parts/clean/mobile-camera-module.webp';
-        }
-
-        if ($normCat === 'Backshell & Housing') {
-            return '/images/spare-parts/clean/mobile-backshell-housing.webp';
-        }
-
-        if ($normCat === 'Charging Port & Flex') {
-            return '/images/spare-parts/clean/mobile-charging-flex.webp';
-        }
-
-        if ($normCat === 'SIM Tray & Small Parts') {
-            return '/images/spare-parts/clean/mobile-sim-tray.webp';
-        }
-
-        return '/images/spare-parts/clean/mobile-display-assembly.webp';
+        return SparePartCatalogClassifier::fallbackImage($category, $title, $brand);
     }
 
     /**
      * Detect broken relative paths, missing local assets, generic/placeholder graphics,
-     * cross-brand image filenames, and wrong-component filenames (e.g. Backshell photo on a Display listing).
+     * cross-brand image filenames, and wrong-component filenames.
      */
     public static function isMismatchedOrInvalidImageUrl(
         string $imageUrl,
@@ -1208,82 +893,11 @@ class SparePartListing extends Model
         string $title,
         string $brand = ''
     ): bool {
-        $url = trim($imageUrl);
-        if ($url === '' || (!str_starts_with($url, 'http') && !str_starts_with($url, '/images/'))) {
-            return true;
-        }
-
-        if (str_starts_with($url, '/images/')) {
-            $localFile = public_path(ltrim(explode('?', $url, 2)[0], '/'));
-            if (!is_file($localFile) || filesize($localFile) < 300) {
-                return true;
-            }
-        }
-
-        $cleanTitle = self::cleanCatalogTitle($title);
-        $path = (string) (parse_url($url, PHP_URL_PATH) ?: $url);
-        $base = strtolower(basename($path));
-
-        if (
-            str_contains($base, 'brandlogo')
-            || str_contains($base, 'placeholder')
-            || str_contains($base, 'products-frame')
-            || preg_match('/^untitled-design/i', $base) === 1
-            || preg_match('/^download\./i', $base) === 1
-            || str_contains($base, 'no-image')
-        ) {
-            return true;
-        }
-
-        if (str_contains($base, 's21-fe-5g-display') && stripos($cleanTitle, 'S21 FE') === false) {
-            return true;
-        }
-
-        $inferredBrand = strtolower(trim(self::inferSpecificBrandFromTitle($cleanTitle, $brand)));
-        $exclusiveBrands = [
-            'apple', 'samsung', 'xiaomi', 'oppo', 'vivo', 'realme', 'oneplus',
-            'huawei', 'google', 'motorola', 'nothing', 'sony',
-            'hp', 'dell', 'lenovo', 'asus', 'acer', 'msi', 'microsoft', 'toshiba', 'fujitsu',
-        ];
-        foreach ($exclusiveBrands as $otherBrand) {
-            if ($otherBrand === $inferredBrand) {
-                continue;
-            }
-            if (preg_match('/(?:^|[-_])' . preg_quote($otherBrand, '/') . '(?:[-_.]|$)/i', $base) === 1) {
-                $brandMentionsTitle = stripos($cleanTitle, $otherBrand) !== false
-                    || ($otherBrand === 'apple' && (stripos($cleanTitle, 'iphone') !== false || stripos($cleanTitle, 'macbook') !== false || stripos($cleanTitle, 'ipad') !== false))
-                    || ($otherBrand === 'xiaomi' && (stripos($cleanTitle, 'redmi') !== false || stripos($cleanTitle, 'poco') !== false))
-                    || ($otherBrand === 'google' && stripos($cleanTitle, 'pixel') !== false)
-                    || ($otherBrand === 'hp' && (stripos($cleanTitle, 'compaq') !== false || stripos($cleanTitle, 'elitebook') !== false || stripos($cleanTitle, 'probook') !== false || stripos($cleanTitle, 'pavilion') !== false));
-                if (!$brandMentionsTitle) {
-                    return true;
-                }
-            }
-        }
-
-        if (
-            str_contains($base, 'backshell')
-            && preg_match('/\b(backshell|back\s*shell|back\s*glass|housing|middle\s*frame|back\s*cover|frame)\b/i', $cleanTitle) !== 1
-        ) {
-            return true;
-        }
-        if (
-            preg_match('/(?:^|[-_])display(?:[-_.]|$)/i', $base) === 1
-            && preg_match('/\bbattery\b/i', $cleanTitle) === 1
-            && preg_match('/\b(display|lcd|oled|amoled|screen|touch|digitizer)\b/i', $cleanTitle) !== 1
-        ) {
-            return true;
-        }
-        if (str_contains($base, 'sim-tray') && stripos($cleanTitle, 'sim') === false) {
-            return true;
-        }
-
-        return false;
+        return SparePartCatalogClassifier::isMismatchedOrInvalidImageUrl($imageUrl, $category, $title, $brand);
     }
 
     /**
-     * Resolve a verified product image URL for seeding: recovers comma-truncated DearIT photos,
-     * attaches clean unbranded studio assets to repair tools, and swaps any mismatched URL.
+     * Resolve a verified product image URL for seeding.
      */
     public static function resolveListingImageUrl(
         string $rawImageUrl,
@@ -1293,28 +907,47 @@ class SparePartListing extends Model
         string $src = '',
         string $extId = ''
     ): string {
-        $normCat = self::normalizePartCategory($category, $title);
-        $trimmed = trim($rawImageUrl);
+        return SparePartCatalogClassifier::resolveListingImageUrl($rawImageUrl, $category, $title, $brand, $src, $extId);
+    }
 
-        if ($src === 'meramot_tools' || $normCat === 'Tools, Consumables & Soldering') {
-            if ($trimmed === '' || self::isMismatchedOrInvalidImageUrl($trimmed, $normCat, $title, $brand)) {
-                return self::resolveCategoryFallbackImage($normCat, $title, $brand);
+    /**
+     * Normalize dead external hosts (e.g. laptopbd.net) on read to clean local studio fallbacks.
+     */
+    public function getImageUrlAttribute(?string $value): ?string
+    {
+        $trimmed = trim((string) $value);
+        if ($trimmed === '' || preg_match('/^https?:\/\/(?:www\.)?laptopbd\.net\b/i', $trimmed) === 1) {
+            return $this->fallbackImageUrl();
+        }
+
+        return $value;
+    }
+
+    public function getDisplayImageUrlAttribute(): string
+    {
+        return $this->image_url ?: $this->fallbackImageUrl();
+    }
+
+    public function getGalleryUrlsAttribute($value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $items = is_string($value) ? json_decode($value, true) : $value;
+        if (!is_array($items)) {
+            return null;
+        }
+
+        $fallback = null;
+        return array_values(array_map(function ($url) use (&$fallback) {
+            $trimmed = trim((string) $url);
+            if ($trimmed === '' || preg_match('/^https?:\/\/(?:www\.)?laptopbd\.net\b/i', $trimmed) === 1) {
+                $fallback ??= $this->fallbackImageUrl();
+                return $fallback;
             }
-        }
-
-        if ($trimmed !== '' && !str_starts_with($trimmed, 'http') && !str_starts_with($trimmed, '/images/') && $extId !== '') {
-            $recoveredRel = '/images/spare-parts/dearit/dearit-' . preg_replace('/[^A-Za-z0-9_-]/', '', $extId) . '.webp';
-            $recoveredDisk = public_path(ltrim($recoveredRel, '/'));
-            if (is_file($recoveredDisk) && filesize($recoveredDisk) > 300) {
-                return $recoveredRel;
-            }
-        }
-
-        if (self::isMismatchedOrInvalidImageUrl($trimmed, $normCat, $title, $brand)) {
-            return self::resolveCategoryFallbackImage($normCat, $title, $brand);
-        }
-
-        return $trimmed;
+            return $url;
+        }, $items));
     }
 
     /**
@@ -1322,7 +955,7 @@ class SparePartListing extends Model
      */
     public function fallbackImageUrl(): string
     {
-        return self::resolveCategoryFallbackImage(
+        return SparePartCatalogClassifier::fallbackImage(
             (string) ($this->part_category ?? 'Display & Touch'),
             (string) ($this->title ?? ''),
             (string) ($this->brand ?? '')
@@ -1330,135 +963,18 @@ class SparePartListing extends Model
     }
 
     /**
-     * Extract specific hardware/component brands from product titles when `brand` was left generic
-     * (e.g., Sunon, Toshiba, Sony, Fujitsu, Gigabyte, Delta, Kingston, HTC, BlackBerry, Clevo, etc.).
+     * Extract specific hardware/component brands from product titles when `brand` was left generic.
      */
     public static function inferSpecificBrandFromTitle(string $title, string $currentBrand = ''): string
     {
-        $trimmedCurrent = trim($currentBrand);
-        $genericBrands = ['', 'PC / Laptop', 'PC Component', 'Universal', 'Generic', 'Other', 'Unknown'];
-        if (!in_array($trimmedCurrent, $genericBrands, true)) {
-            return $trimmedCurrent;
-        }
-
-        $brandPatterns = [
-            'Sunon' => '/\bsunon\b/i',
-            'Delta' => '/\bdelta\b/i',
-            'Forcecon' => '/\bforcecon\b/i',
-            'ADDA' => '/\badda\b/i',
-            'Toshiba' => '/\b(toshiba|dynabook|pa50\d+)\b/i',
-            'Sony' => '/\bsony\b/i',
-            'Fujitsu' => '/\b(fujitsu|ah544|fpcbp\d+)\b/i',
-            'Gigabyte' => '/\bgigabyte\b/i',
-            'Samsung' => '/\bsamsung\b/i',
-            'Apple' => '/\b(apple|macbook|magsafe|iphone|ipad|a1[23479]\d{2})\b/i',
-            'Asus' => '/\b(asus|rog|zenbook|vivobook|expertbook|b21n\d+|b31n\d+|c21n\d+|c31n\d+|a32n\d+)\b/i',
-            'Dell' => '/\b(dell|inspiron|latitude|vostro|xps|alienware|33ydh|wdxor|f3ygt|4gvmp|3hwpp|3dddg|trhff|m5y0x|t54fj|0chnhw)\b/i',
-            'HP' => '/\b(hp|pavilion|elitebook|probook|envy|spectre|compaq|hstnn-|tpn-|mm02xl|pl02xl|sd03xl|ss03xl|tf03xl|tt03xl|vr03xl|sp04xl|cm03xl|bt04xl|sn03xl|st03xl|jc04|oa04|ri04|vi04)\b/i',
-            'Lenovo' => '/\b(lenovo|thinkpad|ideapad|legion|yoga|00hw\d+|01av\d+|45n\d+|l20[a-z]\d+)\b/i',
-            'Acer' => '/\b(acer|aspire|nitro|predator|swift|al14a\d+|ac14b\w+|ap18e\w+)\b/i',
-            'MSI' => '/\bmsi\b/i',
-            'Microsoft' => '/\b(microsoft|surface|g3hta\d+)\b/i',
-            'Clevo' => '/\b(clevo|hasee)\b/i',
-            'Avita' => '/\bavita\b/i',
-            'Maibenben' => '/\bmaibenben\b/i',
-            'Thunderobot' => '/\bthunderobot\b/i',
-            'NEC' => '/\bnec\b/i',
-            'Getac' => '/\b(getac|mitac)\b/i',
-            'Razer' => '/\brazer\b/i',
-            'Logitech' => '/\blogitech\b/i',
-            'Corsair' => '/\bcorsair\b/i',
-            'Kingston' => '/\bkingston\b/i',
-            'Crucial' => '/\bcrucial\b/i',
-            'WD' => '/\b(wd|western\s+digital)\b/i',
-            'Seagate' => '/\bseagate\b/i',
-            'Transcend' => '/\btranscend\b/i',
-            'Adata' => '/\badata\b/i',
-            'Orico' => '/\borico\b/i',
-            'SK Hynix' => '/\b(sk\s*hynix|skhynix)\b/i',
-            'Netac' => '/\bnetac\b/i',
-            'SemsoTai' => '/\bsems?o?tai\b/i',
-            'OCPC' => '/\bocpc\b/i',
-            'KingSpec' => '/\bkingspec\b/i',
-            'G.Skill' => '/\bg\.?\s*skill\b/i',
-            'Patriot' => '/\bpatriot\b/i',
-            'TeamGroup' => '/\b(team\s*elite|teamgroup|team\s+group)\b/i',
-            'Apacer' => '/\bapacer\b/i',
-            'PNY' => '/\bpny\b/i',
-            'Warrior' => '/\bwarrior\b/i',
-            'SanDisk' => '/\bsandisk\b/i',
-            'Lexar' => '/\blexar\b/i',
-            'Hikvision' => '/\bhikvision\b/i',
-            'Baseus' => '/\bbaseus\b/i',
-            'Ugreen' => '/\bugreen\b/i',
-            'Anker' => '/\banker\b/i',
-            'HTC' => '/\bhtc\b/i',
-            'BlackBerry' => '/\bblackberry\b/i',
-            'Xiaomi' => '/\b(xiaomi|redmi|poco|mi\s+|mijia)\b/i',
-            'Oppo' => '/\boppo\b/i',
-            'Vivo' => '/\bvivo\b/i',
-            'Realme' => '/\brealme\b/i',
-            'OnePlus' => '/\b(oneplus|one\s+plus)\b/i',
-            'Google' => '/\b(google|pixel)\b/i',
-            'Motorola' => '/\b(motorola|moto\s+)\b/i',
-            'Huawei' => '/\bhuawei\b/i',
-            'Nokia' => '/\bnokia\b/i',
-            'Infinix' => '/\binfinix\b/i',
-            'Tecno' => '/\btecno\b/i',
-            'Itel' => '/\bitel\b/i',
-            'Nothing' => '/\bnothing\b/i',
-            'Walton' => '/\bwalton\b/i',
-            'Symphony' => '/\bsymphony\b/i',
-            'ZTE' => '/\bzte\b/i',
-            'Meizu' => '/\bmeizu\b/i',
-            'LG' => '/\blg\b/i',
-            'Honor' => '/\bhonor\b/i',
-            'Kaisi' => '/\bkaisi\b/i',
-            'Mechanic' => '/\bmechanic\b/i',
-            'Quick' => '/\bquick\b/i',
-            'UNI-T' => '/\buni-?t\b/i',
-            'Relife' => '/\brelife\b/i',
-            'Sunshine' => '/\bsunshine\b/i',
-            'Zhanlida' => '/\bzhanlida\b/i',
-        ];
-
-        foreach ($brandPatterns as $canonicalBrand => $regex) {
-            if (preg_match($regex, $title)) {
-                return $canonicalBrand;
-            }
-        }
-
-        // Never leak "PC / Laptop" or "PC Component" as a brand string
-        if (in_array($trimmedCurrent, ['', 'PC / Laptop', 'PC Component', 'Other', 'Unknown'], true)) {
-            return 'Universal';
-        }
-
-        return $trimmedCurrent;
+        return SparePartCatalogClassifier::inferBrand($title, $currentBrand);
     }
 
     /**
-     * Normalize generic brands across existing `spare_part_listings` rows so the hierarchical
-     * directory sidebar exposes real hardware & device brands instead of "PC / Laptop".
+     * Normalize generic brands across existing `spare_part_listings` rows.
      */
     public static function normalizeGenericBrandsInDatabase(): int
     {
-        $updated = 0;
-        static::query()
-            ->whereIn('brand', ['', 'PC / Laptop', 'PC Component', 'Universal', 'Generic', 'Other', 'Unknown'])
-            ->select(['id', 'title', 'brand'])
-            ->chunkById(500, function ($rows) use (&$updated) {
-                $byNewBrand = [];
-                foreach ($rows as $row) {
-                    $inferred = self::inferSpecificBrandFromTitle((string) $row->title, (string) $row->brand);
-                    if ($inferred !== (string) $row->brand) {
-                        $byNewBrand[$inferred][] = $row->id;
-                    }
-                }
-                foreach ($byNewBrand as $brandName => $ids) {
-                    $updated += static::whereIn('id', $ids)->update(['brand' => substr($brandName, 0, 80)]);
-                }
-            });
-
-        return $updated;
+        return SparePartCatalogClassifier::normalizeGenericBrandsInDatabase();
     }
 }

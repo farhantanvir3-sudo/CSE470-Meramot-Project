@@ -44,7 +44,9 @@
             : ['enabled' => false];
     @endphp
     <link rel="stylesheet" href="/styles/compiled.css?v={{ $cssAssetVer }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 
     <!-- Shared UI Helpers (Must load BEFORE Alpine initializes x-data components) -->
     <script>
@@ -1452,6 +1454,7 @@
                         <input
                             type="text"
                             name="q"
+                            data-header-search-input
                             value="{{ request('q') }}"
                             x-model="query"
                             autocomplete="off"
@@ -1470,6 +1473,7 @@
                                     x-show="query.trim().length > 0"
                                     x-cloak
                                     @click="clearQuery($event)"
+                                    aria-label="Clear search"
                                     class="flex h-7 w-7 items-center justify-center rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
                                     title="Clear search">✕</button>
                             <button type="submit" aria-label="Search" class="flex h-7 px-2.5 items-center justify-center rounded-md bg-[var(--accent-dark)] text-xs text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
@@ -1537,6 +1541,7 @@
                     <input
                         type="text"
                         name="q"
+                        data-header-search-input
                         value="{{ request('q') }}"
                         x-model="query"
                         autocomplete="off"
@@ -1551,10 +1556,15 @@
                         class="w-full rounded-lg border border-[var(--border)] bg-white/85 dark:bg-[var(--mint-100)] py-2.5 pl-4 pr-20 text-[13.5px] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--accent-dark)] transition"
                     />
                     <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                        <kbd x-show="query.trim().length === 0"
+                             aria-hidden="true"
+                             title="Press / to focus search"
+                             class="hidden lg:inline-flex h-6 min-w-[22px] items-center justify-center rounded border border-[var(--border)] bg-[var(--mint-100)] px-1.5 font-mono text-[10px] font-semibold text-[var(--muted-foreground)] pointer-events-none select-none">/</kbd>
                         <button type="button"
                                 x-show="query.trim().length > 0"
                                 x-cloak
                                 @click="clearQuery($event)"
+                                aria-label="Clear search"
                                 class="flex h-7 w-7 items-center justify-center rounded-md text-xs font-semibold text-[var(--muted-foreground)] hover:bg-[var(--mint-100)] hover:text-[var(--foreground)] transition cursor-pointer"
                                 title="Clear search">✕</button>
                         <button type="submit" aria-label="Search" class="flex h-7 px-3 items-center justify-center rounded-md bg-[var(--accent-dark)] text-xs text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
@@ -2268,7 +2278,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-12 gap-x-6 gap-y-7 mb-8">
                 <div class="col-span-2 sm:col-span-3 lg:col-span-4 pb-5 border-b border-[var(--border)]/60 lg:border-b-0 lg:pb-0 lg:pr-6">
-                    <img src="/images/meramot.svg" alt="Meramot" class="h-9 sm:h-10 w-auto mb-2.5">
+                    <img src="/images/meramot.svg" alt="Meramot" loading="lazy" decoding="async" class="h-9 sm:h-10 w-auto mb-2.5">
                     <p class="leading-relaxed max-w-md text-[var(--muted-foreground)]" data-i18n="footer_tagline">
                         Bangladesh's premier digital electronics repair marketplace connecting device owners with vetted local workshops and tracked doorstep couriers.
                     </p>
@@ -3652,6 +3662,7 @@
                     parts: [],
                     shops: [],
                     recentSearches: readInitialRecentSearches(),
+                    trendingChips: ['iPhone Battery', 'OLED Display', 'MacBook Keyboard', 'Charging Port'],
                     activeIndex: -1,
                     abortController: null,
                     _onSetQuery: null,
@@ -3666,9 +3677,6 @@
                         this._onRecentUpdated = (e) => {
                             if (e.detail && Array.isArray(e.detail.items)) {
                                 this.recentSearches = e.detail.items;
-                                if (this.recentSearches.length === 0 && (this.query || '').trim().length < 2) {
-                                    this.open = false;
-                                }
                             }
                         };
                         window.addEventListener('meramot-set-search-query', this._onSetQuery);
@@ -3684,6 +3692,11 @@
                         return this.packages.length > 0 || this.categories.length > 0 || this.parts.length > 0 || this.shops.length > 0;
                     },
 
+                    trendingUrl(term) {
+                        const base = this.scope === 'spare-parts' ? '/spare-parts?src=search&q=' : '/search?q=';
+                        return base + encodeURIComponent(term);
+                    },
+
                     get flatItems() {
                         const list = [];
                         if ((this.query || '').trim().length < 2) {
@@ -3692,6 +3705,12 @@
                                 idx,
                                 url: item.href,
                                 label: item.label,
+                            }));
+                            this.trendingChips.forEach((chip, idx) => list.push({
+                                type: 'trending',
+                                idx,
+                                url: this.trendingUrl(chip),
+                                label: chip,
                             }));
                             return list;
                         }
@@ -3729,9 +3748,7 @@
                             }
                             return;
                         }
-                        if (this.recentSearches.length > 0) {
-                            this.open = true;
-                        }
+                        this.open = this.recentSearches.length > 0 || this.trendingChips.length > 0;
                     },
 
                     clearQuery(event) {
@@ -3744,7 +3761,7 @@
                         this.parts = [];
                         this.shops = [];
                         this.activeIndex = -1;
-                        this.open = this.recentSearches.length > 0;
+                        this.open = this.recentSearches.length > 0 || this.trendingChips.length > 0;
                         window.dispatchEvent(new CustomEvent('meramot-set-search-query', { detail: { query: '' } }));
                         const input = this.$el.closest('form')?.querySelector('input[name="q"]');
                         if (input) {
@@ -3770,9 +3787,6 @@
                         const updated = await window.MeramotRecentSearchesApi.remove(query);
                         if (Array.isArray(updated)) {
                             this.recentSearches = updated;
-                            if (updated.length === 0 && (this.query || '').trim().length < 2) {
-                                this.open = false;
-                            }
                         }
                     },
 
@@ -3780,9 +3794,6 @@
                         const ok = await window.MeramotRecentSearchesApi.clear();
                         if (ok) {
                             this.recentSearches = [];
-                            if ((this.query || '').trim().length < 2) {
-                                this.open = false;
-                            }
                         }
                     },
 
@@ -3846,7 +3857,7 @@
                         if (trimmed.length < 2) {
                             const input = this.$el ? this.$el.querySelector('input[name="q"]') : null;
                             const isFocused = Boolean(input && document.activeElement === input);
-                            this.open = isFocused && this.recentSearches.length > 0;
+                            this.open = isFocused && (this.recentSearches.length > 0 || this.trendingChips.length > 0);
                             this.loading = false;
                             this.fetchedOnce = false;
                             this.primarySection = 'spare-parts';
@@ -3921,6 +3932,32 @@
                     },
                 };
             };
+
+            if (!window.__meramotSearchSlashShortcut) {
+                window.__meramotSearchSlashShortcut = true;
+                document.addEventListener('keydown', function (e) {
+                    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+                    const active = document.activeElement;
+                    if (active && (
+                        active.tagName === 'INPUT'
+                        || active.tagName === 'TEXTAREA'
+                        || active.tagName === 'SELECT'
+                        || active.isContentEditable
+                    )) {
+                        return;
+                    }
+                    const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
+                    if (dialogs.some((d) => d.offsetParent !== null)) return;
+                    const candidates = Array.from(document.querySelectorAll('input[data-header-search-input], input[name="q"]'));
+                    const visibleInput = candidates.find((el) => el.offsetParent !== null && !el.disabled);
+                    if (!visibleInput) return;
+                    e.preventDefault();
+                    visibleInput.focus();
+                    if (typeof visibleInput.select === 'function' && visibleInput.value) {
+                        visibleInput.select();
+                    }
+                });
+            }
         })();
     </script>
     <script>

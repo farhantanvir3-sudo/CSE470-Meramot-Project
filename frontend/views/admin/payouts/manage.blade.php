@@ -57,26 +57,26 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
     @endif
 
     <!-- 4 Treasury KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="rounded-lg border border-amber-300 bg-amber-50/85 p-5 shadow-sm">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-amber-900">Pending Queue ({{ $k['pending_count'] }})</p>
-            <p class="text-2xl font-bold text-amber-950 mt-1.5">৳{{ number_format($k['pending_amount'], 2) }}</p>
-            <p class="text-[11px] text-amber-900/75 mt-1">Awaiting disbursement sign-off</p>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 tabular-nums">
+        <div class="rounded-lg border border-amber-300 bg-amber-50/85 p-3.5 sm:p-5 shadow-sm min-w-0">
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-900">Pending Queue ({{ $k['pending_count'] }})</p>
+            <p class="text-lg sm:text-2xl font-bold text-amber-950 mt-1.5 truncate">৳{{ number_format($k['pending_amount'], 2) }}</p>
+            <p class="text-[10px] sm:text-[11px] text-amber-900/75 mt-1">Awaiting disbursement sign-off</p>
         </div>
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Unsettled Workshop Escrow</p>
-            <p class="text-2xl font-bold text-[var(--accent-dark)] mt-1.5">৳{{ number_format($k['unsettled_workshop_pool'], 2) }}</p>
-            <p class="text-[11px] text-[var(--muted-foreground)] mt-1">90% net allocated after 10% fee</p>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm min-w-0">
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Unsettled Workshop Escrow</p>
+            <p class="text-lg sm:text-2xl font-bold text-[var(--accent-dark)] mt-1.5 truncate">৳{{ number_format($k['unsettled_workshop_pool'], 2) }}</p>
+            <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1">Net allocated after platform fee</p>
         </div>
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Total Disbursed to Shops</p>
-            <p class="text-2xl font-bold text-emerald-800 mt-1.5">৳{{ number_format($k['vendor_paid_total'], 2) }}</p>
-            <p class="text-[11px] text-[var(--muted-foreground)] mt-1">Posted as VENDOR_PAYOUT debits</p>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm min-w-0">
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Total Disbursed to Shops</p>
+            <p class="text-lg sm:text-2xl font-bold text-emerald-800 mt-1.5 truncate">৳{{ number_format($k['vendor_paid_total'], 2) }}</p>
+            <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1">Posted as VENDOR_PAYOUT debits</p>
         </div>
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Total Disbursed to Riders</p>
-            <p class="text-2xl font-bold text-[var(--foreground)] mt-1.5">৳{{ number_format($k['rider_paid_total'], 2) }}</p>
-            <p class="text-[11px] text-[var(--muted-foreground)] mt-1">Posted as DELIVERY_PAYOUT debits</p>
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm min-w-0">
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Total Disbursed to Riders</p>
+            <p class="text-lg sm:text-2xl font-bold text-[var(--foreground)] mt-1.5 truncate">৳{{ number_format($k['rider_paid_total'], 2) }}</p>
+            <p class="text-[10px] sm:text-[11px] text-[var(--muted-foreground)] mt-1">Posted as DELIVERY_PAYOUT debits</p>
         </div>
     </div>
 
@@ -107,11 +107,12 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                             </p>
                         </div>
 
-                        <form method="POST" action="{{ route('admin.payouts.settle-shop') }}">
+                        <form method="POST" action="{{ route('admin.payouts.settle-shop') }}" x-data="{ busy: false }" @submit="busy = true">
                             @csrf
                             <input type="hidden" name="shop_id" value="{{ $shop->id }}">
-                            <button type="submit" class="w-full rounded-md bg-[var(--accent-dark)] hover:opacity-90 py-2 px-4 text-xs font-bold text-[var(--accent-foreground)] transition">
-                                <i class="fa-solid fa-bolt mr-1"></i> Disburse ৳{{ number_format($es['unsettled_balance'], 2) }} Now
+                            <button type="submit" :disabled="busy" class="min-h-[40px] w-full rounded-md bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-60 py-2 px-4 text-xs font-bold text-[var(--accent-foreground)] transition">
+                                <i class="fa-solid mr-1" :class="busy ? 'fa-circle-notch fa-spin' : 'fa-bolt'"></i>
+                                <span x-text="busy ? 'Disbursing...' : 'Disburse ৳{{ number_format($es['unsettled_balance'], 2) }} Now'">Disburse ৳{{ number_format($es['unsettled_balance'], 2) }} Now</span>
                             </button>
                         </form>
                     </div>
@@ -121,28 +122,78 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
     @endif
 
     <!-- Filter Pills & Payout Requests Table -->
-    <div data-live-region="admin-payouts-table" class="rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
-        <div class="p-4 sm:p-5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div class="flex flex-wrap items-center gap-1.5">
-                @foreach(['ALL' => 'All Statuses', 'PENDING' => 'Pending Queue', 'PAID' => 'Disbursed (Paid)', 'CANCELLED' => 'Cancelled'] as $stCode => $stLabel)
-                    <a href="{{ url('/admin/payouts/manage?status=' . $stCode . '&recipient=' . ($typeFilter ?? 'ALL')) }}"
-                       class="rounded-md px-3.5 py-1.5 font-bold border transition {{ ($statusFilter ?? 'ALL') === $stCode ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)]' }}">
-                        {{ $stLabel }}
-                    </a>
-                @endforeach
+    @php
+        $hasServerPayoutFilter = ($statusFilter ?? 'ALL') !== 'ALL'
+            || ($typeFilter ?? 'ALL') !== 'ALL'
+            || request()->anyFilled(['col_recipient', 'col_channel', 'col_reference', 'recipient_types', 'channels', 'statuses']);
+    @endphp
+    <div data-live-region="admin-payouts-table"
+         x-data="{ payoutQ: '', payoutBusy: false }"
+         class="rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden min-w-0 max-w-full">
+        <div class="p-4 sm:p-5 border-b border-[var(--border)] space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    @foreach(['ALL' => 'All Statuses', 'PENDING' => 'Pending Queue', 'PAID' => 'Disbursed (Paid)', 'CANCELLED' => 'Cancelled'] as $stCode => $stLabel)
+                        <a href="{{ url('/admin/payouts/manage?status=' . $stCode . '&recipient=' . ($typeFilter ?? 'ALL')) }}"
+                           @click="payoutBusy = true"
+                           class="min-h-[40px] sm:min-h-[34px] inline-flex items-center rounded-md px-3.5 py-1.5 font-bold border transition {{ ($statusFilter ?? 'ALL') === $stCode ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)]' }}">
+                            {{ $stLabel }}
+                        </a>
+                    @endforeach
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                    @foreach(['ALL' => 'All Recipients', 'VENDOR' => 'Workshops', 'RIDER' => 'Couriers'] as $rcCode => $rcLabel)
+                        <a href="{{ url('/admin/payouts/manage?status=' . ($statusFilter ?? 'ALL') . '&recipient=' . $rcCode) }}"
+                           @click="payoutBusy = true"
+                           class="min-h-[40px] sm:min-h-[34px] inline-flex items-center rounded-md px-3 py-1.5 font-bold border transition {{ ($typeFilter ?? 'ALL') === $rcCode ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white text-[var(--foreground)] border-[var(--border)]' }}">
+                            {{ $rcLabel }}
+                        </a>
+                    @endforeach
+                </div>
             </div>
 
-            <div class="flex items-center gap-1.5">
-                @foreach(['ALL' => 'All Recipients', 'VENDOR' => 'Workshops', 'RIDER' => 'Couriers'] as $rcCode => $rcLabel)
-                    <a href="{{ url('/admin/payouts/manage?status=' . ($statusFilter ?? 'ALL') . '&recipient=' . $rcCode) }}"
-                       class="rounded-md px-3 py-1.5 font-bold border transition {{ ($typeFilter ?? 'ALL') === $rcCode ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white text-[var(--foreground)] border-[var(--border)]' }}">
-                        {{ $rcLabel }}
-                    </a>
-                @endforeach
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div class="relative flex-1 min-w-0">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--muted-foreground)]"></i>
+                    <input type="text"
+                           x-model="payoutQ"
+                           placeholder="Filter visible payouts by recipient, reference, or account..."
+                           class="w-full min-h-[40px] sm:min-h-[36px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                    <button type="button"
+                            x-show="payoutQ.trim().length > 0"
+                            x-cloak
+                            @click="payoutQ = ''"
+                            aria-label="Clear payout search"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <span x-show="payoutBusy" x-cloak class="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-dark)]">
+                        <i class="fa-solid fa-circle-notch fa-spin"></i> Loading...
+                    </span>
+                    @if($hasServerPayoutFilter)
+                        <a href="{{ route('admin.payouts.manage') }}"
+                           @click="payoutBusy = true"
+                           class="min-h-[40px] sm:min-h-[36px] inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
+                            <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                            <span>Clear filters</span>
+                        </a>
+                    @else
+                        <button type="button"
+                                x-show="payoutQ.trim().length > 0"
+                                x-cloak
+                                @click="payoutQ = ''"
+                                class="min-h-[40px] sm:min-h-[36px] inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
+                            <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                            <span>Reset</span>
+                        </button>
+                    @endif
+                </div>
             </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto max-w-full">
             @php
                 $pOpts = $payoutFilterOptions ?? [];
                 $pAct = $activePayoutFilters ?? [];
@@ -204,8 +255,9 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                                 ? ($p->deliveryAgent?->user?->name ?? ('Courier #' . $p->delivery_agent_id))
                                 : ($p->shop?->name ?? 'Verified Partner Workshop');
                             $st = strtoupper((string) ($p->status ?? 'PENDING'));
+                            $payoutSearchBlob = strtolower($recipientTitle . ' ' . ($p->payout_method ?? '') . ' ' . ($p->payout_account ?? '') . ' ' . ($p->reference_code ?? ('PYT-' . $p->id)) . ' ' . ($p->transaction_ref ?? ''));
                         @endphp
-                        <tr>
+                        <tr x-show="!payoutQ.trim() || @js($payoutSearchBlob).includes(payoutQ.trim().toLowerCase())">
                             <td class="px-5 py-4">
                                 <div class="flex items-center gap-2">
                                     <span class="rounded px-2 py-0.5 text-[9px] font-bold uppercase {{ $isRider ? 'bg-sky-100 text-sky-900' : 'bg-emerald-100 text-emerald-900' }}">
@@ -239,17 +291,18 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                             <td class="px-5 py-4 text-right whitespace-nowrap">
                                 @if($st === 'PENDING')
                                     <div class="inline-flex items-center gap-1.5">
-                                        <form method="POST" action="/admin/payouts/{{ $p->id }}/disburse" class="inline">
+                                        <form method="POST" action="/admin/payouts/{{ $p->id }}/disburse" class="inline" x-data="{ busy: false }" @submit="busy = true">
                                             @csrf
                                             <input type="hidden" name="decision" value="disburse">
-                                            <button type="submit" class="bg-[var(--accent-dark)] hover:opacity-90 text-[var(--accent-foreground)] px-3.5 py-1.5 rounded-md text-xs font-bold transition">
-                                                <i class="fa-solid fa-check mr-1"></i> Disburse
+                                            <button type="submit" :disabled="busy" class="min-h-[40px] sm:min-h-[32px] bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-60 text-[var(--accent-foreground)] px-3.5 py-1.5 rounded-md text-xs font-bold transition">
+                                                <i class="fa-solid mr-1" :class="busy ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>
+                                                <span x-text="busy ? 'Saving...' : 'Disburse'">Disburse</span>
                                             </button>
                                         </form>
-                                        <form method="POST" action="/admin/payouts/{{ $p->id }}/disburse" class="inline">
+                                        <form method="POST" action="/admin/payouts/{{ $p->id }}/disburse" class="inline" x-data="{ busy: false }" @submit="busy = true">
                                             @csrf
                                             <input type="hidden" name="decision" value="cancel">
-                                            <button type="submit" class="border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 px-3 py-1.5 rounded-md text-xs font-bold transition">
+                                            <button type="submit" :disabled="busy" class="min-h-[40px] sm:min-h-[32px] border border-rose-300 bg-rose-50 hover:bg-rose-100 disabled:opacity-60 text-rose-800 px-3 py-1.5 rounded-md text-xs font-bold transition">
                                                 Cancel
                                             </button>
                                         </form>

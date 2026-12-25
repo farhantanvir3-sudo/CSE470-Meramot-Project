@@ -13,6 +13,7 @@ use App\Services\BangladeshLocationResolver;
 use App\Services\GmailApiService;
 use App\Services\MediaUploadService;
 use App\Services\ServiceSuggestionCatalog;
+use App\Services\VendorOnboardingService;
 use App\Support\InputSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -42,9 +43,10 @@ use Illuminate\Validation\ValidationException;
  */
 class VendorOnboardingController extends Controller
 {
-    private const NON_SERVICE_TAG_WORDS = [
-        'laptop', 'phone', 'tablet', 'console', 'printer', 'smartwatch', 'student discount', 'pickup service',
-    ];
+    public function __construct(
+        private readonly VendorOnboardingService $onboarding
+    ) {
+    }
 
     /**
      * Live Email Availability Check (`GET /api/vendors/check-email?email=...`)
@@ -113,7 +115,7 @@ class VendorOnboardingController extends Controller
             }
         }
 
-        $availablePackages = $this->activePlatformPackages();
+        $availablePackages = $this->onboarding->activePlatformPackages();
 
         return view('vendor.apply', compact('profile', 'isEditMode', 'availablePackages'));
     }
@@ -158,7 +160,6 @@ class VendorOnboardingController extends Controller
             'verification_document' => 'nullable|file|mimetypes:image/jpeg,image/pjpeg,image/png,image/webp,image/gif,image/bmp,image/avif,application/pdf|max:15360',
             'accept_warranty_agreement' => 'accepted',
         ];
-
         if (!$isEditMode) {
             $rules['password'] = 'required|string|min:8|confirmed';
         }
@@ -171,301 +172,47 @@ class VendorOnboardingController extends Controller
 
         $cleanPhone = InputSanitizer::sanitizePhone($validated['phone']);
         if (!InputSanitizer::isValidBdPhone($cleanPhone)) {
-            throw ValidationException::withMessages([
-                'phone' => 'Please enter a valid Bangladeshi mobile number (e.g. 01712345678).',
-            ]);
+            throw ValidationException::withMessages(['phone' => 'Please enter a valid Bangladeshi mobile number (e.g. 01712345678).']);
         }
-
         $cleanNid = InputSanitizer::sanitizeDigits($validated['nid_number'] ?? null);
         if ($cleanNid !== null && !InputSanitizer::isValidNid($cleanNid)) {
-            throw ValidationException::withMessages([
-                'nid_number' => 'National ID must be 10, 13, or 17 digits (numbers only).',
-            ]);
+            throw ValidationException::withMessages(['nid_number' => 'National ID must be 10, 13, or 17 digits (numbers only).']);
         }
 
         $email = strtolower(trim($validated['business_email']));
-
-        $emailTakenByUser = User::where('email', $email)
-            ->when($isEditMode && $authUser, fn ($q) => $q->where('id', '!=', $authUser->id))
-            ->exists();
-        $emailTakenByVendor = VendorProfile::where('business_email', $email)
-            ->when($isEditMode && $existingProfile, fn ($q) => $q->where('id', '!=', $existingProfile->id))
-            ->exists();
-
-        if ($emailTakenByUser || $emailTakenByVendor) {
-            throw ValidationException::withMessages([
-                'business_email' => 'An account or vendor application with this email already exists. Please sign in instead.',
-            ]);
+        $emailTaken = User::where('email', $email)->when($isEditMode && $authUser, fn ($q) => $q->where('id', '!=', $authUser->id))->exists()
+            || VendorProfile::where('business_email', $email)->when($isEditMode && $existingProfile, fn ($q) => $q->where('id', '!=', $existingProfile->id))->exists();
+        if ($emailTaken) {
+            throw ValidationException::withMessages(['business_email' => 'An account or vendor application with this email already exists. Please sign in instead.']);
         }
 
-        $lat = (float) $validated['shop_latitude'];
-        $lng = (float) $validated['shop_longitude'];
-        $resolvedGeo = BangladeshLocationResolver::resolve($lat, $lng);
+        $geo = $this->onboarding->resolveGeoAndDualAddresses($validated, $request->boolean('same_as_gps_location'));
+        $pkgOpt = $this->onboarding->normalizePackageOptIn($request);
+        $caps = $this->onboarding->normalizeCapabilitiesAndSpecialties($request, $validated, $pkgOpt, $existingProfile, false);
+        $media = $this->onboarding->resolveApplicationMedia($request, $validated, $existingProfile);
 
-        $city = !empty($validated['city'])
-            ? BangladeshLocationResolver::normalizeCity($validated['city'])
-            : $resolvedGeo['city'];
-        $area = !empty($validated['area'])
-            ? trim($validated['area'])
-            : $resolvedGeo['area'];
-
-        $gpsAddress = trim((string) ($validated['gps_address'] ?? ''));
-        if ($gpsAddress === '') {
-            $gpsAddress = "{$area}, {$city}";
-        }
-
-        $sameAsGps = $request->boolean('same_as_gps_location');
-        $vendorAddress = trim((string) ($validated['shop_address'] ?? ''));
-        if ($sameAsGps) {
-            $vendorAddress = $gpsAddress;
-        }
-
-        $isBranched = $request->boolean('is_branched');
-        $branchName = $isBranched
-            ? (trim((string) ($validated['branch_name'] ?? '')) ?: "{$area} Main Branch")
-            : null;
-
-        $rawSpecialties = $validated['specialties'] ?? [];
-        if (is_string($rawSpecialties)) {
-            $specialties = array_values(array_filter(array_map('trim', explode(',', $rawSpecialties))));
-        } elseif (is_array($rawSpecialties)) {
-            $specialties = array_values(array_filter(array_map('trim', $rawSpecialties)));
-        } else {
-            $specialties = [];
-        }
-        if (empty($specialties)) {
-            $specialties = ['Smartphone Repair', 'Laptop Repair'];
-        }
-
-        $pkgOpt = $this->normalizePackageOptIn($request);
-
-        $courierPickup = $request->boolean('courier_pickup');
-        $inShopRepair = $request->boolean('in_shop_repair');
-        $spareParts = $request->boolean('spare_parts');
-        $hasFixedPackages = $pkgOpt['provided']
-            ? (bool) $pkgOpt['provides_fixed_packages']
-            : (bool) ($existingProfile?->provides_fixed_packages ?? false);
-
-        if (!$courierPickup && !$inShopRepair && !$spareParts && !$hasFixedPackages) {
-            throw ValidationException::withMessages([
-                'services' => 'Please select at least one store capability: Courier pickup, In-shop repair, Spare parts wholesaler, or Fixed-price repair packages.',
-            ]);
-        }
-
-        $serviceCategories = array_values(array_filter([
-            $courierPickup ? 'COURIER_PICKUP' : null,
-            $inShopRepair ? 'IN_SHOP_REPAIR' : null,
-            $spareParts ? 'SPARE_PARTS' : null,
-        ]));
-
-        $logoUrl = $existingProfile?->logo_url;
-        if ($request->hasFile('logo')) {
-            $logoUrl = MediaUploadService::fromRequest($request, 'logo', $logoUrl, 1000, 84);
-        } elseif ($request->boolean('remove_logo')) {
-            $logoUrl = null;
-        } elseif (array_key_exists('logo_url', $validated) && $validated['logo_url'] !== null) {
-            $candidateLogo = trim((string) $validated['logo_url']);
-            $logoUrl = $this->isSafeAssetUrl($candidateLogo) ? $candidateLogo : $logoUrl;
-        }
-
-        $documentsPath = $existingProfile?->documents_path;
-        if ($request->hasFile('verification_document')) {
-            $documentsPath = MediaUploadService::fromRequest($request, 'verification_document', $documentsPath);
-        } elseif ($request->boolean('remove_document')) {
-            $documentsPath = null;
-        }
-
-        if (!$isEditMode) {
-            AuthController::clearTransientAuthSession($request);
-        }
-
-        $profile = DB::transaction(function () use (
-            $isEditMode, $authUser, $existingProfile, $validated, $email, $cleanPhone, $cleanNid,
-            $lat, $lng, $city, $area, $gpsAddress, $vendorAddress, $sameAsGps,
-            $isBranched, $branchName, $specialties, $courierPickup, $inShopRepair, $spareParts,
-            $serviceCategories, $logoUrl, $documentsPath, $pkgOpt
-        ) {
-            if ($isEditMode && $authUser && $existingProfile) {
-                $authUser->update([
-                    'name' => trim($validated['owner_name']),
-                    'email' => $email,
-                    'phone' => $cleanPhone,
-                ]);
-                $vendorUser = $authUser;
-            } else {
-                // If someone was signed in as a customer when applying with a brand-new vendor email, log out first
-                if (Auth::check()) {
-                    Auth::logout();
-                }
-
-                $baseUser = Str::slug(explode('@', $email)[0] ?: $validated['shop_name'], '_') ?: 'vendor';
-                $username = $baseUser;
-                $counter = 1;
-                while (User::where('username', $username)->exists()) {
-                    $username = $baseUser . '_' . $counter++;
-                }
-
-                $vendorUser = User::create([
-                    'username' => $username,
-                    'name' => trim($validated['owner_name']),
-                    'email' => $email,
-                    'auth_provider' => 'local',
-                    'password' => Hash::make($validated['password']),
-                    'phone' => $cleanPhone,
-                    'role' => 'vendor',
-                    'is_email_verified' => false,
-                    'is_phone_verified' => false,
-                    'status' => 'active',
-                    'is_active' => true,
-                ]);
-            }
-
-            $profileData = [
-                'owner_name' => trim($validated['owner_name']),
-                'business_email' => $email,
-                'phone' => $cleanPhone,
-                'shop_name' => trim($validated['shop_name']),
-                'brand_name' => trim($validated['shop_name']),
-                'is_branched' => $isBranched,
-                'business_license_no' => !empty($validated['business_license_no']) ? trim($validated['business_license_no']) : null,
-                'nid_number' => $cleanNid,
-                'shop_address' => $vendorAddress !== '' ? $vendorAddress : null,
-                'gps_address' => $gpsAddress,
-                'same_as_gps_location' => ($vendorAddress !== '' && $vendorAddress === $gpsAddress) && $sameAsGps,
-                'city' => $city,
-                'area' => $area,
-                'shop_latitude' => $lat,
-                'shop_longitude' => $lng,
-                'categories' => $specialties,
-                'specialties' => $specialties,
-                'courier_pickup' => $courierPickup,
-                'in_shop_repair' => $inShopRepair,
-                'spare_parts' => $spareParts,
-                'notes' => !empty($validated['notes']) ? trim($validated['notes']) : null,
-                'logo_url' => $logoUrl,
-                'documents_path' => $documentsPath,
-                'verification_status' => 'pending',
-                'warranty_agreement_accepted' => true,
-                'warranty_agreement_accepted_at' => $existingProfile?->warranty_agreement_accepted_at ?? now(),
-                'rejection_reason' => null,
-                'rejected_at' => null,
-                'rejection_visible_until' => null,
-                'reviewed_by_admin_id' => null,
-                'reviewed_at' => null,
-                'commission_rate' => 10.00,
-                'rating' => 0.00,
-                'notify_sms_enabled' => $existingProfile?->hasActiveSmsLeadSubscription()
-                    ? (bool) $existingProfile->notify_sms_enabled
-                    : false,
-                'notify_email_enabled' => true,
-                'notify_in_app_enabled' => true,
-                'sms_lead_subscription_expires_at' => $existingProfile?->sms_lead_subscription_expires_at,
-                'sms_lead_plan_code' => $existingProfile?->sms_lead_plan_code,
-            ];
-
-            if ($pkgOpt['provided']) {
-                $profileData['provides_fixed_packages'] = $pkgOpt['provides_fixed_packages'];
-                $profileData['offered_package_ids'] = $pkgOpt['package_ids'];
-            }
-
-            $savedProfile = VendorProfile::updateOrCreate(
-                ['user_id' => $vendorUser->id],
-                $profileData
-            );
-
-            $primaryShop = RepairShop::where('vendor_profile_id', $savedProfile->id)->orderBy('id')->first();
-            $baseSlug = Str::slug($validated['shop_name'] . ($branchName ? '-' . $branchName : '')) ?: ('vendor-shop-' . $savedProfile->id);
-
-            $shopPayload = [
-                'name' => trim($validated['shop_name']),
-                'is_branch' => $isBranched,
-                'branch_name' => $branchName,
-                'description' => !empty($validated['notes']) ? trim($validated['notes']) : null,
-                'logo_url' => $logoUrl,
-                'address' => $vendorAddress !== '' ? $vendorAddress : null,
-                'gps_address' => $gpsAddress,
-                'same_as_gps_location' => ($vendorAddress !== '' && $vendorAddress === $gpsAddress) && $sameAsGps,
-                'city' => $city,
-                'area' => $area,
-                'latitude' => $lat,
-                'longitude' => $lng,
-                'phone' => $cleanPhone,
-                'email' => $email,
-                'categories' => $serviceCategories,
-                'specialties' => $specialties,
-                'supports_pickup' => $courierPickup,
-                'supports_onsite_repair' => $inShopRepair,
-                'free_delivery' => false,
-                'inspection_fee' => null,
-                'base_labor_fee' => null,
-                'is_active' => false,
-                'is_public' => false,
-                'setup_complete' => false,
-                'accepts_direct_orders' => false,
-            ];
-
-            if ($primaryShop) {
-                $primaryShop->update($shopPayload);
-            } else {
-                $slug = $baseSlug;
-                if (RepairShop::where('slug', $slug)->exists()) {
-                    $slug .= '-' . strtolower(Str::random(5));
-                }
-                $primaryShop = RepairShop::create(array_merge($shopPayload, [
-                    'vendor_profile_id' => $savedProfile->id,
-                    'slug' => $slug,
-                    'rating' => 0.00,
-                    'review_count' => 0,
-                ]));
-            }
-
-            if ($pkgOpt['provided']) {
-                $this->syncShopFixedPackages(
-                    $primaryShop,
-                    $pkgOpt['provides_fixed_packages'],
-                    $pkgOpt['package_ids']
-                );
-            }
-
-            DB::table('shop_staff')->updateOrInsert(
-                ['shop_id' => $primaryShop->id, 'user_id' => $vendorUser->id],
-                [
-                    'role' => 'OWNER',
-                    'is_active' => true,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]
-            );
-
-            return $savedProfile;
-        });
+        $profile = $this->onboarding->persistVendorApplication(
+            $request, $authUser, $existingProfile, $isEditMode, $validated, $email, $cleanPhone, $cleanNid, $geo, $caps, $pkgOpt, $media
+        );
 
         app(\App\Services\NotificationHubService::class)->notifyAdmins(
             sourceKey: 'vendor_applications',
             type: 'VENDOR_APPLICATION',
-            title: $isEditMode
-                ? "Vendor Application Updated: {$profile->shop_name}"
-                : "New Vendor Application: {$profile->shop_name}",
+            title: $isEditMode ? "Vendor Application Updated: {$profile->shop_name}" : "New Vendor Application: {$profile->shop_name}",
             message: "{$profile->owner_name} ({$profile->area}, {$profile->city}) submitted workshop verification.",
             actionUrl: '/admin/vendors/pending'
         );
 
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
-                'message' => $isEditMode
-                    ? 'Vendor application updated and resubmitted for review'
-                    : 'Vendor application submitted successfully',
+                'message' => $isEditMode ? 'Vendor application updated and resubmitted for review' : 'Vendor application submitted successfully',
                 'application' => $profile->fresh('shops'),
             ], $isEditMode ? 200 : 201);
         }
 
-        if ($isEditMode) {
-            return redirect()
-                ->route('vendor.status')
-                ->with('success', 'Your vendor application has been updated and resubmitted for admin review.');
-        }
-
-        return redirect()->route('vendor.apply.success', ['id' => $profile->id]);
+        return $isEditMode
+            ? redirect()->route('vendor.status')->with('success', 'Your vendor application has been updated and resubmitted for admin review.')
+            : redirect()->route('vendor.apply.success', ['id' => $profile->id]);
     }
 
     /**
@@ -548,7 +295,7 @@ class VendorOnboardingController extends Controller
 
         $onboardingTags = self::onboardingSpecialtyTags($profile);
         $serviceSuggestions = ServiceSuggestionCatalog::forTags($onboardingTags);
-        $availablePackages = $this->activePlatformPackages();
+        $availablePackages = $this->onboarding->activePlatformPackages();
 
         return view('vendor.setup-shop', compact('profile', 'primaryShop', 'branches', 'user', 'onboardingTags', 'serviceSuggestions', 'availablePackages'));
     }
@@ -627,306 +374,46 @@ class VendorOnboardingController extends Controller
 
         $cleanPhone = InputSanitizer::sanitizePhone($validated['phone']);
         if (!InputSanitizer::isValidBdPhone($cleanPhone)) {
-            throw ValidationException::withMessages([
-                'phone' => 'Please enter a valid Bangladeshi mobile number (e.g. 01712345678).',
-            ]);
+            throw ValidationException::withMessages(['phone' => 'Please enter a valid Bangladeshi mobile number (e.g. 01712345678).']);
         }
 
-        $courierPickup = $request->boolean('courier_pickup');
-        $inShopRepair = $request->boolean('in_shop_repair');
-        $spareParts = $request->boolean('spare_parts');
-        $pkgOpt = $this->normalizePackageOptIn($request);
-        $hasFixedPackages = ($pkgOpt['provided'] && $pkgOpt['provides_fixed_packages'])
-            || ($profile->provides_fixed_packages && !$pkgOpt['provided']);
+        $pkgOpt = $this->onboarding->normalizePackageOptIn($request);
+        $caps = $this->onboarding->normalizeCapabilitiesAndSpecialties($request, $validated, $pkgOpt, $profile, false);
+        $offersRepairs = $caps['offers_repairs'];
 
-        if (!$courierPickup && !$inShopRepair && !$spareParts && !$hasFixedPackages) {
-            throw ValidationException::withMessages([
-                'services' => 'Please select at least one store capability (Courier Pickup, In-Shop Repair, Spare Parts Store, or Fixed-Price Repair Packages).',
-            ]);
+        if ($offersRepairs && (!isset($validated['inspection_fee']) || $validated['inspection_fee'] === '' || !isset($validated['base_labor_fee']) || $validated['base_labor_fee'] === '')) {
+            throw ValidationException::withMessages(['inspection_fee' => 'Please enter inspection and base labor fees for repair services (enter 0 if complimentary).']);
         }
 
-        $offersRepairs = $courierPickup || $inShopRepair || $hasFixedPackages;
-        if (
-            $offersRepairs
-            && (
-                !isset($validated['inspection_fee'])
-                || $validated['inspection_fee'] === ''
-                || !isset($validated['base_labor_fee'])
-                || $validated['base_labor_fee'] === ''
-            )
-        ) {
-            throw ValidationException::withMessages([
-                'inspection_fee' => 'Please enter inspection and base labor fees for repair services (enter 0 if complimentary).',
-            ]);
-        }
-
-        $inspectionFee = $offersRepairs
-            ? (float) $validated['inspection_fee']
-            : (float) ($validated['inspection_fee'] ?? 0);
-        $baseLaborFee = $offersRepairs
-            ? (float) $validated['base_labor_fee']
-            : (float) ($validated['base_labor_fee'] ?? 0);
-
-        $serviceCategories = array_values(array_filter([
-            $courierPickup ? 'COURIER_PICKUP' : null,
-            $inShopRepair ? 'IN_SHOP_REPAIR' : null,
-            $spareParts ? 'SPARE_PARTS' : null,
-        ]));
+        $inspectionFee = $offersRepairs ? (float) $validated['inspection_fee'] : (float) ($validated['inspection_fee'] ?? 0);
+        $baseLaborFee = $offersRepairs ? (float) $validated['base_labor_fee'] : (float) ($validated['base_labor_fee'] ?? 0);
 
         $firstShop = $profile->shops->sortBy('id')->first();
         $requestedShopId = !empty($validated['shop_id']) ? (int) $validated['shop_id'] : null;
-        $primaryShop = $requestedShopId
-            ? ($profile->shops->firstWhere('id', $requestedShopId) ?? $firstShop)
-            : $firstShop;
+        $primaryShop = $requestedShopId ? ($profile->shops->firstWhere('id', $requestedShopId) ?? $firstShop) : $firstShop;
         $isEditingFirstShop = !$primaryShop || !$firstShop || (int) $primaryShop->id === (int) $firstShop->id;
 
-        $lat = isset($validated['latitude']) && $validated['latitude'] !== ''
-            ? (float) $validated['latitude']
-            : (float) ($primaryShop?->latitude ?? $profile->shop_latitude ?? 23.7937);
-        $lng = isset($validated['longitude']) && $validated['longitude'] !== ''
-            ? (float) $validated['longitude']
-            : (float) ($primaryShop?->longitude ?? $profile->shop_longitude ?? 90.4066);
-        $resolvedGeo = BangladeshLocationResolver::resolve($lat, $lng);
-
-        $city = !empty($validated['city'])
-            ? BangladeshLocationResolver::normalizeCity($validated['city'])
-            : $resolvedGeo['city'];
-        $area = !empty($validated['area'])
-            ? trim($validated['area'])
-            : $resolvedGeo['area'];
-
-        $address = trim($validated['address']);
-        $sameAsGps = $request->boolean('same_as_gps_location');
-        $gpsAddress = !empty($validated['gps_address'])
-            ? trim($validated['gps_address'])
-            : ($sameAsGps ? $address : ($primaryShop?->gps_address ?: $address));
-        if ($sameAsGps) {
-            $gpsAddress = $address;
-        }
+        $geo = $this->onboarding->resolveGeoAndDualAddresses(
+            $validated,
+            $request->boolean('same_as_gps_location'),
+            (float) ($primaryShop?->latitude ?? $profile->shop_latitude ?? 23.7937),
+            (float) ($primaryShop?->longitude ?? $profile->shop_longitude ?? 90.4066),
+            false,
+            'address',
+            $primaryShop?->gps_address ?: trim($validated['address'])
+        );
 
         $logoUrl = MediaUploadService::fromRequest($request, 'logo', $primaryShop?->logo_url ?: $profile->logo_url, 1000, 84);
         $bannerUrl = MediaUploadService::fromRequest($request, 'banner', $primaryShop?->banner_url, 1400, 82);
 
         $skillTags = array_values(array_filter(array_map(fn ($t) => trim((string) $t), $validated['skill_tags'] ?? [])));
-        $onboardingTags = self::onboardingSpecialtyTags($profile);
+        $parsedServices = $this->onboarding->parseSkillTagServices($skillTags);
+        $shopSpecialties = $this->onboarding->mergeShopSpecialties(self::onboardingSpecialtyTags($profile), $parsedServices);
 
-        // Parse vendor-defined fixed-price services & packages.
-        // Accepted formats: "Name|price|description", "Name|price", "Name (৳price)", or "Name".
-        $parsedServices = [];
-        foreach ($skillTags as $rawTag) {
-            $svcName = $rawTag;
-            $svcPrice = null;
-            $svcDescription = null;
-
-            if (str_contains($svcName, '|')) {
-                $parts = explode('|', $svcName, 3);
-                $svcName = trim($parts[0]);
-                $rawPrice = preg_replace('/[^\d.]/', '', trim($parts[1] ?? ''));
-                if ($rawPrice !== '' && is_numeric($rawPrice)) {
-                    $svcPrice = (float) $rawPrice;
-                }
-                $svcDescription = isset($parts[2]) && trim($parts[2]) !== '' ? Str::limit(trim($parts[2]), 400, '') : null;
-            } elseif (preg_match('/^(.*?)\s*\(\s*(?:৳|BDT|Tk\.?)?\s*([\d,]+(?:\.\d+)?)\s*\)\s*$/iu', $svcName, $matches)) {
-                $svcName = trim($matches[1]);
-                $rawPrice = str_replace(',', '', $matches[2]);
-                if (is_numeric($rawPrice)) {
-                    $svcPrice = (float) $rawPrice;
-                }
-            }
-
-            $svcName = Str::limit($svcName, 150, '');
-            if ($svcName === '' || in_array(strtolower($svcName), self::NON_SERVICE_TAG_WORDS, true)) {
-                continue;
-            }
-            $key = strtolower($svcName);
-            if (isset($parsedServices[$key])) {
-                continue;
-            }
-            $parsedServices[$key] = ['name' => $svcName, 'price' => $svcPrice, 'description' => $svcDescription];
-        }
-        $parsedServices = array_values($parsedServices);
-
-        // Shop specialties = onboarding tags + published service names (used for search & discovery).
-        $shopSpecialties = [];
-        foreach (array_merge($onboardingTags, array_column($parsedServices, 'name')) as $spec) {
-            $exists = false;
-            foreach ($shopSpecialties as $existing) {
-                if (strcasecmp($existing, $spec) === 0) {
-                    $exists = true;
-                    break;
-                }
-            }
-            if (!$exists) {
-                $shopSpecialties[] = $spec;
-            }
-        }
-
-        $shop = null;
-
-        DB::transaction(function () use (
-            $user, $profile, $primaryShop, $isEditingFirstShop, $request, $validated, $cleanPhone,
-            $address, $gpsAddress, $sameAsGps, $city, $area, $lat, $lng, $courierPickup,
-            $inShopRepair, $spareParts, $offersRepairs, $inspectionFee, $baseLaborFee,
-            $pkgOpt, $serviceCategories, $skillTags, $logoUrl, $bannerUrl,
-            $parsedServices, $shopSpecialties, &$shop
-        ) {
-            $user->update([
-                'phone' => $cleanPhone,
-                'status' => 'active',
-                'is_active' => true,
-            ]);
-
-            if ($isEditingFirstShop) {
-                $profile->update([
-                    'shop_name' => trim($validated['shop_name']),
-                    'brand_name' => trim($validated['shop_name']),
-                    'phone' => $cleanPhone,
-                    'shop_address' => $address,
-                    'gps_address' => $gpsAddress,
-                    'same_as_gps_location' => ($address === $gpsAddress) && $sameAsGps,
-                    'city' => $city,
-                    'area' => $area,
-                    'shop_latitude' => $lat,
-                    'shop_longitude' => $lng,
-                    'courier_pickup' => $courierPickup,
-                    'in_shop_repair' => $inShopRepair,
-                    'spare_parts' => $spareParts,
-                    'notes' => !empty($validated['description']) ? trim($validated['description']) : $profile->notes,
-                    'logo_url' => $logoUrl,
-                ]);
-            } else {
-                $profile->update([
-                    'courier_pickup' => $courierPickup,
-                    'in_shop_repair' => $inShopRepair,
-                    'spare_parts' => $spareParts,
-                ]);
-            }
-
-            $shopData = [
-                'name' => trim($validated['shop_name']),
-                'description' => !empty($validated['description']) ? trim($validated['description']) : ($offersRepairs ? "Verified electronic repair workshop in {$area}, {$city}." : "Verified spare parts store in {$area}, {$city}."),
-                'logo_url' => $logoUrl,
-                'banner_url' => $bannerUrl,
-                'phone' => $cleanPhone,
-                'email' => $profile->business_email ?: $user->email,
-                'address' => $address,
-                'gps_address' => $gpsAddress,
-                'same_as_gps_location' => ($address === $gpsAddress) && $sameAsGps,
-                'city' => $city,
-                'area' => $area,
-                'latitude' => $lat,
-                'longitude' => $lng,
-                'categories' => $serviceCategories,
-                'specialties' => $shopSpecialties,
-                'supports_pickup' => $courierPickup,
-                'supports_onsite_repair' => $inShopRepair,
-                'free_delivery' => $courierPickup ? ($primaryShop->free_delivery ?? false) : false,
-                'inspection_fee' => $inspectionFee,
-                'base_labor_fee' => $baseLaborFee,
-                'pickup_fee' => $courierPickup && isset($validated['pickup_fee']) && $validated['pickup_fee'] !== '' ? (float) $validated['pickup_fee'] : null,
-                'express_fee' => $courierPickup && isset($validated['express_fee']) && $validated['express_fee'] !== '' ? (float) $validated['express_fee'] : null,
-                'is_active' => true,
-                'is_public' => true,
-                'setup_complete' => true,
-                'accepts_direct_orders' => true,
-            ];
-
-            $defaultOffer = (!$offersRepairs && $spareParts)
-                ? 'Verified Spare Parts Store'
-                : ('Inspection ৳' . (int) round($inspectionFee));
-            if (
-                $primaryShop === null
-                || $primaryShop->offer_summary === null
-                || str_starts_with((string) $primaryShop->offer_summary, 'Inspection ৳')
-                || $primaryShop->offer_summary === 'Verified Spare Parts Store'
-            ) {
-                $shopData['offer_summary'] = $defaultOffer;
-            }
-
-            if ($primaryShop) {
-                $primaryShop->update($shopData);
-                $shop = $primaryShop;
-            } else {
-                $slug = Str::slug($validated['shop_name']) ?: ('shop-' . $profile->id);
-                if (RepairShop::where('slug', $slug)->exists()) {
-                    $slug .= '-' . $profile->id;
-                }
-                $shop = RepairShop::create(array_merge($shopData, [
-                    'vendor_profile_id' => $profile->id,
-                    'slug' => $slug,
-                    'rating' => 0.00,
-                    'review_count' => 0,
-                ]));
-            }
-
-            // Sync vendor-defined fixed-price services & packages into `shop_services`.
-            // Items removed by the vendor are deactivated (not deleted) to preserve order history.
-            $keptSlugs = [];
-            foreach ($parsedServices as $idx => $svc) {
-                $svcSlug = Str::slug($svc['name']) ?: ('service-' . ($idx + 1));
-                if (in_array($svcSlug, $keptSlugs, true)) {
-                    continue;
-                }
-                $keptSlugs[] = $svcSlug;
-
-                ShopService::updateOrCreate(
-                    ['shop_id' => $shop->id, 'slug' => $svcSlug],
-                    [
-                        'name' => $svc['name'],
-                        'short_description' => $svc['description'],
-                        'pricing_type' => $svc['price'] !== null ? 'FIXED' : 'INSPECTION_REQUIRED',
-                        'base_price' => $svc['price'],
-                        'includes_pickup' => $courierPickup,
-                        'sort_order' => $idx,
-                        'is_active' => true,
-                    ]
-                );
-            }
-
-            ShopService::where('shop_id', $shop->id)
-                ->when(!empty($keptSlugs), fn ($q) => $q->whereNotIn('slug', $keptSlugs))
-                ->update(['is_active' => false]);
-
-            if ($pkgOpt['provided']) {
-                $profile->update([
-                    'provides_fixed_packages' => $pkgOpt['provides_fixed_packages'],
-                    'offered_package_ids' => $pkgOpt['package_ids'],
-                ]);
-                $this->syncShopFixedPackages(
-                    $shop,
-                    $pkgOpt['provides_fixed_packages'],
-                    $pkgOpt['package_ids']
-                );
-            }
-
-            if ($request->boolean('sync_pricing_all_branches') && $profile->shops->count() > 1) {
-                $sharedRates = [
-                    'inspection_fee' => $inspectionFee,
-                    'base_labor_fee' => $baseLaborFee,
-                    'pickup_fee' => $courierPickup && isset($validated['pickup_fee']) && $validated['pickup_fee'] !== '' ? (float) $validated['pickup_fee'] : null,
-                    'express_fee' => $courierPickup && isset($validated['express_fee']) && $validated['express_fee'] !== '' ? (float) $validated['express_fee'] : null,
-                ];
-                $otherBranches = $profile->shops()->where('id', '!=', $shop->id)->get();
-                foreach ($otherBranches as $otherBranch) {
-                    $branchUpdate = $sharedRates;
-                    if (
-                        $otherBranch->offer_summary === null
-                        || str_starts_with((string) $otherBranch->offer_summary, 'Inspection ৳')
-                        || $otherBranch->offer_summary === 'Verified Spare Parts Store'
-                    ) {
-                        $branchUpdate['offer_summary'] = $defaultOffer;
-                    }
-                    $otherBranch->update($branchUpdate);
-                    if ($pkgOpt['provided']) {
-                        $this->syncShopFixedPackages(
-                            $otherBranch,
-                            $pkgOpt['provides_fixed_packages'],
-                            $pkgOpt['package_ids']
-                        );
-                    }
-                }
-            }
-        });
+        $shop = $this->onboarding->persistShopSetup(
+            $request, $user, $profile, $primaryShop, $isEditingFirstShop, $validated, $cleanPhone,
+            $geo, $caps, $pkgOpt, $inspectionFee, $baseLaborFee, $logoUrl, $bannerUrl, $parsedServices, $shopSpecialties
+        );
 
         if (!$isEditingFirstShop && $shop) {
             return redirect('/vendor/dashboard?shop_id=' . $shop->id)
@@ -965,7 +452,7 @@ class VendorOnboardingController extends Controller
             ]);
         }
 
-        $availablePackages = $this->activePlatformPackages();
+        $availablePackages = $this->onboarding->activePlatformPackages();
 
         return view('vendor.onboarding', compact('profile', 'availablePackages'));
     }
@@ -981,26 +468,15 @@ class VendorOnboardingController extends Controller
         if ($authUser) {
             if (in_array(strtolower(trim((string) $authUser->role)), ['admin', 'delivery', 'delivery_agent'], true)) {
                 if ($isJsonRequest) {
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => 'Administrators and delivery agents cannot submit vendor onboarding applications.',
-                    ], 403);
+                    return response()->json(['status' => 'error', 'message' => 'Administrators and delivery agents cannot submit vendor onboarding applications.'], 403);
                 }
-
                 abort(403, 'Administrators and delivery agents cannot submit vendor onboarding applications.');
             }
 
-            $existingApproved = VendorProfile::where('user_id', $authUser->id)
-                ->where('verification_status', 'approved')
-                ->exists();
-            if ($existingApproved) {
+            if (VendorProfile::where('user_id', $authUser->id)->where('verification_status', 'approved')->exists()) {
                 if ($isJsonRequest) {
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => 'Your vendor profile is already approved and cannot be reset via onboarding.',
-                    ], 403);
+                    return response()->json(['status' => 'error', 'message' => 'Your vendor profile is already approved and cannot be reset via onboarding.'], 403);
                 }
-
                 abort(403, 'Your vendor profile is already approved and cannot be reset via onboarding.');
             }
         }
@@ -1038,257 +514,28 @@ class VendorOnboardingController extends Controller
 
         $cleanOwnerPhone = InputSanitizer::sanitizePhone($validated['owner_phone'] ?? null);
         if ($cleanOwnerPhone !== null && !InputSanitizer::isValidBdPhone($cleanOwnerPhone)) {
-            throw ValidationException::withMessages([
-                'owner_phone' => 'Please enter a valid Bangladeshi mobile number (e.g. 01712345678).',
-            ]);
+            throw ValidationException::withMessages(['owner_phone' => 'Please enter a valid Bangladeshi mobile number (e.g. 01712345678).']);
         }
-
         $cleanNid = InputSanitizer::sanitizeDigits($validated['nid_number']);
         if (!InputSanitizer::isValidNid($cleanNid)) {
-            throw ValidationException::withMessages([
-                'nid_number' => 'National ID must be 10, 13, or 17 digits (numbers only).',
-            ]);
+            throw ValidationException::withMessages(['nid_number' => 'National ID must be 10, 13, or 17 digits (numbers only).']);
         }
 
-        $pkgOpt = $this->normalizePackageOptIn($request);
-        $hasExplicitFulfillment = $request->hasAny(['courier_pickup', 'in_shop_repair', 'spare_parts']);
-        $courierPickup = $hasExplicitFulfillment ? $request->boolean('courier_pickup') : true;
-        $inShopRepair = $hasExplicitFulfillment ? $request->boolean('in_shop_repair') : true;
-        $spareParts = $hasExplicitFulfillment ? $request->boolean('spare_parts') : false;
+        $pkgOpt = $this->onboarding->normalizePackageOptIn($request);
+        $caps = $this->onboarding->normalizeCapabilitiesAndSpecialties($request, $validated, $pkgOpt, null, true);
+        $geo = $this->onboarding->resolveGeoAndDualAddresses($validated, $request->boolean('same_as_gps_location'), 23.7937, 90.4066, true);
 
-        if ($hasExplicitFulfillment && !$courierPickup && !$inShopRepair && !$spareParts && !$pkgOpt['provides_fixed_packages']) {
-            throw ValidationException::withMessages([
-                'services' => 'Please select at least one store capability (Courier Pickup, In-Shop Repair, Spare Parts Store, or Fixed-Price Repair Packages).',
-            ]);
-        }
-
-        $serviceCategories = array_values(array_filter([
-            $courierPickup ? 'COURIER_PICKUP' : null,
-            $inShopRepair ? 'IN_SHOP_REPAIR' : null,
-            $spareParts ? 'SPARE_PARTS' : null,
-        ]));
-        $offersRepairs = $courierPickup || $inShopRepair || $pkgOpt['provides_fixed_packages'];
-
-        $sameAsGps = $request->boolean('same_as_gps_location');
-        $gpsAddress = trim((string) ($validated['gps_address'] ?? ''));
-        $vendorAddress = trim((string) ($validated['shop_address'] ?? ''));
-
-        if ($sameAsGps) {
-            $effectiveAddress = $gpsAddress !== '' ? $gpsAddress : $vendorAddress;
-            if ($effectiveAddress === '') {
-                throw ValidationException::withMessages([
-                    'gps_address' => 'Please pin a GPS location on the map or provide a shop address.',
-                ]);
-            }
-            $gpsAddress = $effectiveAddress;
-            $vendorAddress = $effectiveAddress;
-        } else {
-            if ($vendorAddress === '') {
-                throw ValidationException::withMessages([
-                    'shop_address' => 'Please enter your public vendor-provided shop address (or tick "Same as GPS location").',
-                ]);
-            }
-            if ($gpsAddress === '') {
-                $gpsAddress = $vendorAddress;
-            }
-        }
-
-        $lat = isset($validated['shop_latitude']) ? (float) $validated['shop_latitude'] : 23.7937;
-        $lng = isset($validated['shop_longitude']) ? (float) $validated['shop_longitude'] : 90.4066;
-        $resolvedGeo = BangladeshLocationResolver::resolve($lat, $lng);
-
-        $city = !empty($validated['city'])
-            ? BangladeshLocationResolver::normalizeCity($validated['city'])
-            : $resolvedGeo['city'];
-        $area = !empty($validated['area'])
-            ? trim($validated['area'])
-            : $resolvedGeo['area'];
-
-        $isBranched = $request->boolean('is_branched');
-        $branchName = $isBranched
-            ? (trim((string) ($validated['branch_name'] ?? '')) ?: "{$area} Main Branch")
-            : null;
-
-        $user = $request->user();
-        if (!$user) {
-            $applicantEmail = !empty($validated['owner_email'])
-                ? strtolower(trim($validated['owner_email']))
-                : ('vendor.' . Str::slug($validated['shop_name']) . '.' . strtolower(Str::random(4)) . '@meramot.applicant');
-
-            if (User::whereRaw('LOWER(email) = ?', [$applicantEmail])->where('status', '!=', 'deleted')->exists()) {
-                throw ValidationException::withMessages([
-                    'owner_email' => 'An account with this email already exists. Sign in first before updating your vendor profile.',
-                ]);
-            }
-
-            $user = User::create([
-                'email' => $applicantEmail,
-                'name' => trim($validated['owner_name'] ?? ($validated['shop_name'] . ' Owner')),
-                'username' => 'vendor_' . strtolower(Str::random(8)),
-                'phone' => $cleanOwnerPhone ?? '+8801700000000',
-                'password' => Hash::make($validated['owner_password'] ?? Str::random(24)),
-                'role' => 'vendor',
-                'status' => 'active',
-                'is_active' => true,
-            ]);
-
-            if (!$request->expectsJson() && !$request->is('api/*')) {
-                AuthController::clearTransientAuthSession($request);
-                Auth::login($user);
-                $request->session()->regenerate();
-            }
-        } elseif ($user->role === 'customer') {
-            $user->update(['role' => 'vendor']);
-        }
-
-        $existingVendorProfile = VendorProfile::where('user_id', $user->id)->first();
-        $logoUrl = MediaUploadService::fromRequest($request, 'logo', $existingVendorProfile?->logo_url, 1000, 84);
-        $documentsPath = MediaUploadService::fromRequest($request, 'verification_document', $existingVendorProfile?->documents_path);
-
-        $profile = VendorProfile::updateOrCreate(
-            ['user_id' => $user->id],
-            [
-                'owner_name' => $user->name,
-                'business_email' => $user->email,
-                'phone' => $user->phone,
-                'shop_name' => $validated['shop_name'],
-                'brand_name' => $validated['shop_name'],
-                'is_branched' => $isBranched,
-                'business_license_no' => $validated['business_license_no'],
-                'nid_number' => $cleanNid,
-                'shop_address' => $vendorAddress,
-                'gps_address' => $gpsAddress,
-                'same_as_gps_location' => ($vendorAddress === $gpsAddress) && $sameAsGps,
-                'city' => $city,
-                'area' => $area,
-                'shop_latitude' => $lat,
-                'shop_longitude' => $lng,
-                'categories' => $validated['categories'],
-                'specialties' => $validated['categories'],
-                'logo_url' => $logoUrl,
-                'documents_path' => $documentsPath,
-                'verification_status' => 'pending',
-                'warranty_agreement_accepted' => true,
-                'warranty_agreement_accepted_at' => $existingVendorProfile?->warranty_agreement_accepted_at ?? now(),
-                'rejection_reason' => null,
-                'rejected_at' => null,
-                'rejection_visible_until' => null,
-                'reviewed_by_admin_id' => null,
-                'reviewed_at' => null,
-                'commission_rate' => 10.00,
-                'rating' => 0.00,
-                'notify_sms_enabled' => $existingVendorProfile?->hasActiveSmsLeadSubscription()
-                    ? (bool) $existingVendorProfile->notify_sms_enabled
-                    : false,
-                'notify_email_enabled' => true,
-                'notify_in_app_enabled' => true,
-                'sms_lead_subscription_expires_at' => $existingVendorProfile?->sms_lead_subscription_expires_at,
-                'sms_lead_plan_code' => $existingVendorProfile?->sms_lead_plan_code,
-            ]
-        );
-
-        if ($pkgOpt['provided']) {
-            $profile->update([
-                'provides_fixed_packages' => $pkgOpt['provides_fixed_packages'],
-                'offered_package_ids' => $pkgOpt['package_ids'],
-            ]);
-        }
-
-        $primaryShop = RepairShop::where('vendor_profile_id', $profile->id)->orderBy('id')->first();
-        $baseSlug = Str::slug($validated['shop_name'] . ($branchName ? '-' . $branchName : ''));
-        if ($baseSlug === '') {
-            $baseSlug = 'vendor-shop-' . $profile->id;
-        }
-
-        if ($primaryShop) {
-            $primaryShop->update([
-                'name' => $validated['shop_name'],
-                'is_branch' => $isBranched,
-                'branch_name' => $branchName,
-                'logo_url' => $logoUrl ?: $primaryShop->logo_url,
-                'address' => $vendorAddress,
-                'gps_address' => $gpsAddress,
-                'same_as_gps_location' => ($vendorAddress === $gpsAddress) && $sameAsGps,
-                'city' => $city,
-                'area' => $area,
-                'latitude' => $lat,
-                'longitude' => $lng,
-                'categories' => $serviceCategories,
-                'supports_pickup' => $courierPickup,
-                'supports_onsite_repair' => $inShopRepair,
-                'specialties' => $validated['categories'],
-                'inspection_fee' => $offersRepairs ? ($primaryShop->inspection_fee ?? 250) : 0,
-                'base_labor_fee' => $offersRepairs ? ($primaryShop->base_labor_fee ?? 500) : 0,
-                'is_active' => true,
-                'is_public' => false,
-                'setup_complete' => false,
-                'accepts_direct_orders' => false,
-            ]);
-        } else {
-            $slug = $baseSlug;
-            if (RepairShop::where('slug', $slug)->exists()) {
-                $slug .= '-' . $profile->id;
-            }
-            $primaryShop = RepairShop::create([
-                'vendor_profile_id' => $profile->id,
-                'name' => $validated['shop_name'],
-                'slug' => $slug,
-                'is_branch' => $isBranched,
-                'branch_name' => $branchName,
-                'logo_url' => $logoUrl,
-                'description' => $offersRepairs
-                    ? "Verified electronic repair workshop in {$area}, {$city}."
-                    : "Verified spare parts store in {$area}, {$city}.",
-                'address' => $vendorAddress,
-                'gps_address' => $gpsAddress,
-                'same_as_gps_location' => ($vendorAddress === $gpsAddress) && $sameAsGps,
-                'city' => $city,
-                'area' => $area,
-                'latitude' => $lat,
-                'longitude' => $lng,
-                'rating' => 0.00,
-                'review_count' => 0,
-                'categories' => $serviceCategories,
-                'supports_pickup' => $courierPickup,
-                'supports_onsite_repair' => $inShopRepair,
-                'specialties' => $validated['categories'],
-                'inspection_fee' => $offersRepairs ? 250 : 0,
-                'base_labor_fee' => $offersRepairs ? 500 : 0,
-                'phone' => $user->phone ?? '+8801711000000',
-                'is_active' => true,
-                'is_public' => false,
-                'setup_complete' => false,
-                'accepts_direct_orders' => false,
-            ]);
-        }
-
-        if ($pkgOpt['provided']) {
-            $this->syncShopFixedPackages(
-                $primaryShop,
-                $pkgOpt['provides_fixed_packages'],
-                $pkgOpt['package_ids']
-            );
-        }
-
-        DB::table('shop_staff')->updateOrInsert(
-            ['shop_id' => $primaryShop->id, 'user_id' => $user->id],
-            [
-                'role' => 'OWNER',
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]
-        );
+        $profile = $this->onboarding->persistOnboardingSubmission($request, $validated, $cleanOwnerPhone, $cleanNid, $geo, $caps, $pkgOpt);
 
         app(\App\Services\NotificationHubService::class)->notifyAdmins(
             sourceKey: 'vendor_applications',
             type: 'VENDOR_APPLICATION',
             title: "New Vendor Application: {$profile->shop_name}",
-            message: "{$profile->owner_name} ({$city}, {$area}) submitted workshop verification.",
+            message: "{$profile->owner_name} ({$geo['city']}, {$geo['area']}) submitted workshop verification.",
             actionUrl: '/admin/vendors/pending'
         );
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($isJsonRequest) {
             return response()->json([
                 'status' => 'success',
                 'message' => 'Vendor application submitted successfully for administrative audit.',
@@ -1524,7 +771,7 @@ class VendorOnboardingController extends Controller
             'activeSmsProCount' => $activeSmsProCount,
         ];
 
-        $availablePackages = $this->activePlatformPackages();
+        $availablePackages = $this->onboarding->activePlatformPackages();
 
         return view('admin.verify-vendor', compact(
             'pendingVendors',
@@ -1559,10 +806,10 @@ class VendorOnboardingController extends Controller
         ]);
 
         if ($profile->user) {
-            $profile->user->update([
+            $profile->user->forceFill([
                 'role' => 'vendor',
                 'is_active' => true,
-            ]);
+            ])->save();
         }
 
         $notifyEmail = $profile->business_email ?: $profile->user?->email;
@@ -1602,7 +849,7 @@ class VendorOnboardingController extends Controller
                 && !empty($profile->offered_package_ids)
                 && Schema::hasTable('repair_shop_service_package')
                 && $shop->servicePackages()->count() === 0) {
-                $this->syncShopFixedPackages($shop, true, array_map('intval', $profile->offered_package_ids));
+                $this->onboarding->syncShopFixedPackages($shop, true, array_map('intval', $profile->offered_package_ids));
             }
         }
 
@@ -1752,7 +999,7 @@ class VendorOnboardingController extends Controller
             }
 
             if ($profile->user && $profile->user->role === 'vendor') {
-                $profile->user->update(['role' => 'customer']);
+                $profile->user->forceFill(['role' => 'customer'])->save();
             }
 
             $profileId = $profile->id;
@@ -1891,8 +1138,24 @@ class VendorOnboardingController extends Controller
             abort(404, 'Document not uploaded for this vendor application.');
         }
 
-        if (preg_match('/^data:([^;]+);base64,(.+)$/s', $raw, $matches)) {
-            $mime = $matches[1];
+        if (preg_match('/^data:([^;,]+);base64,(.+)$/is', $raw, $matches)) {
+            $mime = strtolower(trim($matches[1]));
+            if ($mime === 'image/jpg' || $mime === 'image/pjpeg') {
+                $mime = 'image/jpeg';
+            }
+
+            $allowedMimes = [
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+                'image/gif',
+                'image/avif',
+                'application/pdf',
+            ];
+            if (!in_array($mime, $allowedMimes, true)) {
+                abort(415, 'Unsupported document media type.');
+            }
+
             $binary = base64_decode($matches[2], true);
             if ($binary === false) {
                 abort(422, 'Corrupted document data.');
@@ -1900,108 +1163,15 @@ class VendorOnboardingController extends Controller
 
             return response($binary, 200)
                 ->header('Content-Type', $mime)
-                ->header('Content-Disposition', 'inline; filename="vendor-' . $profile->id . '-' . $type . '"');
+                ->header('Content-Disposition', 'inline; filename="vendor-' . $profile->id . '-' . $type . '"')
+                ->header('X-Content-Type-Options', 'nosniff')
+                ->header('Content-Security-Policy', "default-src 'none'; sandbox");
         }
 
-        if (!$this->isSafeAssetUrl($raw)) {
+        if (!$this->onboarding->isSafeRedirectDocumentUrl($raw)) {
             abort(400, 'Invalid document URL.');
         }
 
         return redirect($raw);
-    }
-
-    private function isSafeAssetUrl(?string $url): bool
-    {
-        if (!$url) {
-            return false;
-        }
-        $trimmed = trim($url);
-        return str_starts_with($trimmed, 'https://')
-            || str_starts_with($trimmed, 'http://')
-            || (str_starts_with($trimmed, '/') && !str_starts_with($trimmed, '//'))
-            || str_starts_with($trimmed, 'data:image/');
-    }
-
-    private function activePlatformPackages(): Collection
-    {
-        if (!Schema::hasTable('service_packages')) {
-            return collect();
-        }
-
-        return ServicePackage::where('is_active', true)
-            ->orderBy('device_category')
-            ->orderBy('fixed_price')
-            ->orderBy('id')
-            ->get();
-    }
-
-    /**
-     * Normalize fixed-price platform package opt-in submitted from onboarding/setup forms.
-     *
-     * @return array{provided: bool, provides_fixed_packages: ?bool, package_ids: int[]}
-     */
-    private function normalizePackageOptIn(Request $request): array
-    {
-        if (!$request->has('provides_fixed_packages') && !$request->has('service_package_ids')) {
-            return [
-                'provided' => false,
-                'provides_fixed_packages' => null,
-                'package_ids' => [],
-            ];
-        }
-
-        if ($request->has('provides_fixed_packages') && !$request->boolean('provides_fixed_packages')) {
-            return [
-                'provided' => true,
-                'provides_fixed_packages' => false,
-                'package_ids' => [],
-            ];
-        }
-
-        $rawIds = array_values(array_unique(array_filter(
-            array_map('intval', (array) $request->input('service_package_ids', [])),
-            fn (int $id) => $id > 0
-        )));
-
-        $validIds = (!empty($rawIds) && Schema::hasTable('service_packages'))
-            ? ServicePackage::where('is_active', true)
-                ->whereIn('id', $rawIds)
-                ->orderBy('id')
-                ->pluck('id')
-                ->map(fn ($id) => (int) $id)
-                ->values()
-                ->all()
-            : [];
-
-        if ($request->boolean('provides_fixed_packages') && empty($validIds)) {
-            throw ValidationException::withMessages([
-                'service_package_ids' => 'Please select at least one fixed-price repair package, or choose No.',
-            ]);
-        }
-
-        return [
-            'provided' => true,
-            'provides_fixed_packages' => !empty($validIds),
-            'package_ids' => $validIds,
-        ];
-    }
-
-    /**
-     * Synchronize a workshop's offered platform Fixed-Price Repair Packages.
-     *
-     * @param  int[]  $packageIds
-     */
-    private function syncShopFixedPackages(RepairShop $shop, ?bool $provides, array $packageIds): void
-    {
-        if ($provides === null || !Schema::hasTable('repair_shop_service_package')) {
-            return;
-        }
-
-        if ($provides === false) {
-            $shop->servicePackages()->sync([]);
-            return;
-        }
-
-        $shop->servicePackages()->sync(array_values(array_unique(array_map('intval', $packageIds))));
     }
 }

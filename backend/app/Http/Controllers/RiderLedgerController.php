@@ -33,7 +33,22 @@ class RiderLedgerController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $agent = $user?->deliveryAgent;
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Authentication required.'], 401)
+                : redirect('/delivery/login');
+        }
+
+        if ($user->role === 'admin') {
+            $agent = null;
+        } else {
+            $agent = app(DeliveryPortalController::class)->resolveAuthenticatedAgent($request);
+            if (!$agent) {
+                return $request->expectsJson()
+                    ? response()->json(['message' => 'Approved active courier credentials are required.'], 403)
+                    : redirect('/delivery/login')->with('warning', 'Approved active courier credentials are required.');
+            }
+        }
 
         $earnings = $agent
             ? RiderEarnings::with(['deliveryJob.repairRequest'])
@@ -84,9 +99,18 @@ class RiderLedgerController extends Controller
      */
     public function savePayoutSettings(Request $request)
     {
-        $agent = $request->user()?->deliveryAgent;
+        $user = $request->user();
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Authentication required.'], 401)
+                : redirect('/delivery/login');
+        }
+
+        $agent = app(DeliveryPortalController::class)->resolveAuthenticatedAgent($request);
         if (!$agent) {
-            return redirect()->back()->with('error', 'Only registered delivery partners can update courier wallet settings.');
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Approved active courier credentials are required.'], 403)
+                : redirect('/delivery/login')->with('error', 'Only approved active delivery partners can update courier wallet settings.');
         }
 
         $validated = $request->validate([
@@ -112,17 +136,22 @@ class RiderLedgerController extends Controller
     public function requestPayout(Request $request, MultiChannelNotificationService $notifier)
     {
         $user = $request->user();
-        $agent = $user?->deliveryAgent;
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Authentication required.'], 401)
+                : redirect('/delivery/login');
+        }
 
-        if (!$agent) {
-            if ($request->expectsJson()) {
-                return response()->json(['message' => 'Courier profile required to request rider payout.'], 422);
-            }
+        if ($user->role === 'admin') {
             return redirect('/delivery/earnings')->with('warning', 'Only active delivery partners with a courier wallet can submit withdrawal requests.');
         }
 
-        if (($agent->registration_status ?? 'APPROVED') !== 'APPROVED' || !$agent->is_active) {
-            return redirect('/delivery/earnings')->with('error', 'Your courier account must be approved and active before requesting withdrawals.');
+        $agent = app(DeliveryPortalController::class)->resolveAuthenticatedAgent($request);
+        if (!$agent) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Approved active courier credentials are required.'], 403);
+            }
+            return redirect('/delivery/login')->with('error', 'Your courier account must be approved and active before requesting withdrawals.');
         }
 
         $validated = $request->validate([
@@ -139,12 +168,9 @@ class RiderLedgerController extends Controller
             ]);
         }
 
-        $unpaidRows = RiderEarnings::where('delivery_agent_id', $agent->id)
+        $unsettledAmount = round((float) RiderEarnings::where('delivery_agent_id', $agent->id)
             ->where('payout_status', 'unpaid')
-            ->lockForUpdate()
-            ->get();
-
-        $unsettledAmount = round((float) $unpaidRows->sum('total_earned'), 2);
+            ->sum('total_earned'), 2);
 
         if ($unsettledAmount < self::MIN_PAYOUT_THRESHOLD) {
             return redirect('/delivery/earnings')->with(

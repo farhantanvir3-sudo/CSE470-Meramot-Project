@@ -25,43 +25,40 @@ class UserSeeder extends Seeder
             ->delete();
 
         // 1. System Admin (Meramot)
-        User::updateOrCreate(
-            ['email' => 'admin@meramot.demo'],
-            [
-                'name' => 'Meramot',
-                'username' => 'meramot_admin',
-                'password' => $adminPasswordHash,
-                'phone' => '+8801700000001',
-                'role' => 'admin',
-                'is_active' => true,
-            ]
-        );
+        $upsertUser = function (string $email, array $attrs): User {
+            $u = User::firstOrNew(['email' => $email]);
+            $u->forceFill($attrs)->save();
+            return $u;
+        };
+
+        $upsertUser('admin@meramot.demo', [
+            'name' => 'Meramot',
+            'username' => 'meramot_admin',
+            'password' => $adminPasswordHash,
+            'phone' => '+8801700000001',
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
 
         // 2. Delivery Operations Admin
-        User::updateOrCreate(
-            ['email' => 'delivery.admin@meramot.demo'],
-            [
-                'name' => 'Meramot Logistics',
-                'username' => 'meramot_logistics',
-                'password' => Hash::make('DeliveryAdmin@123'),
-                'phone' => '+8801700000002',
-                'role' => 'admin',
-                'is_active' => true,
-            ]
-        );
+        $upsertUser('delivery.admin@meramot.demo', [
+            'name' => 'Meramot Logistics',
+            'username' => 'meramot_logistics',
+            'password' => Hash::make('DeliveryAdmin@123'),
+            'phone' => '+8801700000002',
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
 
         // 3. Primary Customer Demo Account
-        User::updateOrCreate(
-            ['email' => 'customer@meramot.demo'],
-            [
-                'name' => 'Customer Demo User',
-                'username' => 'customer_demo',
-                'password' => $passwordHash,
-                'phone' => '+8801700000000',
-                'role' => 'customer',
-                'is_active' => true,
-            ]
-        );
+        $upsertUser('customer@meramot.demo', [
+            'name' => 'Customer Demo User',
+            'username' => 'customer_demo',
+            'password' => $passwordHash,
+            'phone' => '+8801700000000',
+            'role' => 'customer',
+            'is_active' => true,
+        ]);
 
         // 3B. Distinct Bangladesh Customer Accounts (For Realistic Historical Orders & Verified Reviews)
         $verifiedCustomers = [
@@ -78,43 +75,34 @@ class UserSeeder extends Seeder
         ];
 
         foreach ($verifiedCustomers as $idx => $cust) {
-            User::updateOrCreate(
-                ['email' => $cust['email']],
-                [
-                    'name' => $cust['name'],
-                    'username' => 'customer_bd_' . ($idx + 1),
-                    'password' => $passwordHash,
-                    'phone' => $cust['phone'],
-                    'role' => 'customer',
-                    'is_active' => true,
-                ]
-            );
+            $upsertUser($cust['email'], [
+                'name' => $cust['name'],
+                'username' => 'customer_bd_' . ($idx + 1),
+                'password' => $passwordHash,
+                'phone' => $cust['phone'],
+                'role' => 'customer',
+                'is_active' => true,
+            ]);
         }
 
         // 4. Test Demo Vendors
-        User::updateOrCreate(
-            ['email' => 'sakib.tech@gmail.com'],
-            [
-                'name' => 'Sakib Al Hasan (Vendor)',
-                'username' => 'protech_vendor',
-                'password' => $passwordHash,
-                'phone' => '+8801712345001',
-                'role' => 'vendor',
-                'is_active' => true,
-            ]
-        );
+        $upsertUser('sakib.tech@gmail.com', [
+            'name' => 'Sakib Al Hasan (Vendor)',
+            'username' => 'protech_vendor',
+            'password' => $passwordHash,
+            'phone' => '+8801712345001',
+            'role' => 'vendor',
+            'is_active' => true,
+        ]);
 
-        User::updateOrCreate(
-            ['email' => 'dhaka.devices@meramot.demo'],
-            [
-                'name' => 'Kazi Tanvir (Dhaka Device Doctors)',
-                'username' => 'dhaka_device_doctors',
-                'password' => $passwordHash,
-                'phone' => '+8801712345002',
-                'role' => 'vendor',
-                'is_active' => true,
-            ]
-        );
+        $upsertUser('dhaka.devices@meramot.demo', [
+            'name' => 'Kazi Tanvir (Dhaka Device Doctors)',
+            'username' => 'dhaka_device_doctors',
+            'password' => $passwordHash,
+            'phone' => '+8801712345002',
+            'role' => 'vendor',
+            'is_active' => true,
+        ]);
 
         // 5. Coverage Zones & Delivery Agents (Feature R1 — Md. Nafiul Islam [22299035])
         $zones = [
@@ -159,19 +147,16 @@ class UserSeeder extends Seeder
         $demoRiderPlainPassword = 'MRM#DemoRider2026';
         $ctgRiderPlainPassword = 'MRM#CtgRider2026';
 
-        $approvedRiderUser = User::updateOrCreate(
-            ['email' => 'rahim.uddin@meramotbd.com'],
-            [
-                'name' => 'Rahim Uddin (Express Rider)',
-                'username' => 'rahim_rider',
-                'password' => Hash::make($demoRiderPlainPassword),
-                'phone' => '+8801799998888',
-                'role' => 'delivery_agent',
-                'status' => 'active',
-                'is_active' => true,
-                'is_email_verified' => true,
-            ]
-        );
+        $approvedRiderUser = $upsertUser('rahim.uddin@meramotbd.com', [
+            'name' => 'Rahim Uddin (Express Rider)',
+            'username' => 'rahim_rider',
+            'password' => Hash::make($demoRiderPlainPassword),
+            'phone' => '+8801799998888',
+            'role' => 'delivery_agent',
+            'status' => 'active',
+            'is_active' => true,
+            'is_email_verified' => true,
+        ]);
 
         $approvedDhakaAgent = DeliveryAgent::updateOrCreate(
             ['user_id' => $approvedRiderUser->id],
@@ -204,19 +189,16 @@ class UserSeeder extends Seeder
             }
         }
 
-        $approvedCtgRiderUser = User::updateOrCreate(
-            ['email' => 'tariqul.ctg@meramotbd.com'],
-            [
-                'name' => 'Tariqul Islam (Chattogram Rider)',
-                'username' => 'tariqul_ctg_rider',
-                'password' => Hash::make($ctgRiderPlainPassword),
-                'phone' => '+8801819776655',
-                'role' => 'delivery_agent',
-                'status' => 'active',
-                'is_active' => true,
-                'is_email_verified' => true,
-            ]
-        );
+        $approvedCtgRiderUser = $upsertUser('tariqul.ctg@meramotbd.com', [
+            'name' => 'Tariqul Islam (Chattogram Rider)',
+            'username' => 'tariqul_ctg_rider',
+            'password' => Hash::make($ctgRiderPlainPassword),
+            'phone' => '+8801819776655',
+            'role' => 'delivery_agent',
+            'status' => 'active',
+            'is_active' => true,
+            'is_email_verified' => true,
+        ]);
 
         $approvedCtgAgent = DeliveryAgent::updateOrCreate(
             ['user_id' => $approvedCtgRiderUser->id],
@@ -247,18 +229,15 @@ class UserSeeder extends Seeder
             );
         }
 
-        $pendingRider1 = User::updateOrCreate(
-            ['email' => 'kamal.rider@meramot.test'],
-            [
-                'name' => 'Kamal Hossain (Rider Applicant)',
-                'username' => 'kamal_applicant',
-                'password' => null,
-                'phone' => '+8801711223344',
-                'role' => 'delivery_agent',
-                'status' => 'suspended',
-                'is_active' => false,
-            ]
-        );
+        $pendingRider1 = $upsertUser('kamal.rider@meramot.test', [
+            'name' => 'Kamal Hossain (Rider Applicant)',
+            'username' => 'kamal_applicant',
+            'password' => null,
+            'phone' => '+8801711223344',
+            'role' => 'delivery_agent',
+            'status' => 'suspended',
+            'is_active' => false,
+        ]);
 
         DeliveryAgent::updateOrCreate(
             ['user_id' => $pendingRider1->id],
@@ -279,18 +258,15 @@ class UserSeeder extends Seeder
             ]
         );
 
-        $pendingRider2 = User::updateOrCreate(
-            ['email' => 'tarek.scooter@meramot.test'],
-            [
-                'name' => 'Tarek Mahmud (Rider Applicant)',
-                'username' => 'tarek_applicant',
-                'password' => null,
-                'phone' => '+8801811556677',
-                'role' => 'delivery_agent',
-                'status' => 'suspended',
-                'is_active' => false,
-            ]
-        );
+        $pendingRider2 = $upsertUser('tarek.scooter@meramot.test', [
+            'name' => 'Tarek Mahmud (Rider Applicant)',
+            'username' => 'tarek_applicant',
+            'password' => null,
+            'phone' => '+8801811556677',
+            'role' => 'delivery_agent',
+            'status' => 'suspended',
+            'is_active' => false,
+        ]);
 
         DeliveryAgent::updateOrCreate(
             ['user_id' => $pendingRider2->id],
@@ -311,18 +287,15 @@ class UserSeeder extends Seeder
             ]
         );
 
-        $rejectedRider = User::updateOrCreate(
-            ['email' => 'sohag.van@meramot.test'],
-            [
-                'name' => 'Sohag Mia (Rider Applicant)',
-                'username' => 'sohag_applicant',
-                'password' => null,
-                'phone' => '+8801911889900',
-                'role' => 'delivery_agent',
-                'status' => 'suspended',
-                'is_active' => false,
-            ]
-        );
+        $rejectedRider = $upsertUser('sohag.van@meramot.test', [
+            'name' => 'Sohag Mia (Rider Applicant)',
+            'username' => 'sohag_applicant',
+            'password' => null,
+            'phone' => '+8801911889900',
+            'role' => 'delivery_agent',
+            'status' => 'suspended',
+            'is_active' => false,
+        ]);
 
         DeliveryAgent::updateOrCreate(
             ['user_id' => $rejectedRider->id],

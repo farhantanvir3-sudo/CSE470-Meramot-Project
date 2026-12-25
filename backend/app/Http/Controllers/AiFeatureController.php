@@ -379,8 +379,8 @@ class AiFeatureController extends Controller
         }
 
         $vendorProfile = VendorProfile::where('user_id', $user->id)->first();
-        if (!$vendorProfile) {
-            abort(403, 'Vendor profile not found.');
+        if (!$vendorProfile || $vendorProfile->verification_status !== 'approved') {
+            abort(403, 'Approved vendor profile required.');
         }
 
         $shopId = $explicitShopId ?: ($request->input('shop_id') ? (int) $request->input('shop_id') : null);

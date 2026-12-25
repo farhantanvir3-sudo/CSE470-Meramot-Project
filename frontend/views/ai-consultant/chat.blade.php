@@ -630,9 +630,28 @@
         },
 
         openLightbox(src) {
-            if (src) {
-                this.lightboxImage = src;
+            const safe = this.safeImgSrc(src);
+            if (safe) {
+                this.lightboxImage = safe;
             }
+        },
+
+        safeUrl(raw, fallback = '#') {
+            const val = String(raw || '').trim();
+            if (!val) return fallback;
+            if (val.startsWith('/') && !val.startsWith('//')) return val;
+            if (/^https?:\/\//i.test(val)) return val;
+            return fallback;
+        },
+
+        safeImgSrc(raw, fallback = '') {
+            const val = String(raw || '').trim();
+            if (!val) return fallback;
+            if (val.startsWith('/') && !val.startsWith('//')) return val;
+            if (/^https?:\/\//i.test(val)) return val;
+            if (val.startsWith('blob:')) return val;
+            if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val)) return val;
+            return fallback;
         },
 
         selectSession(id) {
@@ -1127,8 +1146,10 @@
                     });
                     if (data.store_search && data.store_search.auto_navigate && data.store_search.url) {
                         this.saveGuestStorage();
-                        const targetSearchUrl = data.store_search.url;
-                        setTimeout(() => { window.location.href = targetSearchUrl; }, 120);
+                        const targetSearchUrl = this.safeUrl(data.store_search.url, '');
+                        if (targetSearchUrl) {
+                            setTimeout(() => { window.location.href = targetSearchUrl; }, 120);
+                        }
                     }
                 } else if (data && data.fallback_reply) {
                     chat.messages.push({
@@ -1286,7 +1307,10 @@
                     }
                     this.saveGuestStorage();
                     if (data.redirect_url) {
-                        setTimeout(() => { window.location.href = data.redirect_url; }, 180);
+                        const safeRedirect = this.safeUrl(data.redirect_url, '');
+                        if (safeRedirect) {
+                            setTimeout(() => { window.location.href = safeRedirect; }, 180);
+                        }
                     }
                 } else {
                     const errText = data.message || 'Could not complete action.';
@@ -1580,7 +1604,7 @@
                                                 class="group relative block h-20 w-20 rounded-lg overflow-hidden border border-white/25 dark:border-black/25 bg-black/10 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                                                 title="Click to inspect photo"
                                             >
-                                                <img :src="imgSrc" alt="Attached device photo" class="h-full w-full object-cover group-hover:scale-105 transition">
+                                                <img :src="safeImgSrc(imgSrc)" alt="Attached device photo" class="h-full w-full object-cover group-hover:scale-105 transition">
                                             </button>
                                         </template>
                                     </div>
@@ -1605,7 +1629,7 @@
                                     </span>
                                     <template x-if="m.store_search && m.store_search.url">
                                         <a
-                                            :href="m.store_search.url"
+                                            :href="safeUrl(m.store_search.url, '/spare-parts')"
                                             class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 px-3 py-1.5 text-[11px] font-bold text-white transition"
                                         >
                                             <span>Browse Store Listings</span>
@@ -1627,7 +1651,7 @@
                                                 </div>
                                                 <div class="flex items-center gap-2 shrink-0">
                                                     <span class="font-bold text-[var(--accent-dark)]" x-text="'৳' + Number(part.price || part.effective_price || 0).toLocaleString()"></span>
-                                                    <a :href="part.url" class="rounded border border-[var(--border)] bg-white dark:bg-[var(--mint-200)] px-2.5 py-1 text-[10px] font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)]">View</a>
+                                                    <a :href="safeUrl(part.url, '/spare-parts')" class="rounded border border-[var(--border)] bg-white dark:bg-[var(--mint-200)] px-2.5 py-1 text-[10px] font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)]">View</a>
                                                 </div>
                                             </div>
                                         </template>
@@ -1644,8 +1668,8 @@
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="font-semibold text-[var(--foreground)]">Sign in required to proceed.</span>
                                         <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                                            <a :href="m.assistant_action.register_url || '/register'" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)]">Create Account</a>
-                                            <a :href="m.assistant_action.login_url || '/login'" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-white">Sign In</a>
+                                            <a :href="safeUrl(m.assistant_action.register_url, '/register')" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-[11px] font-bold text-[var(--foreground)]">Create Account</a>
+                                            <a :href="safeUrl(m.assistant_action.login_url, '/login')" class="rounded-md bg-[var(--accent-dark)] px-3.5 py-1.5 text-[11px] font-bold text-white">Sign In</a>
                                         </div>
                                     </div>
                                 </template>
@@ -1665,7 +1689,7 @@
                                                         <span x-show="ord.active_bids_count > 0" class="text-emerald-700 font-bold" x-text="' • ' + ord.active_bids_count + ' bid(s)'"></span>
                                                     </div>
                                                 </div>
-                                                <a :href="ord.track_url" class="shrink-0 rounded-md border border-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)]">Track &rarr;</a>
+                                                <a :href="safeUrl(ord.track_url, '/requests')" class="shrink-0 rounded-md border border-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)]">Track &rarr;</a>
                                             </div>
                                         </template>
                                     </div>
@@ -1919,8 +1943,8 @@
                                     <div class="rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900 flex flex-wrap items-center justify-between gap-2">
                                         <span class="font-bold" x-text="m.action_result.message"></span>
                                         <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                                            <a x-show="m.action_result.track_url" :href="m.action_result.track_url" class="font-bold text-[var(--accent-dark)] hover:underline">Track Order &rarr;</a>
-                                            <a x-show="m.action_result.support_url" :href="m.action_result.support_url" class="font-bold text-[var(--accent-dark)] hover:underline">View Messages &rarr;</a>
+                                            <a x-show="m.action_result.track_url" :href="safeUrl(m.action_result.track_url, '/requests')" class="font-bold text-[var(--accent-dark)] hover:underline">Track Order &rarr;</a>
+                                            <a x-show="m.action_result.support_url" :href="safeUrl(m.action_result.support_url, '/support')" class="font-bold text-[var(--accent-dark)] hover:underline">View Messages &rarr;</a>
                                         </div>
                                     </div>
                                 </template>
@@ -2043,7 +2067,7 @@
                                             <template x-for="(pSrc, pIdx) in draftPhotos()" :key="pIdx">
                                                 <div class="relative h-14 w-14 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] overflow-visible shrink-0">
                                                     <img
-                                                        :src="pSrc"
+                                                        :src="safeImgSrc(pSrc)"
                                                         alt="Draft device photo"
                                                         @click="openLightbox(pSrc)"
                                                         class="h-full w-full object-cover rounded-lg cursor-zoom-in"
@@ -2210,7 +2234,7 @@
                         <template x-for="(img, iIdx) in pendingImages" :key="img.id">
                             <div class="relative group h-14 w-14 rounded-xl border border-[var(--border)] bg-[var(--mint-100)] overflow-visible shrink-0">
                                 <img
-                                    :src="img.previewUrl"
+                                    :src="safeImgSrc(img.previewUrl)"
                                     :alt="img.name"
                                     @click="openLightbox(img.previewUrl)"
                                     class="h-full w-full object-cover rounded-xl cursor-zoom-in"
@@ -2371,7 +2395,7 @@
                             <template x-for="(pSrc, pIdx) in draftPhotos()" :key="pIdx">
                                 <div class="relative h-16 w-16 rounded-lg border border-[var(--border)] bg-[var(--mint-100)] overflow-visible shrink-0">
                                     <img
-                                        :src="pSrc"
+                                        :src="safeImgSrc(pSrc)"
                                         alt="Device photo"
                                         @click="openLightbox(pSrc)"
                                         class="h-full w-full object-cover rounded-lg cursor-zoom-in"
@@ -2436,7 +2460,7 @@
             &times;
         </button>
         <img
-            :src="lightboxImage"
+            :src="safeImgSrc(lightboxImage)"
             alt="Device photo preview"
             @click.stop
             class="max-h-[88vh] max-w-[92vw] rounded-xl border border-white/20 object-contain shadow-2xl"

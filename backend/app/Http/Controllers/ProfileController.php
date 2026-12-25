@@ -97,12 +97,7 @@ class ProfileController extends Controller
             $avatarUrl = MediaUploadService::fromRequest($request, 'avatar', $avatarUrl, 800, 82);
         } elseif (array_key_exists('avatar_url', $validated) && !empty($validated['avatar_url'])) {
             $candidateAvatar = trim((string) $validated['avatar_url']);
-            if (
-                str_starts_with($candidateAvatar, 'https://')
-                || str_starts_with($candidateAvatar, 'http://')
-                || (str_starts_with($candidateAvatar, '/') && !str_starts_with($candidateAvatar, '//'))
-                || str_starts_with($candidateAvatar, 'data:image/')
-            ) {
+            if ($this->isSafeAvatarUrl($candidateAvatar)) {
                 $avatarUrl = $candidateAvatar;
             }
         }
@@ -124,7 +119,7 @@ class ProfileController extends Controller
             ? (float) $validated['longitude']
             : ($address === null ? null : $user->longitude);
 
-        $user->update([
+        $user->forceFill([
             'name' => trim($validated['name']),
             'phone' => $normalizedPhone,
             'is_phone_verified' => $phoneChanged ? false : $user->is_phone_verified,
@@ -134,7 +129,7 @@ class ProfileController extends Controller
             'latitude' => $lat,
             'longitude' => $lng,
             'avatar_url' => $avatarUrl,
-        ]);
+        ])->save();
 
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
@@ -234,7 +229,7 @@ class ProfileController extends Controller
             });
         } catch (QueryException $e) {
             // Savepoint rolled back cleanly; preserve ledger/order referential integrity while deactivating & scrubbing PII
-            $user->update([
+            $user->forceFill([
                 'name' => 'Deleted User',
                 'phone' => null,
                 'address' => null,
@@ -245,7 +240,7 @@ class ProfileController extends Controller
                 'google_id' => null,
                 'status' => 'deleted',
                 'is_active' => false,
-            ]);
+            ])->save();
         }
 
         if ($request->expectsJson() || $request->is('api/*')) {
@@ -295,6 +290,27 @@ class ProfileController extends Controller
         }
 
         return back()->with('success', 'Notifications marked as read.');
+    }
+
+    private function isSafeAvatarUrl(string $url): bool
+    {
+        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
+            return false;
+        }
+
+        if (preg_match('/^https?:\/\/[^\s]+$/i', $url)) {
+            return true;
+        }
+
+        if (str_starts_with($url, '/') && !str_starts_with($url, '//') && !str_contains($url, '\\')) {
+            return true;
+        }
+
+        if (preg_match('/^data:image\/(jpeg|jpg|png|webp|gif|bmp|avif);base64,([A-Za-z0-9+\/=]+)$/i', $url, $m)) {
+            return base64_decode($m[2], true) !== false;
+        }
+
+        return false;
     }
 
     private function serializeProfile($user): array

@@ -18,7 +18,7 @@ class AdminColumnFiltersTest extends TestCase
 
     private function createAdmin(): User
     {
-        return User::create([
+        return tap(new User(), fn (User $u) => $u->forceFill([
             'name' => 'Admin Filter Tester',
             'email' => 'admin.filters@example.org',
             'password' => Hash::make('Password123!'),
@@ -26,7 +26,7 @@ class AdminColumnFiltersTest extends TestCase
             'is_email_verified' => true,
             'is_active' => true,
             'status' => 'active',
-        ]);
+        ])->save());
     }
 
     private function extractServerTableBodyHtml(string $html): string
@@ -41,7 +41,7 @@ class AdminColumnFiltersTest extends TestCase
     {
         $admin = $this->createAdmin();
 
-        $u1 = User::create([
+        $u1 = (new User())->forceFill([
             'name' => 'Vendor Alpha',
             'email' => 'alpha@example.org',
             'password' => Hash::make('Password123!'),
@@ -50,6 +50,7 @@ class AdminColumnFiltersTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $u1->save();
         $vp1 = VendorProfile::create([
             'user_id' => $u1->id,
             'owner_name' => 'Owner Alpha',
@@ -87,7 +88,7 @@ class AdminColumnFiltersTest extends TestCase
             'is_featured' => false,
         ]);
 
-        $u2 = User::create([
+        $u2 = (new User())->forceFill([
             'name' => 'Vendor Beta',
             'email' => 'beta@example.org',
             'password' => Hash::make('Password123!'),
@@ -96,6 +97,7 @@ class AdminColumnFiltersTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $u2->save();
         $vp2 = VendorProfile::create([
             'user_id' => $u2->id,
             'owner_name' => 'Owner Beta',
@@ -198,7 +200,7 @@ class AdminColumnFiltersTest extends TestCase
     {
         $admin = $this->createAdmin();
 
-        $vendorUser = User::create([
+        $vendorUser = (new User())->forceFill([
             'name' => 'Payout Vendor',
             'email' => 'payout.vendor@example.org',
             'password' => Hash::make('Password123!'),
@@ -207,6 +209,7 @@ class AdminColumnFiltersTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $vendorUser->save();
         $vp = VendorProfile::create([
             'user_id' => $vendorUser->id,
             'owner_name' => 'Payout Owner',
@@ -331,7 +334,7 @@ class AdminColumnFiltersTest extends TestCase
                 ->assertSee('data-live-region="' . $regionId . '"', false);
         }
 
-        $customer = User::create([
+        $customer = (new User())->forceFill([
             'name' => 'Customer LiveNav Tester',
             'email' => 'customer.livenav@example.org',
             'password' => Hash::make('Password123!'),
@@ -340,6 +343,7 @@ class AdminColumnFiltersTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $customer->save();
 
         foreach ([
             '/notifications' => 'notifications-center',

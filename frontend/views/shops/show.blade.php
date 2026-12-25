@@ -106,7 +106,7 @@
     >
         @if($shop->banner_url)
             <div class="relative h-36 sm:h-48 md:h-56 w-full overflow-hidden border-b border-[var(--border)] bg-[var(--mint-200)]">
-                <img src="{{ $shop->banner_url }}" alt="{{ $shop->name }} Cover Banner" class="h-full w-full object-cover">
+                <img src="{{ $shop->banner_url }}" alt="{{ $shop->name }} Cover Banner" decoding="async" class="h-full w-full object-cover">
                 <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent"></div>
             </div>
         @endif
@@ -115,9 +115,10 @@
         <div class="grid gap-5 sm:gap-6 sm:grid-cols-[auto_minmax(0,1fr)] lg:grid-cols-[130px_minmax(0,1fr)_260px] lg:items-start">
 
             <!-- Left: Shop Logo / Avatar -->
+            @php $showLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
             <div class="h-24 w-24 sm:h-28 sm:w-28 lg:h-[130px] lg:w-[130px] rounded-lg border-2 border-[var(--border)] bg-[var(--mint-100)] flex items-center justify-center font-bold text-4xl text-[var(--accent-dark)] shrink-0 overflow-hidden shadow-sm">
-                @if($shop->logo_url)
-                    <img src="{{ $shop->logo_url }}" alt="{{ $shop->name }}" class="h-full w-full object-cover">
+                @if($showLogoSrc)
+                    <img src="{{ $showLogoSrc }}" alt="{{ $shop->name }}" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover">
                 @else
                     {{ strtoupper(substr($shop->name, 0, 1)) }}
                 @endif
@@ -1032,9 +1033,10 @@
                                                     Sale!
                                                 </span>
                                             @endif
-                                            <img src="{{ $spItem->image_url }}"
+                                            <img src="{{ $spItem->image_url ?: $spItem->fallbackImageUrl() }}"
                                                  alt="{{ $spItem->title }}"
                                                  loading="lazy"
+                                                 decoding="async"
                                                  onerror="this.onerror=null;this.src='{{ e($spItem->fallbackImageUrl()) }}';"
                                                  class="w-full h-full object-contain group-hover:scale-105 transition">
                                         </div>
@@ -1085,9 +1087,10 @@
                                                             Sale!
                                                         </span>
                                                     </template>
-                                                    <img :src="sp.image_url"
+                                                    <img :src="sp.image_url || sp.fallback_url"
                                                          :alt="sp.title"
                                                          loading="lazy"
+                                                         decoding="async"
                                                          x-on:error="$event.target.onerror = null; $event.target.src = sp.fallback_url"
                                                          class="w-full h-full object-contain group-hover:scale-105 transition">
                                                 </div>

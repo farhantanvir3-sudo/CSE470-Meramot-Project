@@ -45,7 +45,8 @@ class ShopDiscoveryController extends Controller
     {
         $voucherService = app(VoucherService::class);
 
-        $featuredShops = RepairShop::where('is_active', true)
+        $featuredShops = RepairShop::with('vendorProfile')
+            ->where('is_active', true)
             ->where('is_public', true)
             ->where('is_featured', true)
             ->orderByRaw('COALESCE(featured_at, updated_at) DESC')
@@ -99,6 +100,7 @@ class ShopDiscoveryController extends Controller
         }
 
         $query = RepairShop::query()
+            ->with('vendorProfile')
             ->where('is_active', true)
             ->where('is_public', true);
 
@@ -159,7 +161,7 @@ class ShopDiscoveryController extends Controller
         $query->withExists(['services as has_active_service_deals' => function ($sQ) use ($now) {
             RepairShop::applyServiceDealCondition($sQ, $now);
         }]);
-        if (Schema::hasTable('repair_shop_service_package') && Schema::hasColumn('repair_shop_service_package', 'deal_enabled')) {
+        if (RepairShop::hasPackageDealColumns()) {
             $query->withExists(['servicePackages as has_active_package_deals' => function ($pQ) use ($now) {
                 $pQ->where('service_packages.is_active', true);
                 RepairShop::applyPackageDealPivotCondition($pQ, $now);
@@ -298,7 +300,7 @@ class ShopDiscoveryController extends Controller
 
         $selectedCity = $request->input('city', 'All');
         if ($selectedCity && $selectedCity !== 'All') {
-            $dbCityAreas = RepairShop::where('is_active', true)
+            $fetchCityAreas = fn () => RepairShop::where('is_active', true)
                 ->where('is_public', true)
                 ->where('city', $selectedCity)
                 ->whereNotNull('area')
@@ -308,6 +310,9 @@ class ShopDiscoveryController extends Controller
                 ->filter()
                 ->values()
                 ->all();
+            $dbCityAreas = app()->environment('testing')
+                ? $fetchCityAreas()
+                : Cache::remember('meramot.city_areas.' . md5(strtolower((string) $selectedCity)), 300, $fetchCityAreas);
             $presetAreas = $cityAreasMap[$selectedCity] ?? ['All'];
             $areas = array_values(array_unique(array_merge(['All'], $presetAreas, $dbCityAreas)));
         } else {
@@ -605,6 +610,7 @@ class ShopDiscoveryController extends Controller
     public function apiSearch(Request $request)
     {
         $query = RepairShop::query()
+            ->with('vendorProfile')
             ->where('is_active', true)
             ->where('is_public', true);
 
@@ -654,7 +660,7 @@ class ShopDiscoveryController extends Controller
         $query->withExists(['services as has_active_service_deals' => function ($sQ) use ($now) {
             RepairShop::applyServiceDealCondition($sQ, $now);
         }]);
-        if (Schema::hasTable('repair_shop_service_package') && Schema::hasColumn('repair_shop_service_package', 'deal_enabled')) {
+        if (RepairShop::hasPackageDealColumns()) {
             $query->withExists(['servicePackages as has_active_package_deals' => function ($pQ) use ($now) {
                 $pQ->where('service_packages.is_active', true);
                 RepairShop::applyPackageDealPivotCondition($pQ, $now);

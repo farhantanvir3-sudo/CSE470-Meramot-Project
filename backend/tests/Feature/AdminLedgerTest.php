@@ -23,11 +23,12 @@ class AdminLedgerTest extends TestCase
     /** @test */
     public function it_displays_financial_overview_and_calculates_double_entry_totals()
     {
+        $admin = \App\Models\User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $shop = RepairShop::factory()->create(['name' => 'ProTech Solutions']);
 
         AdminLedgerController::settleOrderWithCommission(4500.00, $shop->id);
 
-        $response = $this->get('/admin/financial-overview');
+        $response = $this->actingAs($admin)->get('/admin/financial-overview');
 
         $response->assertStatus(200);
         $response->assertSee('Financial Business Intelligence & Double-Entry Ledger', false);
@@ -42,6 +43,7 @@ class AdminLedgerTest extends TestCase
     /** @test */
     public function it_supports_postgresql_safe_search_and_filters_on_ledger()
     {
+        $admin = \App\Models\User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $shop = RepairShop::factory()->create(['name' => 'MacMaster Repairs']);
 
         AdminLedgerController::logEntry(
@@ -53,7 +55,7 @@ class AdminLedgerTest extends TestCase
         );
 
         // Search by text string (tests PostgreSQL CAST(id AS TEXT) ILIKE without crashing on bigint)
-        $response = $this->get('/admin/financial-overview?search=MacBook&direction=CREDIT&entry_type=CUSTOMER_PAYMENT&shop_id=' . $shop->id);
+        $response = $this->actingAs($admin)->get('/admin/financial-overview?search=MacBook&direction=CREDIT&entry_type=CUSTOMER_PAYMENT&shop_id=' . $shop->id);
 
         $response->assertStatus(200);
         $response->assertSee('MacBook logic board settlement');
@@ -85,9 +87,10 @@ class AdminLedgerTest extends TestCase
     /** @test */
     public function it_processes_manual_and_batch_settlements()
     {
+        $admin = \App\Models\User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $shop = RepairShop::factory()->create(['name' => 'Gadget Den']);
 
-        $settleResp = $this->post('/admin/financial-overview/settle', [
+        $settleResp = $this->actingAs($admin)->post('/admin/financial-overview/settle', [
             'shop_id' => $shop->id,
             'gross_amount' => 2000.00,
             'note' => 'Bench repair #101',
@@ -111,13 +114,13 @@ class AdminLedgerTest extends TestCase
         ]);
 
         // Filtering by Manual Audit Adjustment (`entry_type=ADJUSTMENT`) surfaces manual settlements
-        $this->get('/admin/financial-overview?entry_type=ADJUSTMENT')
+        $this->actingAs($admin)->get('/admin/financial-overview?entry_type=ADJUSTMENT')
             ->assertStatus(200)
             ->assertSee('Gadget Den')
             ->assertSee('Bench repair #101');
 
         // Run batch auto-settlement to disburse VENDOR_EARNING (100% vendor subtotal) into VENDOR_PAYOUT
-        $batchResp = $this->post('/admin/financial-overview/auto-settle', [
+        $batchResp = $this->actingAs($admin)->post('/admin/financial-overview/auto-settle', [
             'limit' => 10,
         ]);
 
@@ -133,25 +136,26 @@ class AdminLedgerTest extends TestCase
     /** @test */
     public function it_supports_bulk_deleting_audits_records_only_or_undoing_ledger_effects()
     {
+        $admin = \App\Models\User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $shop = RepairShop::factory()->create(['name' => 'Alpha Audit Lab']);
         $res1 = AdminLedgerController::settleOrderWithCommission(1000.00, $shop->id, null, null, 0.10, '[Manual Settlement] First batch');
         $res2 = AdminLedgerController::settleOrderWithCommission(2000.00, $shop->id, null, null, 0.10, '[Manual Settlement] Second batch');
 
         // 1. Delete Records Only on first commission entry: hidden from journal, but ৳300.00 total commission preserved
-        $this->post('/admin/financial-overview/bulk-delete', [
+        $this->actingAs($admin)->post('/admin/financial-overview/bulk-delete', [
             'entry_ids' => [$res1['commission_entry']->id],
             'delete_mode' => 'records_only',
         ])->assertRedirect('/admin/financial-overview');
 
         $this->assertNotNull($res1['commission_entry']->fresh()->hidden_at);
-        $this->get('/admin/financial-overview')
+        $this->actingAs($admin)->get('/admin/financial-overview')
             ->assertStatus(200)
             ->assertSee('300.00')
             ->assertDontSee('[Manual Settlement] First batch — Note')
             ->assertSee('Second batch');
 
         // 2. Delete & Undo Ledger Effects on second batch: entries removed AND commission total drops back to ৳100.00
-        $this->post('/admin/financial-overview/bulk-delete', [
+        $this->actingAs($admin)->post('/admin/financial-overview/bulk-delete', [
             'entry_ids' => [
                 $res2['payment_entry']->id,
                 $res2['commission_entry']->id,
@@ -161,7 +165,7 @@ class AdminLedgerTest extends TestCase
         ])->assertRedirect('/admin/financial-overview');
 
         $this->assertDatabaseMissing('financial_ledgers', ['id' => $res2['commission_entry']->id]);
-        $this->get('/admin/financial-overview')
+        $this->actingAs($admin)->get('/admin/financial-overview')
             ->assertStatus(200)
             ->assertSee('100.00');
 
@@ -178,7 +182,7 @@ class AdminLedgerTest extends TestCase
         ]);
         $autoRes = AdminLedgerController::settleOrderWithCommission(500.00, $shop->id, $payment->id);
 
-        $this->post('/admin/financial-overview/bulk-delete', [
+        $this->actingAs($admin)->post('/admin/financial-overview/bulk-delete', [
             'entry_ids' => [$autoRes['payment_entry']->id, $autoRes['commission_entry']->id],
             'delete_mode' => 'undo_effects',
         ])->assertRedirect('/admin/financial-overview')
@@ -211,7 +215,7 @@ class AdminLedgerTest extends TestCase
             'paid_at' => now(),
         ]);
 
-        $this->post('/admin/financial-overview/issue-refund', [
+        $this->actingAs($admin)->post('/admin/financial-overview/issue-refund', [
             'payment_id' => $payment->id,
             'refund_amount' => 3500.00,
             'reason' => 'Vendor failed post-settlement warranty check',
@@ -224,7 +228,7 @@ class AdminLedgerTest extends TestCase
             'direction' => 'DEBIT',
             'amount' => 3500.00,
         ]);
-        $this->get('/admin/financial-overview')
+        $this->actingAs($admin)->get('/admin/financial-overview')
             ->assertStatus(200)
             ->assertSee('3,500.00');
     }
@@ -232,6 +236,7 @@ class AdminLedgerTest extends TestCase
     /** @test */
     public function it_enforces_industry_standard_treasury_and_refund_clawback_accounting()
     {
+        $admin = \App\Models\User::factory()->create(['role' => 'admin', 'is_active' => true]);
         $customer = \App\Models\User::factory()->create(['role' => 'customer']);
         $shop = RepairShop::factory()->create(['name' => 'Escrow Integrity Lab']);
 
@@ -251,7 +256,7 @@ class AdminLedgerTest extends TestCase
         $this->assertSame(1, AdminLedgerController::countUnsettledShops());
 
         // Issuing full ৳4,860 refund must claw back 100% of vendor escrow (৳4,500) and reverse ৳360 platform commission
-        $this->post('/admin/financial-overview/issue-refund', [
+        $this->actingAs($admin)->post('/admin/financial-overview/issue-refund', [
             'payment_id' => $payment->id,
             'refund_amount' => 4860.00,
             'reason' => 'Full refund clawback integrity check',
@@ -269,7 +274,7 @@ class AdminLedgerTest extends TestCase
         ]);
 
         // Batch auto-settle must NOT create any VENDOR_PAYOUT for this refunded order
-        $this->post('/admin/financial-overview/auto-settle', ['limit' => 20])
+        $this->actingAs($admin)->post('/admin/financial-overview/auto-settle', ['limit' => 20])
             ->assertRedirect('/admin/financial-overview');
 
         $this->assertDatabaseMissing('financial_ledgers', [

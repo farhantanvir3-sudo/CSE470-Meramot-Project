@@ -28,6 +28,19 @@ class VoucherService
      */
     public const LOW_STACK_WARNING_HOURS = 72;
 
+    private static function hasTableCached(string $table): bool
+    {
+        static $cache = [];
+        if (array_key_exists($table, $cache) && !app()->environment('testing')) {
+            return $cache[$table];
+        }
+        $exists = Schema::hasTable($table);
+        if (!app()->environment('testing')) {
+            $cache[$table] = $exists;
+        }
+        return $exists;
+    }
+
     /**
      * Ensure the single default First-Order Free Courier voucher exists.
      */
@@ -79,7 +92,7 @@ class VoucherService
      */
     public function getAdminFeaturedStackHealth(): array
     {
-        if (!Schema::hasTable('vouchers')) {
+        if (!self::hasTableCached('vouchers')) {
             return [
                 'live_stack' => collect(),
                 'upcoming_stack' => collect(),
@@ -206,7 +219,7 @@ class VoucherService
     {
         $cards = [];
 
-        $defaultCourierVoucher = Schema::hasTable('vouchers')
+        $defaultCourierVoucher = self::hasTableCached('vouchers')
             ? Voucher::where('is_system_default', true)->first()
             : null;
 
@@ -227,7 +240,7 @@ class VoucherService
             ];
         }
 
-        if (!Schema::hasTable('vouchers')) {
+        if (!self::hasTableCached('vouchers')) {
             return $cards;
         }
 
@@ -314,7 +327,7 @@ class VoucherService
             return;
         }
 
-        if (!Schema::hasTable('vouchers')) {
+        if (!self::hasTableCached('vouchers')) {
             foreach ($shopList as $shop) {
                 $shop->setRelation('available_vouchers', collect());
             }
@@ -413,7 +426,7 @@ class VoucherService
             return $empty;
         }
 
-        $voucher = Schema::hasTable('vouchers')
+        $voucher = self::hasTableCached('vouchers')
             ? Voucher::with(['includedShops:id', 'excludedShops:id'])->where('code', $code)->first()
             : null;
 
@@ -613,7 +626,7 @@ class VoucherService
         bool $isCourierMode = true,
         ?int $currentRepairRequestId = null
     ): array {
-        if (!$shop || !Schema::hasTable('vouchers')) {
+        if (!$shop || !self::hasTableCached('vouchers')) {
             return [];
         }
 
@@ -756,7 +769,7 @@ class VoucherService
      */
     public function releaseRedemptionForCancelledOrder(RepairRequest $repairRequest): void
     {
-        if (!Schema::hasTable('voucher_redemptions')) {
+        if (!self::hasTableCached('voucher_redemptions')) {
             return;
         }
 
@@ -779,7 +792,7 @@ class VoucherService
      */
     public function syncShopVoucherFlags(?int $vendorProfileId = null): void
     {
-        if (!Schema::hasTable('vouchers') || !Schema::hasTable('repair_shops')) {
+        if (!self::hasTableCached('vouchers') || !self::hasTableCached('repair_shops')) {
             return;
         }
 

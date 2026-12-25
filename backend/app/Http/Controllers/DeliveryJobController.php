@@ -39,6 +39,21 @@ class DeliveryJobController extends Controller
             && $agent->is_active
         );
 
+        if ($request->expectsJson() || $request->is('api/*')) {
+            if (!$user) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required.',
+                ], 401);
+            }
+            if (!$isApprovedAgent && $user->role !== 'admin') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Approved courier or administrator access required.',
+                ], 403);
+            }
+        }
+
         $tab = strtolower((string) $request->query('tab', 'all'));
         if (!in_array($tab, ['all', 'pool', 'active', 'completed'], true)) {
             $tab = 'all';
@@ -71,7 +86,7 @@ class DeliveryJobController extends Controller
         };
 
         $jobRelations = [
-            'repairRequest.customer',
+            'repairRequest.customer:id,name',
             'repairRequest.payments',
             'repairRequest.requestedShop',
             'repairRequest.invoices',
@@ -81,23 +96,27 @@ class DeliveryJobController extends Controller
             $jobRelations[] = 'repairRequest.order';
         }
 
-        $availableJobs = $applyFilters(
-            DeliveryJob::with($jobRelations)
-                ->whereNull('delivery_agent_id')
-                ->whereIn('status', DeliveryLifecycleService::OPEN_POOL_STATUSES)
-                ->where(function ($query) {
-                    $query->whereDoesntHave('repairRequest')
-                        ->orWhereHas('repairRequest', function ($reqQuery) {
-                            $reqQuery->whereNotIn('status', ['CANCELLED', 'REJECTED']);
-                        });
-                })
-        )
-            ->latest()
-            ->get();
+        $canViewQueueData = $isApprovedAgent || ($user && $user->role === 'admin');
+
+        $availableJobs = $canViewQueueData
+            ? $applyFilters(
+                DeliveryJob::with($jobRelations)
+                    ->whereNull('delivery_agent_id')
+                    ->whereIn('status', DeliveryLifecycleService::OPEN_POOL_STATUSES)
+                    ->where(function ($query) {
+                        $query->whereDoesntHave('repairRequest')
+                            ->orWhereHas('repairRequest', function ($reqQuery) {
+                                $reqQuery->whereNotIn('status', ['CANCELLED', 'REJECTED']);
+                            });
+                    })
+            )
+                ->latest()
+                ->get()
+            : collect();
 
         $activeJobs = $agent
             ? $applyFilters(
-                DeliveryJob::with(array_merge($jobRelations, ['repairJob.repairRequest.customer']))
+                DeliveryJob::with(array_merge($jobRelations, ['repairJob.repairRequest.customer:id,name']))
                     ->where('delivery_agent_id', $agent->id)
                     ->whereIn('status', [
                         'PENDING',

@@ -58,16 +58,14 @@ class ShopSeeder extends Seeder
             ?? $sakibVendorUser;
 
         // Dedicated directory merchant carrier account so demo users keep 1:1 VendorProfile ownership
-        $directoryVendorUser = User::updateOrCreate(
-            ['email' => 'directory.merchants@meramot.local'],
-            [
-                'name' => 'Meramot Verified Directory Merchants',
-                'password' => Hash::make('Directory@Meramot2026'),
-                'phone' => '+8801700999999',
-                'role' => 'vendor',
-                'is_active' => true,
-            ]
-        );
+        $directoryVendorUser = User::firstOrNew(['email' => 'directory.merchants@meramot.local']);
+        $directoryVendorUser->forceFill([
+            'name' => 'Meramot Verified Directory Merchants',
+            'password' => Hash::make('Directory@Meramot2026'),
+            'phone' => '+8801700999999',
+            'role' => 'vendor',
+            'is_active' => true,
+        ])->save();
 
         // ---------------------------------------------------------------------
         // PART 1: 34 Curated Meramot Flagship & Metro Repair Hubs

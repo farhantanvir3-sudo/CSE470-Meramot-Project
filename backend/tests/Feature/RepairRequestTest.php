@@ -378,7 +378,7 @@ class RepairRequestTest extends TestCase
         $this->actingAs($admin)->get(route('requests.track', $repairRequest->id))->assertStatus(200);
 
         // Banned customer owner retains read-only 200 tracking access
-        $this->customer->update(['status' => 'banned']);
+        $this->customer->forceFill(['status' => 'banned'])->save();
         $this->actingAs($this->customer->fresh())
             ->get(route('requests.track', $repairRequest->id))
             ->assertStatus(200);

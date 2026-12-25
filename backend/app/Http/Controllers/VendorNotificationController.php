@@ -30,21 +30,63 @@ use Illuminate\Support\Facades\Schema;
 class VendorNotificationController extends Controller
 {
     /**
+     * Resolve an approved vendor profile for alert settings & SMS Pro operations,
+     * allowing Admin preview where specified.
+     */
+    private function resolveApprovedVendorOrAdminPreview(Request $request, bool $allowAdminPreview = true)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return $request->expectsJson()
+                ? response()->json(['status' => 'error', 'message' => 'Authentication required.'], 401)
+                : redirect('/login');
+        }
+
+        if ($user->role === 'admin' && $allowAdminPreview) {
+            $vp = VendorProfile::with('shops')->where('user_id', $user->id)->first()
+                ?? VendorProfile::with('shops')->where('verification_status', 'approved')->orderBy('id')->first()
+                ?? VendorProfile::with('shops')->first();
+            return $vp;
+        }
+
+        if ($user->role !== 'vendor') {
+            if ($request->expectsJson()) {
+                return response()->json(['status' => 'error', 'message' => 'Approved vendor account required.'], 403);
+            }
+            abort(403, 'Approved vendor account required.');
+        }
+
+        $vendorProfile = VendorProfile::with('shops')->where('user_id', $user->id)->first();
+        if (!$vendorProfile) {
+            if ($request->expectsJson()) {
+                return response()->json(['status' => 'error', 'message' => 'Submit a vendor application first.'], 403);
+            }
+            return redirect()->route('vendor.apply');
+        }
+
+        if ($vendorProfile->verification_status !== 'approved') {
+            if ($request->expectsJson()) {
+                return response()->json(['status' => 'error', 'message' => 'Vendor approval is required before managing alert settings.'], 403);
+            }
+            return redirect()->route('vendor.onboarding')->with('warning', 'Your vendor profile must be approved by Admin first.');
+        }
+
+        return $vendorProfile;
+    }
+
+    /**
      * Vendor Multi-Channel Alert Settings & Gateway Status Console.
      * Returns HTTP 200 for approved vendors AND Admin previewers.
      * Route: GET /vendor/alert-settings
      */
     public function settings(Request $request, SmsService $smsService)
     {
-        $user = $request->user();
-        $vendorProfile = $user
-            ? VendorProfile::with('shops')->where('user_id', $user->id)->first()
-            : null;
-
-        // Allow Admin preview smoothly (preserves SprintOneDemoReadinessTest GET /vendor/alert-settings == 200)
-        if (!$vendorProfile && $user?->role === 'admin') {
-            $vendorProfile = VendorProfile::with('shops')->first();
+        $resolved = $this->resolveApprovedVendorOrAdminPreview($request, true);
+        if ($resolved !== null && !($resolved instanceof VendorProfile)) {
+            return $resolved;
         }
+        $user = $request->user();
+        $vendorProfile = $resolved;
 
         $gatewayStatus = $smsService->getCreditBalance();
 
@@ -92,15 +134,11 @@ class VendorNotificationController extends Controller
      */
     public function updateSettings(Request $request)
     {
-        $user = $request->user();
-        if (!$user) {
-            return redirect('/login');
+        $resolved = $this->resolveApprovedVendorOrAdminPreview($request, true);
+        if ($resolved !== null && !($resolved instanceof VendorProfile)) {
+            return $resolved;
         }
-
-        $vendorProfile = VendorProfile::where('user_id', $user->id)->first();
-        if (!$vendorProfile && $user->role === 'admin') {
-            $vendorProfile = VendorProfile::first();
-        }
+        $vendorProfile = $resolved;
 
         if (!$vendorProfile) {
             return redirect()->back()->with('error', 'No workshop profile found to attach notification settings.');
@@ -143,17 +181,45 @@ class VendorNotificationController extends Controller
      * Trigger an instant diagnostic test alert across SMS, Email, and In-App Bell.
      * Route: POST /vendor/alert-settings/test
      */
-    public function sendTestAlert(Request $request, MultiChannelNotificationService $notifier)
+    public function sendTestAlert(Request $request, MultiChannelNotificationService $notifier, SmsService $smsService)
     {
-        $user = $request->user();
-        if (!$user) {
-            return redirect('/login');
+        $resolved = $this->resolveApprovedVendorOrAdminPreview($request, true);
+        if ($resolved !== null && !($resolved instanceof VendorProfile)) {
+            return $resolved;
         }
-
-        $vendorProfile = VendorProfile::where('user_id', $user->id)->first();
+        $user = $request->user();
+        $vendorProfile = $resolved;
         $canSendSms = (bool) ($vendorProfile?->hasActiveSmsLeadSubscription());
-        $overridePhone = $request->input('test_phone')
-            ?: ($vendorProfile?->alert_phone ?: ($vendorProfile?->phone ?: $user->phone));
+
+        $savedPhones = array_filter([
+            $vendorProfile?->alert_phone,
+            $vendorProfile?->phone,
+            $user->phone,
+        ]);
+        $normalizedSaved = array_values(array_unique(array_filter(array_map(
+            fn ($p) => $smsService->normalizeBangladeshiPhone((string) $p),
+            $savedPhones
+        ))));
+
+        if ($request->filled('test_phone')) {
+            $rawTestPhone = trim((string) $request->input('test_phone'));
+            if (!\App\Support\InputSanitizer::isValidBdPhone($rawTestPhone)) {
+                if ($request->expectsJson()) {
+                    return response()->json(['status' => 'error', 'message' => 'Enter a valid Bangladeshi phone number (01XXXXXXXXX).'], 422);
+                }
+                return back()->withErrors(['test_phone' => 'Enter a valid Bangladeshi phone number (01XXXXXXXXX).']);
+            }
+            $normalizedTest = $smsService->normalizeBangladeshiPhone($rawTestPhone);
+            if (empty($normalizedSaved) || !in_array($normalizedTest, $normalizedSaved, true)) {
+                if ($request->expectsJson()) {
+                    return response()->json(['status' => 'error', 'message' => 'Test SMS alerts may only be sent to your saved vendor phone number.'], 422);
+                }
+                return back()->withErrors(['test_phone' => 'Test SMS alerts may only be sent to your saved vendor phone number.']);
+            }
+            $overridePhone = $rawTestPhone;
+        } else {
+            $overridePhone = $vendorProfile?->alert_phone ?: ($vendorProfile?->phone ?: $user->phone);
+        }
 
         $result = $notifier->notifyUser(
             user: $user,
@@ -184,15 +250,11 @@ class VendorNotificationController extends Controller
      */
     public function submitSmsSubscription(Request $request, SmsService $smsService)
     {
-        $user = $request->user();
-        if (!$user) {
-            return redirect('/login');
+        $resolved = $this->resolveApprovedVendorOrAdminPreview($request, false);
+        if (!$resolved instanceof VendorProfile) {
+            return $resolved;
         }
-
-        $vendorProfile = VendorProfile::where('user_id', $user->id)->first();
-        if (!$vendorProfile) {
-            return redirect()->back()->with('error', 'No workshop profile found for this account.');
-        }
+        $vendorProfile = $resolved;
 
         if ($vendorProfile->hasActiveSmsLeadSubscription()) {
             return redirect()->route('vendor.alert-settings')

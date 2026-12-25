@@ -25,7 +25,7 @@ class BkashTokenizedGatewayTest extends TestCase
 
     private function createRepairOrderFixture(float $subtotal = 1500.00, float $delivery = 120.00): array
     {
-        $vendorUser = User::create([
+        $vendorUser = (new User())->forceFill([
             'name' => 'Vendor Owner',
             'email' => 'vendor-bkash@example.org',
             'password' => Hash::make('Password123!'),
@@ -36,6 +36,7 @@ class BkashTokenizedGatewayTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $vendorUser->save();
 
         $vendorProfile = VendorProfile::create([
             'user_id' => $vendorUser->id,
@@ -77,7 +78,7 @@ class BkashTokenizedGatewayTest extends TestCase
             'setup_complete' => true,
         ]);
 
-        $customer = User::create([
+        $customer = (new User())->forceFill([
             'name' => 'Customer Tester',
             'email' => 'customer-bkash@example.org',
             'password' => Hash::make('Password123!'),
@@ -88,6 +89,7 @@ class BkashTokenizedGatewayTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $customer->save();
 
         $repairRequest = RepairRequest::create([
             'customer_id' => $customer->id,
@@ -140,7 +142,7 @@ class BkashTokenizedGatewayTest extends TestCase
 
     private function createVendorSmsProFixture(): array
     {
-        $vendorUser = User::create([
+        $vendorUser = (new User())->forceFill([
             'name' => 'SMS Pro Vendor',
             'email' => 'vendor-smspro@example.org',
             'password' => Hash::make('Password123!'),
@@ -151,6 +153,7 @@ class BkashTokenizedGatewayTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $vendorUser->save();
 
         $vendorProfile = VendorProfile::create([
             'user_id' => $vendorUser->id,

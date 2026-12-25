@@ -45,7 +45,7 @@ class PusherRealtimeBroadcastTest extends TestCase
     {
         $this->configureFakePusherInTesting();
 
-        $customer = User::create([
+        $customer = (new User())->forceFill([
             'name' => 'Realtime Customer',
             'email' => 'rt.customer@example.org',
             'password' => Hash::make('Password123!'),
@@ -54,8 +54,9 @@ class PusherRealtimeBroadcastTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $customer->save();
 
-        $admin = User::create([
+        $admin = (new User())->forceFill([
             'name' => 'Realtime Admin',
             'email' => 'rt.admin@example.org',
             'password' => Hash::make('Password123!'),
@@ -64,8 +65,9 @@ class PusherRealtimeBroadcastTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $admin->save();
 
-        $vendor = User::create([
+        $vendor = (new User())->forceFill([
             'name' => 'Realtime Vendor',
             'email' => 'rt.vendor@example.org',
             'password' => Hash::make('Password123!'),
@@ -74,6 +76,7 @@ class PusherRealtimeBroadcastTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $vendor->save();
 
         // Guests must be rejected
         $this->post('/realtime/auth', [
@@ -128,7 +131,7 @@ class PusherRealtimeBroadcastTest extends TestCase
     /** @test */
     public function creating_notification_triggers_pusher_only_when_configured(): void
     {
-        $user = User::create([
+        $user = (new User())->forceFill([
             'name' => 'Notif Recipient',
             'email' => 'rt.notif@example.org',
             'password' => Hash::make('Password123!'),
@@ -137,6 +140,7 @@ class PusherRealtimeBroadcastTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $user->save();
 
         $captured = [];
         RealtimeBroadcastService::fakeUsing(function (array $channels, string $event, array $payload) use (&$captured) {
@@ -177,7 +181,7 @@ class PusherRealtimeBroadcastTest extends TestCase
     /** @test */
     public function authenticated_layout_renders_public_pusher_bootstrap_without_leaking_secret(): void
     {
-        $customer = User::create([
+        $customer = (new User())->forceFill([
             'name' => 'Layout Bootstrap Tester',
             'email' => 'rt.layout@example.org',
             'password' => Hash::make('Password123!'),
@@ -186,6 +190,7 @@ class PusherRealtimeBroadcastTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $customer->save();
 
         // Disabled under log driver
         $this->actingAs($customer)

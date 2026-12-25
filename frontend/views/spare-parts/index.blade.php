@@ -155,12 +155,14 @@
                            @keydown.escape="close()"
                            placeholder="Search displays, batteries, laptop keyboards, SSDs, models..."
                            data-i18n-placeholder="search_parts_placeholder"
-                           class="w-full h-9 sm:h-10 pl-3.5 {{ $search !== '' ? 'pr-16 sm:pr-10' : 'pr-10' }} rounded-md bg-[var(--mint-50)] border border-[var(--border)] text-xs sm:text-sm text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-emerald-800">
-                    @if($search !== '')
-                        <a href="{{ $buildFilterUrl(['q' => null]) }}"
-                           class="absolute right-9 sm:right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md bg-emerald-900/10 flex items-center justify-center text-[11px] font-semibold text-[var(--foreground)] hover:text-red-600"
-                           title="Clear search"><i class="fa-solid fa-xmark text-[10px]"></i></a>
-                    @endif
+                           class="w-full h-9 sm:h-10 pl-3.5 pr-16 rounded-md bg-[var(--mint-50)] border border-[var(--border)] text-xs sm:text-sm text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-emerald-800">
+                    <button type="button"
+                            x-show="query.trim().length > 0"
+                            x-cloak
+                            @click="clearQuery($event)"
+                            aria-label="Clear search"
+                            class="absolute right-9 sm:right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md bg-emerald-900/10 flex items-center justify-center text-[11px] font-semibold text-[var(--foreground)] hover:text-red-600 cursor-pointer"
+                            title="Clear search">✕</button>
                     <button type="submit"
                             @click="close()"
                             aria-label="Search Parts"
@@ -251,29 +253,65 @@
         </div>
     </div>
 
-    {{-- eBay-Style Result Summary, Active Breadcrumb Chips & Clean Sort Dropdown Bar --}}
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4 px-0.5 text-[11px] sm:text-sm text-[var(--muted-foreground)]">
+    {{-- Active Filter Pill Bar, Result Summary & Clean Sort Dropdown Bar --}}
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4 px-0.5 text-[11px] sm:text-sm text-[var(--muted-foreground)]" data-active-filter-bar>
         <div class="min-w-0 flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span class="tabular-nums">
                 Showing <strong class="text-[var(--foreground)] font-semibold">{{ number_format($listings->firstItem() ?? 0) }}–{{ number_format($listings->lastItem() ?? 0) }}</strong>
                 of <strong class="text-[var(--foreground)] font-semibold">{{ number_format($totalListingsCount) }}</strong> results
             </span>
+            @if($search !== '')
+                <a href="{{ $buildFilterUrl(['q' => null]) }}"
+                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950 text-[11px] font-semibold hover:bg-emerald-900/20">
+                    "{{ $search }}" <span aria-hidden="true" class="text-red-600 font-bold">×</span>
+                </a>
+            @endif
+            @if($deviceType !== 'all')
+                <a href="{{ $buildFilterUrl(['device_type' => null]) }}"
+                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950 text-[11px] font-semibold hover:bg-emerald-900/20">
+                    {{ $deviceType === 'mobile' ? 'Mobile Parts' : ($deviceType === 'pc' ? 'PC & Laptop' : 'Tools') }} <span aria-hidden="true" class="text-red-600 font-bold">×</span>
+                </a>
+            @endif
             @if($selectedCategory !== 'All')
                 <a href="{{ $buildFilterUrl(['part_category' => null, 'sub_category' => null, 'brand' => null]) }}"
                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950 text-[11px] font-semibold hover:bg-emerald-900/20">
-                    {{ $selectedCategory }} <i class="fa-solid fa-xmark text-red-600 text-[10px]"></i>
+                    {{ $selectedCategory }} <span aria-hidden="true" class="text-red-600 font-bold">×</span>
                 </a>
             @endif
             @if($selectedSubCategory !== '' && $selectedSubCategoryLabel !== '')
                 <a href="{{ $buildFilterUrl(['sub_category' => null]) }}"
                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950 text-[11px] font-semibold hover:bg-emerald-900/20">
-                    {{ $selectedSubCategoryLabel }} <i class="fa-solid fa-xmark text-red-600 text-[10px]"></i>
+                    {{ $selectedSubCategoryLabel }} <span aria-hidden="true" class="text-red-600 font-bold">×</span>
                 </a>
             @endif
             @if($selectedBrand !== 'All')
                 <a href="{{ $buildFilterUrl(['brand' => null]) }}"
                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950 text-[11px] font-semibold hover:bg-emerald-900/20">
-                    Brand: {{ $selectedBrand }} <i class="fa-solid fa-xmark text-red-600 text-[10px]"></i>
+                    Brand: {{ $selectedBrand }} <span aria-hidden="true" class="text-red-600 font-bold">×</span>
+                </a>
+            @endif
+            @if($onSaleOnly)
+                <a href="{{ $buildFilterUrl(['on_sale' => null]) }}"
+                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 border border-red-200 text-red-800 text-[11px] font-semibold hover:bg-red-100">
+                    On Sale <span aria-hidden="true" class="text-red-600 font-bold">×</span>
+                </a>
+            @endif
+            @if($wholesaleOnly)
+                <a href="{{ $buildFilterUrl(['wholesale' => null]) }}"
+                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950 text-[11px] font-semibold hover:bg-emerald-900/20">
+                    Wholesale 100+ <span aria-hidden="true" class="text-red-600 font-bold">×</span>
+                </a>
+            @endif
+            @if($specsOnly)
+                <a href="{{ $buildFilterUrl(['has_specs' => null]) }}"
+                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950 text-[11px] font-semibold hover:bg-emerald-900/20">
+                    Multi-Spec <span aria-hidden="true" class="text-red-600 font-bold">×</span>
+                </a>
+            @endif
+            @if($localOnly)
+                <a href="{{ $buildFilterUrl(['local_only' => null]) }}"
+                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/10 text-emerald-950 text-[11px] font-semibold hover:bg-emerald-900/20">
+                    Same-City <span aria-hidden="true" class="text-red-600 font-bold">×</span>
                 </a>
             @endif
             @if($selectedGroup !== '')
@@ -282,8 +320,11 @@
                 </a>
             @endif
             @if($hasActiveFilters)
-                <a href="{{ url('/spare-parts') }}" class="text-[11px] sm:text-xs font-semibold text-red-600 hover:underline" data-i18n="clear_all_filters">
-                    Reset Filters
+                <a href="{{ url('/spare-parts') }}"
+                   class="inline-flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-2.5 py-0.5 text-[11px] font-bold text-red-700 hover:bg-red-100 transition"
+                   data-i18n="clear_all_filters">
+                    <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                    <span>Clear filters</span>
                 </a>
             @endif
         </div>
@@ -568,10 +609,18 @@
         <div class="rounded-lg bg-[var(--card)] border border-[var(--border)] p-8 sm:p-10 text-center">
             <div class="text-2xl text-[var(--muted-foreground)] mb-2"><i class="fa-solid fa-screwdriver-wrench"></i></div>
             <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">No spare part listings matched your filters</h2>
-            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1 mb-4">Try adjusting your search keywords, clearing active filters, or expanding to nationwide delivery.</p>
-            <a href="{{ url('/spare-parts') }}" class="inline-flex items-center px-5 py-2 rounded-md bg-emerald-900 text-white hover:bg-emerald-800 dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 text-xs font-semibold transition">
-                Browse All Spare Parts
-            </a>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1 mb-4">Try adjusting your search keywords, clearing active filters, or browsing repair workshops.</p>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <a href="{{ url('/spare-parts') }}" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-emerald-900 text-white hover:bg-emerald-800 dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 text-xs font-semibold transition">
+                    Browse All Spare Parts
+                </a>
+                <a href="{{ url('/shops') . ($search !== '' ? '?q=' . urlencode($search) : '') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] hover:bg-[var(--mint-200)] text-xs font-semibold transition">
+                    Explore Repair Shops
+                </a>
+                <a href="{{ url('/packages/catalog') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] hover:bg-[var(--mint-200)] text-xs font-semibold transition">
+                    Fixed Packages
+                </a>
+            </div>
         </div>
     @else
         <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
@@ -615,9 +664,10 @@
                             </span>
                         @endif
 
-                        <img src="{{ $item->image_url }}"
+                        <img src="{{ $item->image_url ?: $item->fallbackImageUrl() }}"
                              alt="{{ $item->title }}"
                              loading="lazy"
+                             decoding="async"
                              onerror="this.onerror=null;this.src='{{ e($item->fallbackImageUrl()) }}';"
                              class="w-full h-full object-contain group-hover:scale-105 transition duration-300">
                     </div>

@@ -41,7 +41,7 @@ class RiderChatR5Test extends TestCase
 
     private function createUser(string $role, string $name = 'Test User'): User
     {
-        return User::create([
+        return tap(new User(), fn (User $u) => $u->forceFill([
             'name' => $name,
             'email' => strtolower($role) . '-' . uniqid() . '@meramot.test',
             'password' => Hash::make('Password123!'),
@@ -51,7 +51,7 @@ class RiderChatR5Test extends TestCase
             'is_phone_verified' => true,
             'is_active' => true,
             'status' => 'active',
-        ]);
+        ])->save());
     }
 
     private function createVendorWithShop(string $shopName = 'R5 Repair Workshop'): array

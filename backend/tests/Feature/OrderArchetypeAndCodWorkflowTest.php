@@ -35,7 +35,7 @@ class OrderArchetypeAndCodWorkflowTest extends TestCase
 
     private function createAdminUser(): User
     {
-        return User::create([
+        return tap(new User(), fn (User $u) => $u->forceFill([
             'name' => 'Platform Admin',
             'email' => 'admin-' . uniqid() . '@meramot.test',
             'password' => Hash::make('Password123!'),
@@ -45,12 +45,12 @@ class OrderArchetypeAndCodWorkflowTest extends TestCase
             'is_phone_verified' => true,
             'is_active' => true,
             'status' => 'active',
-        ]);
+        ])->save());
     }
 
     private function createCustomerUser(string $name = 'Customer One', string $phone = '01711000111'): User
     {
-        return User::create([
+        return tap(new User(), fn (User $u) => $u->forceFill([
             'name' => $name,
             'email' => 'customer-' . uniqid() . '@meramot.test',
             'password' => Hash::make('Password123!'),
@@ -63,12 +63,12 @@ class OrderArchetypeAndCodWorkflowTest extends TestCase
             'is_phone_verified' => true,
             'is_active' => true,
             'status' => 'active',
-        ]);
+        ])->save());
     }
 
     private function createVendorWithShop(string $shopName = 'Dhaka Parts Hub', float $commissionRate = 8.0): array
     {
-        $vendorUser = User::create([
+        $vendorUser = (new User())->forceFill([
             'name' => $shopName . ' Owner',
             'email' => 'vendor-' . uniqid() . '@meramot.test',
             'password' => Hash::make('Password123!'),
@@ -81,6 +81,7 @@ class OrderArchetypeAndCodWorkflowTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $vendorUser->save();
 
         $profile = VendorProfile::create([
             'user_id' => $vendorUser->id,
@@ -134,7 +135,7 @@ class OrderArchetypeAndCodWorkflowTest extends TestCase
 
     private function createApprovedRider(): array
     {
-        $riderUser = User::create([
+        $riderUser = (new User())->forceFill([
             'name' => 'Courier Rider',
             'email' => 'rider-' . uniqid() . '@meramot.test',
             'password' => Hash::make('Password123!'),
@@ -145,6 +146,7 @@ class OrderArchetypeAndCodWorkflowTest extends TestCase
             'is_active' => true,
             'status' => 'active',
         ]);
+        $riderUser->save();
 
         $agent = DeliveryAgent::create([
             'user_id' => $riderUser->id,

@@ -525,9 +525,10 @@ html.dark {
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Smooth momentum scrolling for horizontal tables and tab bars */
+  /* Smooth momentum scrolling & containment for horizontal tables and tab bars */
   .overflow-x-auto {
     -webkit-overflow-scrolling: touch;
+    max-width: 100%;
   }
 
   /* Prevent iOS Safari auto-zoom and select/input overflow on compact mobile screens */

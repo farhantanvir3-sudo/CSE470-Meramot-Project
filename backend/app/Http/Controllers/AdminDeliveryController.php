@@ -210,11 +210,11 @@ class AdminDeliveryController extends Controller
             }
         }
 
-        $profilePicUrl = $this->encodeUploadedDocument($request, 'profile_picture', $validated['profile_picture_url'] ?? null);
-        $nidDocUrl = $this->encodeUploadedDocument($request, 'nid_document', $validated['nid_document_url'] ?? null);
-        $licenseDocUrl = $this->encodeUploadedDocument($request, 'license_document', $validated['license_document_url'] ?? null);
-        $eduDocUrl = $this->encodeUploadedDocument($request, 'education_document', $validated['education_document_url'] ?? null);
-        $cvDocUrl = $this->encodeUploadedDocument($request, 'cv_document', $validated['cv_document_url'] ?? null);
+        $profilePicUrl = $this->encodeUploadedDocument($request, 'profile_picture', $this->sanitizePublicStoreAssetPath($validated['profile_picture_url'] ?? null, false));
+        $nidDocUrl = $this->encodeUploadedDocument($request, 'nid_document', $this->sanitizePublicStoreAssetPath($validated['nid_document_url'] ?? null, true));
+        $licenseDocUrl = $this->encodeUploadedDocument($request, 'license_document', $this->sanitizePublicStoreAssetPath($validated['license_document_url'] ?? null, true));
+        $eduDocUrl = $this->encodeUploadedDocument($request, 'education_document', $this->sanitizePublicStoreAssetPath($validated['education_document_url'] ?? null, true));
+        $cvDocUrl = $this->encodeUploadedDocument($request, 'cv_document', $this->sanitizePublicStoreAssetPath($validated['cv_document_url'] ?? null, true));
 
         $applicantName = trim((string) ($validated['name'] ?? ($isJsonApi ? ($request->user()?->name ?? 'Delivery Applicant') : 'Delivery Applicant')));
         $applicantPhone = InputSanitizer::sanitizePhone($validated['phone'] ?? ($isJsonApi ? ($request->user()?->phone ?? null) : null));
@@ -259,7 +259,7 @@ class AdminDeliveryController extends Controller
                 } else {
                     // Create an isolated inactive User record placeholder until Admin approves & assigns `@meramotbd.com`
                     $placeholderEmail = 'pending.' . Str::uuid() . '@pending.meramot.internal';
-                    $user = User::create([
+                    $user = (new User())->forceFill([
                         'name' => $applicantName,
                         'username' => 'pending_rider_' . strtolower(Str::random(8)),
                         'email' => $placeholderEmail,
@@ -270,6 +270,7 @@ class AdminDeliveryController extends Controller
                         'is_active' => false,
                         'avatar_url' => $profilePicUrl,
                     ]);
+                    $user->save();
                 }
 
                 return DeliveryAgent::updateOrCreate(
@@ -798,7 +799,7 @@ class AdminDeliveryController extends Controller
                 if ($passwordHash !== null) {
                     $userUpdates['password'] = $passwordHash;
                 }
-                $agent->user->update($userUpdates);
+                $agent->user->forceFill($userUpdates)->save();
             }
         });
 
@@ -860,10 +861,10 @@ class AdminDeliveryController extends Controller
         ]);
 
         if ($agent->user) {
-            $agent->user->update([
+            $agent->user->forceFill([
                 'status' => 'suspended',
                 'is_active' => false,
-            ]);
+            ])->save();
         }
 
         $recipientEmail = $agent->personal_email
@@ -902,10 +903,10 @@ class AdminDeliveryController extends Controller
         ]);
 
         if ($agent->user) {
-            $agent->user->update([
+            $agent->user->forceFill([
                 'status' => 'suspended',
                 'is_active' => false,
-            ]);
+            ])->save();
         }
 
         return redirect()->back()->with('warning', "Delivery partner #{$agent->id} suspended.");
@@ -933,10 +934,10 @@ class AdminDeliveryController extends Controller
                     $linkedUser->delete();
                 });
             } catch (QueryException $e) {
-                $linkedUser->update([
+                $linkedUser->forceFill([
                     'status' => 'deleted',
                     'is_active' => false,
-                ]);
+                ])->save();
             }
         }
 
@@ -976,8 +977,24 @@ class AdminDeliveryController extends Controller
             abort(404, 'Document not uploaded for this applicant.');
         }
 
-        if (preg_match('/^data:([^;]+);base64,(.+)$/s', $raw, $matches)) {
-            $mime = $matches[1];
+        if (preg_match('/^data:([^;,]+);base64,(.+)$/is', $raw, $matches)) {
+            $mime = strtolower(trim($matches[1]));
+            if ($mime === 'image/jpg' || $mime === 'image/pjpeg') {
+                $mime = 'image/jpeg';
+            }
+
+            $allowedMimes = [
+                'image/jpeg',
+                'image/png',
+                'image/webp',
+                'image/gif',
+                'image/avif',
+                'application/pdf',
+            ];
+            if (!in_array($mime, $allowedMimes, true)) {
+                abort(415, 'Unsupported document media type.');
+            }
+
             $binary = base64_decode($matches[2], true);
             if ($binary === false) {
                 abort(422, 'Corrupted document data.');
@@ -985,9 +1002,56 @@ class AdminDeliveryController extends Controller
 
             return response($binary, 200)
                 ->header('Content-Type', $mime)
-                ->header('Content-Disposition', 'inline; filename="applicant-' . $agent->id . '-' . $type . '"');
+                ->header('Content-Disposition', 'inline; filename="applicant-' . $agent->id . '-' . $type . '"')
+                ->header('X-Content-Type-Options', 'nosniff')
+                ->header('Content-Security-Policy', "default-src 'none'; sandbox");
+        }
+
+        if (!$this->isSafeRedirectDocumentUrl($raw)) {
+            abort(400, 'Invalid document URL.');
         }
 
         return redirect($raw);
+    }
+
+    private function sanitizePublicStoreAssetPath(?string $raw, bool $allowPdf): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $trimmed = trim($raw);
+        if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F]/', $trimmed)) {
+            return null;
+        }
+
+        // Allow verified local static paths (e.g. /images/...) — reject //, .., external URLs, JS, SVG/HTML data URIs
+        if (str_starts_with($trimmed, '/') && !str_starts_with($trimmed, '//') && !str_contains($trimmed, '..') && !str_contains($trimmed, '\\')) {
+            return preg_match('/^\/[A-Za-z0-9\/_\.-]+$/', $trimmed) === 1 ? $trimmed : null;
+        }
+
+        $pattern = $allowPdf
+            ? '/^data:(image\/(?:jpeg|jpg|png|webp|gif|bmp|avif)|application\/pdf);base64,([A-Za-z0-9+\/=]+)$/i'
+            : '/^data:(image\/(?:jpeg|jpg|png|webp|gif|bmp|avif));base64,([A-Za-z0-9+\/=]+)$/i';
+
+        if (preg_match($pattern, $trimmed, $m) && base64_decode($m[2], true) !== false) {
+            return $trimmed;
+        }
+
+        return null;
+    }
+
+    private function isSafeRedirectDocumentUrl(?string $raw): bool
+    {
+        if (!$raw) {
+            return false;
+        }
+        $trimmed = trim($raw);
+        if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F]/', $trimmed)) {
+            return false;
+        }
+        if (preg_match('/^https?:\/\/[^\s]+$/i', $trimmed)) {
+            return true;
+        }
+        return str_starts_with($trimmed, '/') && !str_starts_with($trimmed, '//') && !str_contains($trimmed, '\\');
     }
 }

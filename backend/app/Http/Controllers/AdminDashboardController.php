@@ -9,6 +9,9 @@ use App\Models\RepairRequest;
 use App\Models\RepairShop;
 use App\Models\User;
 use App\Models\VendorProfile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * ============================================================================
@@ -26,31 +29,71 @@ class AdminDashboardController extends Controller
 {
     public function index()
     {
-        $netCommission = (float) FinancialLedger::where('entry_type', 'PLATFORM_COMMISSION')
-            ->where('direction', '!=', 'DEBIT')
-            ->sum('amount')
-            - (float) FinancialLedger::where('entry_type', 'PLATFORM_COMMISSION')
-            ->where('direction', 'DEBIT')
-            ->sum('amount');
+        $computeKpisAndBi = function (): array {
+            $ledgerAgg = FinancialLedger::whereIn('entry_type', ['PLATFORM_COMMISSION', 'CUSTOMER_PAYMENT'])
+                ->select('entry_type', 'direction', DB::raw('COALESCE(SUM(amount), 0) as total_amount'))
+                ->groupBy('entry_type', 'direction')
+                ->get();
 
-        $kpis = [
-            'total_users' => User::count(),
-            'public_shops' => RepairShop::where('is_active', true)->where('is_public', true)->count(),
-            'branched_brands' => VendorProfile::where('is_branched', true)->count(),
-            'pending_vendors' => VendorProfile::whereIn('verification_status', ['pending', 'under_review'])->count(),
-            'pending_riders' => DeliveryAgent::where('registration_status', 'PENDING')->count(),
-            'approved_riders' => DeliveryAgent::where('registration_status', 'APPROVED')->count(),
-            'pending_warranty_claims' => \Illuminate\Support\Facades\Schema::hasTable('warranty_claims')
-                ? \App\Models\WarrantyClaim::where('status', \App\Models\WarrantyClaim::STATUS_PENDING)->count()
-                : 0,
-            'pending_sms_subscriptions' => \Illuminate\Support\Facades\Schema::hasTable('vendor_subscription_requests')
-                ? \App\Models\VendorSubscriptionRequest::where('status', \App\Models\VendorSubscriptionRequest::STATUS_PENDING)->count()
-                : 0,
-            'open_requests' => RepairRequest::whereIn('status', ['PENDING', 'BIDDING', 'ASSIGNED', 'WAITING_APPROVAL', 'REPAIRING'])->count(),
-            'platform_volume' => (float) FinancialLedger::where('entry_type', 'CUSTOMER_PAYMENT')->sum('amount'),
-            'platform_commission' => max(0.0, round($netCommission, 2)),
-            'unsettled_tx_count' => AdminLedgerController::countUnsettledShops() + PaymentTransaction::where('status', 'PENDING')->count(),
-        ];
+            $commissionNonDebit = 0.0;
+            $commissionDebit = 0.0;
+            $platformVolume = 0.0;
+
+            foreach ($ledgerAgg as $row) {
+                $amt = (float) $row->total_amount;
+                if ($row->entry_type === 'PLATFORM_COMMISSION') {
+                    if (strtoupper((string) $row->direction) === 'DEBIT') {
+                        $commissionDebit += $amt;
+                    } else {
+                        $commissionNonDebit += $amt;
+                    }
+                } elseif ($row->entry_type === 'CUSTOMER_PAYMENT') {
+                    $platformVolume += $amt;
+                }
+            }
+
+            $netCommission = $commissionNonDebit - $commissionDebit;
+
+            $vpStats = VendorProfile::selectRaw("
+                COALESCE(SUM(CASE WHEN is_branched = TRUE THEN 1 ELSE 0 END), 0) as branched_brands,
+                COALESCE(SUM(CASE WHEN verification_status IN ('pending', 'under_review') THEN 1 ELSE 0 END), 0) as pending_vendors
+            ")->first();
+
+            $riderStats = DeliveryAgent::selectRaw("
+                COALESCE(SUM(CASE WHEN registration_status = 'PENDING' THEN 1 ELSE 0 END), 0) as pending_riders,
+                COALESCE(SUM(CASE WHEN registration_status = 'APPROVED' THEN 1 ELSE 0 END), 0) as approved_riders
+            ")->first();
+
+            $kpis = [
+                'total_users' => User::count(),
+                'public_shops' => RepairShop::where('is_active', true)->where('is_public', true)->count(),
+                'branched_brands' => (int) ($vpStats->branched_brands ?? 0),
+                'pending_vendors' => (int) ($vpStats->pending_vendors ?? 0),
+                'pending_riders' => (int) ($riderStats->pending_riders ?? 0),
+                'approved_riders' => (int) ($riderStats->approved_riders ?? 0),
+                'pending_warranty_claims' => self::hasTableCached('warranty_claims')
+                    ? \App\Models\WarrantyClaim::where('status', \App\Models\WarrantyClaim::STATUS_PENDING)->count()
+                    : 0,
+                'pending_sms_subscriptions' => self::hasTableCached('vendor_subscription_requests')
+                    ? \App\Models\VendorSubscriptionRequest::where('status', \App\Models\VendorSubscriptionRequest::STATUS_PENDING)->count()
+                    : 0,
+                'open_requests' => RepairRequest::whereIn('status', ['PENDING', 'BIDDING', 'ASSIGNED', 'WAITING_APPROVAL', 'REPAIRING'])->count(),
+                'platform_volume' => $platformVolume,
+                'platform_commission' => max(0.0, round($netCommission, 2)),
+                'unsettled_tx_count' => AdminLedgerController::countUnsettledShops() + PaymentTransaction::where('status', 'PENDING')->count(),
+            ];
+
+            $biMetrics = AdminLedgerController::buildShopPerformanceAndIncomeMetrics();
+
+            return compact('kpis', 'biMetrics');
+        };
+
+        $cachedSummary = app()->environment('testing')
+            ? $computeKpisAndBi()
+            : Cache::remember('meramot.admin.dashboard_kpis.v1', 30, $computeKpisAndBi);
+
+        $kpis = $cachedSummary['kpis'];
+        $biMetrics = $cachedSummary['biMetrics'];
 
         $recentPendingVendors = VendorProfile::with(['user', 'shops'])
             ->whereIn('verification_status', ['pending', 'under_review'])
@@ -69,7 +112,6 @@ class AdminDashboardController extends Controller
             ->take(5)
             ->get();
 
-        $biMetrics = AdminLedgerController::buildShopPerformanceAndIncomeMetrics();
         $bestPerformingShops = $biMetrics['bestPerformingShops'];
         $platformIncomeTrend = $biMetrics['platformIncomeTrend'];
         $avgCommissionRatePct = $biMetrics['avgCommissionRatePct'];
@@ -85,5 +127,18 @@ class AdminDashboardController extends Controller
             'avgCommissionRatePct',
             'featuredVoucherStackHealth'
         ));
+    }
+
+    private static function hasTableCached(string $table): bool
+    {
+        static $cache = [];
+        if (array_key_exists($table, $cache) && !app()->environment('testing')) {
+            return $cache[$table];
+        }
+        $exists = Schema::hasTable($table);
+        if (!app()->environment('testing')) {
+            $cache[$table] = $exists;
+        }
+        return $exists;
     }
 }

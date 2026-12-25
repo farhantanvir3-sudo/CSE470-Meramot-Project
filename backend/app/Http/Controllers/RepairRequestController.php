@@ -29,6 +29,19 @@ use Illuminate\Validation\ValidationException;
  */
 class RepairRequestController extends Controller
 {
+    private static function hasTableCached(string $table): bool
+    {
+        static $cache = [];
+        if (array_key_exists($table, $cache) && !app()->environment('testing')) {
+            return $cache[$table];
+        }
+        $exists = \Illuminate\Support\Facades\Schema::hasTable($table);
+        if (!app()->environment('testing')) {
+            $cache[$table] = $exists;
+        }
+        return $exists;
+    }
+
     /**
      * Redirect non-customer roles to their designated operational portal.
      */
@@ -66,10 +79,14 @@ class RepairRequestController extends Controller
 
         $query = RepairRequest::with([
                 'bids.shop',
-                'requestedShop',
-                'repairJob.shop',
+                'requestedShop.vendorProfile',
+                'repairJob.shop.vendorProfile',
                 'customer',
                 'review',
+                'deliveryJobs',
+                'payments',
+                'invoices',
+                'order',
                 'issuedWarranties.claims.reviewer',
                 'issuedWarranties.sparePartListing',
             ])
@@ -94,7 +111,7 @@ class RepairRequestController extends Controller
 
         $requests = $query->paginate(12)->withQueryString();
 
-        $customerWarranties = \Illuminate\Support\Facades\Schema::hasTable('issued_warranties')
+        $customerWarranties = self::hasTableCached('issued_warranties')
             ? IssuedWarranty::with(['claims.reviewer', 'shop', 'sparePartListing', 'repairRequest'])
                 ->where('customer_id', $user->id)
                 ->orderByRaw("CASE WHEN status = 'ACTIVE' AND expires_at >= CURRENT_TIMESTAMP THEN 0 ELSE 1 END")

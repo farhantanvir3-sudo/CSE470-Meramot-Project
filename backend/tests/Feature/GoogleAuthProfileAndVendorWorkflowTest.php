@@ -83,7 +83,7 @@ class GoogleAuthProfileAndVendorWorkflowTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'new.visitor@gmail.com']);
 
         // Case 2: Local password-registered user (`google_id = null`) attempting "Sign in with Google"
-        User::create([
+        (new User())->forceFill([
             'name' => 'Local Password Customer',
             'username' => 'localcustomer',
             'email' => 'local.customer@gmail.com',
@@ -95,7 +95,7 @@ class GoogleAuthProfileAndVendorWorkflowTest extends TestCase
             'is_email_verified' => true,
             'status' => 'active',
             'is_active' => true,
-        ]);
+        ])->save();
 
         $this->fakeGoogleOAuthResponses('local.customer@gmail.com', 'google-sub-1002', 'Local Password Customer');
 
@@ -154,7 +154,7 @@ class GoogleAuthProfileAndVendorWorkflowTest extends TestCase
     /** @test */
     public function customer_can_edit_profile_phone_and_delivery_address_modes_and_sync_during_orders()
     {
-        $googleCustomer = User::create([
+        $googleCustomer = (new User())->forceFill([
             'name' => 'Nadia Rahman',
             'username' => 'nadiarahman',
             'email' => 'nadia.google@gmail.com',
@@ -169,6 +169,7 @@ class GoogleAuthProfileAndVendorWorkflowTest extends TestCase
             'status' => 'active',
             'is_active' => true,
         ]);
+        $googleCustomer->save();
 
         // 1. Visiting /profile shows dashboard & missing-phone/address prompt
         $profilePage = $this->actingAs($googleCustomer)->get('/profile');

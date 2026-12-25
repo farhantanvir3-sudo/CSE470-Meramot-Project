@@ -16,7 +16,20 @@ class EnsureAdminAccess
     {
         $user = $request->user();
 
-        if ($user && $user->role !== 'admin') {
+        if (!$user) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Authentication required.',
+                ], 401);
+            }
+
+            return redirect('/login')->withErrors([
+                'identifier' => 'Sign in with an administrator account to access the Admin Console.',
+            ]);
+        }
+
+        if ($user->role !== 'admin') {
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'status' => 'error',
@@ -25,12 +38,6 @@ class EnsureAdminAccess
             }
 
             abort(403, 'Administrative privileges are required to access this governance desk.');
-        }
-
-        if (!$user && !app()->runningUnitTests()) {
-            return redirect('/login')->withErrors([
-                'identifier' => 'Sign in with an administrator account to access the Admin Console.',
-            ]);
         }
 
         return $next($request);

@@ -94,19 +94,19 @@
             </p>
         </div>
         <div class="grid grid-cols-2 sm:flex md:flex-col items-stretch md:items-end justify-start md:justify-end gap-2 w-full sm:w-auto shrink-0 md:ml-auto md:text-right">
-            <a href="/shops" class="whitespace-nowrap inline-flex items-center justify-center rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
+            <a href="/shops" class="min-h-[40px] sm:min-h-0 whitespace-nowrap inline-flex items-center justify-center rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
                 <span class="sm:hidden">Directory ({{ number_format($kpis['public_shops']) }})</span>
                 <span class="hidden sm:inline">Workshop Directory ({{ number_format($kpis['public_shops']) }} Shops)</span>
             </a>
-            <a href="/admin/warranties" class="whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
+            <a href="/admin/warranties" class="min-h-[40px] sm:min-h-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
                 <i class="fa-solid fa-shield-halved text-[11px] text-[var(--accent-dark)]"></i>
                 <span>Warranties ({{ (int) ($kpis['pending_warranty_claims'] ?? 0) }})</span>
             </a>
-            <a href="/admin/vendors/pending#sms-pro-subscriptions" class="whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
+            <a href="/admin/vendors/pending#sms-pro-subscriptions" class="min-h-[40px] sm:min-h-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-md border border-[#c8dac2] bg-[var(--card)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--foreground)] shadow-sm transition-all duration-200 hover:border-[var(--accent-dark)] hover:bg-[var(--mint-100)] hover:shadow-md text-center">
                 <i class="fa-solid fa-tower-broadcast text-[11px] text-emerald-700"></i>
                 <span>SMS Pro ({{ (int) ($kpis['pending_sms_subscriptions'] ?? 0) }})</span>
             </a>
-            <a href="/admin/financial-overview" class="whitespace-nowrap inline-flex items-center justify-center rounded-md bg-[var(--accent-dark)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--accent-foreground)] shadow-sm transition-all duration-200 hover:opacity-90 hover:shadow-md text-center">
+            <a href="/admin/financial-overview" class="min-h-[40px] sm:min-h-0 whitespace-nowrap inline-flex items-center justify-center rounded-md bg-[var(--accent-dark)] px-3 py-2 sm:px-4 text-[11px] sm:text-xs font-bold text-[var(--accent-foreground)] shadow-sm transition-all duration-200 hover:opacity-90 hover:shadow-md text-center">
                 <span class="sm:hidden">Ledger &rarr;</span>
                 <span class="hidden sm:inline">Open Financial Ledger &rarr;</span>
             </a>
@@ -436,21 +436,63 @@
     </div>
 
     <!-- Read-Only Platform Repair Tickets Oversight -->
-    <div id="platform-tickets-oversight" class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm">
+    <div id="platform-tickets-oversight"
+         x-data="{ ticketQ: '', ticketStatus: 'ALL' }"
+         class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
             <div class="min-w-0">
                 <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Platform Repair Tickets Oversight</h2>
                 <p class="text-[11px] sm:text-xs text-[var(--muted-foreground)]">Read-only snapshot of recent marketplace and direct-order repair tickets across all customers.</p>
             </div>
-            <span class="rounded bg-[var(--mint-100)] px-3 py-1 text-[10px] sm:text-[11px] font-bold text-[var(--accent-dark)] shrink-0">
+            <span class="rounded bg-[var(--mint-100)] px-3 py-1 text-[10px] sm:text-[11px] font-bold text-[var(--accent-dark)] shrink-0 tabular-nums">
                 {{ $kpis['open_requests'] }} Open Platform Tickets
             </span>
         </div>
 
+        @if(($recentRequests ?? collect())->isNotEmpty())
+            <div class="mb-3 flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/45 p-2.5 text-xs">
+                <div class="relative flex-1 min-w-0">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-[var(--muted-foreground)]"></i>
+                    <input type="text"
+                           x-model="ticketQ"
+                           placeholder="Filter tickets by #ID, device, customer, or shop..."
+                           class="w-full min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white pl-8 pr-8 py-1.5 text-xs text-[var(--foreground)] outline-none">
+                    <button type="button"
+                            x-show="ticketQ.trim().length > 0"
+                            x-cloak
+                            @click="ticketQ = ''"
+                            aria-label="Clear ticket search"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">✕</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <select x-model="ticketStatus" class="min-h-[40px] sm:min-h-[34px] rounded-md border border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-semibold text-[var(--foreground)] outline-none">
+                        <option value="ALL">All Statuses</option>
+                        <option value="OPEN">Open</option>
+                        <option value="ASSIGNED">Assigned</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="CANCELLED">Cancelled</option>
+                    </select>
+                    <button type="button"
+                            x-show="ticketQ.trim().length > 0 || ticketStatus !== 'ALL'"
+                            x-cloak
+                            @click="ticketQ = ''; ticketStatus = 'ALL'"
+                            class="min-h-[40px] sm:min-h-[34px] rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">
+                        Reset
+                    </button>
+                </div>
+            </div>
+        @endif
+
         <!-- Mobile Card List (No Horizontal Table Scroll on Phones) -->
         <div class="md:hidden space-y-2.5">
             @forelse($recentRequests as $ticket)
-                <div class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/45 p-3 space-y-1.5 text-xs">
+                @php
+                    $ticketSearchBlob = strtolower('#' . $ticket->id . ' ' . ($ticket->title ?? $ticket->device_model ?? '') . ' ' . ($ticket->customer->name ?? '') . ' ' . ($ticket->requestedShop?->name ?? 'Marketplace Bidding'));
+                    $ticketStatusUpper = strtoupper((string) $ticket->status);
+                @endphp
+                <div x-show="(!ticketQ.trim() || @js($ticketSearchBlob).includes(ticketQ.trim().toLowerCase())) && (ticketStatus === 'ALL' || ticketStatus === @js($ticketStatusUpper))"
+                     class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/45 p-3 space-y-1.5 text-xs">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1 font-bold text-[var(--foreground)] leading-snug break-words">
                             #{{ $ticket->id }} &mdash; {{ \Illuminate\Support\Str::limit($ticket->title ?? $ticket->device_model ?? 'Repair Ticket', 48) }}
@@ -495,7 +537,12 @@
                 </thead>
                 <tbody class="divide-y divide-[var(--border)]/60">
                     @forelse($recentRequests as $ticket)
-                        <tr class="hover:bg-[var(--mint-100)]/40 transition">
+                        @php
+                            $ticketSearchBlob = strtolower('#' . $ticket->id . ' ' . ($ticket->title ?? $ticket->device_model ?? '') . ' ' . ($ticket->customer->name ?? '') . ' ' . ($ticket->requestedShop?->name ?? 'Marketplace Bidding'));
+                            $ticketStatusUpper = strtoupper((string) $ticket->status);
+                        @endphp
+                        <tr x-show="(!ticketQ.trim() || @js($ticketSearchBlob).includes(ticketQ.trim().toLowerCase())) && (ticketStatus === 'ALL' || ticketStatus === @js($ticketStatusUpper))"
+                            class="hover:bg-[var(--mint-100)]/40 transition">
                             <td class="py-3 pr-4 min-w-[200px]" data-filter-value="#{{ $ticket->id }} {{ $ticket->title ?? $ticket->device_model ?? 'Repair Ticket' }}" data-filter-tokens="{{ $ticket->device_type ?? 'Device' }}|#{{ $ticket->id }} {{ $ticket->title ?? '' }}">
                                 <div class="font-bold text-[var(--foreground)]">#{{ $ticket->id }} — {{ \Illuminate\Support\Str::limit($ticket->title ?? $ticket->device_model ?? 'Repair Ticket', 52) }}</div>
                                 <div class="text-[11px] text-[var(--muted-foreground)]">{{ $ticket->device_type ?? 'Device' }}</div>

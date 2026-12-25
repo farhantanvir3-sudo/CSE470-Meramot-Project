@@ -35,7 +35,7 @@ class DeliveryPartnerWorkflowRenewalTest extends TestCase
 
     private function createAdminUser(): User
     {
-        return User::create([
+        return tap(new User(), fn (User $u) => $u->forceFill([
             'name' => 'Meramot Operations Admin',
             'username' => 'ops_admin_' . random_int(100, 999),
             'email' => 'ops.admin.' . random_int(100, 999) . '@meramot.demo',
@@ -45,7 +45,7 @@ class DeliveryPartnerWorkflowRenewalTest extends TestCase
             'status' => 'active',
             'is_active' => true,
             'is_email_verified' => true,
-        ]);
+        ])->save());
     }
 
     /** @test */

@@ -11,6 +11,13 @@ class UserFactory extends Factory
 {
     protected $model = User::class;
 
+    public function newModel(array $attributes = [])
+    {
+        $model = $this->modelName();
+
+        return (new $model())->forceFill($attributes);
+    }
+
     public function definition(): array
     {
         $name = $this->faker->name();

@@ -25,23 +25,22 @@ class User extends Authenticatable
         'area',
         'latitude',
         'longitude',
-        'role', // 'customer', 'vendor', 'admin', 'delivery', 'delivery_admin'
-        'is_email_verified',
-        'is_phone_verified',
         'email_otp_code',
         'email_otp_expires_at',
         'phone_otp_code',
         'phone_otp_expires_at',
-        'status',
         'ban_reason',
         'banned_at',
-        'pending_penalty',
-        'is_active',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'email_otp_code',
+        'phone_otp_code',
+        'email_otp_expires_at',
+        'phone_otp_expires_at',
+        'google_id',
     ];
 
     protected $casts = [
