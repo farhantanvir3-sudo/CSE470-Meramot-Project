@@ -697,10 +697,6 @@
                         class="w-full rounded-full border border-[var(--border)] bg-white/90 dark:bg-[var(--mint-100)] py-2.5 pl-4 pr-20 text-[13.5px] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--tile-border-hover)] transition"
                     />
                     <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                        <kbd x-show="query.trim().length === 0"
-                             aria-hidden="true"
-                             title="Press / to focus search"
-                             class="hidden lg:inline-flex h-6 min-w-[22px] items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-1.5 font-mono text-[10px] font-semibold text-[var(--muted-foreground)] pointer-events-none select-none">/</kbd>
                         <button type="button"
                                 x-show="query.trim().length > 0"
                                 x-cloak
