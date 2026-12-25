@@ -576,12 +576,34 @@ class VendorNotificationController extends Controller
         $repairRequestId,
         MultiChannelNotificationService $notifier
     ) {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
         $repairRequest = RepairRequest::find($repairRequestId);
         if (!$repairRequest) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Repair request not found.',
             ], 404);
+        }
+
+        if ($user->role !== 'admin' && (int) $repairRequest->customer_id !== (int) $user->id) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'You are not authorized to dispatch vendor alerts for this repair request.',
+            ], 403);
+        }
+
+        if ($repairRequest->status !== 'BIDDING') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Vendor alerts can only be dispatched for repair requests in BIDDING status.',
+            ], 422);
         }
 
         $dispatchedCount = $notifier->notifyVendorsOfNewRequest($repairRequest);

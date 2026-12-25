@@ -370,6 +370,11 @@
                                 </td>
                                 <td class="px-5 py-3.5 text-right">
                                     <div class="flex items-center justify-end gap-2">
+                                        @if($partner->registration_status === 'APPROVED')
+                                            <a href="{{ route('support.rider-chat.show', ['riderId' => $partner->id]) }}" class="px-3 py-1 rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)] text-[11px] font-bold hover:bg-[var(--mint-200)] transition">
+                                                <i class="fa-solid fa-comments mr-1"></i>Rider Chat
+                                            </a>
+                                        @endif
                                         @if($partner->is_active)
                                             <form method="POST" action="/admin/delivery-agents/{{ $partner->id }}/block" class="inline">
                                                 @csrf

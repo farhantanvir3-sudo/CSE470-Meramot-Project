@@ -83,6 +83,11 @@
                     <a href="{{ route('tracking.show', $activeDeliveryJob->id) }}" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-100)] transition">
                         <i class="fa-solid fa-location-dot mr-1 text-[var(--accent-dark)]"></i> Courier Map
                     </a>
+                    @if($activeDeliveryJob->delivery_agent_id)
+                        <a href="{{ route('support.rider-chat.show', ['riderId' => $activeDeliveryJob->delivery_agent_id, 'delivery_job_id' => $activeDeliveryJob->id]) }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                            <i class="fa-solid fa-comments mr-1"></i> Chat with Courier
+                        </a>
+                    @endif
                 @endif
                 <a href="{{ url('/support?order_id=' . $repairRequest->id) }}" class="rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 transition">
                     <i class="fa-solid fa-scale-balanced mr-1"></i> Dispute / Help
@@ -1102,7 +1107,7 @@
                                 <div class="flex items-start justify-between gap-3 mb-3">
                                     <div class="flex-1 min-w-0">
                                         <h3 class="text-sm font-bold text-[var(--foreground)]">
-                                            {{ $bid->shop->name ?? ('Vendor #' . ($bid->shop_id ?? $bid->vendor_id)) }}
+                                            {{ $bid->shop->name ?? ('Vendor #' . $bid->shop_id) }}
                                         </h3>
                                         <p class="text-xs text-[var(--muted-foreground)]">
                                             {{ $bid->created_at?->diffForHumans() }}
@@ -1219,6 +1224,11 @@
                         <a href="{{ route('tracking.show', $activeDeliveryJob->id) }}" class="block w-full py-2.5 rounded-full bg-[var(--accent-dark)] text-center text-xs font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
                             <i class="fa-solid fa-location-dot mr-2"></i>Track Rider Route
                         </a>
+                        @if($activeDeliveryJob->delivery_agent_id)
+                            <a href="{{ route('support.rider-chat.show', ['riderId' => $activeDeliveryJob->delivery_agent_id, 'delivery_job_id' => $activeDeliveryJob->id]) }}" class="block w-full py-2.5 rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-center text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                                <i class="fa-solid fa-comments mr-2"></i>Chat with Courier
+                            </a>
+                        @endif
                     @endif
 
                     @if($canActAsCustomer && in_array($currentStatus, ['COMPLETED', 'RETURNED_TO_CUSTOMER'], true) && $quickReviewShopId && !$repairRequest->review)

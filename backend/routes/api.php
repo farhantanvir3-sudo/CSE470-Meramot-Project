@@ -54,13 +54,14 @@ Route::prefix('ai')->middleware('throttle:60,1')->group(function () {
 // Feature R11 & R15: Vendor Onboarding, Dual-Address & Multi-Branch Expansion
 Route::prefix('vendors')->group(function () {
     Route::get('/onboarding', [VendorOnboardingController::class, 'show']);
-    Route::post('/onboarding', [VendorOnboardingController::class, 'store']);
+    Route::post('/onboarding', [VendorOnboardingController::class, 'store'])->middleware('throttle:25,1');
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching']);
         Route::post('/branches', [VendorBranchController::class, 'storeBranch']);
         Route::patch('/branches/{shopId}', [VendorBranchController::class, 'updateBranchAddresses']);
         Route::post('/{id}/verify', [VendorOnboardingController::class, 'verify'])->middleware('admin.access');
-        Route::get('/{id}/analytics', [VendorAnalyticsController::class, 'getPerformanceMetrics']);
+        Route::get('/{id}/analytics', [VendorAnalyticsController::class, 'getPerformanceMetrics'])->whereNumber('id');
+        Route::get('/{id}/analytics/export', [VendorAnalyticsController::class, 'exportCsvForVendor'])->whereNumber('id')->name('api.vendors.analytics.export');
     });
 });
 
@@ -72,7 +73,7 @@ Route::prefix('requests/{requestId}')->group(function () {
         Route::post('/summarize-ai', [AISummaryController::class, 'generateSummary']); // R13
         Route::post('/ai-summary', [AISummaryController::class, 'generateSummary']);   // R13 Alias
     });
-    Route::post('/notify-vendors', [VendorNotificationController::class, 'dispatchBiddingAlert']); // R14
+    Route::post('/notify-vendors', [VendorNotificationController::class, 'dispatchBiddingAlert'])->middleware(['auth:sanctum', 'throttle:10,1']); // R14
 });
 
 Route::middleware('auth:sanctum')->group(function () {

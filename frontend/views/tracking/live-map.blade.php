@@ -153,9 +153,18 @@ Controller: TrackingController@showMap, liveTelemetry, pingLocation
                         </div>
 
                         @if($job)
+                            @php
+                                $canChatWithCourier = $job->delivery_agent_id
+                                    && !in_array(strtoupper((string) $job->status), ['DELIVERED', 'CANCELLED', 'FAILED'], true);
+                            @endphp
                             <div class="flex flex-wrap gap-2 pt-1">
-                                <a href="{{ url('/support?order_id=' . ($repairRequest?->id ?? '')) }}" class="flex-1 text-center rounded-md bg-[var(--accent-dark)] py-2.5 px-3 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
-                                    <i class="fa-solid fa-comments mr-1"></i> Support Desk
+                                @if($canChatWithCourier)
+                                    <a href="{{ route('support.rider-chat.show', ['riderId' => $job->delivery_agent_id, 'delivery_job_id' => $job->id]) }}" class="flex-1 text-center rounded-md bg-[var(--accent-dark)] py-2.5 px-3 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition">
+                                        <i class="fa-solid fa-comments mr-1"></i> Chat with Courier
+                                    </a>
+                                @endif
+                                <a href="{{ url('/support?order_id=' . ($repairRequest?->id ?? '')) }}" class="{{ $canChatWithCourier ? 'rounded-md border border-[var(--border)] bg-[var(--mint-100)] py-2.5 px-3 font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition' : 'flex-1 text-center rounded-md bg-[var(--accent-dark)] py-2.5 px-3 font-bold text-[var(--accent-foreground)] hover:opacity-90 transition' }}">
+                                    <i class="fa-solid fa-headset mr-1"></i> Support Desk
                                 </a>
                                 @if(!empty($t['rider_phone']))
                                     <a href="tel:{{ $t['rider_phone'] }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] py-2.5 px-4 font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">

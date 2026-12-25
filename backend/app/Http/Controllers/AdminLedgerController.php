@@ -429,22 +429,17 @@ class AdminLedgerController extends Controller
     public function autoSettleBatch(Request $request)
     {
         $limit = max(1, min(50, (int) $request->input('limit', 20)));
-        $shopClawbacks = self::computeShopVendorClawbacks();
 
         $unsettledShops = FinancialLedger::query()
-            ->select(
-                'shop_id',
-                DB::raw("SUM(CASE WHEN entry_type = 'VENDOR_EARNING' THEN amount ELSE 0 END) as total_earned"),
-                DB::raw("SUM(CASE WHEN entry_type = 'VENDOR_PAYOUT' THEN amount ELSE 0 END) as total_paid")
-            )
+            ->select('shop_id')
             ->whereNotNull('shop_id')
             ->whereIn('entry_type', ['VENDOR_EARNING', 'VENDOR_PAYOUT'])
             ->groupBy('shop_id')
             ->orderBy('shop_id', 'asc')
             ->get()
-            ->map(function ($row) use ($shopClawbacks) {
-                $clawback = (float) ($shopClawbacks[(int) $row->shop_id] ?? 0.0);
-                $row->unsettled_amount = round((float) $row->total_earned - (float) $row->total_paid - $clawback, 2);
+            ->map(function ($row) {
+                $summary = VendorPayoutController::computeShopEscrowSummary([(int) $row->shop_id]);
+                $row->unsettled_amount = (float) ($summary['unsettled_balance'] ?? 0.0);
                 return $row;
             })
             ->filter(fn ($row) => $row->unsettled_amount > 0.009)
@@ -779,21 +774,15 @@ class AdminLedgerController extends Controller
      */
     public static function countUnsettledShops(): int
     {
-        $shopClawbacks = self::computeShopVendorClawbacks();
-
         return FinancialLedger::query()
-            ->select(
-                'shop_id',
-                DB::raw("SUM(CASE WHEN entry_type = 'VENDOR_EARNING' THEN amount ELSE 0 END) as total_earned"),
-                DB::raw("SUM(CASE WHEN entry_type = 'VENDOR_PAYOUT' THEN amount ELSE 0 END) as total_paid")
-            )
+            ->select('shop_id')
             ->whereNotNull('shop_id')
             ->whereIn('entry_type', ['VENDOR_EARNING', 'VENDOR_PAYOUT'])
             ->groupBy('shop_id')
             ->get()
-            ->filter(function ($row) use ($shopClawbacks) {
-                $clawback = (float) ($shopClawbacks[(int) $row->shop_id] ?? 0.0);
-                return round((float) $row->total_earned - (float) $row->total_paid - $clawback, 2) > 0.009;
+            ->filter(function ($row) {
+                $summary = VendorPayoutController::computeShopEscrowSummary([(int) $row->shop_id]);
+                return ((float) ($summary['unsettled_balance'] ?? 0.0)) > 0.009;
             })
             ->count();
     }
@@ -814,6 +803,14 @@ class AdminLedgerController extends Controller
             ->where('entry_type', 'DELIVERY_FEE')
             ->where('direction', 'CREDIT')
             ->sum('amount');
+
+        if ($ve <= 0.009 && $pc <= 0.009) {
+            return [
+                'vendor_clawback' => 0.0,
+                'commission_reversal' => 0.0,
+                'delivery_reversal' => round($refundAmount, 2),
+            ];
+        }
 
         if ($ve > 0.009) {
             if ($refundAmount >= round((float) $payment->amount - 0.01, 2)) {

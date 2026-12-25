@@ -744,19 +744,66 @@ class AdminModerationController extends Controller
         $myOrders = collect();
         $myDisputes = collect();
         $myTickets = collect();
+        $activeCourierChats = collect();
 
         if ($user) {
-            if ($user->role === 'admin') {
+            $roleLower = strtolower(trim((string) $user->role));
+
+            if ($roleLower === 'admin') {
                 $myOrders = RepairRequest::latest()->take(25)->get();
                 $myDisputes = DisputeCase::with(['repairRequest', 'notes.author', 'refunds'])->latest()->take(15)->get();
                 $myTickets = SupportTicket::with(['messages.author', 'repairRequest', 'shop'])->latest()->take(15)->get();
+
+                $activeJobs = \App\Models\DeliveryJob::with([
+                    'deliveryAgent.user',
+                    'repairRequest.customer',
+                    'repairJob.shop',
+                    'repairRequest.requestedShop',
+                ])
+                    ->whereNotNull('delivery_agent_id')
+                    ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                    ->orderByDesc('updated_at')
+                    ->take(10)
+                    ->get();
+
+                foreach ($activeJobs as $job) {
+                    $agentName = $job->deliveryAgent?->applicant_name ?: ($job->deliveryAgent?->user?->name ?: ('Rider #' . $job->delivery_agent_id));
+                    $reqTitle = $job->repairRequest?->title ?: ('Trip #' . ($job->tracking_code ?: $job->id));
+                    $activeCourierChats->push([
+                        'rider_id' => (int) $job->delivery_agent_id,
+                        'delivery_job_id' => (int) $job->id,
+                        'title' => $agentName . ' — ' . $reqTitle,
+                        'subtitle' => ($job->tracking_code ?: ('Job #' . $job->id)) . ' • ' . ($job->repairRequest?->customer?->name ?? 'Order Trip'),
+                        'badge' => strtoupper((string) $job->status),
+                        'url' => route('support.rider-chat.show', ['riderId' => $job->delivery_agent_id, 'delivery_job_id' => $job->id]),
+                    ]);
+                }
+
+                $approvedRiders = \App\Models\DeliveryAgent::with('user')
+                    ->where('registration_status', 'APPROVED')
+                    ->where('is_active', true)
+                    ->orderBy('id')
+                    ->take(12)
+                    ->get();
+
+                foreach ($approvedRiders as $rider) {
+                    $riderName = $rider->applicant_name ?: ($rider->user?->name ?: ('Rider #' . $rider->id));
+                    $activeCourierChats->push([
+                        'rider_id' => (int) $rider->id,
+                        'delivery_job_id' => null,
+                        'title' => $riderName . ' (Direct Dispatch)',
+                        'subtitle' => ($rider->company_email ?: ('Courier #' . $rider->id)) . ' • ' . ucfirst(strtolower((string) ($rider->vehicle_type ?: 'Motorcycle'))),
+                        'badge' => strtoupper((string) ($rider->status ?: 'AVAILABLE')),
+                        'url' => route('support.rider-chat.show', ['riderId' => $rider->id]),
+                    ]);
+                }
             } else {
                 $myOrders = RepairRequest::where('customer_id', $user->id)->latest()->take(25)->get();
                 $myDisputes = DisputeCase::with(['repairRequest', 'notes.author', 'refunds'])
                     ->where(fn ($q) => $q->where('opened_by_id', $user->id)->orWhere('against_id', $user->id))
                     ->latest()
                     ->get();
-                $vendorShopIds = $user->role === 'vendor'
+                $vendorShopIds = $roleLower === 'vendor'
                     ? RepairShop::whereHas('vendorProfile', fn ($q) => $q->where('user_id', $user->id))->pluck('id')->all()
                     : [];
                 $myTickets = SupportTicket::with(['messages.author', 'repairRequest', 'shop'])
@@ -768,10 +815,94 @@ class AdminModerationController extends Controller
                     })
                     ->latest()
                     ->get();
+
+                if ($roleLower === 'customer') {
+                    $customerJobs = \App\Models\DeliveryJob::with(['deliveryAgent.user', 'repairRequest'])
+                        ->whereNotNull('delivery_agent_id')
+                        ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                        ->whereHas('repairRequest', fn ($rq) => $rq->where('customer_id', $user->id)->whereNotIn('status', ['CANCELLED', 'REJECTED']))
+                        ->orderByDesc('updated_at')
+                        ->take(10)
+                        ->get();
+
+                    foreach ($customerJobs as $job) {
+                        $agentName = $job->deliveryAgent?->applicant_name ?: ($job->deliveryAgent?->user?->name ?: 'Assigned Courier');
+                        $activeCourierChats->push([
+                            'rider_id' => (int) $job->delivery_agent_id,
+                            'delivery_job_id' => (int) $job->id,
+                            'title' => $agentName . ' — ' . ($job->repairRequest?->title ?: ('Order #' . $job->repair_request_id)),
+                            'subtitle' => ($job->tracking_code ?: ('Trip #' . $job->id)) . ' • ' . \App\Services\DeliveryLifecycleService::milestoneLabel($job),
+                            'badge' => strtoupper((string) $job->status),
+                            'url' => route('support.rider-chat.show', ['riderId' => $job->delivery_agent_id, 'delivery_job_id' => $job->id]),
+                        ]);
+                    }
+                } elseif ($roleLower === 'vendor' && !empty($vendorShopIds)) {
+                    $vendorJobs = \App\Models\DeliveryJob::with(['deliveryAgent.user', 'repairRequest', 'repairJob.shop'])
+                        ->whereNotNull('delivery_agent_id')
+                        ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                        ->where(function ($q) {
+                            $q->whereDoesntHave('repairRequest')
+                                ->orWhereHas('repairRequest', fn ($rq) => $rq->whereNotIn('status', ['CANCELLED', 'REJECTED']));
+                        })
+                        ->where(function ($q) use ($vendorShopIds) {
+                            $q->whereHas('repairJob', fn ($rjq) => $rjq->whereIn('shop_id', $vendorShopIds))
+                                ->orWhereHas('repairRequest', fn ($rq) => $rq->whereIn('requested_shop_id', $vendorShopIds))
+                                ->orWhereHas('repairRequest.repairJob', fn ($rjq) => $rjq->whereIn('shop_id', $vendorShopIds));
+                        })
+                        ->orderByDesc('updated_at')
+                        ->take(10)
+                        ->get();
+
+                    foreach ($vendorJobs as $job) {
+                        $agentName = $job->deliveryAgent?->applicant_name ?: ($job->deliveryAgent?->user?->name ?: 'Assigned Courier');
+                        $activeCourierChats->push([
+                            'rider_id' => (int) $job->delivery_agent_id,
+                            'delivery_job_id' => (int) $job->id,
+                            'title' => $agentName . ' — ' . ($job->repairRequest?->title ?: ('Trip #' . $job->id)),
+                            'subtitle' => ($job->tracking_code ?: ('Trip #' . $job->id)) . ' • ' . \App\Services\DeliveryLifecycleService::milestoneLabel($job),
+                            'badge' => strtoupper((string) $job->status),
+                            'url' => route('support.rider-chat.show', ['riderId' => $job->delivery_agent_id, 'delivery_job_id' => $job->id]),
+                        ]);
+                    }
+                } elseif (in_array($roleLower, ['delivery', 'delivery_agent'], true)) {
+                    $agent = \App\Models\DeliveryAgent::where('user_id', $user->id)
+                        ->where('registration_status', 'APPROVED')
+                        ->where('is_active', true)
+                        ->first();
+
+                    if ($agent) {
+                        $activeCourierChats->push([
+                            'rider_id' => (int) $agent->id,
+                            'delivery_job_id' => null,
+                            'title' => 'Meramot Operations Support',
+                            'subtitle' => 'Direct rider dispatch & escalations channel',
+                            'badge' => 'SUPPORT',
+                            'url' => route('support.rider-chat.show', ['riderId' => $agent->id]),
+                        ]);
+
+                        $riderJobs = \App\Models\DeliveryJob::with('repairRequest')
+                            ->where('delivery_agent_id', $agent->id)
+                            ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
+                            ->orderByDesc('updated_at')
+                            ->take(10)
+                            ->get();
+
+                        foreach ($riderJobs as $job) {
+                            $activeCourierChats->push([
+                                'rider_id' => (int) $agent->id,
+                                'delivery_job_id' => (int) $job->id,
+                                'title' => $job->repairRequest?->title ?: ('Trip #' . ($job->tracking_code ?: $job->id)),
+                                'subtitle' => ($job->tracking_code ?: ('Trip #' . $job->id)) . ' • Customer & Workshop Chat',
+                                'badge' => strtoupper((string) $job->status),
+                                'url' => route('support.rider-chat.show', ['riderId' => $agent->id, 'delivery_job_id' => $job->id]),
+                            ]);
+                        }
+                    }
+                }
             }
         }
 
-        return view('support.index', compact('myOrders', 'myDisputes', 'myTickets', 'preselectedOrderId'));
+        return view('support.index', compact('myOrders', 'myDisputes', 'myTickets', 'preselectedOrderId', 'activeCourierChats'));
     }
 
     /**

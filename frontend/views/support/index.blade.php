@@ -55,6 +55,47 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
             </div>
         </div>
     @else
+        @if(($activeCourierChats ?? collect())->isNotEmpty())
+            <section class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-sm space-y-3 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-bold text-[var(--foreground)]">
+                            <i class="fa-solid fa-motorcycle mr-1.5 text-[var(--accent-dark)]"></i>Active Courier Conversations
+                        </h2>
+                        <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">
+                            Direct real-time coordination with assigned couriers and platform dispatch.
+                        </p>
+                    </div>
+                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">
+                        {{ $activeCourierChats->count() }} Active
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    @foreach($activeCourierChats as $chat)
+                        <a
+                            href="{{ $chat['url'] }}"
+                            style="background-color: color-mix(in srgb, var(--mint-100) 70%, transparent);"
+                            class="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3.5 transition hover:bg-[var(--mint-200)]"
+                        >
+                            <div class="min-w-0">
+                                <p class="font-bold text-[var(--foreground)] truncate">{{ $chat['title'] }}</p>
+                                <p class="text-[11px] text-[var(--muted-foreground)] truncate mt-0.5">{{ $chat['subtitle'] }}</p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="rounded border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--foreground)]">
+                                    {{ $chat['badge'] }}
+                                </span>
+                                <span class="rounded-md bg-[var(--accent-dark)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-foreground)]">
+                                    Open Chat &rarr;
+                                </span>
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
             <!-- Left: File Order Dispute -->
             <div class="lg:col-span-6 rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-4">
@@ -87,7 +128,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
                         </button>
                     </form>
                 @else
-                    <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 p-6 text-center text-[var(--muted-foreground)]">
+                    <div style="background-color: color-mix(in srgb, var(--mint-100) 60%, transparent);" class="rounded-lg border border-dashed border-[var(--border)] p-6 text-center text-[var(--muted-foreground)]">
                         You have no orders to attach to a dispute yet. Use the General Support form on the right for account or platform inquiries.
                     </div>
                 @endif
@@ -135,7 +176,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
             <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-3">
                 <h3 class="text-base font-bold text-[var(--foreground)]">My Dispute Cases ({{ ($myDisputes ?? collect())->count() }})</h3>
                 @forelse($myDisputes ?? [] as $dc)
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4 space-y-2">
+                    <div style="background-color: color-mix(in srgb, var(--mint-100) 60%, transparent);" class="rounded-lg border border-[var(--border)] p-4 space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-[var(--foreground)]">Dispute #{{ $dc->id }} • Order #{{ $dc->repair_request_id }}</span>
                             <span class="rounded bg-white border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold">{{ $dc->status }}</span>
@@ -160,7 +201,7 @@ Controller: AdminModerationController@supportDesk, storeDispute, storeSupportTic
             <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm space-y-3">
                 <h3 class="text-base font-bold text-[var(--foreground)]">My Support Tickets ({{ ($myTickets ?? collect())->count() }})</h3>
                 @forelse($myTickets ?? [] as $tk)
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4 space-y-2">
+                    <div style="background-color: color-mix(in srgb, var(--mint-100) 60%, transparent);" class="rounded-lg border border-[var(--border)] p-4 space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-[var(--foreground)]">#{{ $tk->id }} — {{ $tk->subject }}</span>
                             <span class="rounded bg-white border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold">{{ $tk->status }}</span>

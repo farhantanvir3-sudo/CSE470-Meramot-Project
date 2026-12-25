@@ -28,6 +28,12 @@ class RiderChatMessage extends Model
         'message',
     ];
 
+    protected $casts = [
+        'delivery_job_id' => 'integer',
+        'sender_user_id' => 'integer',
+        'recipient_user_id' => 'integer',
+    ];
+
     public function deliveryJob()
     {
         return $this->belongsTo(DeliveryJob::class, 'delivery_job_id');
@@ -41,5 +47,32 @@ class RiderChatMessage extends Model
     public function recipient()
     {
         return $this->belongsTo(User::class, 'recipient_user_id');
+    }
+
+    public function getMessageTextAttribute(): ?string
+    {
+        return $this->attributes['message'] ?? null;
+    }
+
+    /**
+     * Format chat message into the canonical R5 API & Pusher payload.
+     *
+     * @return array<string, mixed>
+     */
+    public function toChatPayload(int $riderId): array
+    {
+        return [
+            'id' => (int) $this->id,
+            'delivery_job_id' => $this->delivery_job_id !== null ? (int) $this->delivery_job_id : null,
+            'rider_id' => $riderId,
+            'sender_user_id' => (int) $this->sender_user_id,
+            'sender_name' => (string) ($this->sender?->name ?: 'Meramot User'),
+            'sender_role' => strtoupper((string) $this->sender_role),
+            'recipient_user_id' => (int) $this->recipient_user_id,
+            'recipient_name' => (string) ($this->recipient?->name ?: 'Meramot User'),
+            'message' => (string) $this->message,
+            'created_at' => $this->created_at?->toIso8601String(),
+            'formatted_time' => $this->created_at?->format('g:i A') ?: '',
+        ];
     }
 }

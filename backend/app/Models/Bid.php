@@ -16,7 +16,6 @@ class Bid extends Model
     protected $fillable = [
         'repair_request_id',
         'shop_id',
-        'vendor_id',
         'parts_cost',
         'parts_items',
         'labor_cost',
@@ -270,8 +269,15 @@ class Bid extends Model
         return $this->belongsTo(RepairShop::class, 'shop_id');
     }
 
-    public function vendor()
+    public function vendorProfile()
     {
-        return $this->belongsTo(VendorProfile::class, 'vendor_id');
+        return $this->hasOneThrough(
+            VendorProfile::class,
+            RepairShop::class,
+            'id',
+            'id',
+            'shop_id',
+            'vendor_profile_id'
+        );
     }
 }

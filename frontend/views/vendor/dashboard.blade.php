@@ -429,7 +429,233 @@
     </div>
 
     <!-- ── TAB 1: OVERVIEW ── -->
-    <div x-show="activeTab === 'overview'" class="space-y-4 sm:space-y-6">
+    @php
+        $va = $vendorAnalytics ?? [];
+        $vaFeePct = rtrim(rtrim(number_format((float) ($va['commission_rate_pct'] ?? $vendorProfile->effectiveCommissionRatePct()), 2), '0'), '.');
+        $vaTrend = $va['earnings_trend'] ?? [];
+        $vaDir = $vaTrend['direction'] ?? 'STEADY';
+        $vaDelta = (float) ($vaTrend['rate_delta_pct'] ?? 0);
+        $vaSvc = $va['services'] ?? [];
+        $vaParts = $va['spare_parts'] ?? [];
+        $vaBidding = $va['bidding'] ?? [
+            'total_bids' => (int) ($va['total_bids_submitted'] ?? 0),
+            'accepted_bids' => (int) ($va['accepted_jobs'] ?? 0),
+            'active_bids' => 0,
+            'declined_bids' => 0,
+            'withdrawn_bids' => 0,
+            'win_rate_pct' => (float) ($va['bidding_win_rate_percentage'] ?? 0),
+        ];
+        $vaFin = $va['financials'] ?? [];
+        $vaLifetime = $vaFin['lifetime_escrow'] ?? [
+            'gross_inflow' => (float) ($branchMetrics['gross_inflow'] ?? 0),
+            'net_allocated' => (float) ($branchMetrics['net_allocated'] ?? 0),
+            'counter_cash_commission_offset' => 0.0,
+            'commission_deducted' => (float) ($branchMetrics['commission_deducted'] ?? 0),
+            'paid_out' => (float) ($branchMetrics['paid_out'] ?? 0),
+            'pending_requested' => (float) ($branchMetrics['pending_requested'] ?? 0),
+            'unsettled_balance' => (float) ($branchMetrics['available_to_request'] ?? 0),
+            'available_to_request' => (float) ($branchMetrics['available_to_request'] ?? 0),
+        ];
+        $vaTurnaround = $va['turnaround_sla'] ?? [
+            'completed_jobs' => 0,
+            'active_jobs' => (int) ($branchMetrics['active_jobs_count'] ?? 0),
+            'avg_turnaround_hours' => 0.0,
+            'avg_turnaround_days' => 0.0,
+            'sla_evaluated_jobs' => 0,
+            'sla_on_time_jobs' => 0,
+            'sla_compliance_pct' => null,
+        ];
+        $vaRatings = $va['ratings'] ?? [
+            'average_rating' => (float) ($branchMetrics['avg_rating'] ?? 0),
+            'total_reviews' => (int) ($branchMetrics['total_reviews'] ?? 0),
+            'star_distribution' => ['5' => 0, '4' => 0, '3' => 0, '2' => 0, '1' => 0],
+        ];
+        $vaArchetypes = !empty($va['archetype_breakdown']) ? $va['archetype_breakdown'] : [
+            ['archetype' => 'SPARE_PART_RETAIL', 'label' => 'Spare Parts Retail', 'total_orders' => 0, 'completed_orders' => 0, 'active_orders' => 0, 'revenue' => 0.0, 'share_pct' => 0.0],
+            ['archetype' => 'SPARE_PART_WITH_INSTALL', 'label' => 'Parts + Installation', 'total_orders' => 0, 'completed_orders' => 0, 'active_orders' => 0, 'revenue' => 0.0, 'share_pct' => 0.0],
+            ['archetype' => 'DIRECT_SERVICE_PACKAGE', 'label' => 'Direct Service Package', 'total_orders' => 0, 'completed_orders' => 0, 'active_orders' => 0, 'revenue' => 0.0, 'share_pct' => 0.0],
+            ['archetype' => 'CUSTOM_REPAIR_BID', 'label' => 'Custom Repair Bid', 'total_orders' => 0, 'completed_orders' => 0, 'active_orders' => 0, 'revenue' => 0.0, 'share_pct' => 0.0],
+        ];
+        $vaRollup = $va['branch_rollup'] ?? [];
+        $vaPeriod = (string) ($va['scope']['period'] ?? request('period', 'all'));
+        $vaExportHref = '/vendor/analytics/export?shop_id=' . urlencode((string) $selectedShopId) . '&period=' . urlencode($vaPeriod);
+    @endphp
+
+    @once
+    <script>
+    window.meramotVendorOverview = function (initialAnalytics, initialShopId) {
+        const safeInitial = (initialAnalytics && typeof initialAnalytics === 'object') ? initialAnalytics : {};
+        return {
+            analytics: safeInitial,
+            shopId: String(initialShopId || 'all'),
+            period: (safeInitial.scope && safeInitial.scope.period) ? String(safeInitial.scope.period) : 'all',
+            hasPeriodFetch: false,
+            chartMetric: 'earning',
+            hoveredIndex: null,
+            selectedArchetype: null,
+            loading: false,
+            error: '',
+            periods: [
+                { key: '7d', label: '7D' },
+                { key: '30d', label: '30D' },
+                { key: '90d', label: '90D' },
+                { key: 'all', label: 'All Time' }
+            ],
+            metrics: [
+                { key: 'earning', label: 'Earnings (৳)', color: '#047857' },
+                { key: 'orders', label: 'Orders', color: '#0369a1' },
+                { key: 'counter_cash_offset', label: 'Counter-Cash Offset', color: '#b45309' }
+            ],
+            get exportUrl() {
+                return '/vendor/analytics/export?shop_id=' + encodeURIComponent(this.shopId) + '&period=' + encodeURIComponent(this.period);
+            },
+            async setPeriod(nextPeriod) {
+                if (this.loading) return;
+                this.loading = true;
+                this.error = '';
+                try {
+                    const url = '/vendor/analytics?shop_id=' + encodeURIComponent(this.shopId) + '&period=' + encodeURIComponent(nextPeriod);
+                    const resp = await fetch(url, {
+                        method: 'GET',
+                        headers: { 'Accept': 'application/json' },
+                        credentials: 'same-origin'
+                    });
+                    const payload = await resp.json();
+                    if (!resp.ok || payload.status !== 'success' || !payload.data) {
+                        throw new Error((payload && payload.message) ? payload.message : 'Unable to refresh analytics.');
+                    }
+                    this.analytics = payload.data;
+                    this.period = (payload.data.scope && payload.data.scope.period) ? String(payload.data.scope.period) : nextPeriod;
+                    this.hasPeriodFetch = true;
+                    this.hoveredIndex = null;
+                } catch (err) {
+                    this.error = (err && err.message) ? err.message : 'Failed to refresh analytics.';
+                } finally {
+                    this.loading = false;
+                }
+            },
+            formatMoney(val, decimals) {
+                const d = typeof decimals === 'number' ? decimals : 2;
+                const num = Number(val || 0);
+                if (!Number.isFinite(num)) return d === 0 ? '0' : '0.00';
+                return num.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+            },
+            formatNumber(val) {
+                const num = Number(val || 0);
+                return Number.isFinite(num) ? num.toLocaleString('en-US') : '0';
+            },
+            get activeMetricMeta() {
+                return this.metrics.find(m => m.key === this.chartMetric) || this.metrics[0];
+            },
+            get chartModel() {
+                const pts = (this.analytics && this.analytics.earnings_trend && Array.isArray(this.analytics.earnings_trend.points))
+                    ? this.analytics.earnings_trend.points
+                    : [];
+                const metric = this.chartMetric;
+                const svgW = Number(this.analytics?.earnings_trend?.svg_width || 640);
+                const svgH = Number(this.analytics?.earnings_trend?.svg_height || 170);
+                const padX = 34;
+                const padTop = 18;
+                const padBottom = 24;
+                const plotH = svgH - padTop - padBottom;
+                const plotW = svgW - (2 * padX);
+                const values = pts.map(p => Number(p && p[metric] !== undefined ? p[metric] : 0));
+                const minCeiling = metric === 'orders' ? 4 : 100;
+                const maxVal = Math.max(minCeiling, ...values);
+                const count = Math.max(1, pts.length);
+
+                const mapped = pts.map((p, idx) => {
+                    const rawVal = Number(p && p[metric] !== undefined ? p[metric] : 0);
+                    const x = count > 1 ? Math.round((padX + (idx * (plotW / (count - 1)))) * 10) / 10 : Math.round((svgW / 2) * 10) / 10;
+                    const y = Math.round((padTop + plotH - ((rawVal / maxVal) * plotH)) * 10) / 10;
+                    return {
+                        label: String(p?.label || ''),
+                        earning: Number(p?.earning || 0),
+                        orders: Number(p?.orders || 0),
+                        counter_cash_offset: Number(p?.counter_cash_offset || 0),
+                        value: rawVal,
+                        x: x,
+                        y: y
+                    };
+                });
+
+                const poly = mapped.map(p => p.x + ',' + p.y).join(' ');
+                const firstX = mapped.length ? mapped[0].x : padX;
+                const lastX = mapped.length ? mapped[mapped.length - 1].x : (svgW - padX);
+                const baseY = padTop + plotH;
+                const area = mapped.length ? (firstX + ',' + baseY + ' ' + poly + ' ' + lastX + ',' + baseY) : '';
+
+                return { svgW, svgH, points: mapped, polyline: poly, area: area, maxVal: maxVal };
+            },
+            get activePoint() {
+                const pts = this.chartModel.points;
+                if (!pts.length || this.hoveredIndex === null || !pts[this.hoveredIndex]) return null;
+                return pts[this.hoveredIndex];
+            },
+            starBarWidth(starKey) {
+                const dist = this.analytics?.ratings?.star_distribution || {};
+                const counts = ['5', '4', '3', '2', '1'].map(s => Number(dist[s] || 0));
+                const total = counts.reduce((a, b) => a + b, 0);
+                if (total <= 0) return 0;
+                return Math.round((Number(dist[starKey] || 0) / total) * 100);
+            },
+            archetypeBarClass(code) {
+                if (code === 'SPARE_PART_RETAIL') return 'bg-emerald-600';
+                if (code === 'SPARE_PART_WITH_INSTALL') return 'bg-teal-600';
+                if (code === 'DIRECT_SERVICE_PACKAGE') return 'bg-sky-600';
+                return 'bg-amber-600';
+            }
+        };
+    };
+    </script>
+    @endonce
+
+    <div
+        x-show="activeTab === 'overview'"
+        x-data="window.meramotVendorOverview(@js($va), @js($selectedShopId))"
+        class="space-y-4 sm:space-y-6"
+    >
+        <!-- R15 Analytics Toolbar -->
+        <div class="meramot-card p-3 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 text-xs min-w-0">
+                <span class="rounded bg-[var(--accent-dark)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--accent-foreground)]">
+                    {{ $activeBranch ? ($activeBranch->display_branch_tag ?: $activeBranch->area) : (count($branches) > 1 ? 'Multi-Branch Rollup (' . count($branches) . ')' : 'Workshop Overview') }}
+                </span>
+                <span class="text-[11px] font-semibold text-[var(--muted-foreground)]" x-text="'Window: ' + (periods.find(p => p.key === period)?.label || 'All Time')">
+                    Window: {{ $vaPeriod === 'all' ? 'All Time' : strtoupper($vaPeriod) }}
+                </span>
+                <span x-show="loading" x-cloak class="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-dark)]">
+                    <i class="fa-solid fa-spinner fa-spin"></i> Updating...
+                </span>
+                <span x-show="error" x-cloak class="text-[11px] font-semibold text-rose-700" x-text="error"></span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+                <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-0.5 text-[11px]" role="group" aria-label="Analytics Period Filter">
+                    <template x-for="p in periods" :key="p.key">
+                        <button
+                            type="button"
+                            @click="setPeriod(p.key)"
+                            :disabled="loading"
+                            :aria-pressed="period === p.key"
+                            :class="period === p.key ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--mint-200)] font-semibold'"
+                            class="rounded-md px-2.5 py-1 transition whitespace-nowrap"
+                            x-text="p.label"
+                        ></button>
+                    </template>
+                </div>
+
+                <a
+                    href="{{ $vaExportHref }}"
+                    :href="exportUrl"
+                    class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition whitespace-nowrap"
+                >
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span>Export CSV</span>
+                </a>
+            </div>
+        </div>
+
         <!-- 4 Summary KPI Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             <div class="meramot-card p-3 sm:p-5 min-w-0 shadow-sm">
@@ -466,69 +692,485 @@
             </div>
         </div>
 
-        @php
-            $va = $vendorAnalytics ?? [];
-            $vaFeePct = rtrim(rtrim(number_format((float) ($va['commission_rate_pct'] ?? $vendorProfile->effectiveCommissionRatePct()), 2), '0'), '.');
-            $vaTrend = $va['earnings_trend'] ?? [];
-            $vaDir = $vaTrend['direction'] ?? 'STEADY';
-            $vaDelta = (float) ($vaTrend['rate_delta_pct'] ?? 0);
-            $vaSvc = $va['services'] ?? [];
-            $vaParts = $va['spare_parts'] ?? [];
-        @endphp
-
-        <!-- Exclusive 5%–10% Fee Tier Banner & Chronological Workshop Earnings Graph -->
-        <div class="meramot-card p-4 sm:p-6 shadow-sm space-y-4">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
-                <div class="space-y-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="rounded bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--accent-foreground)]">
-                            Workshop Base Rate: {{ $vaFeePct }}%
-                        </span>
-                        <span class="rounded px-2.5 py-0.5 text-[10px] font-bold border {{ $vaDir === 'UP' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : ($vaDir === 'DOWN' ? 'bg-rose-100 text-rose-900 border-rose-300' : 'bg-[var(--mint-100)] text-[var(--accent-dark)] border-[var(--border)]') }}">
-                            {{ $vaTrend['trend_label'] ?? 'Steady ●' }} ({{ $vaDelta > 0 ? '+' : '' }}{{ $vaDelta }}%)
-                        </span>
-                    </div>
-                    <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Workshop Revenue Growth &amp; Performance Analytics</h2>
-                    <p class="text-[11px] sm:text-xs text-[var(--muted-foreground)]">
-                        Your listed service and spare part prices are settled in full to your workshop balance; customer service fees and courier logistics are billed separately at checkout.
-                    </p>
+        <!-- R15 Detailed Performance KPI Cards (Win Rate, Net vs Offsets, Turnaround & SLA, Ratings Distribution) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 text-xs">
+            <!-- Bid Win Rate -->
+            <div class="meramot-card p-3.5 sm:p-5 min-w-0 shadow-sm space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Bid Win Rate</span>
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-gavel text-xs"></i></span>
                 </div>
-                <div class="grid grid-cols-2 gap-2 text-xs shrink-0">
-                    <div class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/55 px-3 py-2 text-center">
-                        <span class="block text-[9px] font-bold uppercase text-[var(--muted-foreground)]">Period Earnings</span>
-                        <span class="font-mono font-bold text-[var(--accent-dark)]">৳{{ number_format($vaTrend['total_earning'] ?? 0, 0) }}</span>
+                <div class="text-xl sm:text-2xl font-bold text-[var(--accent-dark)] font-mono" x-text="Number(analytics.bidding?.win_rate_pct ?? 0).toFixed(1) + '%'">
+                    {{ number_format((float) ($vaBidding['win_rate_pct'] ?? 0), 1) }}%
+                </div>
+                <p class="text-[11px] font-semibold text-[var(--foreground)]" x-text="formatNumber(analytics.bidding?.accepted_bids ?? 0) + ' / ' + formatNumber(analytics.bidding?.total_bids ?? 0) + ' bids accepted'">
+                    {{ $vaBidding['accepted_bids'] ?? 0 }} / {{ $vaBidding['total_bids'] ?? 0 }} bids accepted
+                </p>
+                <div class="flex flex-wrap gap-1.5 text-[10px] text-[var(--muted-foreground)]">
+                    <span class="rounded bg-[var(--mint-100)] px-1.5 py-0.5 border border-[var(--border)]" x-text="'Active: ' + formatNumber(analytics.bidding?.active_bids ?? 0)">Active: {{ $vaBidding['active_bids'] ?? 0 }}</span>
+                    <span class="rounded bg-[var(--mint-100)] px-1.5 py-0.5 border border-[var(--border)]" x-text="'Declined: ' + formatNumber(analytics.bidding?.declined_bids ?? 0)">Declined: {{ $vaBidding['declined_bids'] ?? 0 }}</span>
+                </div>
+            </div>
+
+            <!-- Revenue & Net Earnings vs Counter-Cash Offset -->
+            <div class="meramot-card p-3.5 sm:p-5 min-w-0 shadow-sm space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Period Net After Offsets</span>
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800"><i class="fa-solid fa-scale-balanced text-xs"></i></span>
+                </div>
+                <div class="text-xl sm:text-2xl font-bold text-[var(--foreground)] font-mono whitespace-nowrap" x-text="'৳' + formatMoney(analytics.financials?.period_net_earnings_after_offsets ?? 0)">
+                    ৳{{ number_format((float) ($vaFin['period_net_earnings_after_offsets'] ?? 0), 2) }}
+                </div>
+                <div class="space-y-0.5 text-[11px]">
+                    <div class="flex justify-between gap-2">
+                        <span class="text-[var(--muted-foreground)]">Period Revenue</span>
+                        <span class="font-mono font-semibold text-[var(--foreground)]" x-text="'৳' + formatMoney(analytics.financials?.period_revenue ?? 0)">৳{{ number_format((float) ($vaFin['period_revenue'] ?? 0), 2) }}</span>
                     </div>
-                    <div class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/55 px-3 py-2 text-center">
-                        <span class="block text-[9px] font-bold uppercase text-[var(--muted-foreground)]">Paid Orders</span>
-                        <span class="font-mono font-bold text-[var(--foreground)]">{{ $vaTrend['total_orders'] ?? 0 }}</span>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-[var(--muted-foreground)]">Counter-Cash Offset</span>
+                        <span class="font-mono font-semibold text-amber-700" x-text="'-৳' + formatMoney(analytics.financials?.period_counter_cash_commission_offset ?? 0)">-৳{{ number_format((float) ($vaFin['period_counter_cash_commission_offset'] ?? 0), 2) }}</span>
                     </div>
                 </div>
             </div>
 
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/35 p-3">
-                <svg viewBox="0 0 {{ $vaTrend['svg_width'] ?? 640 }} {{ $vaTrend['svg_height'] ?? 170 }}" class="w-full h-36 sm:h-44 overflow-visible" role="img" aria-label="Vendor Earnings Trend Chart">
-                    <defs>
-                        <linearGradient id="meramotVendorGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="#047857" stop-opacity="0.28"/>
-                            <stop offset="100%" stop-color="#047857" stop-opacity="0.02"/>
-                        </linearGradient>
-                    </defs>
-                    @foreach([18, 60, 102, 146] as $gy)
-                        <line x1="30" y1="{{ $gy }}" x2="610" y2="{{ $gy }}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="4 4"/>
-                    @endforeach
-                    @if(!empty($vaTrend['area_earning']))
-                        <polygon points="{{ $vaTrend['area_earning'] }}" fill="url(#meramotVendorGrad)"/>
+            <!-- Turnaround & SLA Compliance -->
+            <div class="meramot-card p-3.5 sm:p-5 min-w-0 shadow-sm space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Turnaround &amp; SLA</span>
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-stopwatch text-xs"></i></span>
+                </div>
+                <div class="flex items-baseline gap-1.5">
+                    <span class="text-xl sm:text-2xl font-bold text-[var(--foreground)] font-mono" x-text="Number(analytics.turnaround_sla?.avg_turnaround_hours ?? 0).toFixed(1) + 'h'">
+                        {{ number_format((float) ($vaTurnaround['avg_turnaround_hours'] ?? 0), 1) }}h
+                    </span>
+                    <span class="text-xs font-mono text-[var(--muted-foreground)]" x-text="'(' + Number(analytics.turnaround_sla?.avg_turnaround_days ?? 0).toFixed(2) + 'd)'">
+                        ({{ number_format((float) ($vaTurnaround['avg_turnaround_days'] ?? 0), 2) }}d)
+                    </span>
+                </div>
+                <p class="text-[11px] font-semibold text-[var(--accent-dark)]"
+                   x-text="analytics.turnaround_sla?.sla_compliance_pct !== null && analytics.turnaround_sla?.sla_compliance_pct !== undefined
+                        ? Number(analytics.turnaround_sla.sla_compliance_pct).toFixed(1) + '% SLA On-Time (' + formatNumber(analytics.turnaround_sla.sla_on_time_jobs) + '/' + formatNumber(analytics.turnaround_sla.sla_evaluated_jobs) + ')'
+                        : 'No SLA-tracked jobs in window'">
+                    @if(($vaTurnaround['sla_compliance_pct'] ?? null) !== null)
+                        {{ number_format((float) $vaTurnaround['sla_compliance_pct'], 1) }}% SLA On-Time ({{ $vaTurnaround['sla_on_time_jobs'] ?? 0 }}/{{ $vaTurnaround['sla_evaluated_jobs'] ?? 0 }})
+                    @else
+                        No SLA-tracked jobs in window
                     @endif
-                    @if(!empty($vaTrend['polyline_earning']))
-                        <polyline fill="none" stroke="#047857" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ $vaTrend['polyline_earning'] }}"/>
-                    @endif
-                    @foreach(($vaTrend['points'] ?? []) as $pt)
-                        <circle cx="{{ $pt['x'] }}" cy="{{ $pt['y'] }}" r="4.5" fill="#047857" stroke="#ffffff" stroke-width="1.5">
-                            <title>{{ $pt['label'] }}: ৳{{ number_format($pt['earning'], 2) }} ({{ $pt['orders'] }} paid orders)</title>
-                        </circle>
-                        <text x="{{ $pt['x'] }}" y="164" text-anchor="middle" fill="currentColor" opacity="0.68" font-size="10" font-weight="700">{{ $pt['label'] }}</text>
+                </p>
+                <div class="flex flex-wrap gap-1.5 text-[10px] text-[var(--muted-foreground)]">
+                    <span class="rounded bg-[var(--mint-100)] px-1.5 py-0.5 border border-[var(--border)]" x-text="'Completed: ' + formatNumber(analytics.turnaround_sla?.completed_jobs ?? 0)">Completed: {{ $vaTurnaround['completed_jobs'] ?? 0 }}</span>
+                    <span class="rounded bg-[var(--mint-100)] px-1.5 py-0.5 border border-[var(--border)]" x-text="'Active: ' + formatNumber(analytics.turnaround_sla?.active_jobs ?? 0)">Active: {{ $vaTurnaround['active_jobs'] ?? 0 }}</span>
+                </div>
+            </div>
+
+            <!-- Ratings & 5->1 Star Distribution -->
+            <div class="meramot-card p-3.5 sm:p-5 min-w-0 shadow-sm space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Ratings Breakdown</span>
+                    <span class="flex items-center gap-1 font-bold text-amber-600 text-xs">
+                        <span>★</span>
+                        <span x-text="Number(analytics.ratings?.average_rating ?? 0).toFixed(2)">{{ number_format((float) ($vaRatings['average_rating'] ?? 0), 2) }}</span>
+                        <span class="text-[10px] text-[var(--muted-foreground)] font-normal" x-text="'(' + formatNumber(analytics.ratings?.total_reviews ?? 0) + ')'">({{ $vaRatings['total_reviews'] ?? 0 }})</span>
+                    </span>
+                </div>
+                <div class="space-y-1">
+                    @foreach(['5', '4', '3', '2', '1'] as $starKey)
+                        @php
+                            $sDist = $vaRatings['star_distribution'] ?? [];
+                            $sCount = (int) ($sDist[$starKey] ?? 0);
+                            $sSum = max(1, array_sum(array_map('intval', $sDist)));
+                            $sWidth = $sCount > 0 ? round(($sCount / $sSum) * 100) : 0;
+                        @endphp
+                        <div class="flex items-center gap-2 text-[10px]">
+                            <span class="w-5 font-bold text-[var(--foreground)] shrink-0">{{ $starKey }}★</span>
+                            <div class="flex-1 h-1.5 rounded-full bg-[var(--mint-100)] overflow-hidden">
+                                <div class="h-full rounded-full bg-amber-500 transition-all duration-300" style="width: {{ $sWidth }}%" :style="'width: ' + starBarWidth('{{ $starKey }}') + '%'"></div>
+                            </div>
+                            <span class="w-6 text-right font-mono text-[var(--muted-foreground)] shrink-0" x-text="formatNumber(analytics.ratings?.star_distribution?.['{{ $starKey }}'] ?? 0)">{{ $sCount }}</span>
+                        </div>
                     @endforeach
-                </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- Financial Settlement Strip: Period vs Lifetime Escrow Wallet -->
+        <div class="meramot-card p-4 sm:p-5 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div class="rounded-lg border border-[var(--border)] p-3.5 space-y-2" style="background-color: color-mix(in srgb, var(--mint-100) 45%, transparent);">
+                <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+                    <h3 class="font-bold text-[var(--foreground)]">Period Financial Summary</h3>
+                    <span class="text-[10px] font-bold uppercase text-[var(--accent-dark)]" x-text="periods.find(p => p.key === period)?.label || 'All Time'">{{ $vaPeriod === 'all' ? 'All Time' : strtoupper($vaPeriod) }}</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Gross Revenue</span>
+                        <span class="font-mono font-bold text-[var(--foreground)]" x-text="'৳' + formatMoney(analytics.financials?.period_revenue ?? 0)">৳{{ number_format((float) ($vaFin['period_revenue'] ?? 0), 2) }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Counter-Cash Gross</span>
+                        <span class="font-mono font-bold text-[var(--foreground)]" x-text="'৳' + formatMoney(analytics.financials?.period_counter_cash_gross ?? 0)">৳{{ number_format((float) ($vaFin['period_counter_cash_gross'] ?? 0), 2) }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Counter-Cash Offset</span>
+                        <span class="font-mono font-bold text-amber-700" x-text="'-৳' + formatMoney(analytics.financials?.period_counter_cash_commission_offset ?? 0)">-৳{{ number_format((float) ($vaFin['period_counter_cash_commission_offset'] ?? 0), 2) }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Refund Clawback</span>
+                        <span class="font-mono font-bold text-rose-700" x-text="'-৳' + formatMoney(analytics.financials?.period_refund_clawback ?? 0)">-৳{{ number_format((float) ($vaFin['period_refund_clawback'] ?? 0), 2) }}</span>
+                    </div>
+                    <div class="col-span-2 sm:col-span-2">
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Net Earnings After Offsets</span>
+                        <span class="font-mono font-bold text-[var(--accent-dark)] text-sm" x-text="'৳' + formatMoney(analytics.financials?.period_net_earnings_after_offsets ?? 0)">৳{{ number_format((float) ($vaFin['period_net_earnings_after_offsets'] ?? 0), 2) }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rounded-lg border border-[var(--border)] p-3.5 space-y-2" style="background-color: color-mix(in srgb, var(--mint-100) 45%, transparent);">
+                <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+                    <h3 class="font-bold text-[var(--foreground)]">Lifetime Escrow Wallet</h3>
+                    <button type="button" @click="activeTab = 'payouts'" class="text-[11px] font-bold text-[var(--accent-dark)] hover:underline">Manage Payouts &rarr;</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Net Allocated</span>
+                        <span class="font-mono font-bold text-[var(--foreground)]" x-text="'৳' + formatMoney(analytics.financials?.lifetime_escrow?.net_allocated ?? 0)">৳{{ number_format((float) ($vaLifetime['net_allocated'] ?? 0), 2) }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Counter-Cash Offset</span>
+                        <span class="font-mono font-bold text-amber-700" x-text="'-৳' + formatMoney(analytics.financials?.lifetime_escrow?.counter_cash_commission_offset ?? 0)">-৳{{ number_format((float) ($vaLifetime['counter_cash_commission_offset'] ?? 0), 2) }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Paid Out</span>
+                        <span class="font-mono font-bold text-[var(--foreground)]" x-text="'৳' + formatMoney(analytics.financials?.lifetime_escrow?.paid_out ?? 0)">৳{{ number_format((float) ($vaLifetime['paid_out'] ?? 0), 2) }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Pending Payouts</span>
+                        <span class="font-mono font-bold text-[var(--foreground)]" x-text="'৳' + formatMoney(analytics.financials?.lifetime_escrow?.pending_requested ?? 0)">৳{{ number_format((float) ($vaLifetime['pending_requested'] ?? 0), 2) }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Unsettled Balance</span>
+                        <span class="font-mono font-bold text-[var(--foreground)]" x-text="'৳' + formatMoney(analytics.financials?.lifetime_escrow?.unsettled_balance ?? 0)">৳{{ number_format((float) ($vaLifetime['unsettled_balance'] ?? 0), 2) }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-[var(--muted-foreground)]">Available to Request</span>
+                        <span class="font-mono font-bold text-emerald-700 text-sm" x-text="'৳' + formatMoney(analytics.financials?.lifetime_escrow?.available_to_request ?? 0)">৳{{ number_format((float) ($vaLifetime['available_to_request'] ?? 0), 2) }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive Charts Grid: Revenue/Orders/Offset Trend + 4-Archetype Breakdown -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+            <!-- Interactive Chronological Workshop Trend Chart -->
+            <div class="meramot-card p-4 sm:p-6 shadow-sm space-y-4 lg:col-span-7">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--accent-foreground)]">
+                                Workshop Base Rate: {{ $vaFeePct }}%
+                            </span>
+                            <span
+                                class="rounded px-2.5 py-0.5 text-[10px] font-bold border"
+                                :class="(analytics.earnings_trend?.direction === 'UP') ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : ((analytics.earnings_trend?.direction === 'DOWN') ? 'bg-rose-100 text-rose-900 border-rose-300' : 'bg-[var(--mint-100)] text-[var(--accent-dark)] border-[var(--border)]')"
+                                x-text="(analytics.earnings_trend?.trend_label || 'Steady ●') + ' (' + ((Number(analytics.earnings_trend?.rate_delta_pct || 0) > 0 ? '+' : '') + Number(analytics.earnings_trend?.rate_delta_pct || 0) + '%') + ')'"
+                            >
+                                {{ $vaTrend['trend_label'] ?? 'Steady ●' }} ({{ $vaDelta > 0 ? '+' : '' }}{{ $vaDelta }}%)
+                            </span>
+                        </div>
+                        <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Workshop Revenue Growth &amp; Performance Analytics</h2>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1.5 text-xs shrink-0">
+                        <div class="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-center" style="background-color: color-mix(in srgb, var(--mint-100) 55%, transparent);">
+                            <span class="block text-[9px] font-bold uppercase text-[var(--muted-foreground)]">Earnings</span>
+                            <span class="font-mono font-bold text-[var(--accent-dark)]" x-text="'৳' + formatMoney(analytics.earnings_trend?.total_earning ?? 0, 0)">৳{{ number_format($vaTrend['total_earning'] ?? 0, 0) }}</span>
+                        </div>
+                        <div class="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-center" style="background-color: color-mix(in srgb, var(--mint-100) 55%, transparent);">
+                            <span class="block text-[9px] font-bold uppercase text-[var(--muted-foreground)]">Orders</span>
+                            <span class="font-mono font-bold text-[var(--foreground)]" x-text="formatNumber(analytics.earnings_trend?.total_orders ?? 0)">{{ $vaTrend['total_orders'] ?? 0 }}</span>
+                        </div>
+                        <div class="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-center" style="background-color: color-mix(in srgb, var(--mint-100) 55%, transparent);">
+                            <span class="block text-[9px] font-bold uppercase text-[var(--muted-foreground)]">Cash Offset</span>
+                            <span class="font-mono font-bold text-amber-700" x-text="'৳' + formatMoney(analytics.earnings_trend?.total_counter_cash_offset ?? 0, 0)">৳{{ number_format($vaTrend['total_counter_cash_offset'] ?? 0, 0) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Metric Switcher & Point Inspector -->
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-0.5" role="group" aria-label="Trend Chart Metric">
+                        <template x-for="m in metrics" :key="m.key">
+                            <button
+                                type="button"
+                                @click="chartMetric = m.key; hoveredIndex = null"
+                                :class="chartMetric === m.key ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--mint-200)] font-semibold'"
+                                class="rounded-md px-2.5 py-1 transition whitespace-nowrap"
+                                x-text="m.label"
+                            ></button>
+                        </template>
+                    </div>
+                    <div class="text-[11px] font-mono text-[var(--muted-foreground)] min-h-[1.25rem]">
+                        <template x-if="activePoint">
+                            <span class="inline-flex flex-wrap items-center gap-2 rounded border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-0.5 text-[var(--foreground)] font-semibold">
+                                <strong x-text="activePoint.label"></strong>
+                                <span x-text="'৳' + formatMoney(activePoint.earning)"></span>
+                                <span>&bull;</span>
+                                <span x-text="formatNumber(activePoint.orders) + ' orders'"></span>
+                                <span>&bull;</span>
+                                <span class="text-amber-700" x-text="'Offset ৳' + formatMoney(activePoint.counter_cash_offset)"></span>
+                            </span>
+                        </template>
+                        <template x-if="!activePoint">
+                            <span>Tap or hover any point to inspect values</span>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="rounded-lg border border-[var(--border)] p-3" style="background-color: color-mix(in srgb, var(--mint-100) 35%, transparent);">
+                    <svg
+                        viewBox="0 0 {{ $vaTrend['svg_width'] ?? 640 }} {{ $vaTrend['svg_height'] ?? 170 }}"
+                        :viewBox="'0 0 ' + chartModel.svgW + ' ' + chartModel.svgH"
+                        class="w-full h-36 sm:h-44 overflow-visible"
+                        role="img"
+                        aria-label="Vendor Earnings Trend Chart"
+                    >
+                        <defs>
+                            <linearGradient id="meramotVendorGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#047857" :stop-color="activeMetricMeta.color" stop-opacity="0.28"/>
+                                <stop offset="100%" stop-color="#047857" :stop-color="activeMetricMeta.color" stop-opacity="0.02"/>
+                            </linearGradient>
+                        </defs>
+                        @foreach([18, 60, 102, 146] as $gy)
+                            <line x1="30" y1="{{ $gy }}" x2="610" y2="{{ $gy }}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="4 4"/>
+                        @endforeach
+                        @if(!empty($vaTrend['area_earning']))
+                            <polygon points="{{ $vaTrend['area_earning'] }}" :points="chartModel.area" fill="url(#meramotVendorGrad)"/>
+                        @else
+                            <polygon points="" :points="chartModel.area" fill="url(#meramotVendorGrad)"/>
+                        @endif
+                        @if(!empty($vaTrend['polyline_earning']))
+                            <polyline fill="none" stroke="#047857" :stroke="activeMetricMeta.color" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="{{ $vaTrend['polyline_earning'] }}" :points="chartModel.polyline"/>
+                        @else
+                            <polyline fill="none" stroke="#047857" :stroke="activeMetricMeta.color" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="" :points="chartModel.polyline"/>
+                        @endif
+                        @php $ssrTrendPoints = $vaTrend['points'] ?? []; @endphp
+                        @for($pIdx = 0; $pIdx < 12; $pIdx++)
+                            @php $ssrPt = $ssrTrendPoints[$pIdx] ?? null; @endphp
+                            <g x-show="Boolean(chartModel.points[{{ $pIdx }}])" @if(!$ssrPt) x-cloak @endif>
+                                <circle
+                                    cx="{{ $ssrPt['x'] ?? 0 }}"
+                                    cy="{{ $ssrPt['y'] ?? 0 }}"
+                                    :cx="chartModel.points[{{ $pIdx }}]?.x ?? 0"
+                                    :cy="chartModel.points[{{ $pIdx }}]?.y ?? 0"
+                                    :r="hoveredIndex === {{ $pIdx }} ? 6.5 : 4.5"
+                                    r="4.5"
+                                    fill="#047857"
+                                    :fill="activeMetricMeta.color"
+                                    stroke="#ffffff"
+                                    stroke-width="1.5"
+                                ></circle>
+                                <circle
+                                    cx="{{ $ssrPt['x'] ?? 0 }}"
+                                    cy="{{ $ssrPt['y'] ?? 0 }}"
+                                    :cx="chartModel.points[{{ $pIdx }}]?.x ?? 0"
+                                    :cy="chartModel.points[{{ $pIdx }}]?.y ?? 0"
+                                    r="14"
+                                    fill="transparent"
+                                    class="cursor-pointer"
+                                    tabindex="0"
+                                    @mouseenter="hoveredIndex = {{ $pIdx }}"
+                                    @focus="hoveredIndex = {{ $pIdx }}"
+                                    @click="hoveredIndex = (hoveredIndex === {{ $pIdx }} ? null : {{ $pIdx }})"
+                                >
+                                    <title>{{ $ssrPt ? ($ssrPt['label'] . ': ৳' . number_format($ssrPt['earning'], 2) . ' (' . $ssrPt['orders'] . ' orders)') : '' }}</title>
+                                </circle>
+                                <text
+                                    x="{{ $ssrPt['x'] ?? 0 }}"
+                                    :x="chartModel.points[{{ $pIdx }}]?.x ?? 0"
+                                    y="164"
+                                    text-anchor="middle"
+                                    fill="currentColor"
+                                    opacity="0.72"
+                                    font-size="10"
+                                    font-weight="700"
+                                    x-text="chartModel.points[{{ $pIdx }}]?.label ?? ''"
+                                >{{ $ssrPt['label'] ?? '' }}</text>
+                            </g>
+                        @endfor
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 4-Archetype Breakdown Interactive Chart -->
+            <div class="meramot-card p-4 sm:p-6 shadow-sm space-y-3.5 lg:col-span-5 text-xs">
+                <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Order Archetype Mix</h3>
+                        <p class="text-[11px] text-[var(--muted-foreground)]">Orders and revenue across all 4 fulfillment workflows.</p>
+                    </div>
+                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">4 Workflows</span>
+                </div>
+
+                <div class="space-y-3">
+                    @foreach($vaArchetypes as $archIdx => $arch)
+                        @php
+                            $archCode = (string) ($arch['archetype'] ?? 'CUSTOM_REPAIR_BID');
+                            $archShare = (float) ($arch['share_pct'] ?? 0);
+                            $archBarColor = match ($archCode) {
+                                'SPARE_PART_RETAIL' => 'bg-emerald-600',
+                                'SPARE_PART_WITH_INSTALL' => 'bg-teal-600',
+                                'DIRECT_SERVICE_PACKAGE' => 'bg-sky-600',
+                                default => 'bg-amber-600',
+                            };
+                        @endphp
+                        <div
+                            @click="selectedArchetype = (selectedArchetype === '{{ $archCode }}' ? null : '{{ $archCode }}')"
+                            :class="selectedArchetype === '{{ $archCode }}' ? 'border-[var(--accent-dark)]' : 'border-[var(--border)]'"
+                            :style="selectedArchetype === '{{ $archCode }}' ? 'background-color: color-mix(in srgb, var(--mint-100) 75%, transparent);' : 'background-color: color-mix(in srgb, var(--mint-100) 35%, transparent);'"
+                            class="rounded-lg border p-2.5 space-y-1.5 cursor-pointer transition"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-[var(--foreground)]">{{ $arch['label'] }}</span>
+                                <span class="font-mono font-bold text-[var(--accent-dark)]" x-text="Number(analytics.archetype_breakdown?.[{{ $archIdx }}]?.share_pct ?? 0).toFixed(1) + '%'">
+                                    {{ number_format($archShare, 1) }}%
+                                </span>
+                            </div>
+                            <div class="h-2 w-full rounded-full bg-[var(--card)] overflow-hidden border" style="border-color: color-mix(in srgb, var(--border) 50%, transparent);">
+                                <div
+                                    class="h-full rounded-full transition-all duration-300 {{ $archBarColor }}"
+                                    style="width: {{ max(0, min(100, $archShare)) }}%"
+                                    :style="'width: ' + Math.max(0, Math.min(100, Number(analytics.archetype_breakdown?.[{{ $archIdx }}]?.share_pct ?? 0))) + '%'"
+                                ></div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--muted-foreground)]">
+                                <span x-text="formatNumber(analytics.archetype_breakdown?.[{{ $archIdx }}]?.total_orders ?? 0) + ' orders (' + formatNumber(analytics.archetype_breakdown?.[{{ $archIdx }}]?.completed_orders ?? 0) + ' done, ' + formatNumber(analytics.archetype_breakdown?.[{{ $archIdx }}]?.active_orders ?? 0) + ' active)'">
+                                    {{ $arch['total_orders'] ?? 0 }} orders ({{ $arch['completed_orders'] ?? 0 }} done, {{ $arch['active_orders'] ?? 0 }} active)
+                                </span>
+                                <span class="font-mono font-bold text-[var(--foreground)]" x-text="'৳' + formatMoney(analytics.archetype_breakdown?.[{{ $archIdx }}]?.revenue ?? 0)">
+                                    ৳{{ number_format((float) ($arch['revenue'] ?? 0), 2) }}
+                                </span>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
+        <!-- Multi-Branch Rollup Comparison Table & Mobile Cards -->
+        <div class="meramot-card p-4 sm:p-6 shadow-sm space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
+                <div>
+                    <h3 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Multi-Branch Performance Rollup</h3>
+                    <p class="text-[11px] text-[var(--muted-foreground)]">Compare bids, orders, revenue, counter-cash offsets, turnaround, and ratings across branches.</p>
+                </div>
+                <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]" x-text="formatNumber((analytics.branch_rollup || []).length) + ' Branch(es)'">
+                    {{ count($vaRollup) }} Branch(es)
+                </span>
+            </div>
+
+            <!-- Desktop / Tablet Horizontal Table -->
+            <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-[var(--border)] text-[10px] font-bold uppercase text-[var(--muted-foreground)]">
+                            <th class="py-2 pr-3">Branch</th>
+                            <th class="py-2 px-2 text-right whitespace-nowrap">Bids (Win %)</th>
+                            <th class="py-2 px-2 text-right whitespace-nowrap">Orders</th>
+                            <th class="py-2 px-2 text-right whitespace-nowrap">Gross Rev</th>
+                            <th class="py-2 px-2 text-right whitespace-nowrap">Cash Offset</th>
+                            <th class="py-2 px-2 text-right whitespace-nowrap">Unsettled</th>
+                            <th class="py-2 px-2 text-right whitespace-nowrap">Turnaround</th>
+                            <th class="py-2 px-2 text-right whitespace-nowrap">Rating</th>
+                            <th class="py-2 pl-2 text-right whitespace-nowrap">Scope</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[var(--border)]">
+                        @forelse($vaRollup as $bIdx => $bRow)
+                            <tr class="hover:bg-[var(--mint-100)] transition">
+                                <td class="py-2.5 pr-3">
+                                    <div class="font-bold text-[var(--foreground)]">{{ $bRow['branch_tag'] ?: $bRow['name'] }}</div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)]">{{ $bRow['area'] ? $bRow['area'] . ', ' : '' }}{{ $bRow['city'] }}</div>
+                                </td>
+                                <td class="py-2.5 px-2 text-right font-mono whitespace-nowrap" x-text="formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.accepted_bids ?? 0) + '/' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.total_bids ?? 0) + ' (' + Number(analytics.branch_rollup?.[{{ $bIdx }}]?.win_rate_pct ?? 0).toFixed(1) + '%)'">
+                                    {{ $bRow['accepted_bids'] }}/{{ $bRow['total_bids'] }} ({{ number_format((float) $bRow['win_rate_pct'], 1) }}%)
+                                </td>
+                                <td class="py-2.5 px-2 text-right font-mono whitespace-nowrap" x-text="formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.completed_orders ?? 0) + '/' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.total_orders ?? 0)">
+                                    {{ $bRow['completed_orders'] }}/{{ $bRow['total_orders'] }}
+                                </td>
+                                <td class="py-2.5 px-2 text-right font-mono font-semibold text-[var(--foreground)] whitespace-nowrap" x-text="'৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.gross_revenue ?? 0)">
+                                    ৳{{ number_format((float) $bRow['gross_revenue'], 2) }}
+                                </td>
+                                <td class="py-2.5 px-2 text-right font-mono text-amber-700 whitespace-nowrap" x-text="'-৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.counter_cash_commission_offset ?? 0)">
+                                    -৳{{ number_format((float) $bRow['counter_cash_commission_offset'], 2) }}
+                                </td>
+                                <td class="py-2.5 px-2 text-right font-mono font-bold text-[var(--accent-dark)] whitespace-nowrap" x-text="'৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.unsettled_balance ?? 0)">
+                                    ৳{{ number_format((float) $bRow['unsettled_balance'], 2) }}
+                                </td>
+                                <td class="py-2.5 px-2 text-right font-mono whitespace-nowrap" x-text="Number(analytics.branch_rollup?.[{{ $bIdx }}]?.avg_turnaround_hours ?? 0).toFixed(1) + 'h'">
+                                    {{ number_format((float) $bRow['avg_turnaround_hours'], 1) }}h
+                                </td>
+                                <td class="py-2.5 px-2 text-right font-mono whitespace-nowrap" x-text="'★ ' + Number(analytics.branch_rollup?.[{{ $bIdx }}]?.avg_rating ?? 0).toFixed(2) + ' (' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.review_count ?? 0) + ')'">
+                                    ★ {{ number_format((float) $bRow['avg_rating'], 2) }} ({{ $bRow['review_count'] }})
+                                </td>
+                                <td class="py-2.5 pl-2 text-right whitespace-nowrap">
+                                    <a href="/vendor/dashboard?shop_id={{ $bRow['shop_id'] }}" class="inline-flex items-center rounded border border-[var(--border)] bg-[var(--mint-100)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                                        Open Branch
+                                    </a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="9" class="py-5 text-center text-[var(--muted-foreground)]">No branch data available.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Stacked Cards (390px zero horizontal overflow) -->
+            <div class="md:hidden space-y-2.5">
+                @forelse($vaRollup as $bIdx => $bRow)
+                    <div class="rounded-lg border border-[var(--border)] p-3 space-y-2" style="background-color: color-mix(in srgb, var(--mint-100) 40%, transparent);">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-bold text-[var(--foreground)] truncate">{{ $bRow['branch_tag'] ?: $bRow['name'] }}</div>
+                                <div class="text-[10px] text-[var(--muted-foreground)]">{{ $bRow['area'] ? $bRow['area'] . ', ' : '' }}{{ $bRow['city'] }}</div>
+                            </div>
+                            <a href="/vendor/dashboard?shop_id={{ $bRow['shop_id'] }}" class="shrink-0 rounded border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)]">
+                                Open
+                            </a>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-[11px]">
+                            <div>
+                                <span class="block text-[10px] text-[var(--muted-foreground)]">Bids (Win %)</span>
+                                <span class="font-mono font-semibold" x-text="formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.accepted_bids ?? 0) + '/' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.total_bids ?? 0) + ' (' + Number(analytics.branch_rollup?.[{{ $bIdx }}]?.win_rate_pct ?? 0).toFixed(1) + '%)'">
+                                    {{ $bRow['accepted_bids'] }}/{{ $bRow['total_bids'] }} ({{ number_format((float) $bRow['win_rate_pct'], 1) }}%)
+                                </span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-[var(--muted-foreground)]">Gross Revenue</span>
+                                <span class="font-mono font-semibold" x-text="'৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.gross_revenue ?? 0)">৳{{ number_format((float) $bRow['gross_revenue'], 2) }}</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-[var(--muted-foreground)]">Cash Offset</span>
+                                <span class="font-mono font-semibold text-amber-700" x-text="'-৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.counter_cash_commission_offset ?? 0)">-৳{{ number_format((float) $bRow['counter_cash_commission_offset'], 2) }}</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-[var(--muted-foreground)]">Unsettled</span>
+                                <span class="font-mono font-bold text-[var(--accent-dark)]" x-text="'৳' + formatMoney(analytics.branch_rollup?.[{{ $bIdx }}]?.unsettled_balance ?? 0)">৳{{ number_format((float) $bRow['unsettled_balance'], 2) }}</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-[var(--muted-foreground)]">Turnaround</span>
+                                <span class="font-mono" x-text="Number(analytics.branch_rollup?.[{{ $bIdx }}]?.avg_turnaround_hours ?? 0).toFixed(1) + 'h'">{{ number_format((float) $bRow['avg_turnaround_hours'], 1) }}h</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] text-[var(--muted-foreground)]">Rating</span>
+                                <span class="font-mono" x-text="'★ ' + Number(analytics.branch_rollup?.[{{ $bIdx }}]?.avg_rating ?? 0).toFixed(2) + ' (' + formatNumber(analytics.branch_rollup?.[{{ $bIdx }}]?.review_count ?? 0) + ')'">★ {{ number_format((float) $bRow['avg_rating'], 2) }} ({{ $bRow['review_count'] }})</span>
+                            </div>
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-center text-[var(--muted-foreground)] py-3">No branch data available.</p>
+                @endforelse
             </div>
         </div>
 
@@ -541,36 +1183,64 @@
                         <h3 class="font-bold text-sm text-[var(--foreground)]">Services Demand (Sales Volume)</h3>
                         <p class="text-[11px] text-[var(--muted-foreground)]">Spot top-booked repairs and underperforming services to revise or upgrade.</p>
                     </div>
-                    <span class="rounded bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">{{ $vaSvc['total_count'] ?? 0 }} Active</span>
+                    <span class="rounded bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]" x-text="formatNumber(analytics.services?.total_count ?? 0) + ' Active'">{{ $vaSvc['total_count'] ?? 0 }} Active</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20 p-3 space-y-2">
                         <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">▲ Most Demanding</p>
-                        @forelse($vaSvc['most_demanding'] ?? [] as $row)
-                            <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
-                                <div class="font-bold text-[var(--foreground)] leading-snug">{{ $row['name'] }}</div>
-                                <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
-                                    <span class="font-bold text-emerald-700">{{ $row['sales_count'] }} orders</span>
-                                    <span class="font-mono">৳{{ number_format($row['price'], 0) }}</span>
+                        <div x-show="!hasPeriodFetch" class="space-y-2">
+                            @forelse($vaSvc['most_demanding'] ?? [] as $row)
+                                <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug">{{ $row['name'] }}</div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-emerald-700">{{ $row['sales_count'] }} orders</span>
+                                        <span class="font-mono">৳{{ number_format($row['price'], 0) }}</span>
+                                    </div>
                                 </div>
-                            </div>
-                        @empty
-                            <p class="text-[11px] text-[var(--muted-foreground)]">No service listings yet.</p>
-                        @endforelse
+                            @empty
+                                <p class="text-[11px] text-[var(--muted-foreground)]">No service listings yet.</p>
+                            @endforelse
+                        </div>
+                        <div x-show="hasPeriodFetch" x-cloak class="space-y-2">
+                            <template x-for="(row, rIdx) in (analytics.services?.most_demanding || [])" :key="'smd-' + rIdx">
+                                <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug" x-text="row.name"></div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-emerald-700" x-text="formatNumber(row.sales_count) + ' orders'"></span>
+                                        <span class="font-mono" x-text="'৳' + formatMoney(row.price, 0)"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <p x-show="!(analytics.services?.most_demanding || []).length" class="text-[11px] text-[var(--muted-foreground)]">No service listings yet.</p>
+                        </div>
                     </div>
                     <div class="rounded-xl border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 p-3 space-y-2">
                         <p class="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">▼ Least Demanding (Upgrade/Reprice)</p>
-                        @forelse($vaSvc['least_demanding'] ?? [] as $row)
-                            <div class="border-b border-amber-200/60 last:border-0 pb-1.5 last:pb-0">
-                                <div class="font-bold text-[var(--foreground)] leading-snug">{{ $row['name'] }}</div>
-                                <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
-                                    <span class="font-bold text-amber-700">{{ $row['sales_count'] }} orders</span>
-                                    <span class="font-mono">৳{{ number_format($row['price'], 0) }}</span>
+                        <div x-show="!hasPeriodFetch" class="space-y-2">
+                            @forelse($vaSvc['least_demanding'] ?? [] as $row)
+                                <div class="border-b border-amber-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug">{{ $row['name'] }}</div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-amber-700">{{ $row['sales_count'] }} orders</span>
+                                        <span class="font-mono">৳{{ number_format($row['price'], 0) }}</span>
+                                    </div>
                                 </div>
-                            </div>
-                        @empty
-                            <p class="text-[11px] text-[var(--muted-foreground)]">No service listings yet.</p>
-                        @endforelse
+                            @empty
+                                <p class="text-[11px] text-[var(--muted-foreground)]">No service listings yet.</p>
+                            @endforelse
+                        </div>
+                        <div x-show="hasPeriodFetch" x-cloak class="space-y-2">
+                            <template x-for="(row, rIdx) in (analytics.services?.least_demanding || [])" :key="'sld-' + rIdx">
+                                <div class="border-b border-amber-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug" x-text="row.name"></div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-amber-700" x-text="formatNumber(row.sales_count) + ' orders'"></span>
+                                        <span class="font-mono" x-text="'৳' + formatMoney(row.price, 0)"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <p x-show="!(analytics.services?.least_demanding || []).length" class="text-[11px] text-[var(--muted-foreground)]">No service listings yet.</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -587,31 +1257,59 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20 p-3 space-y-2">
                         <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">★ Most Popular (Top Rated)</p>
-                        @forelse($vaSvc['most_popular'] ?? [] as $row)
-                            <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
-                                <div class="font-bold text-[var(--foreground)] leading-snug">{{ $row['name'] }}</div>
-                                <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
-                                    <span class="font-bold text-amber-600">{{ $row['avg_rating'] !== null ? '★ ' . number_format($row['avg_rating'], 1) : 'No ratings' }}</span>
-                                    <span>{{ $row['review_count'] }} reviews</span>
+                        <div x-show="!hasPeriodFetch" class="space-y-2">
+                            @forelse($vaSvc['most_popular'] ?? [] as $row)
+                                <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug">{{ $row['name'] }}</div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-amber-600">{{ $row['avg_rating'] !== null ? '★ ' . number_format($row['avg_rating'], 1) : 'No ratings' }}</span>
+                                        <span>{{ $row['review_count'] }} reviews</span>
+                                    </div>
                                 </div>
-                            </div>
-                        @empty
-                            <p class="text-[11px] text-[var(--muted-foreground)]">No service reviews matched yet.</p>
-                        @endforelse
+                            @empty
+                                <p class="text-[11px] text-[var(--muted-foreground)]">No service reviews matched yet.</p>
+                            @endforelse
+                        </div>
+                        <div x-show="hasPeriodFetch" x-cloak class="space-y-2">
+                            <template x-for="(row, rIdx) in (analytics.services?.most_popular || [])" :key="'smp-' + rIdx">
+                                <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug" x-text="row.name"></div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-amber-600" x-text="row.avg_rating !== null ? '★ ' + Number(row.avg_rating).toFixed(1) : 'No ratings'"></span>
+                                        <span x-text="formatNumber(row.review_count) + ' reviews'"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <p x-show="!(analytics.services?.most_popular || []).length" class="text-[11px] text-[var(--muted-foreground)]">No service reviews matched yet.</p>
+                        </div>
                     </div>
                     <div class="rounded-xl border border-rose-200 bg-rose-50/50 dark:bg-rose-950/20 p-3 space-y-2">
                         <p class="text-[10px] font-semibold uppercase tracking-wider text-rose-800 dark:text-rose-300">▼ Least Popular (Needs Improvement)</p>
-                        @forelse($vaSvc['least_popular'] ?? [] as $row)
-                            <div class="border-b border-rose-200/60 last:border-0 pb-1.5 last:pb-0">
-                                <div class="font-bold text-[var(--foreground)] leading-snug">{{ $row['name'] }}</div>
-                                <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
-                                    <span class="font-bold text-rose-700">{{ $row['avg_rating'] !== null ? '★ ' . number_format($row['avg_rating'], 1) : 'Unrated' }}</span>
-                                    <span>{{ $row['review_count'] }} reviews</span>
+                        <div x-show="!hasPeriodFetch" class="space-y-2">
+                            @forelse($vaSvc['least_popular'] ?? [] as $row)
+                                <div class="border-b border-rose-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug">{{ $row['name'] }}</div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-rose-700">{{ $row['avg_rating'] !== null ? '★ ' . number_format($row['avg_rating'], 1) : 'Unrated' }}</span>
+                                        <span>{{ $row['review_count'] }} reviews</span>
+                                    </div>
                                 </div>
-                            </div>
-                        @empty
-                            <p class="text-[11px] text-[var(--muted-foreground)]">No service reviews matched yet.</p>
-                        @endforelse
+                            @empty
+                                <p class="text-[11px] text-[var(--muted-foreground)]">No service reviews matched yet.</p>
+                            @endforelse
+                        </div>
+                        <div x-show="hasPeriodFetch" x-cloak class="space-y-2">
+                            <template x-for="(row, rIdx) in (analytics.services?.least_popular || [])" :key="'slp-' + rIdx">
+                                <div class="border-b border-rose-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug" x-text="row.name"></div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-rose-700" x-text="row.avg_rating !== null ? '★ ' + Number(row.avg_rating).toFixed(1) : 'Unrated'"></span>
+                                        <span x-text="formatNumber(row.review_count) + ' reviews'"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <p x-show="!(analytics.services?.least_popular || []).length" class="text-[11px] text-[var(--muted-foreground)]">No service reviews matched yet.</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -623,36 +1321,64 @@
                         <h3 class="font-bold text-sm text-[var(--foreground)]">Spare Parts Demand (Units Sold)</h3>
                         <p class="text-[11px] text-[var(--muted-foreground)]">Track fast-moving SKUs to restock vs slow-moving parts to discount or swap.</p>
                     </div>
-                    <span class="rounded bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">{{ $vaParts['total_count'] ?? 0 }} SKUs</span>
+                    <span class="rounded bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]" x-text="formatNumber(analytics.spare_parts?.total_count ?? 0) + ' SKUs'">{{ $vaParts['total_count'] ?? 0 }} SKUs</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20 p-3 space-y-2">
                         <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">▲ Most Demanding Parts</p>
-                        @forelse($vaParts['most_demanding'] ?? [] as $row)
-                            <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
-                                <div class="font-bold text-[var(--foreground)] leading-snug">{{ \Illuminate\Support\Str::limit($row['title'], 44) }}</div>
-                                <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
-                                    <span class="font-bold text-emerald-700">{{ $row['sales_count'] }} sold</span>
-                                    <span class="font-mono">৳{{ number_format($row['price'], 0) }}</span>
+                        <div x-show="!hasPeriodFetch" class="space-y-2">
+                            @forelse($vaParts['most_demanding'] ?? [] as $row)
+                                <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug">{{ \Illuminate\Support\Str::limit($row['title'], 44) }}</div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-emerald-700">{{ $row['sales_count'] }} sold</span>
+                                        <span class="font-mono">৳{{ number_format($row['price'], 0) }}</span>
+                                    </div>
                                 </div>
-                            </div>
-                        @empty
-                            <p class="text-[11px] text-[var(--muted-foreground)]">No spare part listings yet.</p>
-                        @endforelse
+                            @empty
+                                <p class="text-[11px] text-[var(--muted-foreground)]">No spare part listings yet.</p>
+                            @endforelse
+                        </div>
+                        <div x-show="hasPeriodFetch" x-cloak class="space-y-2">
+                            <template x-for="(row, rIdx) in (analytics.spare_parts?.most_demanding || [])" :key="'pmd-' + rIdx">
+                                <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug" x-text="String(row.title || '').slice(0, 44)"></div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-emerald-700" x-text="formatNumber(row.sales_count) + ' sold'"></span>
+                                        <span class="font-mono" x-text="'৳' + formatMoney(row.price, 0)"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <p x-show="!(analytics.spare_parts?.most_demanding || []).length" class="text-[11px] text-[var(--muted-foreground)]">No spare part listings yet.</p>
+                        </div>
                     </div>
                     <div class="rounded-xl border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 p-3 space-y-2">
                         <p class="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">▼ Least Demanding Parts</p>
-                        @forelse($vaParts['least_demanding'] ?? [] as $row)
-                            <div class="border-b border-amber-200/60 last:border-0 pb-1.5 last:pb-0">
-                                <div class="font-bold text-[var(--foreground)] leading-snug">{{ \Illuminate\Support\Str::limit($row['title'], 44) }}</div>
-                                <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
-                                    <span class="font-bold text-amber-700">{{ $row['sales_count'] }} sold</span>
-                                    <span class="font-mono">৳{{ number_format($row['price'], 0) }}</span>
+                        <div x-show="!hasPeriodFetch" class="space-y-2">
+                            @forelse($vaParts['least_demanding'] ?? [] as $row)
+                                <div class="border-b border-amber-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug">{{ \Illuminate\Support\Str::limit($row['title'], 44) }}</div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-amber-700">{{ $row['sales_count'] }} sold</span>
+                                        <span class="font-mono">৳{{ number_format($row['price'], 0) }}</span>
+                                    </div>
                                 </div>
-                            </div>
-                        @empty
-                            <p class="text-[11px] text-[var(--muted-foreground)]">No spare part listings yet.</p>
-                        @endforelse
+                            @empty
+                                <p class="text-[11px] text-[var(--muted-foreground)]">No spare part listings yet.</p>
+                            @endforelse
+                        </div>
+                        <div x-show="hasPeriodFetch" x-cloak class="space-y-2">
+                            <template x-for="(row, rIdx) in (analytics.spare_parts?.least_demanding || [])" :key="'pld-' + rIdx">
+                                <div class="border-b border-amber-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug" x-text="String(row.title || '').slice(0, 44)"></div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-amber-700" x-text="formatNumber(row.sales_count) + ' sold'"></span>
+                                        <span class="font-mono" x-text="'৳' + formatMoney(row.price, 0)"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <p x-show="!(analytics.spare_parts?.least_demanding || []).length" class="text-[11px] text-[var(--muted-foreground)]">No spare part listings yet.</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -669,31 +1395,59 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20 p-3 space-y-2">
                         <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">★ Most Popular Parts</p>
-                        @forelse($vaParts['most_popular'] ?? [] as $row)
-                            <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
-                                <div class="font-bold text-[var(--foreground)] leading-snug">{{ \Illuminate\Support\Str::limit($row['title'], 44) }}</div>
-                                <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
-                                    <span class="font-bold text-amber-600">{{ $row['avg_rating'] !== null ? '★ ' . number_format($row['avg_rating'], 1) : 'No ratings' }}</span>
-                                    <span>{{ $row['review_count'] }} reviews</span>
+                        <div x-show="!hasPeriodFetch" class="space-y-2">
+                            @forelse($vaParts['most_popular'] ?? [] as $row)
+                                <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug">{{ \Illuminate\Support\Str::limit($row['title'], 44) }}</div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-amber-600">{{ $row['avg_rating'] !== null ? '★ ' . number_format($row['avg_rating'], 1) : 'No ratings' }}</span>
+                                        <span>{{ $row['review_count'] }} reviews</span>
+                                    </div>
                                 </div>
-                            </div>
-                        @empty
-                            <p class="text-[11px] text-[var(--muted-foreground)]">No part feedback matched yet.</p>
-                        @endforelse
+                            @empty
+                                <p class="text-[11px] text-[var(--muted-foreground)]">No part feedback matched yet.</p>
+                            @endforelse
+                        </div>
+                        <div x-show="hasPeriodFetch" x-cloak class="space-y-2">
+                            <template x-for="(row, rIdx) in (analytics.spare_parts?.most_popular || [])" :key="'pmp-' + rIdx">
+                                <div class="border-b border-emerald-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug" x-text="String(row.title || '').slice(0, 44)"></div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-amber-600" x-text="row.avg_rating !== null ? '★ ' + Number(row.avg_rating).toFixed(1) : 'No ratings'"></span>
+                                        <span x-text="formatNumber(row.review_count) + ' reviews'"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <p x-show="!(analytics.spare_parts?.most_popular || []).length" class="text-[11px] text-[var(--muted-foreground)]">No part feedback matched yet.</p>
+                        </div>
                     </div>
                     <div class="rounded-xl border border-rose-200 bg-rose-50/50 dark:bg-rose-950/20 p-3 space-y-2">
                         <p class="text-[10px] font-semibold uppercase tracking-wider text-rose-800 dark:text-rose-300">▼ Least Popular Parts</p>
-                        @forelse($vaParts['least_popular'] ?? [] as $row)
-                            <div class="border-b border-rose-200/60 last:border-0 pb-1.5 last:pb-0">
-                                <div class="font-bold text-[var(--foreground)] leading-snug">{{ \Illuminate\Support\Str::limit($row['title'], 44) }}</div>
-                                <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
-                                    <span class="font-bold text-rose-700">{{ $row['avg_rating'] !== null ? '★ ' . number_format($row['avg_rating'], 1) : 'Unrated' }}</span>
-                                    <span>{{ $row['review_count'] }} reviews</span>
+                        <div x-show="!hasPeriodFetch" class="space-y-2">
+                            @forelse($vaParts['least_popular'] ?? [] as $row)
+                                <div class="border-b border-rose-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug">{{ \Illuminate\Support\Str::limit($row['title'], 44) }}</div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-rose-700">{{ $row['avg_rating'] !== null ? '★ ' . number_format($row['avg_rating'], 1) : 'Unrated' }}</span>
+                                        <span>{{ $row['review_count'] }} reviews</span>
+                                    </div>
                                 </div>
-                            </div>
-                        @empty
-                            <p class="text-[11px] text-[var(--muted-foreground)]">No part feedback matched yet.</p>
-                        @endforelse
+                            @empty
+                                <p class="text-[11px] text-[var(--muted-foreground)]">No part feedback matched yet.</p>
+                            @endforelse
+                        </div>
+                        <div x-show="hasPeriodFetch" x-cloak class="space-y-2">
+                            <template x-for="(row, rIdx) in (analytics.spare_parts?.least_popular || [])" :key="'plp-' + rIdx">
+                                <div class="border-b border-rose-200/60 last:border-0 pb-1.5 last:pb-0">
+                                    <div class="font-bold text-[var(--foreground)] leading-snug" x-text="String(row.title || '').slice(0, 44)"></div>
+                                    <div class="text-[10px] text-[var(--muted-foreground)] flex justify-between mt-0.5">
+                                        <span class="font-bold text-rose-700" x-text="row.avg_rating !== null ? '★ ' + Number(row.avg_rating).toFixed(1) : 'Unrated'"></span>
+                                        <span x-text="formatNumber(row.review_count) + ' reviews'"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <p x-show="!(analytics.spare_parts?.least_popular || []).length" class="text-[11px] text-[var(--muted-foreground)]">No part feedback matched yet.</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1753,6 +2507,7 @@
                             @php
                                 $spTripStatus = strtoupper((string) $spOutboundTrip->status);
                                 $spReleaseCode = in_array($spTripStatus, ['PENDING', 'SCHEDULED', 'DISPATCHED'], true) ? $spOutboundTrip->pickup_otp : null;
+                                $spTripIsActive = in_array($spTripStatus, ['PENDING', 'SCHEDULED', 'DISPATCHED', 'PICKED_UP', 'IN_TRANSIT'], true);
                             @endphp
                             <div class="rounded-xl border border-[var(--border)] bg-[var(--mint-100)]/55 p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                 <div class="flex flex-wrap items-center gap-2 min-w-0">
@@ -1762,11 +2517,35 @@
                                         <span class="text-[var(--muted-foreground)]">&bull; {{ $spOutboundTrip->rider_name ?? $spOutboundTrip->deliveryAgent?->user?->name }}</span>
                                     @endif
                                 </div>
-                                @if($spReleaseCode)
-                                    <span class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono font-bold text-amber-950">
-                                        Store Release Code: {{ $spReleaseCode }}
-                                    </span>
-                                @endif
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if($spReleaseCode)
+                                        <span class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono font-bold text-amber-950">
+                                            Store Release Code: {{ $spReleaseCode }}
+                                        </span>
+                                    @endif
+                                    @if($spOutboundTrip->delivery_agent_id && $spTripIsActive)
+                                        <a href="/support/rider-chat/{{ $spOutboundTrip->delivery_agent_id }}?delivery_job_id={{ $spOutboundTrip->id }}"
+                                           class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                            <i class="fa-solid fa-comments"></i>
+                                            <span>Chat with Courier</span>
+                                        </a>
+                                    @endif
+                                </div>
+                            </div>
+                        @elseif($spActiveDelivery && $spActiveDelivery->delivery_agent_id)
+                            <div class="rounded-xl border border-[var(--border)] p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]" style="background-color: color-mix(in srgb, var(--mint-100) 55%, transparent);">
+                                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                    <span class="rounded bg-white dark:bg-[var(--card)] border border-[var(--border)] px-2 py-0.5 font-bold text-[var(--accent-dark)]">Parts Courier</span>
+                                    <span class="font-bold text-[var(--foreground)]">{{ $spActiveDelivery->milestone_label }}</span>
+                                    @if($spActiveDelivery->rider_name || $spActiveDelivery->deliveryAgent?->user?->name)
+                                        <span class="text-[var(--muted-foreground)]">&bull; {{ $spActiveDelivery->rider_name ?? $spActiveDelivery->deliveryAgent?->user?->name }}</span>
+                                    @endif
+                                </div>
+                                <a href="/support/rider-chat/{{ $spActiveDelivery->delivery_agent_id }}?delivery_job_id={{ $spActiveDelivery->id }}"
+                                   class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                    <i class="fa-solid fa-comments"></i>
+                                    <span>Chat with Courier</span>
+                                </a>
                             </div>
                         @endif
                     </div>
@@ -2038,6 +2817,7 @@
                                     @php
                                         $isReturn = strtoupper((string) $trip->direction) === 'TO_CUSTOMER';
                                         $tripStatus = strtoupper((string) $trip->status);
+                                        $tripIsActive = in_array($tripStatus, ['PENDING', 'SCHEDULED', 'DISPATCHED', 'PICKED_UP', 'IN_TRANSIT'], true);
                                         $shopHandoverCode = !$isReturn
                                             ? ($tripStatus !== 'DELIVERED' ? $trip->dropoff_otp : null)
                                             : (in_array($tripStatus, ['PENDING', 'SCHEDULED', 'DISPATCHED'], true) ? $trip->pickup_otp : null);
@@ -2052,11 +2832,20 @@
                                                 <span class="text-[var(--muted-foreground)]">&bull; {{ $trip->rider_name ?? $trip->deliveryAgent?->user?->name }}</span>
                                             @endif
                                         </div>
-                                        @if($shopHandoverCode)
-                                            <span class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono font-bold text-amber-950">
-                                                {{ $isReturn ? 'Workshop Release Code:' : 'Workshop Check-In Code:' }} {{ $shopHandoverCode }}
-                                            </span>
-                                        @endif
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            @if($shopHandoverCode)
+                                                <span class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-mono font-bold text-amber-950">
+                                                    {{ $isReturn ? 'Workshop Release Code:' : 'Workshop Check-In Code:' }} {{ $shopHandoverCode }}
+                                                </span>
+                                            @endif
+                                            @if($trip->delivery_agent_id && $tripIsActive)
+                                                <a href="/support/rider-chat/{{ $trip->delivery_agent_id }}?delivery_job_id={{ $trip->id }}"
+                                                   class="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-dark)] px-3 py-1 text-[11px] font-bold text-[var(--accent-foreground)] hover:opacity-90 transition whitespace-nowrap">
+                                                    <i class="fa-solid fa-comments"></i>
+                                                    <span>Chat with Courier</span>
+                                                </a>
+                                            @endif
+                                        </div>
                                     </div>
                                 @endforeach
                             </div>

@@ -299,11 +299,12 @@ class SprintOneDemoReadinessTest extends TestCase
         $this->get('/auth/demo?role=admin')->assertRedirect('/admin');
 
         // Later-sprint GET pages & Coming Soon placeholders all return HTTP 200
+        $seededAgentId = \App\Models\DeliveryAgent::query()->orderBy('id')->value('id') ?? 1;
         $getEndpoints = [
             '/delivery/jobs-queue',
             '/delivery/earnings',
             '/tracking/99999',
-            '/support/rider-chat/1',
+            "/support/rider-chat/{$seededAgentId}",
             '/vendor/request-details/1',
             '/vendor/alert-settings',
             '/admin/payouts/manage',

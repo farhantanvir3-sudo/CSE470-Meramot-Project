@@ -36,6 +36,24 @@
         </div>
 
         <div class="mt-4 flex flex-wrap items-center gap-2.5">
+            @if($delivery->delivery_agent_id && (int) $delivery->delivery_agent_id === (int) ($agent->id ?? 0))
+                <a
+                    href="{{ route('support.rider-chat.show', ['riderId' => $delivery->delivery_agent_id, 'delivery_job_id' => $delivery->id]) }}"
+                    class="inline-flex items-center gap-2 rounded-xl border border-[#163625] bg-[#163625] px-3.5 py-2 text-xs font-bold text-[#E4FCD5] hover:opacity-90 transition"
+                >
+                    <i class="fa-solid fa-comments"></i>
+                    <span>Trip Chat</span>
+                </a>
+            @elseif(!empty($agent?->id))
+                <a
+                    href="{{ route('support.rider-chat.show', ['riderId' => $agent->id]) }}"
+                    class="inline-flex items-center gap-2 rounded-xl border border-[#d9e5d5] bg-[#eef4ea] px-3.5 py-2 text-xs font-bold text-[#163625] hover:bg-[#e3f2dd] transition"
+                >
+                    <i class="fa-solid fa-comments"></i>
+                    <span>Support Chat</span>
+                </a>
+            @endif
+
             <a
                 href="/support{{ $req?->id ? '?order_id=' . $req->id : '' }}"
                 class="inline-flex items-center gap-2 rounded-xl border border-[#d9e5d5] bg-white px-3.5 py-2 text-xs font-bold text-[#163625] hover:bg-[#f8fbf6] transition"

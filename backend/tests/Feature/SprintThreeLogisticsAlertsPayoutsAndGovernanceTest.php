@@ -22,6 +22,7 @@ use App\Models\VendorPayout;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -242,8 +243,15 @@ class SprintThreeLogisticsAlertsPayoutsAndGovernanceTest extends TestCase
 
         $this->assertEquals(0, UserNotification::where('user_id', $vendorUser->id)->where('is_read', false)->count());
 
-        // 4. Broadcast bidding alert API notifies matching workshops
-        $biddingReq = RepairRequest::where('status', 'BIDDING')->firstOrFail();
+        // 4. Broadcast bidding alert API requires Sanctum auth and notifies matching workshops
+        $biddingReq = RepairRequest::with('customer')->where('status', 'BIDDING')->firstOrFail();
+
+        auth()->forgetGuards();
+        session()->flush();
+        $this->postJson("/api/requests/{$biddingReq->id}/notify-vendors")
+            ->assertStatus(401);
+
+        Sanctum::actingAs($biddingReq->customer);
         $this->postJson("/api/requests/{$biddingReq->id}/notify-vendors")
             ->assertStatus(200)
             ->assertJsonPath('status', 'success');

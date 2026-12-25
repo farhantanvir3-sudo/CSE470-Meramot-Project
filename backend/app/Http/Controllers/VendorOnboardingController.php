@@ -975,6 +975,36 @@ class VendorOnboardingController extends Controller
      */
     public function store(Request $request)
     {
+        $isJsonRequest = $request->expectsJson() || $request->is('api/*');
+        $authUser = $request->user();
+
+        if ($authUser) {
+            if (in_array(strtolower(trim((string) $authUser->role)), ['admin', 'delivery', 'delivery_agent'], true)) {
+                if ($isJsonRequest) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Administrators and delivery agents cannot submit vendor onboarding applications.',
+                    ], 403);
+                }
+
+                abort(403, 'Administrators and delivery agents cannot submit vendor onboarding applications.');
+            }
+
+            $existingApproved = VendorProfile::where('user_id', $authUser->id)
+                ->where('verification_status', 'approved')
+                ->exists();
+            if ($existingApproved) {
+                if ($isJsonRequest) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Your vendor profile is already approved and cannot be reset via onboarding.',
+                    ], 403);
+                }
+
+                abort(403, 'Your vendor profile is already approved and cannot be reset via onboarding.');
+            }
+        }
+
         $validated = $request->validate([
             'owner_name' => 'nullable|string|max:150',
             'owner_email' => 'nullable|email|max:180',

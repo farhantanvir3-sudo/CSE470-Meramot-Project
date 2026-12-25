@@ -1443,6 +1443,25 @@ class StatusTransitionController extends Controller
 
                 $amount = round((float) $payment->amount, 2);
                 if ($amount > 0) {
+                    $isSettledInLedger = FinancialLedger::where('payment_id', $payment->id)
+                        ->where('entry_type', 'VENDOR_EARNING')
+                        ->exists();
+
+                    if ($isSettledInLedger) {
+                        $split = AdminLedgerController::computeRefundSplit(
+                            $payment,
+                            $amount,
+                            $shopId ? (int) $shopId : null
+                        );
+                        $grossAmount = $amount;
+                        $commissionReversal = (float) $split['commission_reversal'];
+                        $vendorNetClawback = (float) $split['vendor_clawback'];
+                    } else {
+                        $grossAmount = $amount;
+                        $commissionReversal = 0.00;
+                        $vendorNetClawback = 0.00;
+                    }
+
                     $alreadyLedgerRefunded = FinancialLedger::where('payment_id', $payment->id)
                         ->where('entry_type', 'REFUND')
                         ->exists();
@@ -1460,6 +1479,26 @@ class StatusTransitionController extends Controller
                         );
                     }
 
+                    if ($isSettledInLedger && $commissionReversal > 0.009) {
+                        $alreadyCommReversed = FinancialLedger::where('payment_id', $payment->id)
+                            ->where('entry_type', 'PLATFORM_COMMISSION')
+                            ->where('direction', 'DEBIT')
+                            ->exists();
+                        if (!$alreadyCommReversed) {
+                            AdminLedgerController::logEntry(
+                                'PLATFORM_COMMISSION',
+                                'DEBIT',
+                                $commissionReversal,
+                                "Platform commission reversal for refunded Order #{$repairRequest->id}",
+                                [
+                                    'shop_id' => $shopId ? (int) $shopId : null,
+                                    'payment_id' => (int) $payment->id,
+                                    'invoice_id' => $payment->invoice_id ? (int) $payment->invoice_id : null,
+                                ]
+                            );
+                        }
+                    }
+
                     if (Schema::hasTable('escrow_ledgers')) {
                         $alreadyEscrowRefunded = DB::table('escrow_ledgers')
                             ->where('payment_id', $payment->id)
@@ -1473,6 +1512,9 @@ class StatusTransitionController extends Controller
                                 'customer_user_id' => $repairRequest->customer_id,
                                 'vendor_user_id' => $vendorUserId,
                                 'amount' => $amount,
+                                'gross_amount' => $grossAmount,
+                                'platform_commission_amount' => $commissionReversal,
+                                'vendor_net_amount' => $vendorNetClawback,
                                 'action' => 'REFUND',
                                 'note' => "Escrow refunded for Order #{$repairRequest->id} — {$reason}",
                                 'created_at' => $now,

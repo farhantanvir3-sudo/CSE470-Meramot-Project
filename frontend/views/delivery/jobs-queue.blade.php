@@ -400,11 +400,19 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
 
                             <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
                                 <a href="/delivery/order/{{ $active->id }}" class="font-bold text-[#163625] hover:underline">
-                                    Trip Timeline &amp; Chat &rarr;
+                                    Trip Timeline &rarr;
                                 </a>
-                                <a href="/tracking/{{ $active->id }}" class="font-semibold text-[#163625]/75 hover:text-[#163625] hover:underline">
-                                    <i class="fa-solid fa-location-dot mr-1"></i>Route Map
-                                </a>
+                                <div class="flex items-center gap-3">
+                                    @if($active->delivery_agent_id)
+                                        <a href="{{ route('support.rider-chat.show', ['riderId' => $active->delivery_agent_id, 'delivery_job_id' => $active->id]) }}" class="inline-flex items-center gap-1 rounded-md border border-[#163625] bg-[#163625] px-2.5 py-1 text-[11px] font-bold text-[#E4FCD5] hover:opacity-90 transition">
+                                            <i class="fa-solid fa-comments"></i>
+                                            <span>Chat</span>
+                                        </a>
+                                    @endif
+                                    <a href="/tracking/{{ $active->id }}" class="font-semibold text-[#163625]/75 hover:text-[#163625] hover:underline">
+                                        <i class="fa-solid fa-location-dot mr-1"></i>Route Map
+                                    </a>
+                                </div>
                             </div>
                         </article>
                     @endforeach

@@ -1,11 +1,22 @@
 (function () {
     'use strict';
 
-    if (window.MeramotRealtime) return;
+    if (window.MeramotRealtime && window.MeramotRealtime.__initialized) return;
+
+    const preQueued = Array.isArray(window.MeramotRealtime?._pendingSubscriptions)
+        ? window.MeramotRealtime._pendingSubscriptions.slice()
+        : [];
 
     const cfg = window.__MERAMOT_PUSHER__;
     if (!cfg || !cfg.enabled || !cfg.key || typeof window.Pusher !== 'function') {
-        window.MeramotRealtime = { enabled: false };
+        window.MeramotRealtime = {
+            __initialized: true,
+            enabled: false,
+            isEnabled: () => false,
+            subscribeChannel: () => false,
+            refreshActiveRegions: () => {}
+        };
+        window.dispatchEvent(new CustomEvent('meramot-realtime-ready', { detail: window.MeramotRealtime }));
         return;
     }
 
@@ -37,6 +48,19 @@
             }
         }
         return Boolean(document.querySelector('[role="dialog"]:not(.hidden)'));
+    }
+
+    function isViewingRiderChat(data) {
+        const path = String(window.location.pathname || '');
+        if (!path.startsWith('/support/rider-chat/')) return false;
+        const activeMeta = window.__MERAMOT_ACTIVE_RIDER_CHAT__;
+        if (activeMeta && data && data.rider_id != null) {
+            return Number(activeMeta.rider_id) === Number(data.rider_id);
+        }
+        if (data && data.rider_id != null) {
+            return path === '/support/rider-chat/' + String(data.rider_id);
+        }
+        return true;
     }
 
     function refreshActiveRegions(candidateIds) {
@@ -81,13 +105,47 @@
     });
 
     const subscribed = {};
+    const boundHandlers = {};
+
+    function ensureChannel(channelName) {
+        const clean = String(channelName || '').trim();
+        if (!clean) return null;
+        if (!subscribed[clean]) {
+            subscribed[clean] = pusher.subscribe(clean);
+        }
+        return subscribed[clean];
+    }
+
+    function bindOnce(channelName, eventName, handler) {
+        const cleanChannel = String(channelName || '').trim();
+        const cleanEvent = String(eventName || '').trim();
+        if (!cleanChannel || !cleanEvent || typeof handler !== 'function') return false;
+
+        const channel = ensureChannel(cleanChannel);
+        if (!channel) return false;
+
+        if (!boundHandlers[cleanChannel]) {
+            boundHandlers[cleanChannel] = {};
+        }
+        if (!boundHandlers[cleanChannel][cleanEvent]) {
+            boundHandlers[cleanChannel][cleanEvent] = new Set();
+        }
+
+        if (boundHandlers[cleanChannel][cleanEvent].has(handler)) {
+            return true;
+        }
+
+        boundHandlers[cleanChannel][cleanEvent].add(handler);
+        channel.bind(cleanEvent, handler);
+        return true;
+    }
+
     (Array.isArray(cfg.channels) ? cfg.channels : []).forEach((channelName) => {
-        if (!channelName || subscribed[channelName]) return;
-        const channel = pusher.subscribe(channelName);
-        subscribed[channelName] = channel;
+        if (!channelName) return;
+        ensureChannel(channelName);
 
         if (channelName.startsWith('private-user.')) {
-            channel.bind('notification.created', (data) => {
+            bindOnce(channelName, 'notification.created', (data) => {
                 window.dispatchEvent(new CustomEvent('meramot-realtime-notification', { detail: data || {} }));
 
                 if (data && !data.is_muted) {
@@ -103,20 +161,51 @@
 
                 refreshActiveRegions(SAFE_REFRESH_REGIONS);
             });
+
+            bindOnce(channelName, 'rider-chat.message', (data) => {
+                window.dispatchEvent(new CustomEvent('meramot-rider-chat-message', { detail: data || {} }));
+
+                if (!data || Number(data.sender_user_id) === Number(cfg.user_id)) {
+                    return;
+                }
+                if (isViewingRiderChat(data)) {
+                    return;
+                }
+
+                const sender = String(data.sender_name || 'Courier Chat');
+                const snippet = String(data.message || '').slice(0, 90);
+                window.dispatchEvent(new CustomEvent('meramot-toast', {
+                    detail: {
+                        message: sender + ': ' + snippet,
+                        type: 'success'
+                    }
+                }));
+            });
         }
 
         if (channelName === 'private-role.vendors') {
-            channel.bind('lead.created', (data) => {
+            bindOnce(channelName, 'lead.created', (data) => {
                 window.dispatchEvent(new CustomEvent('meramot-realtime-lead', { detail: data || {} }));
                 refreshActiveRegions(['vendor-bidding-board']);
             });
         }
     });
 
+    preQueued.forEach((entry) => {
+        if (entry && entry.channelName && entry.eventName && typeof entry.handler === 'function') {
+            bindOnce(entry.channelName, entry.eventName, entry.handler);
+        }
+    });
+
     window.MeramotRealtime = {
+        __initialized: true,
         enabled: true,
+        isEnabled: () => true,
         pusher,
         channels: subscribed,
+        subscribeChannel: bindOnce,
         refreshActiveRegions
     };
+
+    window.dispatchEvent(new CustomEvent('meramot-realtime-ready', { detail: window.MeramotRealtime }));
 })();

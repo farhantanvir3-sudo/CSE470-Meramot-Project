@@ -134,9 +134,12 @@ Route::post('/delivery-agent/edit', [AdminDeliveryController::class, 'updateAppl
 Route::get('/tracking/order/{requestId}', [TrackingController::class, 'showByOrder'])->middleware('auth')->name('tracking.order'); // R4 Order Tracking
 Route::get('/tracking/{jobId}', [TrackingController::class, 'showMap'])->middleware('auth')->name('tracking.show');        // R4
 Route::get('/tracking/{jobId}/live', [TrackingController::class, 'liveTelemetry'])->middleware('auth')->name('tracking.live'); // R4 Live Polling
-Route::get('/support/rider-chat/{riderId}', [RiderChatController::class, 'index']);                    // R5
-Route::post('/support/rider-chat/send', [RiderChatController::class, 'sendMessage']);                  // R5
-Route::post('/api/support/rider-chat/send', [RiderChatController::class, 'sendMessage']);              // R5
+Route::middleware('auth')->group(function () {
+    Route::get('/support/rider-chat/{riderId}', [RiderChatController::class, 'index'])->name('support.rider-chat.show');                   // R5
+    Route::get('/support/rider-chat/{riderId}/messages', [RiderChatController::class, 'messages'])->name('support.rider-chat.messages'); // R5
+    Route::post('/support/rider-chat/send', [RiderChatController::class, 'sendMessage'])->name('support.rider-chat.send');               // R5
+    Route::post('/api/support/rider-chat/send', [RiderChatController::class, 'sendMessage'])->name('api.support.rider-chat.send');       // R5
+});
 
 Route::get('/about', function () {
     $verifiedShopsCount = \App\Models\RepairShop::where('is_active', true)->where('is_public', true)->count();
@@ -219,7 +222,8 @@ Route::prefix('vendor')->group(function () {
     Route::get('/apply/success', [VendorOnboardingController::class, 'showApplySuccess'])->name('vendor.apply.success'); // R11
     Route::get('/status', [VendorOnboardingController::class, 'showStatus'])->name('vendor.status');                // R11
     Route::get('/onboarding', [VendorOnboardingController::class, 'show'])->name('vendor.onboarding');             // R11
-    Route::post('/onboarding', [VendorOnboardingController::class, 'store'])->name('vendor.onboarding.store');     // R11
+    Route::post('/onboarding', [VendorOnboardingController::class, 'store'])->middleware('throttle:25,1')->name('vendor.onboarding.store'); // R11
+    Route::get('/analytics', [VendorAnalyticsController::class, 'webMetrics'])->name('vendor.analytics');          // R15 Analytics JSON (self-enforced 401/403 JSON)
     Route::middleware('auth')->group(function () {
         Route::get('/setup-shop', [VendorOnboardingController::class, 'showSetupShop'])->name('vendor.setup-shop');     // R11 Post-Approval Shop Setup
         Route::post('/setup-shop', [VendorOnboardingController::class, 'completeSetupShop'])->name('vendor.setup-shop.store'); // R11
@@ -237,6 +241,7 @@ Route::prefix('vendor')->group(function () {
         Route::post('/alert-settings/subscribe/bkash', [BkashGatewayController::class, 'initiateVendorSmsPro'])->name('vendor.sms-subscription.bkash');
 
         Route::get('/dashboard', [VendorBranchController::class, 'dashboard'])->name('vendor.dashboard');              // R15 + Multi-Branch + R18 Payouts Tab
+        Route::get('/analytics/export', [VendorAnalyticsController::class, 'exportCsv'])->name('vendor.analytics.export'); // R15 Analytics CSV Export
         Route::post('/branches/toggle', [VendorBranchController::class, 'enableBranching'])->name('vendor.branches.toggle');
         Route::post('/branches', [VendorBranchController::class, 'storeBranch'])->name('vendor.branches.store');
         Route::patch('/branches/{shopId}', [VendorBranchController::class, 'updateBranchAddresses'])->name('vendor.branches.update');

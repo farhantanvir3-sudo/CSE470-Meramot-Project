@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\DeliveryAgent;
+use App\Models\DeliveryJob;
 use App\Models\User;
 use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Log;
@@ -168,6 +170,19 @@ class RealtimeBroadcastService
         }
     }
 
+    public static function riderSupportChannel(int $riderId): string
+    {
+        return "private-rider-support.{$riderId}";
+    }
+
+    public static function riderChatChannel(int $deliveryJobId, int $userAId, int $userBId): string
+    {
+        $minUserId = min($userAId, $userBId);
+        $maxUserId = max($userAId, $userBId);
+
+        return "private-rider-chat.{$deliveryJobId}.{$minUserId}.{$maxUserId}";
+    }
+
     private function userCanAccessChannel(User $user, string $channel): bool
     {
         if (preg_match('/^private-user\.(\d+)$/', $channel, $matches)) {
@@ -176,12 +191,109 @@ class RealtimeBroadcastService
 
         $role = strtolower(trim((string) $user->role));
 
+        if (preg_match('/^private-rider-support\.(\d+)$/', $channel, $matches)) {
+            $riderId = (int) $matches[1];
+            if ($role === 'admin') {
+                return true;
+            }
+            if (in_array($role, ['delivery_agent', 'delivery'], true)) {
+                $agent = $user->deliveryAgent;
+                return $this->isApprovedActiveAgent($user, $agent)
+                    && (int) $agent->id === $riderId;
+            }
+            return false;
+        }
+
+        if (preg_match('/^private-rider-chat\.(\d+)\.(\d+)\.(\d+)$/', $channel, $matches)) {
+            $jobId = (int) $matches[1];
+            $userA = (int) $matches[2];
+            $userB = (int) $matches[3];
+            if ($userA <= 0 || $userB <= 0 || $userA > $userB) {
+                return false;
+            }
+
+            $job = DeliveryJob::with([
+                'deliveryAgent.user',
+                'repairRequest.repairJob.shop.vendorProfile',
+                'repairRequest.requestedShop.vendorProfile',
+                'repairJob.shop.vendorProfile',
+            ])->find($jobId);
+
+            if (!$job || !$job->delivery_agent_id || !$job->deliveryAgent || !$job->deliveryAgent->user_id) {
+                return false;
+            }
+
+            $riderUserId = (int) $job->deliveryAgent->user_id;
+            if (!in_array($riderUserId, [$userA, $userB], true)) {
+                return false;
+            }
+
+            if ($role === 'admin') {
+                return true;
+            }
+
+            $req = $job->repairRequest ?? $job->repairJob?->repairRequest;
+            $isActiveJob = in_array(strtoupper((string) $job->status), DeliveryLifecycleService::ACTIVE_STATUSES, true)
+                && (!$req || !in_array(strtoupper((string) $req->status), ['CANCELLED', 'REJECTED'], true));
+
+            $customerId = $req?->customer_id ? (int) $req->customer_id : null;
+            $vendorUserId = $job->repairJob?->shop?->vendorProfile?->user_id
+                ?? $req?->repairJob?->shop?->vendorProfile?->user_id
+                ?? $req?->requestedShop?->vendorProfile?->user_id;
+            $vendorUserId = $vendorUserId ? (int) $vendorUserId : null;
+
+            if (in_array($role, ['delivery_agent', 'delivery'], true)) {
+                $agent = $user->deliveryAgent;
+                if (
+                    !$this->isApprovedActiveAgent($user, $agent)
+                    || (int) $agent->id !== (int) $job->delivery_agent_id
+                    || !in_array((int) $user->id, [$userA, $userB], true)
+                ) {
+                    return false;
+                }
+
+                $otherUserId = ($userA === (int) $user->id) ? $userB : $userA;
+                if ($isActiveJob && (($customerId && $otherUserId === $customerId) || ($vendorUserId && $otherUserId === $vendorUserId))) {
+                    return true;
+                }
+
+                return User::where('id', $otherUserId)->where('role', 'admin')->exists();
+            }
+
+            if ($role === 'customer') {
+                return $isActiveJob
+                    && $customerId !== null
+                    && $customerId === (int) $user->id
+                    && in_array((int) $user->id, [$userA, $userB], true);
+            }
+
+            if ($role === 'vendor') {
+                return $isActiveJob
+                    && $vendorUserId !== null
+                    && $vendorUserId === (int) $user->id
+                    && in_array((int) $user->id, [$userA, $userB], true);
+            }
+
+            return false;
+        }
+
         return match ($channel) {
             'private-role.vendors' => in_array($role, ['vendor', 'admin'], true),
             'private-role.admins' => $role === 'admin',
             'private-role.riders' => in_array($role, ['delivery_agent', 'delivery', 'admin'], true),
             default => false,
         };
+    }
+
+    private function isApprovedActiveAgent(User $user, ?DeliveryAgent $agent): bool
+    {
+        return $agent !== null
+            && $user->is_active !== false
+            && $agent->user !== null
+            && $agent->user->is_active !== false
+            && strtoupper((string) $agent->registration_status) === 'APPROVED'
+            && strtoupper((string) $agent->status) !== 'SUSPENDED'
+            && (bool) $agent->is_active;
     }
 
     /**

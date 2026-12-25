@@ -118,7 +118,14 @@ class VendorProfile extends Model
 
     public function bids()
     {
-        return $this->hasMany(Bid::class, 'vendor_id');
+        return $this->hasManyThrough(
+            Bid::class,
+            RepairShop::class,
+            'vendor_profile_id',
+            'shop_id',
+            'id',
+            'id'
+        );
     }
 
     public function subscriptionRequests()

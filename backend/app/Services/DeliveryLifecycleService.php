@@ -423,7 +423,7 @@ class DeliveryLifecycleService
                 'warning',
                 'Courier Exception #' . ($delivery->tracking_code ?: $delivery->id),
                 ($agent->applicant_name ?: 'Courier') . ' reported: ' . trim($reason),
-                '/support/rider-chat/' . $delivery->id
+                '/support/rider-chat/' . ($delivery->delivery_agent_id ?: $agent->id) . '?delivery_job_id=' . $delivery->id
             );
         }
 
