@@ -25,6 +25,7 @@
     @php
         $cssAssetVer = @filemtime(base_path('../frontend/src/styles/compiled.css')) ?: 1;
         $liveNavJsVer = @filemtime(base_path('../frontend/js/live-nav.js')) ?: 1;
+        $consoleJsVer = @filemtime(base_path('../frontend/js/console-motion.js')) ?: 1;
         $realtimeJsVer = @filemtime(base_path('../frontend/js/realtime.js')) ?: 1;
         $meramotPusherCfg = auth()->check()
             ? app(\App\Services\RealtimeBroadcastService::class)->publicClientConfig(auth()->user())
@@ -37,6 +38,7 @@
         <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     @endif
     <script defer src="/js/live-nav.js?v={{ $liveNavJsVer }}"></script>
+    <script defer src="/js/console-motion.js?v={{ $consoleJsVer }}"></script>
     @if(!empty($meramotPusherCfg['enabled']))
         <script>
             window.__MERAMOT_PUSHER__ = @json($meramotPusherCfg);
@@ -50,28 +52,45 @@
         :root {
             --background: #E4FCD5;
             --foreground: #203126;
-            --card: #c8e7c5;
+            --card: rgba(247, 254, 244, 0.90);
             --card-foreground: #203126;
             --border: #556c527a;
-            --mint-50: #b5d4ad;
+            --mint-50: #f3fbf0;
             --mint-100: #e4f3df;
-            --mint-200: #c4ddbd;
+            --mint-200: #cbe5c4;
             --muted-foreground: #5e6d64;
-            --accent-dark: #244229;
+            --accent-dark: #163625;
             --accent-foreground: #ffffff;
+            --tile-border-idle: #7fd49e;
+            --tile-border-hover: #14532d;
+            --tile-ring-hover: rgba(20, 83, 45, 0.20);
+            --tile-shadow-idle: 0 4px 16px -4px rgba(18, 52, 31, 0.10), 0 1px 3px rgba(18, 52, 31, 0.06);
+            --tile-shadow-hover: 0 0 0 2px #14532d, 0 0 0 6px rgba(20, 83, 45, 0.15), 0 24px 44px -14px rgba(15, 42, 26, 0.28), 0 10px 20px -8px rgba(20, 83, 45, 0.18);
+            --console-highlight: #14532d;
+            --console-glow: rgba(20, 83, 45, 0.22);
+            --console-sheen: rgba(255, 255, 255, 0.55);
+            --console-ease: cubic-bezier(0.22, 1, 0.36, 1);
         }
         .dark {
             --background: #0f1512;
             --foreground: #f0fde8;
-            --card: #141c16;
+            --card: rgba(20, 30, 24, 0.88);
             --card-foreground: #c8e0c2;
-            --border: #2a3d2f;
+            --border: rgba(74, 222, 128, 0.20);
             --mint-50: #111814;
             --mint-100: #1a241e;
             --mint-200: #263830;
             --muted-foreground: #b4c9b0;
-            --accent-dark: #b5e4a8;
-            --accent-foreground: #0f1c12;
+            --accent-dark: #39ff7a;
+            --accent-foreground: #07190d;
+            --tile-border-idle: rgba(74, 222, 128, 0.28);
+            --tile-border-hover: #39ff7a;
+            --tile-ring-hover: rgba(57, 255, 122, 0.30);
+            --tile-shadow-idle: 0 8px 24px -8px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            --tile-shadow-hover: 0 0 0 2px #39ff7a, 0 0 26px -2px rgba(57, 255, 122, 0.48), 0 26px 50px -14px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(57, 255, 122, 0.35);
+            --console-highlight: #39ff7a;
+            --console-glow: rgba(57, 255, 122, 0.40);
+            --console-sheen: rgba(57, 255, 122, 0.14);
         }
         html, body {
             overflow-x: clip;
@@ -82,6 +101,18 @@
             font-family: Inter, "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             letter-spacing: -0.01em;
             min-height: 100dvh;
+        }
+        body {
+            background-image:
+                radial-gradient(920px 460px at 50% -110px, rgba(255, 255, 255, 0.52), transparent 72%),
+                radial-gradient(640px 360px at 100% 0%, rgba(127, 212, 158, 0.20), transparent 70%);
+            background-attachment: fixed;
+        }
+        .dark body {
+            background-image:
+                radial-gradient(960px 520px at 50% -140px, rgba(57, 255, 122, 0.09), transparent 68%),
+                radial-gradient(680px 420px at 100% 0%, rgba(16, 185, 129, 0.07), transparent 66%);
+            background-attachment: fixed;
         }
         h1, h2, h3, h4 {
             letter-spacing: -0.02em;
@@ -146,7 +177,7 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 translate-y-0"
             x-transition:leave-end="opacity-0 translate-y-2"
-            class="pointer-events-auto w-full sm:w-auto sm:min-w-[260px] max-w-md rounded-lg border border-[var(--border)] bg-[var(--accent-dark)] px-4 py-3 text-xs font-medium text-[var(--accent-foreground)] shadow-xl flex items-center gap-3"
+            class="pointer-events-auto w-full sm:w-auto sm:min-w-[260px] max-w-md rounded-2xl border border-[var(--border)] bg-[var(--accent-dark)] px-4 py-3 text-xs font-medium text-[var(--accent-foreground)] shadow-xl backdrop-blur-md flex items-center gap-3"
         >
             <i class="fa-solid shrink-0 text-sm" :class="toastType === 'error' ? 'fa-circle-exclamation text-rose-300' : (toastType === 'warning' ? 'fa-triangle-exclamation text-amber-300' : 'fa-circle-check text-emerald-300')"></i>
             <span x-text="toastMessage" class="flex-1 leading-snug"></span>
@@ -175,7 +206,7 @@
     @endphp
 
     <!-- Sticky Mobile Header Bar -->
-    <header class="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--card)]/95 px-3 py-2.5 shadow-sm backdrop-blur md:hidden pt-safe">
+    <header class="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--card)]/85 px-3 py-2.5 shadow-sm backdrop-blur-xl md:hidden pt-safe">
         <div class="flex items-center gap-2.5 min-w-0">
             <button
                 type="button"
@@ -342,13 +373,13 @@
     <!-- Sticky Mobile Bottom Tab Bar (Delivery Workspace) -->
     <nav id="meramot-mobile-bottom-nav"
          aria-label="Delivery mobile navigation"
-         class="fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-md shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
+         class="fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-[var(--border)] bg-[var(--card)]/85 backdrop-blur-xl shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
         <div class="grid grid-cols-5 items-stretch">
             @foreach($navItems as $item)
                 <a href="{{ $item['path'] }}"
                    class="relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] leading-tight transition {{ $item['active'] ? 'font-bold text-[var(--accent-dark)]' : 'font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]' }}">
                     @if($item['active'])
-                        <span class="absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-[var(--accent-dark)]"></span>
+                        <span class="absolute top-0 left-1/2 -translate-x-1/2 h-[3px] w-9 rounded-full bg-[var(--accent-dark)] shadow-[0_0_10px_var(--console-glow)] dark:shadow-[0_0_12px_rgba(57,255,122,0.75)]"></span>
                     @endif
                     <span class="relative inline-flex items-center justify-center">
                         <i class="fa-solid {{ $item['icon'] }} text-[15px]"></i>

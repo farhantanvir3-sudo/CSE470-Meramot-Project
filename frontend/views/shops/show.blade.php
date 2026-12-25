@@ -100,7 +100,7 @@
 
     <!-- Shop Profile Hero Header -->
     <div
-        class="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm mb-6 min-w-0 max-w-full"
+        class="meramot-panel overflow-hidden mb-6 min-w-0 max-w-full"
         data-shop-lat="{{ $shop->latitude }}"
         data-shop-lng="{{ $shop->longitude }}"
     >
@@ -116,7 +116,7 @@
 
             <!-- Left: Shop Logo / Avatar -->
             @php $showLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
-            <div class="h-24 w-24 sm:h-28 sm:w-28 lg:h-[130px] lg:w-[130px] rounded-lg border-2 border-[var(--border)] bg-[var(--mint-100)] flex items-center justify-center font-bold text-4xl text-[var(--accent-dark)] shrink-0 overflow-hidden shadow-sm">
+            <div class="h-24 w-24 sm:h-28 sm:w-28 lg:h-[130px] lg:w-[130px] rounded-[20px] border-2 border-[var(--border)] bg-[var(--mint-100)] flex items-center justify-center font-bold text-4xl text-[var(--accent-dark)] shrink-0 overflow-hidden shadow-sm">
                 @if($showLogoSrc)
                     <img src="{{ $showLogoSrc }}" alt="{{ $shop->name }}" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover">
                 @else
@@ -181,36 +181,36 @@
                 <!-- Capability Badges -->
                 <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
                     @if(!$isOperational)
-                        <span class="rounded-md bg-amber-100 border border-amber-300 px-3 py-1 font-bold text-amber-900">
+                        <span class="rounded-full bg-amber-100 border border-amber-300 px-3 py-1 font-bold text-amber-900">
                             <i class="fa-solid fa-hourglass-half mr-1"></i> {{ ucfirst($verificationStatus) }} Verification
                         </span>
                     @endif
                     @if($supportsCourier)
-                        <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 font-semibold text-emerald-950">
+                        <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 font-semibold text-emerald-950">
                             <i class="fa-solid fa-truck-fast text-emerald-700 mr-1"></i> Courier Pickup &amp; Return
                         </span>
                     @endif
                     @if($supportsInShop)
-                        <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 font-semibold text-teal-950">
+                        <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 font-semibold text-teal-950">
                             <i class="fa-solid fa-store text-teal-700 mr-1"></i> In-Shop Walk-In
                         </span>
                     @endif
                     @if($supportsSpareParts)
-                        <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 font-semibold text-sky-950">
+                        <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 font-semibold text-sky-950">
                             <i class="fa-solid fa-microchip text-sky-700 mr-1"></i> {{ $isPureWholesaler ? 'Spare Parts Wholesaler' : 'Spare Parts Store' }}
                         </span>
                     @endif
                     @if($shop->hasActiveServiceDeals())
-                        <span class="rounded-md bg-rose-50 border border-rose-300 px-3 py-1 font-bold text-rose-800" data-badge="active-deal">
+                        <span class="rounded-full bg-rose-50 border border-rose-300 px-3 py-1 font-bold text-rose-800" data-badge="active-deal">
                             <i class="fa-solid fa-fire text-rose-600 mr-1"></i> Active Deal
                         </span>
                     @endif
                     @if($shop->hasSparePartsOnSale())
-                        <span class="rounded-md bg-rose-50 border border-rose-300 px-3 py-1 font-bold text-rose-800" data-badge="active-sale">
+                        <span class="rounded-full bg-rose-50 border border-rose-300 px-3 py-1 font-bold text-rose-800" data-badge="active-sale">
                             <i class="fa-solid fa-bolt text-rose-600 mr-1"></i> Active Sale
                         </span>
                     @endif
-                    <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 font-bold text-[var(--accent-dark)]">
+                    <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-3 py-1 font-bold text-[var(--accent-dark)]">
                         Tier {{ str_repeat('৳', $shop->price_level ?? 2) }}
                     </span>
                 </div>
@@ -394,7 +394,7 @@
             @endphp
 
             <!-- 1. Available Catalog (Split into Services & Spare Parts Tabs) -->
-            <div x-data="{ catalogTab: @js(($isPureWholesaler || (empty($displayServices) && $shopSpareParts->isNotEmpty())) ? 'spare_parts' : 'services') }" id="shop-catalog" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm">
+            <div x-data="{ catalogTab: @js(($isPureWholesaler || (empty($displayServices) && $shopSpareParts->isNotEmpty())) ? 'spare_parts' : 'services') }" id="shop-catalog" class="meramot-panel p-5 md:p-6">
                 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <div class="inline-flex items-center p-1 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] mb-2 gap-1">
@@ -618,7 +618,7 @@
                             @foreach($displayServices as $svcItem)
                                 <article
                                     x-show="matchesService(@js($svcItem['name']), @js($svcItem['summary']), @js($svcItem['category'] ?? ''), @js($svcItem['kind']), {{ !empty($svcItem['has_deal']) ? 'true' : 'false' }})"
-                                    class="flex flex-col gap-4 rounded-lg border border-[var(--border)] p-4 transition hover:shadow-sm md:flex-row md:items-start md:justify-between bg-[var(--mint-100)]/40"
+                                    class="meramot-console-tile flex flex-col gap-4 p-4 md:flex-row md:items-start md:justify-between"
                                 >
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-start justify-between gap-4">
@@ -1026,8 +1026,8 @@
                                         $spOffer = $spItem->isOfferActive();
                                     @endphp
                                     <a href="{{ route('spare-parts.show', ['slug' => $spItem->slug]) }}"
-                                       class="group rounded-lg border border-[var(--border)] bg-white/95 dark:bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)] hover:shadow-sm transition overflow-hidden {{ $spIdx >= 6 ? 'hidden sm:flex' : 'flex' }} flex-col">
-                                        <div data-keep-light class="relative aspect-square bg-white dark:bg-[#edf5ed] p-2.5 border-b border-slate-100 dark:border-[var(--border)]/40">
+                                       class="meramot-console-tile group overflow-hidden {{ $spIdx >= 6 ? 'hidden sm:flex' : 'flex' }} flex-col min-w-0">
+                                        <div data-keep-light class="relative aspect-square rounded-t-[20px] bg-white dark:bg-[#edf5ed] p-2.5 border-b border-slate-100 dark:border-[var(--border)]/40 overflow-hidden">
                                             @if($spOffer)
                                                 <span class="absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center shadow-sm">
                                                     Sale!
@@ -1080,8 +1080,8 @@
                                         <template x-for="sp in visibleParts" :key="sp.id">
                                             <a :href="sp.url"
                                                data-shop-spare-part-card
-                                               class="group rounded-lg border border-[var(--border)] bg-white/95 dark:bg-[var(--mint-100)]/40 hover:border-[var(--accent-dark)] hover:shadow-sm transition overflow-hidden flex flex-col">
-                                                <div data-keep-light class="relative aspect-square bg-white dark:bg-[#edf5ed] p-2.5 border-b border-slate-100 dark:border-[var(--border)]/40">
+                                               class="meramot-console-tile group overflow-hidden flex flex-col min-w-0">
+                                                <div data-keep-light class="relative aspect-square rounded-t-[20px] bg-white dark:bg-[#edf5ed] p-2.5 border-b border-slate-100 dark:border-[var(--border)]/40 overflow-hidden">
                                                     <template x-if="sp.is_offer">
                                                         <span class="absolute top-2 left-2 z-10 w-8 h-8 rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center shadow-sm">
                                                             Sale!
@@ -1162,7 +1162,7 @@
             <div class="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] items-start">
 
                 <!-- Left Card: Rating Score & Star Breakdown Bars -->
-                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm self-start">
+                <div class="meramot-panel p-5 md:p-6 self-start">
                     <p class="text-[10px] font-bold uppercase tracking-[0.25em] text-[var(--muted-foreground)]">Customer reviews</p>
                     <h2 class="mt-1 text-xl font-bold text-[var(--foreground)]">Rating summary</h2>
 
@@ -1205,7 +1205,7 @@
 
                 <!-- Right Card: Reviews List -->
                 <div
-                    class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm"
+                    class="meramot-panel p-5 md:p-6"
                     x-data="{
                         ownIds: @js($ownReviewIds),
                         selectedReviewIds: [],
@@ -1373,7 +1373,7 @@
                             @endphp
                             <article
                                 id="review-{{ $rev->id }}"
-                                class="rounded-lg border {{ $isOwnReview ? 'border-emerald-500/70 bg-emerald-50/50 dark:bg-emerald-950/20 ring-1 ring-emerald-500/20' : 'border-[var(--border)] bg-[var(--mint-100)]/50' }} p-4 shadow-sm text-xs transition"
+                                class="meramot-console-tile {{ $isOwnReview ? 'ring-1 ring-emerald-500/30' : '' }} p-4 text-xs"
                             >
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="flex items-start gap-2.5 min-w-0">
@@ -1675,7 +1675,7 @@
         <div class="space-y-6">
 
             <!-- Shop Info Card -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm">
+            <div class="meramot-panel p-5 md:p-6">
                 <h3 class="text-base font-bold text-[var(--foreground)] mb-4 flex items-center gap-2">
                     <i class="fa-solid fa-store text-[var(--accent-dark)]"></i>
                     Shop details &amp; hours
@@ -1722,21 +1722,21 @@
 
             <!-- Other Branches of This Vendor Brand -->
             @if(isset($siblingBranches) && count($siblingBranches) > 0)
-                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm">
+                <div class="meramot-panel p-5 md:p-6">
                     <div class="mb-3 flex items-center justify-between gap-2">
                         <h3 class="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
                             <i class="fa-solid fa-code-branch text-[var(--accent-dark)]"></i>
                             <span>Other Branches ({{ count($siblingBranches) }})</span>
                         </h3>
-                        <span class="rounded bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">
+                        <span class="rounded-full bg-[var(--mint-100)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]">
                             {{ $shop->name }}
                         </span>
                     </div>
                     <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1 scrollbar-thin">
                         @foreach($siblingBranches as $branch)
-                            <a href="/shops/{{ $branch->slug }}" class="block rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-3 text-xs hover:bg-[var(--mint-200)] transition group">
+                            <a href="/shops/{{ $branch->slug }}" class="meramot-shop-tile block p-3.5 text-xs group">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="inline-flex items-center gap-1 rounded bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)] truncate">
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent-foreground)] truncate">
                                         <i class="fa-solid fa-code-branch text-[8px]"></i>
                                         <span>{{ $branch->display_branch_tag ?: $branch->area }}</span>
                                     </span>
@@ -1757,14 +1757,14 @@
 
             <!-- Related Shops in Area -->
             @if(count($relatedShops) > 0)
-                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm">
+                <div class="meramot-panel p-5 md:p-6">
                     <h3 class="text-base font-bold text-[var(--foreground)] mb-3 flex items-center gap-2">
                         <i class="fa-solid fa-location-dot text-[var(--accent-dark)]"></i>
                         Other shops in {{ $shop->area }}
                     </h3>
                     <div class="space-y-3">
                         @foreach($relatedShops as $rel)
-                            <a href="/shops/{{ $rel->slug }}" class="block rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-3 text-xs hover:bg-[var(--mint-200)] transition group">
+                            <a href="/shops/{{ $rel->slug }}" class="meramot-shop-tile block p-3.5 text-xs group">
                                 <div class="flex items-center justify-between gap-1.5">
                                     <div class="font-bold text-[var(--foreground)] group-hover:text-[var(--accent-dark)] truncate">
                                         {{ $rel->name }}{{ $rel->display_branch_tag ? ' [' . $rel->display_branch_tag . ']' : '' }}

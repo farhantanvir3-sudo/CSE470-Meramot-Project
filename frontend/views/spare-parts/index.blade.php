@@ -113,7 +113,7 @@
 
     <div data-live-region="spare-parts-catalog" class="min-w-0 max-w-full overflow-x-clip">
     {{-- Unified Sleek Filter & Location Control Card --}}
-    <div x-data class="rounded-lg bg-[var(--card)] border border-[var(--border)] p-2.5 sm:p-3.5 mb-3 sm:mb-4 shadow-sm space-y-2 sm:space-y-2.5 select-none">
+    <div x-data class="meramot-panel p-2.5 sm:p-3.5 mb-3 sm:mb-4 space-y-2 sm:space-y-2.5 select-none">
 
         {{-- Row 1: Search Input (Desktop/Tablet; Mobile uses global header search) + 1-Line Delivery Location Controls --}}
         <div class="flex flex-col lg:flex-row lg:items-center gap-2">
@@ -195,19 +195,19 @@
         {{-- Row 2 (Mobile): 4-Tab Segmented Switcher (Mobile / PC Parts / Tools / Sale!) — tap active tab to clear --}}
         <div class="grid grid-cols-4 gap-1 sm:hidden pt-0.5">
             <a href="{{ $buildFilterUrl(['device_type' => $deviceType === 'mobile' ? null : 'mobile', 'part_category' => null, 'sub_category' => null]) }}"
-               class="text-center py-1.5 px-1 rounded-md text-[11px] font-semibold border transition truncate inline-flex items-center justify-center gap-1 {{ $deviceType === 'mobile' ? 'bg-emerald-900 text-white border-emerald-900 shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)]' }}">
+               class="text-center py-1.5 px-1.5 rounded-full text-[11px] font-semibold border transition truncate inline-flex items-center justify-center gap-1 {{ $deviceType === 'mobile' ? 'bg-emerald-900 text-white border-emerald-900 shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)]' }}">
                 <i class="fa-solid fa-mobile-screen-button text-[10px]"></i> Mobile
             </a>
             <a href="{{ $buildFilterUrl(['device_type' => $deviceType === 'pc' ? null : 'pc', 'part_category' => null, 'sub_category' => null]) }}"
-               class="text-center py-1.5 px-1 rounded-md text-[11px] font-semibold border transition truncate inline-flex items-center justify-center gap-1 {{ $deviceType === 'pc' ? 'bg-emerald-900 text-white border-emerald-900 shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)]' }}">
+               class="text-center py-1.5 px-1.5 rounded-full text-[11px] font-semibold border transition truncate inline-flex items-center justify-center gap-1 {{ $deviceType === 'pc' ? 'bg-emerald-900 text-white border-emerald-900 shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)]' }}">
                 <i class="fa-solid fa-laptop text-[10px]"></i> PC Parts
             </a>
             <a href="{{ $buildFilterUrl(['device_type' => $deviceType === 'others' ? null : 'others', 'part_category' => null, 'sub_category' => null]) }}"
-               class="text-center py-1.5 px-1 rounded-md text-[11px] font-semibold border transition truncate inline-flex items-center justify-center gap-1 {{ $deviceType === 'others' ? 'bg-emerald-900 text-white border-emerald-900 shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)]' }}">
+               class="text-center py-1.5 px-1.5 rounded-full text-[11px] font-semibold border transition truncate inline-flex items-center justify-center gap-1 {{ $deviceType === 'others' ? 'bg-emerald-900 text-white border-emerald-900 shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)]' }}">
                 <i class="fa-solid fa-screwdriver-wrench text-[10px]"></i> Tools
             </a>
             <a href="{{ $buildFilterUrl(['on_sale' => $onSaleOnly ? null : '1']) }}"
-               class="text-center py-1.5 px-1 rounded-md text-[11px] font-semibold border transition truncate inline-flex items-center justify-center gap-1 {{ $onSaleOnly ? 'bg-red-600 text-white border-red-600 shadow-sm' : 'bg-red-50 text-red-700 border-red-200' }}">
+               class="text-center py-1.5 px-1.5 rounded-full text-[11px] font-semibold border transition truncate inline-flex items-center justify-center gap-1 {{ $onSaleOnly ? 'bg-red-600 text-white border-red-600 shadow-sm' : 'bg-red-50 text-red-700 border-red-200' }}">
                 <i class="fa-solid fa-tag text-[10px]"></i> Sale!
             </a>
         </div>
@@ -222,7 +222,7 @@
                     'others' => ['icon' => 'fa-screwdriver-wrench', 'label' => 'Tools & Soldering'],
                 ] as $dtKey => $dtMeta)
                     <a href="{{ $buildFilterUrl(['device_type' => $deviceType === $dtKey ? null : $dtKey, 'part_category' => null, 'sub_category' => null]) }}"
-                       class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition {{ $deviceType === $dtKey ? 'bg-emerald-900 text-white border-emerald-900 shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
+                       class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {{ $deviceType === $dtKey ? 'bg-emerald-900 text-white border-emerald-900 shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
                         <i class="fa-solid {{ $dtMeta['icon'] }} text-[11px] opacity-80"></i>
                         <span>{{ $dtMeta['label'] }}</span>
                     </a>
@@ -231,22 +231,22 @@
                 <span class="text-[var(--border)] px-0.5">|</span>
 
                 <a href="{{ $buildFilterUrl(['on_sale' => $onSaleOnly ? null : '1']) }}"
-                   class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition {{ $onSaleOnly ? 'bg-red-600 text-white border-red-600 shadow-sm' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100' }}">
+                   class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {{ $onSaleOnly ? 'bg-red-600 text-white border-red-600 shadow-sm' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100' }}">
                     <i class="fa-solid fa-tag text-[11px]"></i> Sale! Offers
                 </a>
 
                 <a href="{{ $buildFilterUrl(['wholesale' => $wholesaleOnly ? null : '1']) }}"
-                   class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition {{ $wholesaleOnly ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
+                   class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {{ $wholesaleOnly ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
                     <i class="fa-solid fa-boxes-stacked text-[11px] opacity-80"></i> Wholesale (100+)
                 </a>
 
                 <a href="{{ $buildFilterUrl(['has_specs' => $specsOnly ? null : '1']) }}"
-                   class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition {{ $specsOnly ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
+                   class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {{ $specsOnly ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
                     <i class="fa-solid fa-sliders text-[11px] opacity-80"></i> Multi-Spec Grades
                 </a>
 
                 <a href="{{ $buildFilterUrl(['local_only' => $localOnly ? null : '1']) }}"
-                   class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition {{ $localOnly ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
+                   class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition {{ $localOnly ? 'bg-emerald-900 text-white border-emerald-900' : 'bg-[var(--mint-50)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--mint-100)]' }}">
                     <i class="fa-solid fa-location-dot text-[11px] opacity-80"></i> Same-City ({{ $customerLocation['city'] ?? 'Dhaka' }})
                 </a>
             </div>
@@ -408,15 +408,15 @@
 
             <div x-show="mobileCatsOpen" x-cloak class="sm:hidden grid grid-cols-3 gap-1.5">
                 <a href="{{ $buildFilterUrl(['wholesale' => $wholesaleOnly ? null : '1']) }}"
-                   class="text-center py-1.5 px-2 rounded-md text-[11px] font-semibold border transition truncate {{ $wholesaleOnly ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)]' }}">
+                   class="text-center py-1.5 px-2 rounded-full text-[11px] font-semibold border transition truncate {{ $wholesaleOnly ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)]' }}">
                     Wholesale 100+
                 </a>
                 <a href="{{ $buildFilterUrl(['has_specs' => $specsOnly ? null : '1']) }}"
-                   class="text-center py-1.5 px-2 rounded-md text-[11px] font-semibold border transition truncate {{ $specsOnly ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)]' }}">
+                   class="text-center py-1.5 px-2 rounded-full text-[11px] font-semibold border transition truncate {{ $specsOnly ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)]' }}">
                     Multi-Spec
                 </a>
                 <a href="{{ $buildFilterUrl(['local_only' => $localOnly ? null : '1']) }}"
-                   class="text-center py-1.5 px-2 rounded-md text-[11px] font-semibold border transition truncate {{ $localOnly ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)]' }}">
+                   class="text-center py-1.5 px-2 rounded-full text-[11px] font-semibold border transition truncate {{ $localOnly ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--foreground)] border-[var(--border)]' }}">
                     Same-City
                 </a>
             </div>
@@ -425,7 +425,7 @@
         {{-- Left Minimalistic Hierarchical Categories Sidebar --}}
         <aside :class="mobileCatsOpen ? 'block' : 'hidden lg:block'"
                aria-label="Parts categories tree"
-               class="rounded-lg bg-white/85 dark:bg-[var(--card)] border border-[var(--border)] overflow-hidden lg:sticky lg:top-24 shadow-sm">
+               class="meramot-panel overflow-hidden lg:sticky lg:top-24">
             <div class="px-3 py-2 border-b border-slate-200/75 dark:border-[var(--border)] flex items-center justify-between bg-slate-50/70 dark:bg-transparent">
                 <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[var(--muted-foreground)]">
                     <i class="fa-regular fa-folder text-[11px] text-slate-400"></i>
@@ -620,7 +620,7 @@
         {{-- Right Column: Spare Part Item Grid --}}
         <div class="min-w-0">
     @if($listings->isEmpty())
-        <div class="rounded-lg bg-[var(--card)] border border-[var(--border)] p-8 sm:p-10 text-center">
+        <div class="meramot-panel p-8 sm:p-10 text-center">
             <div class="text-2xl text-[var(--muted-foreground)] mb-2"><i class="fa-solid fa-screwdriver-wrench"></i></div>
             <h2 class="text-base sm:text-lg font-bold text-[var(--foreground)]">No spare part listings matched your filters</h2>
             <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1 mb-4">Try adjusting your search keywords, clearing active filters, or browsing repair workshops.</p>
@@ -658,22 +658,22 @@
 
                 <a href="{{ $detailUrl }}"
                    data-no-soft-nav="true"
-                   class="group rounded-lg bg-white/95 dark:bg-[var(--card)] border {{ $showBestDealBadge ? 'border-emerald-700/60 dark:border-[var(--accent-dark)]/70' : 'border-[var(--border)]' }} hover:border-[var(--accent-dark)] hover:shadow-md transition flex flex-col overflow-hidden min-w-0">
+                   class="meramot-console-tile group flex flex-col min-w-0 {{ $showBestDealBadge ? 'ring-1 ring-emerald-700/40 dark:ring-[var(--accent-dark)]/50' : '' }}">
                     {{-- Product Image with Compact Red "Sale!" Tag & Search-Only Best Deal Tag --}}
-                    <div data-keep-light class="relative aspect-square bg-white dark:bg-[#edf5ed] border-b border-slate-100 dark:border-[var(--border)]/40 overflow-hidden p-2.5 sm:p-3">
+                    <div data-keep-light class="relative aspect-square rounded-t-[20px] bg-white dark:bg-[#edf5ed] border-b border-slate-100 dark:border-[var(--border)]/40 overflow-hidden p-2.5 sm:p-3">
                         @if($offerActive)
-                            <span class="absolute top-2 left-2 z-10 rounded px-1.5 py-0.5 bg-red-600 text-white text-[10px] font-semibold tracking-tight leading-none shadow-sm select-none"
+                            <span class="absolute top-2.5 left-2.5 z-10 rounded-full px-2 py-0.5 bg-red-600 text-white text-[10px] font-semibold tracking-tight leading-none shadow-sm select-none"
                                   title="{{ $item->offerWindowLabel() }}">
                                 Sale!
                             </span>
                         @endif
 
                         @if($showBestDealBadge)
-                            <span class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded bg-emerald-800 text-white text-[9px] sm:text-[10px] font-semibold tracking-tight leading-none shadow-sm">
+                            <span class="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-emerald-800 text-white text-[9px] sm:text-[10px] font-semibold tracking-tight leading-none shadow-sm">
                                 Best Deal
                             </span>
                         @elseif($isOwnVendorListing)
-                            <span class="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded bg-amber-600 text-white text-[9px] sm:text-[10px] font-semibold leading-none shadow-sm">
+                            <span class="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-amber-600 text-white text-[9px] sm:text-[10px] font-semibold leading-none shadow-sm">
                                 Yours
                             </span>
                         @endif
@@ -688,7 +688,7 @@
 
                     {{-- Minimalistic Card Body: Title + Vendor-Net Price (Excl. Platform Fee) + Delivery + Seller --}}
                     <div class="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-2 min-w-0">
-                        <h2 class="text-xs sm:text-[13px] font-medium text-[var(--foreground)] leading-snug line-clamp-2 group-hover:text-emerald-800 transition">
+                        <h2 class="text-xs sm:text-[13px] font-medium text-[var(--foreground)] leading-snug line-clamp-2 group-hover:text-[var(--accent-dark)] transition">
                             {{ $item->title }}
                         </h2>
 

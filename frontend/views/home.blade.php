@@ -9,14 +9,14 @@
         <!-- ── 1. Promotional Banners ── -->
         <section class="grid {{ count($offerCards) > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1' }} gap-3 md:gap-4" data-home-offer-grid data-offer-count="{{ count($offerCards) }}">
             @foreach($offerCards as $offer)
-                <article class="flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-3.5 sm:p-5 md:min-h-[168px] md:p-6 shadow-sm transition hover:border-[var(--accent-dark)]/45 hover:shadow-md min-w-0">
+                <article class="meramot-console-tile flex flex-col justify-between p-4 sm:p-5 md:min-h-[172px] md:p-6 min-w-0">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="inline-block rounded bg-[var(--mint-200)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)] leading-tight" data-i18n="offer_available">
+                            <span class="inline-block rounded-full bg-[var(--mint-200)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-dark)] leading-tight" data-i18n="offer_available">
                                 Featured Offer
                             </span>
                             @if(!empty($offer['voucher_pill']))
-                                <span class="inline-flex items-center gap-1 rounded bg-white/90 dark:bg-[var(--card)] border border-[var(--border)] dark:border-[#4ade80]/35 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)] leading-tight max-w-full truncate" data-home-offer-voucher-pill>
+                                <span class="inline-flex items-center gap-1 rounded-full bg-white/90 dark:bg-[var(--card)] border border-[var(--border)] dark:border-[#4ade80]/35 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)] leading-tight max-w-full truncate" data-home-offer-voucher-pill>
                                     <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
                                     <span class="truncate">{{ $offer['voucher_pill'] }}</span>
                                 </span>
@@ -59,27 +59,27 @@
             <div class="hidden md:grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
                 @foreach($featuredShops->slice(0, 6) as $shop)
                     <div class="h-full min-w-0">
-                        <a href="/shops/{{ $shop->slug }}" class="meramot-panel flex h-full flex-col justify-between p-4 transition hover:border-[var(--accent-dark)]/55 hover:shadow-md md:p-5 min-w-0">
+                        <a href="/shops/{{ $shop->slug }}" class="meramot-shop-tile group flex h-full flex-col justify-between p-4 md:p-5 min-w-0">
                             <div>
-                                <div class="flex items-start gap-3">
+                                <div class="flex items-start gap-3.5">
                                     @php $shopLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
-                                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-lg font-bold text-[var(--accent-dark)] overflow-hidden md:h-14 md:w-14">
+                                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[var(--border)] bg-[var(--mint-100)] text-lg font-bold text-[var(--accent-dark)] overflow-hidden md:h-14 md:w-14">
                                         @if($shopLogoSrc)
-                                            <img src="{{ $shopLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover">
+                                            <img src="{{ $shopLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover group-hover:scale-105 transition duration-300">
                                         @else
                                             {{ strtoupper(substr($shop->name, 0, 1)) }}
                                         @endif
                                     </div>
 
                                     <div class="min-w-0 flex-1">
-                                        <div class="flex items-start justify-between gap-2">
+                                        <div class="flex items-start justify-between gap-2.5">
                                             <div class="min-w-0">
                                                 <div class="flex flex-wrap items-center gap-1.5">
-                                                    <h3 class="line-clamp-2 text-sm font-semibold text-[var(--foreground)] md:text-base">
+                                                    <h3 class="line-clamp-2 text-sm font-semibold text-[var(--foreground)] md:text-base group-hover:text-[var(--accent-dark)] transition-colors">
                                                         {{ $shop->name }}
                                                     </h3>
                                                     @if($shop->display_branch_tag)
-                                                        <span class="inline-flex items-center gap-1 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-foreground)]">
+                                                        <span class="inline-flex items-center gap-1 rounded-full bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-foreground)]">
                                                             <i class="fa-solid fa-code-branch text-[8px]"></i>
                                                             <span>{{ $shop->display_branch_tag }}</span>
                                                         </span>
@@ -88,7 +88,7 @@
                                                 <p class="mt-0.5 text-[var(--muted-foreground)] line-clamp-1 text-xs">
                                                     {{ $shop->public_address }}
                                                 </p>
-                                                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[var(--foreground)] tabular-nums">
+                                                <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--foreground)] tabular-nums">
                                                     @if((int) ($shop->review_count ?? 0) > 0)
                                                         <span class="inline-flex items-center gap-1 font-semibold"><i class="fa-solid fa-star text-amber-500 text-[11px]"></i> {{ number_format($shop->rating, 1) }}</span>
                                                         <span class="text-[var(--muted-foreground)]">({{ $shop->review_count }})</span>
@@ -118,17 +118,17 @@
                             <div class="mt-3.5 pt-3 border-t border-[var(--border)]/60 flex flex-wrap items-center justify-between gap-2 min-w-0 w-full">
                                 <div class="flex flex-wrap gap-1.5 min-w-0 max-w-full">
                                     @foreach($homeShopVouchers->take($homeShowCount) as $hv)
-                                        <span data-shop-voucher-badge="{{ $hv->code }}" class="flex w-fit items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-sm min-w-0 max-w-full overflow-hidden">
+                                        <span data-shop-voucher-badge="{{ $hv->code }}" class="flex w-fit items-center gap-1.5 rounded-full border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-sm min-w-0 max-w-full overflow-hidden">
                                             <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
                                             <span class="min-w-0 flex-1 truncate">{{ $hv->advertisedBadgeText() }}</span>
                                         </span>
                                     @endforeach
                                     @if($homeShopVouchers->count() > 2)
-                                        <span class="inline-flex items-center rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-sm">
+                                        <span class="inline-flex items-center rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] shadow-sm">
                                             +{{ $homeShopVouchers->count() - 1 }}
                                         </span>
                                     @elseif($homeShopVouchers->isEmpty() && !$shop->supportsCourierPickup() && $shop->supportsInShopRepair())
-                                        <span class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-dark)]" data-i18n="in_shop_walk_in">
+                                        <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-dark)]" data-i18n="in_shop_walk_in">
                                             In-Shop Walk-In
                                         </span>
                                     @endif
@@ -151,29 +151,29 @@
                         $mobVouchers = $shop->availableVouchers();
                         $topMobVoucher = $mobVouchers->first();
                     @endphp
-                    <a href="/shops/{{ $shop->slug }}" class="meramot-panel relative flex flex-col justify-between overflow-hidden p-3 transition hover:border-[var(--accent-dark)]/50 min-h-[144px] min-w-0">
+                    <a href="/shops/{{ $shop->slug }}" class="meramot-shop-tile group relative flex flex-col justify-between p-3.5 min-h-[152px] min-w-0">
                         <!-- Top Row: Logo & Rating -->
                         @php $mobLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
                         <div class="flex items-start justify-between gap-2">
-                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-xs font-bold text-[var(--accent-dark)] overflow-hidden">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] border border-[var(--border)] bg-[var(--mint-100)] text-xs font-bold text-[var(--accent-dark)] overflow-hidden">
                                 @if($mobLogoSrc)
-                                    <img src="{{ $mobLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover">
+                                    <img src="{{ $mobLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover group-hover:scale-105 transition duration-300">
                                 @else
                                     {{ strtoupper(substr($shop->name, 0, 1)) }}
                                 @endif
                             </div>
-                            <div class="flex shrink-0 items-center gap-0.5 rounded bg-[var(--mint-100)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)] tabular-nums">
+                            <div class="flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--mint-100)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)] tabular-nums">
                                 {{ (int) ($shop->review_count ?? 0) > 0 ? '★ ' . number_format($shop->rating, 1) : 'New' }}
                             </div>
                         </div>
 
                         <!-- Title & Branch Tag -->
                         <div class="mt-2 min-w-0">
-                            <h3 class="line-clamp-2 text-xs font-semibold leading-tight text-[var(--foreground)]">
+                            <h3 class="line-clamp-2 text-xs font-semibold leading-tight text-[var(--foreground)] group-hover:text-[var(--accent-dark)] transition-colors">
                                 {{ $shop->name }}
                             </h3>
                             @if($shop->display_branch_tag)
-                                <span class="mt-1 inline-flex max-w-full items-center gap-1 truncate rounded bg-[var(--accent-dark)] px-1.5 py-0.5 text-[8px] font-semibold text-[var(--accent-foreground)]">
+                                <span class="mt-1 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-[var(--accent-dark)] px-2 py-0.5 text-[8px] font-semibold text-[var(--accent-foreground)]">
                                     <i class="fa-solid fa-code-branch text-[7px]"></i>
                                     <span class="truncate">{{ $shop->display_branch_tag }}</span>
                                 </span>
@@ -192,14 +192,14 @@
                                     </div>
                                 </div>
                                 @if($mobVouchers->count() > 1)
-                                    <span class="rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[8px] font-bold text-[var(--accent-dark)] leading-none shrink-0 shadow-sm">
+                                    <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[8px] font-bold text-[var(--accent-dark)] leading-none shrink-0 shadow-sm">
                                         +{{ $mobVouchers->count() - 1 }}
                                     </span>
                                 @endif
                             </div>
 
                             @if($topMobVoucher)
-                                <div class="flex w-fit min-w-0 max-w-full overflow-hidden items-center gap-1 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2 py-0.5 text-[9px] font-bold text-[var(--accent-dark)] leading-tight shadow-sm">
+                                <div class="flex w-fit min-w-0 max-w-full overflow-hidden items-center gap-1 rounded-full border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-0.5 text-[9px] font-bold text-[var(--accent-dark)] leading-tight shadow-sm">
                                     <i class="fa-solid fa-ticket text-[8px] text-[var(--accent-dark)] shrink-0"></i>
                                     <span class="min-w-0 flex-1 truncate">{{ $topMobVoucher->advertisedBadgeText() }}</span>
                                 </div>
@@ -211,7 +211,7 @@
 
             <!-- Explore More Button -->
             <div class="mt-5 flex justify-center md:mt-6">
-                <a href="/shops" class="inline-flex items-center gap-2 rounded-md border border-[var(--accent-dark)] bg-transparent px-5 py-2 text-xs sm:text-sm font-semibold text-[var(--accent-dark)] transition-colors hover:bg-[var(--mint-50)] md:px-6 md:py-2.5">
+                <a href="/shops" class="meramot-btn-secondary px-6 py-2.5 text-xs sm:text-sm">
                     <span data-i18n="explore_more_featured">Explore More Featured Shops</span>
                     <i class="fa-solid fa-arrow-right text-xs"></i>
                 </a>
@@ -226,8 +226,8 @@
 
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 md:gap-3">
                 @foreach($popularCategories as $item)
-                    <a href="{{ $item['href'] }}" class="meramot-panel flex min-w-0 flex-col items-center justify-center gap-2 p-3 text-center transition hover:border-[var(--accent-dark)]/55 hover:shadow-md">
-                        <div class="meramot-inset flex h-10 w-10 shrink-0 items-center justify-center text-[var(--accent-dark)] md:h-11 md:w-11">
+                    <a href="{{ $item['href'] }}" class="meramot-console-tile group flex min-w-0 flex-col items-center justify-center gap-2.5 p-3.5 text-center">
+                        <div class="meramot-inset flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] text-[var(--accent-dark)] md:h-11 md:w-11 group-hover:scale-105 transition">
                             @if(str_starts_with((string) ($item['sprite'] ?? ''), 'fa-'))
                                 <i class="fa-solid {{ $item['sprite'] }} text-base md:text-lg"></i>
                             @else
@@ -270,7 +270,7 @@
 
             <div class="flex flex-wrap gap-2">
                 <template x-for="item in items" :key="item.normalized || item.label">
-                    <div class="group inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--card)] shadow-sm transition hover:border-[var(--accent-dark)]/50 hover:bg-[var(--mint-50)]">
+                    <div class="group inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--card)] shadow-sm transition hover:border-[var(--accent-dark)]/50 hover:bg-[var(--mint-50)]">
                         <a :href="item.href"
                            :data-recent-search-query="item.label"
                            data-no-prefetch="true"

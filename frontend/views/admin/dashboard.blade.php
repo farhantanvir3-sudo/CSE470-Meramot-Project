@@ -115,13 +115,13 @@
 
     <!-- Top KPI Grid (2x2 on Phone, 4-up on Desktop) -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <a href="/admin/vendors/pending" class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm hover:border-[var(--accent-dark)] transition flex flex-col justify-between min-w-0">
+        <a href="/admin/vendors/pending" class="meramot-console-tile p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Pending Vendors</span>
                     <span class="hidden sm:inline">Pending Vendor Audits</span>
                 </span>
-                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-xl sm:rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-store"></i></span>
+                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-[12px] bg-amber-100 text-amber-800 flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-store"></i></span>
             </div>
             <div>
                 <div class="mt-2 sm:mt-3 text-2xl sm:text-3xl font-bold leading-none text-[var(--foreground)] tabular-nums">{{ $kpis['pending_vendors'] }}</div>
@@ -132,13 +132,13 @@
             </div>
         </a>
 
-        <a href="/admin/delivery-agents/pending" class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm hover:border-[var(--accent-dark)] transition flex flex-col justify-between min-w-0">
+        <a href="/admin/delivery-agents/pending" class="meramot-console-tile p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Pending Riders</span>
                     <span class="hidden sm:inline">Pending Rider Verifications</span>
                 </span>
-                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-xl sm:rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-motorcycle"></i></span>
+                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-[12px] bg-sky-100 text-sky-800 flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-motorcycle"></i></span>
             </div>
             <div>
                 <div class="mt-2 sm:mt-3 text-2xl sm:text-3xl font-bold leading-none text-[var(--foreground)] tabular-nums">{{ $kpis['pending_riders'] }}</div>
@@ -149,13 +149,13 @@
             </div>
         </a>
 
-        <a href="/admin/financial-overview" class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm hover:border-[var(--accent-dark)] transition flex flex-col justify-between min-w-0">
+        <a href="/admin/financial-overview" class="meramot-console-tile p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Gross Volume</span>
                     <span class="hidden sm:inline">Gross Ledger Volume</span>
                 </span>
-                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-xl sm:rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-scale-balanced"></i></span>
+                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-[12px] bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-scale-balanced"></i></span>
             </div>
             <div>
                 <div class="mt-2 sm:mt-3 text-base sm:text-2xl font-bold leading-tight tracking-tight break-words text-[var(--foreground)] font-mono tabular-nums">
@@ -173,13 +173,13 @@
             </div>
         </a>
 
-        <a href="#platform-tickets-oversight" class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 sm:p-5 shadow-sm hover:border-[var(--accent-dark)] transition flex flex-col justify-between min-w-0">
+        <a href="#platform-tickets-oversight" class="meramot-console-tile p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
             <div class="flex items-start justify-between gap-1.5">
                 <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider leading-tight text-[var(--muted-foreground)]">
                     <span class="sm:hidden">Active Tickets</span>
                     <span class="hidden sm:inline">Active Repair Tickets</span>
                 </span>
-                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)] flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+                <span class="h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-[12px] bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)] flex items-center justify-center text-xs sm:text-sm"><i class="fa-solid fa-screwdriver-wrench"></i></span>
             </div>
             <div>
                 <div class="mt-2 sm:mt-3 text-2xl sm:text-3xl font-bold leading-none text-[var(--foreground)] tabular-nums">{{ $kpis['open_requests'] }}</div>
@@ -195,7 +195,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
 
         <!-- Pending Vendor Verification Snapshot (R11) -->
-        <div class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div class="meramot-panel p-4 sm:p-6 flex flex-col justify-between">
             <div>
                 <div class="flex items-start sm:items-center justify-between gap-2 mb-3 sm:mb-4">
                     <div class="min-w-0">
@@ -231,7 +231,7 @@
         </div>
 
         <!-- Pending Delivery Agent Verification Snapshot (R1) -->
-        <div class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div class="meramot-panel p-4 sm:p-6 flex flex-col justify-between">
             <div>
                 <div class="flex items-start sm:items-center justify-between gap-2 mb-3 sm:mb-4">
                     <div class="min-w-0">
@@ -268,45 +268,45 @@
     </div>
 
     <!-- Operations, Payout & Governance Modules (2x2 on Phone, 4-up on Desktop) -->
-    <div class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4 sm:p-6 shadow-sm">
+    <div class="meramot-panel p-4 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
             <div>
                 <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Operations, Payout &amp; Governance Modules</h2>
                 <p class="text-[11px] sm:text-xs text-[var(--muted-foreground)]">Direct shortcuts to courier dispatch, vendor settlements, content moderation, and compliance auditing.</p>
             </div>
-            <span class="hidden sm:inline-flex rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-bold text-[var(--accent-dark)]">
+            <span class="hidden sm:inline-flex rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-1 text-[11px] font-bold text-[var(--accent-dark)]">
                 Platform Operations
             </span>
         </div>
 
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 text-xs">
-            <a href="/delivery/jobs-queue" class="rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 hover:border-[var(--accent-dark)] transition flex flex-col justify-between min-w-0">
+            <a href="/delivery/jobs-queue" class="meramot-console-tile p-3.5 sm:p-4 flex flex-col justify-between min-w-0">
                 <div>
-                    <span class="inline-block rounded bg-[var(--mint-100)] px-2 sm:px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-[var(--accent-dark)]">Operations &bull; Queue</span>
+                    <span class="inline-block rounded-full bg-[var(--mint-100)] px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-[var(--accent-dark)]">Operations &bull; Queue</span>
                     <h3 class="mt-1.5 sm:mt-2 font-bold text-xs sm:text-sm leading-snug text-[var(--foreground)]">Rider Dispatch Queue</h3>
                 </div>
                 <p class="mt-1 text-[10px] sm:text-[11px] leading-snug line-clamp-2 sm:line-clamp-none text-[var(--muted-foreground)]">Pickup and return trip allocation with OTP handover milestones.</p>
             </a>
 
-            <a href="/admin/payouts/manage" class="rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 hover:border-[var(--accent-dark)] transition flex flex-col justify-between min-w-0">
+            <a href="/admin/payouts/manage" class="meramot-console-tile p-3.5 sm:p-4 flex flex-col justify-between min-w-0">
                 <div>
-                    <span class="inline-block rounded bg-[var(--mint-100)] px-2 sm:px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-[var(--accent-dark)]">Finance &bull; Scheduled</span>
+                    <span class="inline-block rounded-full bg-[var(--mint-100)] px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-[var(--accent-dark)]">Finance &bull; Scheduled</span>
                     <h3 class="mt-1.5 sm:mt-2 font-bold text-xs sm:text-sm leading-snug text-[var(--foreground)]">Vendor Payout Settlements</h3>
                 </div>
                 <p class="mt-1 text-[10px] sm:text-[11px] leading-snug line-clamp-2 sm:line-clamp-none text-[var(--muted-foreground)]">Automated workshop bank and mobile banking withdrawal disbursements.</p>
             </a>
 
-            <a href="/admin/moderation" class="rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 hover:border-[var(--accent-dark)] transition flex flex-col justify-between min-w-0">
+            <a href="/admin/moderation" class="meramot-console-tile p-3.5 sm:p-4 flex flex-col justify-between min-w-0">
                 <div>
-                    <span class="inline-block rounded bg-emerald-100 px-2 sm:px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-emerald-800">Active Governance</span>
+                    <span class="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-emerald-800">Active Governance</span>
                     <h3 class="mt-1.5 sm:mt-2 font-bold text-xs sm:text-sm leading-snug text-[var(--foreground)]">Content Moderation</h3>
                 </div>
                 <p class="mt-1 text-[10px] sm:text-[11px] leading-snug line-clamp-2 sm:line-clamp-none text-[var(--muted-foreground)]">Review removal, policy enforcement, and account restriction controls.</p>
             </a>
 
-            <a href="/admin/audit-logs" class="rounded-xl sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 hover:border-[var(--accent-dark)] transition flex flex-col justify-between min-w-0">
+            <a href="/admin/audit-logs" class="meramot-console-tile p-3.5 sm:p-4 flex flex-col justify-between min-w-0">
                 <div>
-                    <span class="inline-block rounded bg-emerald-100 px-2 sm:px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-emerald-800">Active Compliance</span>
+                    <span class="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-emerald-800">Active Compliance</span>
                     <h3 class="mt-1.5 sm:mt-2 font-bold text-xs sm:text-sm leading-snug text-[var(--foreground)]">Security Audit Monitor</h3>
                 </div>
                 <p class="mt-1 text-[10px] sm:text-[11px] leading-snug line-clamp-2 sm:line-clamp-none text-[var(--muted-foreground)]">Login, session, and state-transition audit logs.</p>
@@ -330,7 +330,7 @@
 
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6">
         <!-- Platform Income Trajectory Mini-Chart -->
-        <div class="xl:col-span-5 rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm flex flex-col justify-between space-y-3">
+        <div class="xl:col-span-5 meramot-panel p-4 sm:p-6 flex flex-col justify-between space-y-3">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <p class="text-[10px] font-bold uppercase tracking-widest text-[var(--muted-foreground)]">{{ $dashTrend['granularity'] ?? 'Weekly' }} Income Rate</p>
@@ -377,7 +377,7 @@
         </div>
 
         <!-- Best Performing Workshops Ranking & Inline Commission Adjustment -->
-        <div class="xl:col-span-7 rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm space-y-3">
+        <div class="xl:col-span-7 meramot-panel p-4 sm:p-6 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div>
                     <p class="text-[10px] font-bold uppercase tracking-widest text-[var(--accent-dark)]">Top Ranked Partners</p>
@@ -438,7 +438,7 @@
     <!-- Read-Only Platform Repair Tickets Oversight -->
     <div id="platform-tickets-oversight"
          x-data="{ ticketQ: '', ticketStatus: 'ALL' }"
-         class="rounded-lg sm:rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-6 shadow-sm">
+         class="meramot-panel p-4 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
             <div class="min-w-0">
                 <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">Platform Repair Tickets Oversight</h2>

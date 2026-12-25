@@ -50,13 +50,13 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
         align-items: center;
         gap: 0.75rem;
         width: 100%;
-        padding: 0.9rem 1rem;
-        border-radius: 0.5rem;
+        padding: 0.95rem 1.05rem;
+        border-radius: 18px;
         border: 1.5px solid var(--border);
         background-color: #ffffff;
         text-align: left;
         cursor: pointer;
-        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
     }
     .meramot-pay-card:hover {
         background-color: var(--mint-100);
@@ -419,7 +419,7 @@ Controller: PaymentGatewayController@showCheckout, initiatePayment
                 <button
                     type="submit"
                     :disabled="!agreedTerms"
-                    class="w-full bg-[var(--accent-dark)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[var(--accent-foreground)] font-bold py-3.5 px-5 rounded-md text-xs transition flex items-center justify-center gap-2 shadow cursor-pointer tabular-nums"
+                    class="meramot-btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed font-bold py-3.5 px-5 text-xs flex items-center justify-center gap-2 cursor-pointer tabular-nums"
                 >
                     <i class="fa-solid fa-lock"></i>
                     <span x-text="selectedChannel === 'CASH' ? @js($codConfirmCta) : @js($onlineConfirmCta)">

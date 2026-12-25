@@ -31,14 +31,14 @@
             $isNonCustomerCatalogUser = $catalogUser && $catalogUser->role !== 'customer';
         @endphp
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            <span class="text-xs bg-[var(--mint-100)] text-[var(--accent-dark)] font-semibold px-3 py-1.5 rounded-md border border-[var(--border)] whitespace-nowrap">
+            <span class="text-xs bg-[var(--mint-100)] text-[var(--accent-dark)] font-semibold px-3.5 py-1.5 rounded-full border border-[var(--border)] whitespace-nowrap">
                 <i class="fa-solid fa-shield-halved text-emerald-700 mr-1"></i> <span data-i18n="warranty_protected">Warranty Protected</span>
             </span>
             @if(!$isBannedCatalogUser && !$isNonCustomerCatalogUser)
-                <a href="{{ route('cart.view') }}" class="inline-flex items-center gap-2 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition whitespace-nowrap">
+                <a href="{{ route('cart.view') }}" class="meramot-btn-primary px-4 py-2 text-xs whitespace-nowrap">
                     <i class="fa-solid fa-cart-shopping"></i>
                     <span data-i18n="service_cart">Service Cart</span>
-                    <span data-cart-badge class="{{ ($cartCount ?? 0) > 0 ? '' : 'hidden' }} inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-[var(--mint-100)] px-1.5 text-[11px] font-bold text-[#203126]">
+                    <span data-cart-badge class="{{ ($cartCount ?? 0) > 0 ? '' : 'hidden' }} inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--mint-100)] px-1.5 text-[11px] font-bold text-[#203126]">
                         {{ $cartCount ?? 0 }}
                     </span>
                 </a>
@@ -85,14 +85,14 @@
                         title="Clear search">✕</button>
             </div>
 
-            <select name="category" class="w-full min-w-0 max-w-full truncate rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-medium text-[var(--foreground)] outline-none">
+            <select name="category" class="meramot-input w-full min-w-0 max-w-full truncate px-3 py-2 text-xs font-medium">
                 <option value="" data-i18n="all_categories">All Categories</option>
                 @foreach($categories ?? [] as $cat)
                     <option value="{{ $cat }}" {{ request('category') == $cat ? 'selected' : '' }}>{{ $cat }}</option>
                 @endforeach
             </select>
 
-            <select name="max_price" class="w-full min-w-0 max-w-full truncate rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-medium text-[var(--foreground)] outline-none">
+            <select name="max_price" class="meramot-input w-full min-w-0 max-w-full truncate px-3 py-2 text-xs font-medium">
                 <option value="" data-i18n="any_budget">Any Budget</option>
                 <option value="2000" {{ request('max_price') == '2000' ? 'selected' : '' }}>Under ৳2,000</option>
                 <option value="3500" {{ request('max_price') == '3500' ? 'selected' : '' }}>Under ৳3,500</option>
@@ -100,13 +100,13 @@
                 <option value="10000" {{ request('max_price') == '10000' ? 'selected' : '' }}>Under ৳10,000</option>
             </select>
 
-            <select name="sort" class="w-full min-w-0 max-w-full truncate rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-medium text-[var(--foreground)] outline-none">
+            <select name="sort" class="meramot-input w-full min-w-0 max-w-full truncate px-3 py-2 text-xs font-medium">
                 <option value="popular" {{ request('sort') == 'popular' ? 'selected' : '' }} data-i18n="most_popular">Most Popular</option>
                 <option value="price_low" {{ request('sort') == 'price_low' ? 'selected' : '' }} data-i18n="price_low_high">Price: Low to High</option>
                 <option value="price_high" {{ request('sort') == 'price_high' ? 'selected' : '' }} data-i18n="price_high_low">Price: High to Low</option>
             </select>
 
-            <label class="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] cursor-pointer select-none whitespace-nowrap">
+            <label class="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-3.5 py-2 text-xs font-semibold text-[var(--foreground)] cursor-pointer select-none whitespace-nowrap">
                 <input
                     type="checkbox"
                     name="deals"
@@ -118,11 +118,11 @@
             </label>
 
             <div class="sm:col-span-2 lg:col-span-1 flex items-center gap-2">
-                <button type="submit" class="flex-1 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition whitespace-nowrap" data-i18n="apply_filters">
+                <button type="submit" class="meramot-btn-primary flex-1 px-4 py-2 text-xs whitespace-nowrap" data-i18n="apply_filters">
                     Apply Filters
                 </button>
                 @if(request()->hasAny(['q', 'category', 'max_price', 'sort', 'deals', 'has_deals']))
-                    <a href="{{ route('packages.catalog') }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition shrink-0" title="Reset filters">
+                    <a href="{{ route('packages.catalog') }}" class="meramot-btn-secondary px-3 py-2 text-xs shrink-0" title="Reset filters">
                         ✕
                     </a>
                 @endif
@@ -144,7 +144,7 @@
                 $pkgLabelsForShops = ($packageShopOptionLabels ?? [])[$pkgId] ?? [];
                 $pkgOtherDealCount = (int) ($pkg->active_deal_shop_count ?? 0);
             @endphp
-            <div data-package-card="{{ $pkgId }}" class="meramot-panel relative p-4 sm:p-5 min-w-0 hover:border-[var(--accent-dark)]/50 hover:shadow-md transition flex flex-col justify-between group">
+            <div data-package-card="{{ $pkgId }}" class="meramot-console-tile relative p-5 min-w-0 flex flex-col justify-between group">
                 <div>
                     <!-- Category Kicker & Max-2 Deal/Highlight Badges -->
                     <div class="flex items-center justify-between gap-2">
@@ -152,15 +152,15 @@
                             {{ $pkg->device_category }}
                         </span>
                         <div class="flex items-center gap-1.5 flex-wrap justify-end">
-                            <span data-pkg-deal-badge class="{{ $pkgHasDeal ? '' : 'hidden' }} inline-flex items-center gap-1 text-[10px] font-bold bg-red-600 text-white px-2 py-0.5 rounded whitespace-nowrap">
+                            <span data-pkg-deal-badge class="{{ $pkgHasDeal ? '' : 'hidden' }} inline-flex items-center gap-1 text-[10px] font-bold bg-red-600 text-white px-2.5 py-0.5 rounded-full whitespace-nowrap">
                                 Deal!{{ $pkgDiscountPct ? ' • ' . $pkgDiscountPct . '% OFF' : '' }}
                             </span>
                             @if(!empty($isPriceLowSort) && !empty($pkg->is_best_deal))
-                                <span class="text-[10px] font-semibold bg-emerald-800 text-white px-2 py-0.5 rounded whitespace-nowrap">
+                                <span class="text-[10px] font-semibold bg-emerald-800 text-white px-2.5 py-0.5 rounded-full whitespace-nowrap">
                                     Best Deal
                                 </span>
                             @elseif($pkg->is_popular)
-                                <span class="text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded inline-flex items-center gap-1 whitespace-nowrap">
+                                <span class="text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap">
                                     <i class="fa-solid fa-star text-[9px] text-amber-600"></i> Popular
                                 </span>
                             @endif
@@ -244,7 +244,7 @@
                         <select
                             id="shop-select-{{ $pkg->id }}"
                             data-package-shop-select="{{ $pkg->id }}"
-                            class="w-full min-w-0 max-w-full truncate rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-2 text-xs font-medium text-[var(--foreground)] outline-none"
+                            class="meramot-input w-full min-w-0 max-w-full truncate px-3 py-2 text-xs font-medium"
                         >
                             @if($pkgShops->isNotEmpty())
                                 <option

@@ -38,6 +38,7 @@
         $geoJsVer = @filemtime(base_path('../frontend/js/geolocation-helper.js')) ?: 1;
         $mpJsVer = @filemtime(base_path('../frontend/js/marketplace-client.js')) ?: 1;
         $liveNavJsVer = @filemtime(base_path('../frontend/js/live-nav.js')) ?: 1;
+        $consoleJsVer = @filemtime(base_path('../frontend/js/console-motion.js')) ?: 1;
         $realtimeJsVer = @filemtime(base_path('../frontend/js/realtime.js')) ?: 1;
         $meramotPusherCfg = auth()->check()
             ? app(\App\Services\RealtimeBroadcastService::class)->publicClientConfig(auth()->user())
@@ -94,6 +95,7 @@
     <script defer src="/js/geolocation-helper.js?v={{ $geoJsVer }}"></script>
     <script defer src="/js/marketplace-client.js?v={{ $mpJsVer }}"></script>
     <script defer src="/js/live-nav.js?v={{ $liveNavJsVer }}"></script>
+    <script defer src="/js/console-motion.js?v={{ $consoleJsVer }}"></script>
     @if(!empty($meramotPusherCfg['enabled']))
         <script>
             window.__MERAMOT_PUSHER__ = @json($meramotPusherCfg);
@@ -108,19 +110,28 @@
         :root {
             --background: #E4FCD5;
             --foreground: #203126;
-            --card: #c8e7c5;
+            --card: rgba(247, 254, 244, 0.90);
             --card-foreground: #203126;
             --muted: #b1c9aa;
             --muted-foreground: #5e6d64;
             --border: #556c527a;
-            --mint-50: #b5d4ad;
+            --mint-50: #f3fbf0;
             --mint-100: #e4f3df;
-            --mint-200: #c4ddbd;
+            --mint-200: #cbe5c4;
             --mint-300: #b8d9b5;
             --mint-500: #7eae77;
             --mint-700: #436440;
-            --accent-dark: #244229;
+            --accent-dark: #163625;
             --accent-foreground: #ffffff;
+            --tile-border-idle: #7fd49e;
+            --tile-border-hover: #14532d;
+            --tile-ring-hover: rgba(20, 83, 45, 0.20);
+            --tile-shadow-idle: 0 4px 16px -4px rgba(18, 52, 31, 0.10), 0 1px 3px rgba(18, 52, 31, 0.06);
+            --tile-shadow-hover: 0 0 0 2px #14532d, 0 0 0 6px rgba(20, 83, 45, 0.15), 0 24px 44px -14px rgba(15, 42, 26, 0.28), 0 10px 20px -8px rgba(20, 83, 45, 0.18);
+            --console-highlight: #14532d;
+            --console-glow: rgba(20, 83, 45, 0.22);
+            --console-sheen: rgba(255, 255, 255, 0.55);
+            --console-ease: cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         html.dark {
@@ -130,19 +141,27 @@
         .dark {
             --background: #0f1512;
             --foreground: #f0fde8;
-            --card: #141c16;
+            --card: rgba(20, 30, 24, 0.88);
             --card-foreground: #c8e0c2;
             --muted: #2b342f;
             --muted-foreground: #b4c9b0;
-            --border: #2a3d2f;
+            --border: rgba(74, 222, 128, 0.20);
             --mint-50: #111814;
             --mint-100: #1a241e;
             --mint-200: #263830;
             --mint-300: #2f4e3a;
             --mint-500: #8ebe86;
             --mint-700: #c4dabb;
-            --accent-dark: #b5e4a8;
-            --accent-foreground: #0f1c12;
+            --accent-dark: #39ff7a;
+            --accent-foreground: #07190d;
+            --tile-border-idle: rgba(74, 222, 128, 0.28);
+            --tile-border-hover: #39ff7a;
+            --tile-ring-hover: rgba(57, 255, 122, 0.30);
+            --tile-shadow-idle: 0 8px 24px -8px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            --tile-shadow-hover: 0 0 0 2px #39ff7a, 0 0 26px -2px rgba(57, 255, 122, 0.48), 0 26px 50px -14px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(57, 255, 122, 0.35);
+            --console-highlight: #39ff7a;
+            --console-glow: rgba(57, 255, 122, 0.40);
+            --console-sheen: rgba(57, 255, 122, 0.14);
         }
 
         html, body {
@@ -153,6 +172,20 @@
             color: var(--foreground);
             font-family: Inter, "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             letter-spacing: -0.01em;
+        }
+
+        body {
+            background-image:
+                radial-gradient(920px 460px at 50% -110px, rgba(255, 255, 255, 0.52), transparent 72%),
+                radial-gradient(640px 360px at 100% 0%, rgba(127, 212, 158, 0.20), transparent 70%);
+            background-attachment: fixed;
+        }
+
+        .dark body {
+            background-image:
+                radial-gradient(960px 520px at 50% -140px, rgba(57, 255, 122, 0.09), transparent 68%),
+                radial-gradient(680px 420px at 100% 0%, rgba(16, 185, 129, 0.07), transparent 66%);
+            background-attachment: fixed;
         }
 
         h1, h2, h3, h4 {
@@ -808,7 +841,7 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 translate-y-0"
             x-transition:leave-end="opacity-0 translate-y-2"
-            class="pointer-events-auto w-full sm:w-auto sm:min-w-[260px] max-w-md rounded-lg border border-[var(--border)] bg-[var(--accent-dark)] px-4 py-3 text-xs font-medium text-[var(--accent-foreground)] shadow-xl flex items-center gap-3"
+            class="pointer-events-auto w-full sm:w-auto sm:min-w-[260px] max-w-md rounded-2xl border border-[var(--border)] bg-[var(--accent-dark)] px-4 py-3 text-xs font-medium text-[var(--accent-foreground)] shadow-xl backdrop-blur-md flex items-center gap-3"
         >
             <i class="fa-solid shrink-0 text-sm" :class="toastType === 'error' ? 'fa-circle-exclamation text-rose-300' : (toastType === 'warning' ? 'fa-triangle-exclamation text-amber-300' : 'fa-circle-check text-emerald-300')"></i>
             <span x-text="toastMessage" class="flex-1 leading-snug"></span>
@@ -1087,7 +1120,7 @@
             'verify-otp'
         );
     @endphp
-    <header class="w-full border-b border-[var(--border)] bg-[var(--mint-100)] pt-safe">
+    <header class="w-full border-b border-[var(--border)] bg-[var(--mint-100)]/85 dark:bg-[#0f1512]/85 backdrop-blur-xl pt-safe">
         <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 md:gap-4 md:px-6 md:py-5">
             
             <!-- ── Row 1: Logo + hamburger (mobile) / Logo + location + actions (desktop) ── -->
@@ -1467,7 +1500,7 @@
                             @keydown.escape="close()"
                             placeholder="Search spare parts, workshops, or fixed packages..."
                             data-i18n-placeholder="search_header_placeholder"
-                            class="w-full rounded-lg border border-[var(--border)] bg-white/85 dark:bg-[var(--mint-100)] py-2 pl-3.5 pr-16 text-[0.875rem] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--accent-dark)]"
+                            class="w-full rounded-full border border-[var(--border)] bg-white/90 dark:bg-[var(--mint-100)] py-2 pl-4 pr-16 text-[0.875rem] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--tile-border-hover)]"
                         />
                         <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                             <button type="button"
@@ -1475,9 +1508,9 @@
                                     x-cloak
                                     @click="clearQuery($event)"
                                     aria-label="Clear search"
-                                    class="flex h-7 w-7 items-center justify-center rounded-md text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                                    class="flex h-7 w-7 items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
                                     title="Clear search">✕</button>
-                            <button type="submit" aria-label="Search" class="flex h-7 px-2.5 items-center justify-center rounded-md bg-[var(--accent-dark)] text-xs text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
+                            <button type="submit" aria-label="Search" class="flex h-7 px-3 items-center justify-center rounded-full bg-[var(--accent-dark)] text-xs text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
                                 <i class="fa-solid fa-magnifying-glass"></i>
                             </button>
                         </div>
@@ -1492,38 +1525,38 @@
                     $activeCategory = request('category', '');
                     $isSparePartsNav = request()->is('spare-parts*') || $activeCategory === 'SPARE_PARTS';
                 @endphp
-                <div class="flex items-center justify-between sm:justify-start gap-x-3 sm:gap-x-4 overflow-x-auto no-scrollbar whitespace-nowrap text-[12px] sm:text-[13px] font-medium text-[var(--foreground)] md:flex-nowrap md:shrink-0 md:items-end md:gap-5 md:text-[14px]">
+                <div class="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar whitespace-nowrap text-[12px] sm:text-[13px] font-medium text-[var(--foreground)] md:flex-nowrap md:shrink-0 md:items-center md:gap-2 md:text-[13.5px]">
                     <a
                         href="/shops?category=COURIER_PICKUP"
-                        class="inline-flex border-b-2 pb-1 transition {{ $activeCategory === 'COURIER_PICKUP' ? 'border-[var(--accent-dark)] text-[var(--accent-dark)] font-semibold' : 'border-transparent text-[var(--foreground)] hover:border-[var(--accent-dark)]/40' }}"
+                        class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ $activeCategory === 'COURIER_PICKUP' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                         data-i18n="nav_courier_pickup"
                     >
                         Courier Pickup
                     </a>
                     <a
                         href="/shops?category=IN_SHOP_REPAIR"
-                        class="inline-flex border-b-2 pb-1 transition {{ $activeCategory === 'IN_SHOP_REPAIR' ? 'border-[var(--accent-dark)] text-[var(--accent-dark)] font-semibold' : 'border-transparent text-[var(--foreground)] hover:border-[var(--accent-dark)]/40' }}"
+                        class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ $activeCategory === 'IN_SHOP_REPAIR' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                         data-i18n="nav_inshop_repair"
                     >
                         In-shop Repair
                     </a>
                     <a
                         href="/spare-parts"
-                        class="inline-flex border-b-2 pb-1 transition {{ $isSparePartsNav ? 'border-[var(--accent-dark)] text-[var(--accent-dark)] font-semibold' : 'border-transparent text-[var(--foreground)] hover:border-[var(--accent-dark)]/40' }}"
+                        class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ $isSparePartsNav ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                         data-i18n="nav_spare_parts"
                     >
                         Spare Parts
                     </a>
                     <a
                         href="/packages/catalog"
-                        class="inline-flex border-b-2 pb-1 transition {{ request()->is('packages*') ? 'border-[var(--accent-dark)] text-[var(--accent-dark)] font-semibold' : 'border-transparent text-[var(--foreground)] hover:border-[var(--accent-dark)]/40' }}"
+                        class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ request()->is('packages*') ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                         data-i18n="nav_fixed_packages"
                     >
                         Fixed Packages
                     </a>
                     <a
                         href="{{ route('about') }}"
-                        class="inline-flex border-b-2 pb-1 transition {{ request()->routeIs('about') ? 'border-[var(--accent-dark)] text-[var(--accent-dark)] font-semibold' : 'border-transparent text-[var(--foreground)] hover:border-[var(--accent-dark)]/40' }}"
+                        class="inline-flex items-center rounded-full px-3.5 py-1.5 transition {{ request()->routeIs('about') ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'text-[var(--foreground)] hover:bg-[var(--card)] hover:text-[var(--tile-border-hover)]' }}"
                     >
                         About Us
                     </a>
@@ -1554,21 +1587,21 @@
                         @keydown.escape="close()"
                         placeholder="Search spare parts, workshops, or fixed packages..."
                         data-i18n-placeholder="search_header_placeholder"
-                        class="w-full rounded-lg border border-[var(--border)] bg-white/85 dark:bg-[var(--mint-100)] py-2.5 pl-4 pr-20 text-[13.5px] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--accent-dark)] transition"
+                        class="w-full rounded-full border border-[var(--border)] bg-white/90 dark:bg-[var(--mint-100)] py-2.5 pl-4 pr-20 text-[13.5px] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--tile-border-hover)] transition"
                     />
                     <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                         <kbd x-show="query.trim().length === 0"
                              aria-hidden="true"
                              title="Press / to focus search"
-                             class="hidden lg:inline-flex h-6 min-w-[22px] items-center justify-center rounded border border-[var(--border)] bg-[var(--mint-100)] px-1.5 font-mono text-[10px] font-semibold text-[var(--muted-foreground)] pointer-events-none select-none">/</kbd>
+                             class="hidden lg:inline-flex h-6 min-w-[22px] items-center justify-center rounded-full border border-[var(--border)] bg-[var(--mint-100)] px-1.5 font-mono text-[10px] font-semibold text-[var(--muted-foreground)] pointer-events-none select-none">/</kbd>
                         <button type="button"
                                 x-show="query.trim().length > 0"
                                 x-cloak
                                 @click="clearQuery($event)"
                                 aria-label="Clear search"
-                                class="flex h-7 w-7 items-center justify-center rounded-md text-xs font-semibold text-[var(--muted-foreground)] hover:bg-[var(--mint-100)] hover:text-[var(--foreground)] transition cursor-pointer"
+                                class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-[var(--muted-foreground)] hover:bg-[var(--mint-100)] hover:text-[var(--foreground)] transition cursor-pointer"
                                 title="Clear search">✕</button>
-                        <button type="submit" aria-label="Search" class="flex h-7 px-3 items-center justify-center rounded-md bg-[var(--accent-dark)] text-xs text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
+                        <button type="submit" aria-label="Search" class="flex h-7 px-3.5 items-center justify-center rounded-full bg-[var(--accent-dark)] text-xs text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </button>
                     </div>
@@ -1783,7 +1816,7 @@
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
             x-transition:leave-end="opacity-0 scale-[0.98] translate-y-1.5"
-            class="meramot-sheet relative z-[121] flex max-h-[92dvh] w-full max-w-[56rem] flex-col overflow-hidden rounded-t-2xl sm:rounded-lg border border-[#244229]/15 dark:border-white/15 bg-[#f6fbf4] dark:bg-[#111914] shadow-[0_28px_70px_-16px_rgba(15,32,20,0.32)] pb-safe"
+            class="meramot-sheet relative z-[121] flex max-h-[92dvh] w-full max-w-[56rem] flex-col overflow-hidden rounded-t-[24px] sm:rounded-[24px] border border-[#244229]/15 dark:border-white/15 bg-[#f6fbf4] dark:bg-[#111914] shadow-[0_28px_70px_-16px_rgba(15,32,20,0.32)] pb-safe"
         >
             <!-- Compact Minimalist Header -->
             <div class="flex items-center justify-between gap-4 border-b border-[#244229]/10 dark:border-white/10 px-5 py-3.5">
@@ -2456,14 +2489,14 @@
         @endphp
         <nav id="meramot-mobile-bottom-nav"
              aria-label="Mobile quick navigation"
-             class="fixed bottom-0 inset-x-0 z-[95] md:hidden border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-md shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
+             class="fixed bottom-0 inset-x-0 z-[95] md:hidden border-t border-[var(--border)] bg-[var(--card)]/85 backdrop-blur-xl shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
             <div class="grid grid-cols-5 items-stretch">
                 @foreach($mobileBottomTabs as $mTab)
                     @if(!empty($mTab['href']))
                         <a href="{{ $mTab['href'] }}"
                            data-bottom-tab="true"
                            class="relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] leading-tight transition {{ $mTab['active'] ? 'font-bold text-[var(--accent-dark)]' : 'font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]' }}">
-                            <span data-bottom-tab-bar class="{{ $mTab['active'] ? '' : 'hidden ' }}absolute top-0 left-1/2 -translate-x-1/2 h-0.5 w-8 rounded-full bg-[var(--accent-dark)]"></span>
+                            <span data-bottom-tab-bar class="{{ $mTab['active'] ? '' : 'hidden ' }}absolute top-0 left-1/2 -translate-x-1/2 h-[3px] w-9 rounded-full bg-[var(--accent-dark)] shadow-[0_0_10px_var(--console-glow)] dark:shadow-[0_0_12px_rgba(57,255,122,0.75)]"></span>
                             <i class="fa-solid {{ $mTab['icon'] }} text-[15px]"></i>
                             <span class="truncate max-w-full">{{ $mTab['label'] }}</span>
                         </a>

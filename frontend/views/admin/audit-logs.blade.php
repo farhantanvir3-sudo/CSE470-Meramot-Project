@@ -76,31 +76,31 @@ Controller: AuditLogController@index, exportCsv
 
     <!-- Security & Governance KPI Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-        <div class="meramot-panel p-4">
+        <div class="meramot-console-tile p-4">
             <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] block">Immutable Events</span>
             <p class="mt-1.5 text-2xl font-black font-mono tabular-nums text-[var(--foreground)]">{{ number_format($kpiStats['total_events']) }}</p>
             <span class="text-[11px] text-[var(--muted-foreground)]">Append-only database records</span>
         </div>
 
-        <div class="meramot-panel p-4">
+        <div class="meramot-console-tile p-4">
             <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] block">Admin Approvals</span>
             <p class="mt-1.5 text-2xl font-black font-mono tabular-nums text-emerald-700 dark:text-emerald-400">{{ number_format($kpiStats['approval_events']) }}</p>
             <span class="text-[11px] text-[var(--muted-foreground)]">Vendor, rider &amp; voucher actions</span>
         </div>
 
-        <div class="meramot-panel p-4">
+        <div class="meramot-console-tile p-4">
             <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] block">Payouts &amp; Finance</span>
             <p class="mt-1.5 text-2xl font-black font-mono tabular-nums text-teal-700 dark:text-teal-400">{{ number_format($kpiStats['payout_events']) }}</p>
             <span class="text-[11px] text-[var(--muted-foreground)]">Disbursements &amp; escrow refunds</span>
         </div>
 
-        <div class="meramot-panel p-4">
+        <div class="meramot-console-tile p-4">
             <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] block">Moderation</span>
             <p class="mt-1.5 text-2xl font-black font-mono tabular-nums text-amber-700 dark:text-amber-400">{{ number_format($kpiStats['moderation_events']) }}</p>
             <span class="text-[11px] text-[var(--muted-foreground)]">Disputes, bans &amp; delistings</span>
         </div>
 
-        <div class="col-span-2 lg:col-span-1 rounded-lg border p-4 shadow-sm {{ $kpiStats['security_flagged'] > 0 ? 'border-rose-400/70 bg-rose-50/70 dark:bg-rose-950/35 dark:border-rose-800/70' : 'border-[var(--border)] bg-[var(--card)]' }}">
+        <div class="col-span-2 lg:col-span-1 meramot-console-tile p-4 {{ $kpiStats['security_flagged'] > 0 ? '!border-rose-400/70 !bg-rose-50/70 dark:!bg-rose-950/35 dark:!border-rose-800/70' : '' }}">
             <span class="text-[10px] font-bold uppercase tracking-wider {{ $kpiStats['security_flagged'] > 0 ? 'text-rose-800 dark:text-rose-200' : 'text-[var(--muted-foreground)]' }} block">Security &amp; Risk Alerts</span>
             <p class="mt-1.5 text-2xl font-black font-mono tabular-nums {{ $kpiStats['security_flagged'] > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-[var(--foreground)]' }}">{{ number_format($kpiStats['security_flagged']) }}</p>
             <span class="text-[11px] text-[var(--muted-foreground)]">Failed auth, 403 blocks &amp; bans</span>
@@ -120,7 +120,7 @@ Controller: AuditLogController@index, exportCsv
                 ] as $catKey => $catMeta)
                     <a
                         href="{{ route('admin.audit-logs', array_merge(request()->except(['page', 'category']), ['category' => $catKey])) }}"
-                        class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-bold transition {{ $activeCategory === $catKey && !$flaggedOnly ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
+                        class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-bold transition {{ $activeCategory === $catKey && !$flaggedOnly ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-200)]' }}"
                     >
                         <i class="fa-solid {{ $catMeta['icon'] }} text-[10px]"></i>
                         <span>{{ $catMeta['label'] }}</span>
@@ -129,7 +129,7 @@ Controller: AuditLogController@index, exportCsv
 
                 <a
                     href="{{ route('admin.audit-logs', array_merge(request()->except(['page', 'flagged']), ['flagged' => $flaggedOnly ? '0' : '1'])) }}"
-                    class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-bold transition tabular-nums {{ $flaggedOnly ? 'bg-rose-600 text-white shadow-sm' : 'border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50' }}"
+                    class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-bold transition tabular-nums {{ $flaggedOnly ? 'bg-rose-600 text-white shadow-sm' : 'border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/50' }}"
                 >
                     <i class="fa-solid fa-triangle-exclamation text-[10px]"></i>
                     <span>Flagged Alerts ({{ $kpiStats['security_flagged'] }})</span>

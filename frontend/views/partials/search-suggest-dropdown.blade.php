@@ -6,7 +6,7 @@
     @keydown.escape.window="if (open) close()"
     role="listbox"
     aria-label="Search suggestions"
-    class="absolute left-0 right-0 top-full mt-1.5 z-[95] rounded-lg bg-white dark:bg-[var(--card)] text-slate-900 dark:text-[var(--foreground)] border border-emerald-900/20 dark:border-[var(--border)] shadow-2xl overflow-hidden max-h-[70vh] overflow-y-auto"
+    class="absolute left-0 right-0 top-full mt-2 z-[95] rounded-[22px] bg-white/95 dark:bg-[var(--card)]/95 backdrop-blur-xl text-slate-900 dark:text-[var(--foreground)] border border-[var(--tile-border-idle)] dark:border-[var(--border)] shadow-2xl overflow-hidden max-h-[70vh] overflow-y-auto"
 >
     {{-- Empty-query Focus State: User/Demo Recent Searches + Trending Quick-Chips --}}
     <template x-if="!(query && query.trim().length >= 2) && (recentSearches.length > 0 || (Array.isArray(trendingChips) && trendingChips.length > 0))">
@@ -21,10 +21,10 @@
                                 class="text-[11px] font-medium text-slate-500 hover:text-emerald-900 transition cursor-pointer"
                                 x-text="window.MeramotI18n ? window.MeramotI18n.t('clear_recent_searches', 'Clear all') : 'Clear all'"></button>
                     </div>
-                    <div class="divide-y divide-emerald-900/5">
+                    <div class="p-1.5 space-y-0.5">
                         <template x-for="(item, idx) in recentSearches" :key="'recent-' + (item.normalized || item.label)">
-                            <div :class="isItemActive('recent', idx) ? 'bg-emerald-50' : 'hover:bg-emerald-50/70'"
-                                 class="flex items-center justify-between gap-2 px-3.5 py-2 transition">
+                            <div :class="isItemActive('recent', idx) ? 'bg-[#14532d]/10 dark:bg-[#39ff7a]/15 ring-1 ring-[#14532d]/35 dark:ring-[#39ff7a]/55' : 'hover:bg-emerald-50/75 dark:hover:bg-[#39ff7a]/10'"
+                                 class="flex items-center justify-between gap-2 rounded-xl px-3 py-2 transition">
                                 <a :href="item.href"
                                    :data-recent-search-query="item.label"
                                    data-no-prefetch="true"
@@ -58,8 +58,8 @@
                         <template x-for="(chip, idx) in trendingChips" :key="'trending-' + chip">
                             <a :href="trendingUrl(chip)"
                                @click="selectRecentItem({ label: chip })"
-                               :class="isItemActive('trending', idx) ? 'bg-emerald-900 dark:bg-[var(--accent-dark)] text-white dark:text-[var(--accent-foreground)] border-emerald-900 dark:border-[var(--accent-dark)]' : 'bg-white text-emerald-900 border-emerald-900/20 hover:bg-emerald-100'"
-                               class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[11px] font-semibold transition">
+                               :class="isItemActive('trending', idx) ? 'bg-[#14532d] dark:bg-[#39ff7a] text-white dark:text-[#07190d] border-[#14532d] dark:border-[#39ff7a] shadow-sm' : 'bg-white text-emerald-900 border-emerald-900/20 hover:bg-emerald-100'"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-semibold transition">
                                 <i class="fa-solid fa-magnifying-glass text-[9px] opacity-70" aria-hidden="true"></i>
                                 <span x-text="chip"></span>
                             </a>
@@ -94,24 +94,26 @@
                 <div class="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70">
                     Fixed Service Packages
                 </div>
-                <template x-for="(pkg, idx) in packages" :key="'pkg-' + pkg.id + '-' + idx">
-                    <a
-                        :href="pkg.url"
-                        @click="close()"
-                        :class="isItemActive('pkg', idx) ? 'bg-emerald-50' : 'hover:bg-emerald-50/70'"
-                        class="flex items-center justify-between gap-3 px-3.5 py-2 transition text-left"
-                    >
-                        <div class="min-w-0">
-                            <div class="text-xs sm:text-sm font-bold text-slate-900 truncate" x-text="pkg.title"></div>
-                            <div class="text-[11px] text-slate-500 truncate">
-                                <span x-text="pkg.device_category"></span> · Flat-rate service
+                <div class="px-1.5 space-y-0.5">
+                    <template x-for="(pkg, idx) in packages" :key="'pkg-' + pkg.id + '-' + idx">
+                        <a
+                            :href="pkg.url"
+                            @click="close()"
+                            :class="isItemActive('pkg', idx) ? 'bg-[#14532d]/10 dark:bg-[#39ff7a]/15 ring-1 ring-[#14532d]/35 dark:ring-[#39ff7a]/55' : 'hover:bg-emerald-50/75 dark:hover:bg-[#39ff7a]/10'"
+                            class="flex items-center justify-between gap-3 rounded-xl px-3 py-2 transition text-left"
+                        >
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-bold text-slate-900 truncate" x-text="pkg.title"></div>
+                                <div class="text-[11px] text-slate-500 truncate">
+                                    <span x-text="pkg.device_category"></span> · Flat-rate service
+                                </div>
                             </div>
-                        </div>
-                        <span class="text-xs font-semibold text-emerald-900 shrink-0 tabular-nums">
-                            ৳<span x-text="Number(pkg.fixed_price || 0).toLocaleString()"></span>
-                        </span>
-                    </a>
-                </template>
+                            <span class="text-xs font-semibold text-emerald-900 shrink-0 tabular-nums">
+                                ৳<span x-text="Number(pkg.fixed_price || 0).toLocaleString()"></span>
+                            </span>
+                        </a>
+                    </template>
+                </div>
             </div>
         </template>
 
@@ -129,8 +131,8 @@
                         <a
                             :href="cat.url"
                             @click="close()"
-                            :class="isItemActive('cat', idx) ? 'bg-emerald-900 dark:bg-[var(--accent-dark)] text-white dark:text-[var(--accent-foreground)] border-emerald-900 dark:border-[var(--accent-dark)]' : 'bg-white text-emerald-900 border-emerald-900/20 hover:bg-emerald-100'"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-semibold transition"
+                            :class="isItemActive('cat', idx) ? 'bg-[#14532d] dark:bg-[#39ff7a] text-white dark:text-[#07190d] border-[#14532d] dark:border-[#39ff7a] shadow-sm' : 'bg-white text-emerald-900 border-emerald-900/20 hover:bg-emerald-100'"
+                            class="inline-flex items-center gap-1 px-3 py-1 rounded-full border text-[11px] font-semibold transition"
                         >
                             <span x-text="cat.label"></span>
                         </a>
@@ -148,35 +150,37 @@
                 <div class="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70">
                     Spare Parts
                 </div>
-                <template x-for="(part, idx) in parts" :key="'part-' + part.slug + '-' + idx">
-                    <a
-                        :href="part.url"
-                        @click="close()"
-                        :class="isItemActive('part', idx) ? 'bg-emerald-50' : 'hover:bg-emerald-50/70'"
-                        class="flex items-center gap-3 px-3.5 py-2 transition text-left"
-                    >
-                        <img
-                            :src="part.image_url || '/images/meramot.svg'"
-                            :alt="part.title"
-                            class="w-9 h-9 rounded-lg object-contain bg-slate-50 border border-slate-200 shrink-0 p-0.5"
-                            loading="lazy"
-                            onerror="this.style.display='none'"
+                <div class="px-1.5 space-y-0.5">
+                    <template x-for="(part, idx) in parts" :key="'part-' + part.slug + '-' + idx">
+                        <a
+                            :href="part.url"
+                            @click="close()"
+                            :class="isItemActive('part', idx) ? 'bg-[#14532d]/10 dark:bg-[#39ff7a]/15 ring-1 ring-[#14532d]/35 dark:ring-[#39ff7a]/55' : 'hover:bg-emerald-50/75 dark:hover:bg-[#39ff7a]/10'"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition text-left"
                         >
-                        <div class="min-w-0 flex-1">
-                            <div class="text-xs sm:text-sm font-bold text-slate-900 truncate" x-text="part.title"></div>
-                            <div class="text-[11px] text-slate-500 truncate">
-                                <span x-text="part.brand"></span>
-                                <template x-if="part.brand && part.part_category">
-                                    <span> · </span>
-                                </template>
-                                <span x-text="part.part_category"></span>
+                            <img
+                                :src="part.image_url || '/images/meramot.svg'"
+                                :alt="part.title"
+                                class="w-9 h-9 rounded-xl object-contain bg-slate-50 border border-slate-200 shrink-0 p-0.5"
+                                loading="lazy"
+                                onerror="this.style.display='none'"
+                            >
+                            <div class="min-w-0 flex-1">
+                                <div class="text-xs sm:text-sm font-bold text-slate-900 truncate" x-text="part.title"></div>
+                                <div class="text-[11px] text-slate-500 truncate">
+                                    <span x-text="part.brand"></span>
+                                    <template x-if="part.brand && part.part_category">
+                                        <span> · </span>
+                                    </template>
+                                    <span x-text="part.part_category"></span>
+                                </div>
                             </div>
-                        </div>
-                        <span class="text-xs font-semibold text-emerald-900 shrink-0 tabular-nums">
-                            ৳<span x-text="Number(part.price || 0).toLocaleString()"></span>
-                        </span>
-                    </a>
-                </template>
+                            <span class="text-xs font-semibold text-emerald-900 shrink-0 tabular-nums">
+                                ৳<span x-text="Number(part.price || 0).toLocaleString()"></span>
+                            </span>
+                        </a>
+                    </template>
+                </div>
             </div>
         </template>
 
@@ -189,24 +193,26 @@
                 <div class="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70">
                     Verified Repair Shops
                 </div>
-                <template x-for="(shop, idx) in shops" :key="'shop-' + shop.slug + '-' + idx">
-                    <a
-                        :href="shop.url"
-                        @click="close()"
-                        :class="isItemActive('shop', idx) ? 'bg-emerald-50' : 'hover:bg-emerald-50/70'"
-                        class="flex items-center justify-between gap-3 px-3.5 py-2 transition text-left"
-                    >
-                        <div class="min-w-0">
-                            <div class="text-xs sm:text-sm font-bold text-slate-900 truncate" x-text="shop.name"></div>
-                            <div class="text-[11px] text-slate-500 truncate">
-                                <span x-text="[shop.area, shop.city].filter(Boolean).join(', ')"></span>
+                <div class="px-1.5 space-y-0.5">
+                    <template x-for="(shop, idx) in shops" :key="'shop-' + shop.slug + '-' + idx">
+                        <a
+                            :href="shop.url"
+                            @click="close()"
+                            :class="isItemActive('shop', idx) ? 'bg-[#14532d]/10 dark:bg-[#39ff7a]/15 ring-1 ring-[#14532d]/35 dark:ring-[#39ff7a]/55' : 'hover:bg-emerald-50/75 dark:hover:bg-[#39ff7a]/10'"
+                            class="flex items-center justify-between gap-3 rounded-xl px-3 py-2 transition text-left"
+                        >
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-bold text-slate-900 truncate" x-text="shop.name"></div>
+                                <div class="text-[11px] text-slate-500 truncate">
+                                    <span x-text="[shop.area, shop.city].filter(Boolean).join(', ')"></span>
+                                </div>
                             </div>
-                        </div>
-                        <span class="text-[11px] font-bold text-amber-700 shrink-0">
-                            ★ <span x-text="Number(shop.rating || 4.8).toFixed(1)"></span>
-                        </span>
-                    </a>
-                </template>
+                            <span class="text-[11px] font-bold text-amber-700 shrink-0">
+                                ★ <span x-text="Number(shop.rating || 4.8).toFixed(1)"></span>
+                            </span>
+                        </a>
+                    </template>
+                </div>
             </div>
         </template>
     </div>

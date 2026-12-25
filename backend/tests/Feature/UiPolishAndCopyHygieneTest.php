@@ -187,4 +187,26 @@ class UiPolishAndCopyHygieneTest extends TestCase
             $this->assertNoForbiddenCopy($html, "auth:{$uri}");
         }
     }
+
+    /** @test */
+    public function console_design_system_shop_tiles_neon_dark_mode_and_motion_script_are_wired(): void
+    {
+        $compiledCss = (string) file_get_contents(base_path('../frontend/src/styles/compiled.css'));
+        $this->assertStringContainsString('.meramot-shop-tile', $compiledCss);
+        $this->assertStringContainsString('.meramot-console-tile', $compiledCss);
+        $this->assertStringContainsString('#39ff7a', strtolower($compiledCss));
+
+        $jsResp = $this->get('/js/console-motion.js')->assertStatus(200);
+        $this->assertStringContainsString('MeramotConsoleMotion', $jsResp->getContent());
+
+        foreach (['/', '/shops'] as $uri) {
+            $html = $this->get($uri)->assertStatus(200)->getContent();
+            $this->assertStringContainsString('/js/console-motion.js', $html, "Missing console-motion.js on {$uri}");
+            $this->assertStringContainsString('--tile-border-idle', $html, "Missing console tile tokens on {$uri}");
+        }
+
+        // Home and Explore render PS5-style .meramot-shop-tile cards when shops exist or layout CSS is present
+        $this->assertStringContainsString('meramot-shop-tile', (string) file_get_contents(base_path('../frontend/views/home.blade.php')));
+        $this->assertStringContainsString('meramot-shop-tile', (string) file_get_contents(base_path('../frontend/views/shops/explore.blade.php')));
+    }
 }

@@ -3,27 +3,217 @@
 
 @layer components {
   .meramot-panel {
-    @apply rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm;
+    border-radius: 22px;
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--tile-shadow-idle);
   }
 
   .meramot-inset {
-    @apply rounded-md border border-[var(--border)] bg-[var(--mint-100)];
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background-color: var(--mint-100);
+  }
+
+  /* Signature PS5 Console Shop Tile */
+  .meramot-shop-tile {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 24px;
+    border: 1.5px solid var(--tile-border-idle);
+    background-color: var(--card);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: var(--tile-shadow-idle);
+    transition:
+      transform 300ms var(--console-ease),
+      border-color 220ms var(--console-ease),
+      box-shadow 300ms var(--console-ease),
+      background-color 220ms var(--console-ease);
+    will-change: transform;
+  }
+
+  .meramot-shop-tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 18%), var(--console-sheen), transparent 68%);
+    transition: opacity 260ms var(--console-ease);
+  }
+
+  .meramot-shop-tile > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .meramot-shop-tile:hover,
+  .meramot-shop-tile:focus-visible {
+    transform: translateY(-7px) scale(1.022);
+    border-color: var(--tile-border-hover);
+    box-shadow: var(--tile-shadow-hover);
+    z-index: 10;
+    outline: none;
+  }
+
+  .meramot-shop-tile:hover::before,
+  .meramot-shop-tile:focus-visible::before {
+    opacity: 1;
+  }
+
+  .meramot-shop-tile:active {
+    transform: translateY(-2px) scale(0.988);
+    transition-duration: 90ms;
+  }
+
+  /* PS5 Welcome-Hub Sibling Console Tile */
+  .meramot-console-tile {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 22px;
+    border: 1.5px solid var(--tile-border-idle);
+    background-color: var(--card);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--tile-shadow-idle);
+    transition:
+      transform 280ms var(--console-ease),
+      border-color 220ms var(--console-ease),
+      box-shadow 280ms var(--console-ease),
+      background-color 220ms var(--console-ease);
+  }
+
+  .meramot-console-tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 18%), var(--console-sheen), transparent 68%);
+    transition: opacity 240ms var(--console-ease);
+  }
+
+  .meramot-console-tile > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .meramot-console-tile:hover,
+  .meramot-console-tile:focus-visible {
+    transform: translateY(-5px) scale(1.016);
+    border-color: var(--tile-border-hover);
+    box-shadow: var(--tile-shadow-hover);
+    z-index: 8;
+    outline: none;
+  }
+
+  .meramot-console-tile:hover::before,
+  .meramot-console-tile:focus-visible::before {
+    opacity: 1;
+  }
+
+  .meramot-console-tile:active {
+    transform: translateY(-1px) scale(0.988);
+    transition-duration: 90ms;
   }
 
   .meramot-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-md bg-[var(--accent-dark)] px-4 py-2 text-xs font-semibold text-[var(--accent-foreground)] shadow-sm transition hover:opacity-90 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[var(--accent-dark)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-foreground)] shadow-sm disabled:opacity-50;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    transition:
+      transform 240ms var(--console-ease),
+      box-shadow 240ms var(--console-ease),
+      background-color 200ms var(--console-ease),
+      opacity 200ms var(--console-ease);
+  }
+
+  .meramot-btn-primary::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.28), transparent 70%);
+    transition: opacity 220ms var(--console-ease);
+  }
+
+  .meramot-btn-primary:hover:not(:disabled),
+  .meramot-btn-primary:focus-visible:not(:disabled) {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--console-highlight), 0 10px 24px -8px var(--console-glow);
+    outline: none;
+  }
+
+  .meramot-btn-primary:hover:not(:disabled)::before,
+  .meramot-btn-primary:focus-visible:not(:disabled)::before {
+    opacity: 1;
+  }
+
+  .meramot-btn-primary:active:not(:disabled) {
+    transform: scale(0.96);
+    transition-duration: 90ms;
   }
 
   .meramot-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-4 py-2 text-xs font-semibold text-[var(--foreground)] transition hover:bg-[var(--mint-200)];
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-[var(--tile-border-idle)] bg-[var(--mint-100)] px-4 py-2.5 text-xs font-semibold text-[var(--foreground)] disabled:opacity-50;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    transition:
+      transform 240ms var(--console-ease),
+      border-color 200ms var(--console-ease),
+      box-shadow 240ms var(--console-ease),
+      background-color 200ms var(--console-ease);
+  }
+
+  .meramot-btn-secondary::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), var(--console-sheen), transparent 70%);
+    transition: opacity 220ms var(--console-ease);
+  }
+
+  .meramot-btn-secondary:hover:not(:disabled),
+  .meramot-btn-secondary:focus-visible:not(:disabled) {
+    transform: translateY(-2px) scale(1.018);
+    border-color: var(--tile-border-hover);
+    background-color: var(--mint-200);
+    box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--console-highlight), 0 8px 20px -8px var(--console-glow);
+    outline: none;
+  }
+
+  .meramot-btn-secondary:hover:not(:disabled)::before,
+  .meramot-btn-secondary:focus-visible:not(:disabled)::before {
+    opacity: 1;
+  }
+
+  .meramot-btn-secondary:active:not(:disabled) {
+    transform: scale(0.96);
+    transition-duration: 90ms;
   }
 
   .meramot-input {
-    @apply w-full rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-3.5 py-2 text-xs sm:text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition focus:border-[var(--accent-dark)];
+    @apply w-full rounded-[14px] border border-[var(--border)] bg-white/95 dark:bg-[var(--mint-100)] px-3.5 py-2.5 text-xs sm:text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition focus:border-[var(--tile-border-hover)];
   }
 
   .meramot-table-wrap {
-    @apply overflow-x-auto max-w-full rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm;
+    @apply overflow-x-auto max-w-full rounded-[22px] border border-[var(--border)] bg-[var(--card)] shadow-sm;
   }
 
   .meramot-table {
@@ -44,6 +234,151 @@
 
   .meramot-table td {
     @apply px-4 py-3 align-middle text-[var(--foreground)];
+  }
+}
+
+/* ==========================================================================
+   Meramot Console OS — Guaranteed Dark-Mode Neon Accents, Entrance Glides &
+   Global Console Menu Button Physics (Emitted unconditionally)
+   ========================================================================== */
+
+.dark .meramot-shop-tile {
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+.dark .meramot-shop-tile:hover,
+.dark .meramot-shop-tile:focus-visible {
+  border-color: #39ff7a;
+  box-shadow:
+    0 0 0 2px #39ff7a,
+    0 0 26px -2px rgba(57, 255, 122, 0.48),
+    0 26px 50px -14px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(57, 255, 122, 0.35);
+}
+
+.dark .meramot-console-tile {
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+.dark .meramot-console-tile:hover,
+.dark .meramot-console-tile:focus-visible {
+  border-color: #39ff7a;
+  box-shadow:
+    0 0 0 2px #39ff7a,
+    0 0 24px -2px rgba(57, 255, 122, 0.44),
+    0 22px 44px -14px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(57, 255, 122, 0.30);
+}
+
+.dark .meramot-btn-primary:hover:not(:disabled),
+.dark .meramot-btn-primary:focus-visible:not(:disabled) {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px #39ff7a,
+    0 0 20px -2px rgba(57, 255, 122, 0.48);
+}
+
+.dark .meramot-btn-secondary:hover:not(:disabled),
+.dark .meramot-btn-secondary:focus-visible:not(:disabled) {
+  border-color: #39ff7a;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px #39ff7a,
+    0 0 18px -2px rgba(57, 255, 122, 0.42);
+}
+
+/* Global Console Menu Button Physics */
+:where(
+  button,
+  [role="button"],
+  a[class*="px-"][class*="py-"][class*="rounded"],
+  header nav a,
+  aside nav a,
+  nav[role="navigation"] a
+):where(:not(.bk-shell):not(.bk-shell *):not(.leaflet-container *):not(.leaflet-control-zoom a):not([data-console-plain]):not(:disabled)) {
+  transition:
+    transform 220ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 220ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 200ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 200ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms ease;
+}
+
+@media (hover: hover) {
+  :where(
+    button,
+    [role="button"],
+    a[class*="px-"][class*="py-"][class*="rounded"],
+    header nav a,
+    aside nav a,
+    nav[role="navigation"] a
+  ):where(:not(.bk-shell):not(.bk-shell *):not(.leaflet-container *):not(.leaflet-control-zoom a):not([data-console-plain]):not(:disabled)):hover {
+    transform: translateY(-1.5px) scale(1.018);
+  }
+}
+
+:where(
+  button,
+  [role="button"],
+  a[class*="px-"][class*="py-"][class*="rounded"],
+  header nav a,
+  aside nav a,
+  nav[role="navigation"] a
+):where(:not(.bk-shell):not(.bk-shell *):not(.leaflet-container *):not(.leaflet-control-zoom a):not([data-console-plain]):not(:disabled)):focus-visible {
+  transform: translateY(-1.5px) scale(1.018);
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px #14532d, 0 8px 18px -6px rgba(20, 83, 45, 0.24);
+  outline: none;
+}
+
+.dark :where(
+  button,
+  [role="button"],
+  a[class*="px-"][class*="py-"][class*="rounded"],
+  header nav a,
+  aside nav a,
+  nav[role="navigation"] a
+):where(:not(.bk-shell):not(.bk-shell *):not(.leaflet-container *):not(.leaflet-control-zoom a):not([data-console-plain]):not(:disabled)):focus-visible {
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px #39ff7a, 0 0 18px -2px rgba(57, 255, 122, 0.45);
+}
+
+:where(
+  button,
+  [role="button"],
+  a[class*="px-"][class*="py-"][class*="rounded"],
+  header nav a,
+  aside nav a,
+  nav[role="navigation"] a
+):where(:not(.bk-shell):not(.bk-shell *):not(.leaflet-container *):not(.leaflet-control-zoom a):not([data-console-plain]):not(:disabled)):active {
+  transform: scale(0.965);
+  transition-duration: 85ms;
+}
+
+/* Staggered Console Entrance Glide */
+@keyframes meramotConsoleEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.meramot-console-enter {
+  animation: meramotConsoleEnter 380ms var(--console-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--console-delay, 0ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meramot-console-enter {
+    animation: none !important;
+  }
+  .meramot-shop-tile,
+  .meramot-console-tile,
+  .meramot-btn-primary,
+  .meramot-btn-secondary {
+    transition: none !important;
+    transform: none !important;
   }
 }
 

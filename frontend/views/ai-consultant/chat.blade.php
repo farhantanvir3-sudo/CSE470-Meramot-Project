@@ -1521,7 +1521,7 @@
             @dragover.prevent="isDragging = true"
             @dragleave.prevent="handleDragLeave()"
             @drop.prevent="handleDrop($event)"
-            class="relative min-w-0 max-w-full rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-sm flex flex-col h-[calc(100dvh-10.25rem)] min-h-[430px] md:h-[640px] overflow-hidden"
+            class="meramot-panel relative min-w-0 max-w-full flex flex-col h-[calc(100dvh-10.25rem)] min-h-[430px] md:h-[640px] overflow-hidden"
         >
             <!-- Drag & Drop Overlay -->
             <div
@@ -2156,14 +2156,14 @@
                                         <i class="fa-solid fa-store text-[var(--accent-dark)]"></i>
                                         <span x-text="m.recommended_shops.some(s => s.distance_km !== null && s.distance_km !== undefined) ? 'Recommended Nearby Workshops' : 'Top Specialist Workshops'"></span>
                                     </div>
-                                    <div class="grid gap-2 sm:grid-cols-1">
+                                    <div class="grid gap-2.5 sm:grid-cols-1">
                                         <template x-for="shop in m.recommended_shops" :key="shop.id">
-                                            <div class="rounded-lg border border-[var(--border)] bg-slate-50/70 dark:bg-[var(--card)] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                            <div class="meramot-shop-tile p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                                 <div class="min-w-0 space-y-0.5">
                                                     <div class="flex flex-wrap items-center gap-1.5">
                                                         <span class="text-xs font-bold text-[var(--foreground)]" x-text="shop.name"></span>
                                                         <span x-show="shop.rating > 0" class="text-[10px] font-bold text-amber-700 dark:text-amber-300" x-text="Number(shop.rating).toFixed(1) + '★'"></span>
-                                                        <span x-show="shop.distance_km !== null && shop.distance_km !== undefined" class="rounded bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]" x-text="(shop.distance_estimated ? '~' : '') + shop.distance_km + ' km'"></span>
+                                                        <span x-show="shop.distance_km !== null && shop.distance_km !== undefined" class="rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]" x-text="(shop.distance_estimated ? '~' : '') + shop.distance_km + ' km'"></span>
                                                     </div>
                                                     <div class="text-[11px] text-[var(--muted-foreground)]">
                                                         <span x-text="shop.area || shop.city || 'Dhaka'"></span>
@@ -2174,7 +2174,7 @@
                                                 <a
                                                     :href="buildDraftUrl(m.repair_draft || latestDraft(), shop.id)"
                                                     @click.prevent="openDraftForm(m.repair_draft || latestDraft(), shop.id)"
-                                                    class="shrink-0 rounded-md border border-[var(--accent-dark)] bg-white dark:bg-[var(--mint-200)] hover:bg-[var(--mint-100)] dark:hover:bg-[var(--mint-300)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-dark)] text-center transition cursor-pointer"
+                                                    class="meramot-btn-secondary shrink-0 px-3.5 py-2 text-[11px] font-bold text-[var(--accent-dark)] text-center cursor-pointer"
                                                 >
                                                     Review &amp; Send to Shop &rarr;
                                                 </a>
@@ -2311,28 +2311,28 @@
 
         <!-- Column 3: Quick Examples & Tips -->
         <div class="space-y-4">
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-sm">
+            <div class="meramot-panel p-4 sm:p-5">
                 <h3 class="text-sm font-bold text-[var(--foreground)] mb-3 flex items-center gap-2">
                     <i class="fa-solid fa-stethoscope text-[var(--accent-dark)]"></i>
                     <span data-i18n="quick_prompts">Common Symptom Prompts</span>
                 </h3>
                 <div class="space-y-2 text-xs">
-                    <button type="button" @click="quickPrompt('Phone', 'My iPhone screen is cracked and touch is unresponsive in the top corner')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
+                    <button type="button" @click="quickPrompt('Phone', 'My iPhone screen is cracked and touch is unresponsive in the top corner')" class="w-full rounded-full border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-left font-medium text-[var(--foreground)] transition">
                         "My iPhone screen is cracked &amp; unresponsive"
                     </button>
-                    <button type="button" @click="quickPrompt('Laptop', 'My MacBook Pro is overheating above 95°C and shutting down during heavy workloads')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
+                    <button type="button" @click="quickPrompt('Laptop', 'My MacBook Pro is overheating above 95°C and shutting down during heavy workloads')" class="w-full rounded-full border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-left font-medium text-[var(--foreground)] transition">
                         "MacBook Pro overheating and shutting down"
                     </button>
-                    <button type="button" @click="quickPrompt('Phone', 'My Galaxy S23 battery drains from 100% to 20% in two hours and feels warm')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
+                    <button type="button" @click="quickPrompt('Phone', 'My Galaxy S23 battery drains from 100% to 20% in two hours and feels warm')" class="w-full rounded-full border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-left font-medium text-[var(--foreground)] transition">
                         "Phone battery drains fast &amp; warms up"
                     </button>
-                    <button type="button" @click="quickPrompt('Laptop', 'Pani poreche laptop keyboard e, koyekta key kaj kore na')" class="w-full rounded-lg border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] p-3 text-left font-medium text-[var(--foreground)] transition">
+                    <button type="button" @click="quickPrompt('Laptop', 'Pani poreche laptop keyboard e, koyekta key kaj kore na')" class="w-full rounded-full border border-[var(--border)] bg-[var(--mint-100)] hover:bg-[var(--mint-200)] px-4 py-2.5 text-left font-medium text-[var(--foreground)] transition">
                         "Pani poreche keyboard e (Banglish)"
                     </button>
                 </div>
             </div>
 
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-4 sm:p-5 shadow-sm text-xs">
+            <div class="meramot-panel p-4 sm:p-5 text-xs">
                 <h4 class="font-bold text-[var(--foreground)] mb-2 flex items-center gap-1.5">
                     <i class="fa-solid fa-lightbulb text-[var(--accent-dark)]"></i>
                     <span data-i18n="diagnostic_tips">How Mistri AI Works</span>

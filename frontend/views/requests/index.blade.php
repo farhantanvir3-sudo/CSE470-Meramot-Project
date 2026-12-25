@@ -64,7 +64,7 @@ Controller: RepairRequestController@index
         ] as $filterKey => $filterLabel)
             <a
                 href="/requests?filter={{ $filterKey }}"
-                class="inline-flex items-center min-h-[40px] rounded-md px-3.5 py-2 font-bold tabular-nums transition {{ $statusFilter === $filterKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-100)]' }}"
+                class="inline-flex items-center min-h-[40px] rounded-full px-4 py-2 font-bold tabular-nums transition {{ $statusFilter === $filterKey ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--mint-100)]' }}"
             >
                 {{ $filterLabel }}
             </a>
@@ -164,7 +164,7 @@ Controller: RepairRequestController@index
                     default => 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)]',
                 };
             @endphp
-            <div class="meramot-panel p-4 sm:p-5 md:p-6 hover:border-[var(--accent-dark)]/50 transition">
+            <div class="meramot-console-tile p-4 sm:p-5 md:p-6 transition">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div class="space-y-1.5 flex-1 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">

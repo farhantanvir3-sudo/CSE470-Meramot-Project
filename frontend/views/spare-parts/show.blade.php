@@ -125,11 +125,11 @@
 
 <div class="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-6">
     {{-- Top Destination Bar (Clean single location pin — no redundant quick city pills) --}}
-    <div class="rounded-lg bg-[var(--card)] border border-[var(--border)] px-3 py-2 sm:px-4 sm:py-2.5 mb-3.5 sm:mb-5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+    <div class="meramot-panel px-3.5 py-2.5 sm:px-4 sm:py-3 mb-3.5 sm:mb-5 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-[var(--foreground)] min-w-0">
             <div class="flex items-center gap-1.5 min-w-0">
                 <span class="font-semibold text-emerald-800 shrink-0 inline-flex items-center gap-1"><i class="fa-solid fa-location-dot text-emerald-700"></i> {{ $supportsInstallation ? 'Pickup &amp; Delivery To:' : 'Deliver To:' }}</span>
-                <strong class="px-2 py-0.5 rounded bg-[var(--mint-50)] border border-[var(--border)] font-semibold truncate max-w-[160px] sm:max-w-none">{{ $locLabel }}</strong>
+                <strong class="px-2.5 py-0.5 rounded-full bg-[var(--mint-50)] border border-[var(--border)] font-semibold truncate max-w-[160px] sm:max-w-none">{{ $locLabel }}</strong>
             </div>
             <span class="text-[var(--muted-foreground)] shrink-0 tabular-nums inline-flex items-center gap-1">
                 <i class="fa-solid fa-truck text-[11px]"></i> Platform Courier: <strong class="text-[var(--foreground)] font-semibold">৳{{ number_format($deliveryFee, 0) }}</strong>
@@ -139,7 +139,7 @@
         </div>
         <button type="button"
                 onclick="if(window.openMeramotLocationModal){window.openMeramotLocationModal();}"
-                class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-900 text-white hover:bg-emerald-800 dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 text-[11px] font-semibold transition">
+                class="meramot-btn-primary shrink-0 px-3.5 py-1.5 text-[11px]">
             <i class="fa-solid fa-location-dot text-[10px]"></i><span>Change Location</span>
         </button>
     </div>
@@ -195,7 +195,7 @@
 
             {{-- Attached Seller / Workshop Card (Desktop Left Column) --}}
             @if($shop)
-                <div class="hidden lg:block meramot-panel p-4 space-y-3">
+                <div class="hidden lg:block meramot-shop-tile p-4 space-y-3">
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <div class="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-dark)]">Sold &amp; Dispatched By</div>
@@ -674,13 +674,13 @@
                             <button type="submit"
                                     id="spAddToCartBtn"
                                     onclick="return window.spPrepareSubmit(false)"
-                                    class="w-full py-2.5 sm:py-3 px-3 sm:px-5 rounded-md bg-white dark:bg-[var(--mint-100)] border-2 border-[var(--accent-dark)] text-[var(--accent-dark)] hover:bg-[var(--mint-50)] dark:hover:bg-[var(--mint-200)] text-xs sm:text-sm font-semibold transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                                    class="meramot-btn-secondary w-full py-2.5 sm:py-3 px-3 sm:px-5 text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed">
                                 🛒 Add to Cart
                             </button>
                             <button type="submit"
                                     id="spOrderNowBtn"
                                     onclick="return window.spPrepareSubmit(true)"
-                                    class="w-full py-2.5 sm:py-3 px-3 sm:px-5 rounded-md bg-[var(--accent-dark)] hover:opacity-90 text-[var(--accent-foreground)] text-xs sm:text-sm font-semibold transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                                    class="meramot-btn-primary w-full py-2.5 sm:py-3 px-3 sm:px-5 text-xs sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed">
                                 ⚡ Order Now
                             </button>
                         </div>
@@ -690,7 +690,7 @@
 
             {{-- Attached Seller / Workshop Card (Mobile — placed cleanly after CTA) --}}
             @if($shop)
-                <div class="lg:hidden rounded-lg bg-[var(--card)] border border-[var(--border)] p-3.5 shadow-sm space-y-2.5">
+                <div class="lg:hidden meramot-shop-tile p-4 space-y-2.5">
                     <div class="flex items-start justify-between gap-2.5">
                         <div class="min-w-0">
                             <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-800">Sold &amp; Dispatched By</div>
@@ -895,8 +895,8 @@
                         $rQuote = $rel->landed_quote ?? $rel->calculateLandedQuote($customerLocation, 1);
                     @endphp
                     <a href="{{ route('spare-parts.show', ['slug' => $rel->slug]) }}"
-                       class="group rounded-lg bg-white/95 dark:bg-[var(--card)] border border-[var(--border)] hover:border-[var(--accent-dark)] hover:shadow-md overflow-hidden transition flex flex-col justify-between min-w-0">
-                        <div data-keep-light class="relative aspect-square bg-white dark:bg-[#edf5ed] border-b border-slate-100 dark:border-[var(--border)]/40 overflow-hidden p-2.5 sm:p-3">
+                       class="meramot-console-tile group flex flex-col justify-between min-w-0">
+                        <div data-keep-light class="relative aspect-square rounded-t-[20px] bg-white dark:bg-[#edf5ed] border-b border-slate-100 dark:border-[var(--border)]/40 overflow-hidden p-2.5 sm:p-3">
                             @if($rOffer)
                                 <span class="absolute top-2 left-2 z-10 w-9 h-9 rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center shadow-sm">
                                     Sale!

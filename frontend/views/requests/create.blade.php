@@ -23,9 +23,9 @@
         </div>
 
         <!-- Mistri AI Banner Hook -->
-        <div class="mb-6 rounded-lg bg-[var(--mint-100)] border border-[var(--border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+        <div class="mb-6 meramot-console-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
             <div class="flex items-start sm:items-center gap-3 min-w-0">
-                <div class="h-11 w-11 rounded-lg bg-white dark:bg-[var(--card)] border border-[var(--border)] flex items-center justify-center p-1 shadow-sm shrink-0">
+                <div class="h-11 w-11 rounded-[14px] bg-white dark:bg-[var(--card)] border border-[var(--border)] flex items-center justify-center p-1 shadow-sm shrink-0">
                     <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
                 </div>
                 <div class="min-w-0">
@@ -802,7 +802,7 @@
                     }
                 }"
                 @meramot-location-changed.window="applyMapLocation($event.detail)"
-                class="space-y-4 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4 md:p-5"
+                class="space-y-4 rounded-[22px] border border-[var(--border)] bg-[var(--mint-100)]/60 p-4 md:p-5"
             >
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>

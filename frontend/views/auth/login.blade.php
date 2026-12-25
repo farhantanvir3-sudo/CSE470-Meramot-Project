@@ -134,7 +134,7 @@
         </div>
 
         <!-- ── Meramot Sign-In Card ── -->
-        <div class="rounded-lg border border-white/60 dark:border-[var(--border)] bg-white/90 dark:bg-[var(--card)] px-6 sm:px-8 py-6 shadow-2xl backdrop-blur">
+        <div class="meramot-panel rounded-[26px] px-6 sm:px-8 py-6 shadow-2xl">
             
             <div class="mb-4 text-center">
                 <h1 class="text-2xl sm:text-3xl font-bold leading-tight text-[#214c34] dark:text-[var(--foreground)]">
@@ -165,7 +165,7 @@
             <!-- ── Distinct "Sign in with Google" Button (Requires prior Google Sign-Up) ── -->
             <a
                 href="/auth/google?intent=login"
-                class="group relative mb-4 flex w-full items-center justify-center gap-3 overflow-hidden rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-4 py-3 text-sm font-semibold text-[#203126] dark:text-[var(--foreground)] transition-all duration-300 hover:border-[#214c34]/40 dark:hover:border-[var(--accent-dark)]/50 hover:shadow-[0_0_20px_-5px_rgba(33,76,52,0.3)]"
+                class="meramot-btn-secondary group relative mb-4 flex w-full items-center justify-center gap-3 overflow-hidden px-4 py-3 text-sm font-semibold text-[#203126] dark:text-[var(--foreground)]"
             >
                 <span class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-[#214c34]/[0.07] to-transparent transition-transform duration-500 group-hover:translate-x-full"></span>
                 <svg class="relative h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -196,7 +196,7 @@
                         name="identifier"
                         value="{{ old('identifier') }}"
                         required
-                        class="w-full rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] px-4 py-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition focus:border-[#214c34] dark:focus:border-[var(--accent-dark)] focus:ring-2 focus:ring-[#214c34]/20"
+                        class="meramot-input w-full px-4 py-3 text-sm"
                         placeholder="Username or email"
                     />
                 </div>
@@ -210,7 +210,7 @@
                             :type="show ? 'text' : 'password'"
                             name="password"
                             required
-                            class="w-full rounded-md border border-[var(--border)] bg-white dark:bg-[var(--mint-100)] pl-4 pr-16 py-3 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition focus:border-[#214c34] dark:focus:border-[var(--accent-dark)] focus:ring-2 focus:ring-[#214c34]/20"
+                            class="meramot-input w-full pl-4 pr-16 py-3 text-sm"
                             placeholder="Enter your password"
                         />
                         <button 
@@ -232,7 +232,7 @@
 
                 <button
                     type="submit"
-                    class="w-full rounded-full bg-[#163625] hover:bg-[#1d4630] dark:bg-[var(--accent-dark)] dark:text-[var(--accent-foreground)] dark:hover:opacity-90 py-3.5 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:shadow-[0_12px_24px_-6px_rgba(22,54,37,0.4)]"
+                    class="meramot-btn-primary w-full py-3.5 text-sm font-semibold"
                 >
                     Sign In
                 </button>
@@ -257,10 +257,10 @@
                     </a>
                 </p>
 
-                <div class="grid grid-cols-1 gap-2 text-left">
+                <div class="grid grid-cols-1 gap-2.5 text-left">
                     <a
                         href="/delivery/login"
-                        class="group flex items-center justify-between gap-3 rounded-lg border border-[#c8dac2] dark:border-[var(--border)] bg-gradient-to-r from-[#f8fbf6] via-white to-[#eef5ea] dark:from-[var(--mint-100)] dark:via-[var(--card)] dark:to-[var(--mint-200)] px-4 py-2.5 shadow-sm transition-all duration-200 hover:border-[#214c34] dark:hover:border-[var(--accent-dark)] hover:shadow-md"
+                        class="meramot-console-tile group flex items-center justify-between gap-3 px-4 py-2.5"
                     >
                         <span class="flex items-center gap-2.5 font-bold text-[#1b365d] dark:text-[var(--foreground)]">
                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#eef5ea] dark:bg-[var(--mint-200)] text-[#163625] dark:text-[var(--accent-dark)] transition-colors group-hover:bg-[#163625] dark:group-hover:bg-[var(--accent-dark)] group-hover:text-[#E4FCD5] dark:group-hover:text-[var(--accent-foreground)]">
@@ -275,7 +275,7 @@
 
                     <a
                         href="/vendor/apply"
-                        class="group flex items-center justify-between gap-3 rounded-lg border border-[#c8dac2] dark:border-[var(--border)] bg-gradient-to-r from-[#f8fbf6] via-white to-[#eef5ea] dark:from-[var(--mint-100)] dark:via-[var(--card)] dark:to-[var(--mint-200)] px-4 py-2.5 shadow-sm transition-all duration-200 hover:border-[#214c34] dark:hover:border-[var(--accent-dark)] hover:shadow-md"
+                        class="meramot-console-tile group flex items-center justify-between gap-3 px-4 py-2.5"
                     >
                         <span class="flex items-center gap-2.5 font-bold text-emerald-900 dark:text-[var(--foreground)]">
                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#eef5ea] dark:bg-[var(--mint-200)] text-emerald-800 dark:text-[var(--accent-dark)] transition-colors group-hover:bg-[#163625] dark:group-hover:bg-[var(--accent-dark)] group-hover:text-[#E4FCD5] dark:group-hover:text-[var(--accent-foreground)]">
@@ -294,10 +294,10 @@
             <div class="mt-4 pt-3 border-t border-[var(--border)]/30 text-center">
                 <span class="text-[10px] uppercase font-bold text-[#5e6d64] dark:text-[var(--muted-foreground)] block mb-2">1-Click Demo Login</span>
                 <div class="flex flex-wrap justify-center gap-1.5 text-[10px]">
-                    <a href="/auth/demo?role=customer" class="px-3 py-1 rounded-md bg-emerald-100 text-emerald-900 font-semibold shadow-sm transition-all duration-200 hover:bg-emerald-200 hover:shadow">Customer</a>
-                    <a href="/auth/demo?role=vendor" class="px-3 py-1 rounded-md bg-amber-100 text-amber-900 font-semibold shadow-sm transition-all duration-200 hover:bg-amber-200 hover:shadow">Vendor</a>
-                    <a href="/auth/demo?role=delivery" class="px-3 py-1 rounded-md bg-sky-100 text-sky-900 font-semibold shadow-sm transition-all duration-200 hover:bg-sky-200 hover:shadow">Rider</a>
-                    <a href="/auth/demo?role=admin" class="px-3 py-1 rounded-md bg-rose-100 text-rose-900 font-semibold shadow-sm transition-all duration-200 hover:bg-rose-200 hover:shadow">Admin</a>
+                    <a href="/auth/demo?role=customer" class="px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-semibold shadow-sm transition-all duration-200 hover:bg-emerald-200 hover:shadow">Customer</a>
+                    <a href="/auth/demo?role=vendor" class="px-3.5 py-1 rounded-full bg-amber-100 text-amber-900 font-semibold shadow-sm transition-all duration-200 hover:bg-amber-200 hover:shadow">Vendor</a>
+                    <a href="/auth/demo?role=delivery" class="px-3.5 py-1 rounded-full bg-sky-100 text-sky-900 font-semibold shadow-sm transition-all duration-200 hover:bg-sky-200 hover:shadow">Rider</a>
+                    <a href="/auth/demo?role=admin" class="px-3.5 py-1 rounded-full bg-rose-100 text-rose-900 font-semibold shadow-sm transition-all duration-200 hover:bg-rose-200 hover:shadow">Admin</a>
                 </div>
             </div>
 

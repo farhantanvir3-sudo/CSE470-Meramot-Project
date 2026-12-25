@@ -311,13 +311,13 @@ window.meramotCartState = function(cfg) {
         align-items: center;
         gap: 0.625rem;
         width: 100%;
-        padding: 0.7rem 0.8rem;
-        border-radius: 0.5rem;
+        padding: 0.75rem 0.9rem;
+        border-radius: 18px;
         border: 1.5px solid var(--border);
         background-color: #ffffff;
         text-align: left;
         cursor: pointer;
-        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
     }
     .meramot-co-pay-card:hover {
         background-color: var(--mint-100);
@@ -506,7 +506,7 @@ window.meramotCartState = function(cfg) {
 
     @if(empty($cart))
         <!-- Empty Cart State -->
-        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-8 sm:p-12 text-center shadow-sm">
+        <div class="meramot-panel p-8 sm:p-12 text-center">
             <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)]">
                 <i class="fa-solid fa-cart-shopping text-2xl"></i>
             </div>
@@ -515,11 +515,11 @@ window.meramotCartState = function(cfg) {
                 Browse genuine spare parts, flat-rate service packages, or verified workshops to get started.
             </p>
             <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <a href="{{ route('spare-parts.index') }}" class="rounded-md bg-[var(--accent-dark)] px-6 py-3 text-xs font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition">
+                <a href="{{ route('spare-parts.index') }}" class="meramot-btn-primary px-6 py-3 text-xs font-bold">
                     Browse Spare Parts Marketplace
                 </a>
                 @if(!$isVendorViewer)
-                    <a href="{{ route('packages.catalog') }}" class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-6 py-3 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--mint-200)] transition">
+                    <a href="{{ route('packages.catalog') }}" class="meramot-btn-secondary px-6 py-3 text-xs font-bold">
                         Browse Fixed Packages
                     </a>
                 @endif
@@ -533,9 +533,9 @@ window.meramotCartState = function(cfg) {
 
                 <!-- 1. Target Repair Workshop Banner (Shop-Scoped Direct Order) -->
                 @if(isset($activeShop) && $activeShop)
-                    <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm overflow-hidden">
+                    <div class="meramot-shop-tile p-5 md:p-6 overflow-hidden">
                         <div class="flex items-start gap-3.5 min-w-0">
-                            <div class="h-12 w-12 rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center font-bold text-lg shrink-0">
+                            <div class="h-12 w-12 rounded-[16px] bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center font-bold text-lg shrink-0">
                                 {{ strtoupper(substr($activeShop->name, 0, 1)) }}
                             </div>
                             <div class="min-w-0 flex-1 space-y-1.5">
@@ -647,7 +647,7 @@ window.meramotCartState = function(cfg) {
                 @endif
 
                 <!-- 2. Selected Repair Services List -->
-                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm">
+                <div class="meramot-panel p-5 md:p-6">
                     <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                         <h2 class="text-base font-bold text-[var(--foreground)]">
                             {{ $isPureSparePartCart ? 'Selected Spare Parts' : 'Selected Services' }} ({{ count($cart) }})
@@ -675,7 +675,7 @@ window.meramotCartState = function(cfg) {
                                 $itemUnit = (float) ($item['price'] ?? 0);
                                 $itemWsPct = (float) ($item['wholesale_discount_pct'] ?? 0);
                             @endphp
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-[var(--border)] bg-[var(--mint-100)]/60 p-4">
+                            <div class="meramot-console-tile flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4">
                                 <div class="flex items-start gap-3 min-w-0 flex-1">
                                     @if($isSpareItem && !empty($item['image_url']))
                                         <div data-keep-light class="relative w-16 h-16 rounded-md border border-[var(--border)] bg-white p-1.5 shrink-0 overflow-hidden">
@@ -807,7 +807,7 @@ window.meramotCartState = function(cfg) {
                 </div>
 
                 <!-- 3. Fulfillment Mode, Schedule & Address Configuration -->
-                <form id="direct-order-form" method="POST" action="{{ route('cart.place') }}" @submit.prevent="handleConfirmClick()" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm space-y-5 text-xs">
+                <form id="direct-order-form" method="POST" action="{{ route('cart.place') }}" @submit.prevent="handleConfirmClick()" class="meramot-panel p-5 md:p-6 space-y-5 text-xs">
                     @csrf
                     @if(isset($activeShop) && $activeShop)
                         <input type="hidden" name="shop_id" value="{{ $activeShop->id }}">
@@ -1058,7 +1058,7 @@ window.meramotCartState = function(cfg) {
             </div>
 
             <!-- ── Right Column: Sticky Direct-Order & Payment Summary ── -->
-            <div class="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm lg:sticky lg:top-6 space-y-5">
+            <div class="min-w-0 meramot-panel p-5 md:p-6 lg:sticky lg:top-6 space-y-5">
                 <div>
                     <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]" data-i18n="order_summary">Order Summary</p>
                     <h2 class="text-xl font-bold text-[var(--foreground)] mt-0.5" data-i18n="checkout_payment">Checkout &amp; Payment</h2>
@@ -1229,7 +1229,7 @@ window.meramotCartState = function(cfg) {
                     type="button"
                     x-show="!confirmCountdownActive && !isSubmitting"
                     @click="handleConfirmClick()"
-                    class="w-full rounded-md bg-[var(--accent-dark)] px-6 py-3.5 text-xs sm:text-sm font-bold text-[var(--accent-foreground)] shadow-lg hover:opacity-90 transition flex items-center justify-center gap-2"
+                    class="meramot-btn-primary w-full px-6 py-3.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
                 >
                     <span data-i18n="confirm_booking">Confirm</span>
                     <i class="fa-solid fa-arrow-right"></i>

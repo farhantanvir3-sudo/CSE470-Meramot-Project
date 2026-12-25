@@ -41,24 +41,24 @@
     @else
         <!-- 3 KPI Stat Cards -->
         <section class="grid gap-3.5 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-            <div class="meramot-panel p-4 sm:p-5 min-w-0">
+            <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-semibold text-[var(--muted-foreground)]">Active deliveries</p>
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-motorcycle text-xs"></i></span>
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border)] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-motorcycle text-xs"></i></span>
                 </div>
                 <p class="mt-2 text-2xl sm:text-3xl font-bold text-[var(--foreground)] tabular-nums">{{ $activeCount }}</p>
             </div>
-            <div class="meramot-panel p-4 sm:p-5 min-w-0">
+            <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-semibold text-[var(--muted-foreground)]">Completed trips</p>
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-300/60 bg-emerald-100 text-emerald-800"><i class="fa-solid fa-circle-check text-xs"></i></span>
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-emerald-300/60 bg-emerald-100 text-emerald-800"><i class="fa-solid fa-circle-check text-xs"></i></span>
                 </div>
                 <p class="mt-2 text-2xl sm:text-3xl font-bold text-[var(--foreground)] tabular-nums">{{ $completedCount }}</p>
             </div>
-            <div class="meramot-panel p-4 sm:p-5 min-w-0 sm:col-span-2 xl:col-span-1">
+            <div class="meramot-console-tile p-4 sm:p-5 min-w-0 sm:col-span-2 xl:col-span-1">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-semibold text-[var(--muted-foreground)]">Completed earnings</p>
-                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-300/60 bg-amber-100 text-amber-800"><i class="fa-solid fa-wallet text-xs"></i></span>
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border border-amber-300/60 bg-amber-100 text-amber-800"><i class="fa-solid fa-wallet text-xs"></i></span>
                 </div>
                 <p class="mt-2 text-2xl xl:text-3xl font-bold text-[var(--foreground)] font-mono tabular-nums">BDT {{ number_format($completedEarnings, 2) }}</p>
             </div>
@@ -92,16 +92,16 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-1 text-xs font-bold">
+                    <div class="inline-flex rounded-full border border-[var(--border)] bg-[var(--mint-100)] p-1 text-xs font-bold">
                         <a
                             href="/delivery?view=ACTIVE"
-                            class="rounded-md px-3.5 py-1.5 transition tabular-nums {{ $viewMode === 'ACTIVE' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]' }}"
+                            class="rounded-full px-3.5 py-1.5 transition tabular-nums {{ $viewMode === 'ACTIVE' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]' }}"
                         >
                             Active ({{ $activeCount }})
                         </a>
                         <a
                             href="/delivery?view=ASSIGNED"
-                            class="rounded-md px-3.5 py-1.5 transition tabular-nums {{ $viewMode === 'ASSIGNED' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]' }}"
+                            class="rounded-full px-3.5 py-1.5 transition tabular-nums {{ $viewMode === 'ASSIGNED' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]' }}"
                         >
                             All Assigned ({{ $deliveries->count() }})
                         </a>
@@ -135,7 +135,7 @@
                                 default => 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]',
                             };
                         @endphp
-                        <div class="meramot-inset group p-4 transition-all duration-200 hover:border-[var(--accent-dark)]/60 hover:shadow-sm">
+                        <div class="meramot-console-tile group p-4">
                             <a href="/delivery/order/{{ $d->id }}" class="block">
                                 <div class="flex items-start justify-between gap-3">
                                     <div class="min-w-0 flex-1">

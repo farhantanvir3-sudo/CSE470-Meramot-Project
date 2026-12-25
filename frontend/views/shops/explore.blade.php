@@ -55,7 +55,7 @@
         <aside class="space-y-4 lg:sticky lg:top-24 hidden lg:block shrink-0">
             
             <!-- 1. Sort Shops Card -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm">
+            <div class="meramot-panel p-4">
                 <h3 class="mb-3 text-sm font-semibold text-[var(--foreground)]" data-i18n="sort_shops">
                     Sort shops
                 </h3>
@@ -99,7 +99,7 @@
             </div>
 
             <!-- 2. Distance & OpenStreetMap Filter Card -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm"
+            <div class="meramot-panel p-4"
                  x-data="meramotDistanceFilter(@js((int) request('maxDistanceKm', request('max_distance_km', 12))), @js(request()->filled('maxDistanceKm') || request()->filled('max_distance_km')))">
                 <div class="mb-2.5 flex items-center justify-between gap-2">
                     <h3 class="text-sm font-semibold text-[var(--foreground)]" data-i18n="distance_label">
@@ -172,7 +172,7 @@
             </div>
 
             <!-- 3. Offers & Savings Card -->
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm">
+            <div class="meramot-panel p-4">
                 <h3 class="mb-3 text-sm font-semibold text-[var(--foreground)]" data-i18n="offers_savings">
                     Offers & savings
                 </h3>
@@ -213,7 +213,7 @@
         <main class="min-w-0 max-w-full space-y-3 sm:space-y-4">
             
             <!-- City / Area Selector Chips & Quick Filters Bar -->
-            <div x-data class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 sm:p-4 shadow-sm space-y-2 min-w-0 max-w-full">
+            <div x-data class="meramot-panel p-3 sm:p-4 space-y-2 min-w-0 max-w-full">
                 <!-- Row 1: Nationwide Bangladesh City / District Slider -->
                 <div class="flex items-center gap-1.5 text-xs min-w-0">
                     <span class="font-semibold text-[var(--foreground)] text-[10px] sm:text-[11px] uppercase tracking-wider shrink-0">
@@ -240,7 +240,7 @@
                             @endphp
                             <a href="/shops?{{ http_build_query(array_filter($cityParams)) }}"
                                @if($isCityActive) data-active-pill="true" @endif
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 sm:px-3 py-1 rounded-md text-[11px] sm:text-xs font-medium transition {{ $isCityActive ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
+                               class="shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium transition {{ $isCityActive ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'bg-[var(--mint-50)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
                                 {{ $cityItem }}
                             </a>
                         @endforeach
@@ -271,7 +271,7 @@
                             @endphp
                             <a href="/shops?{{ http_build_query(array_filter($areaParams)) }}"
                                @if($isAreaActive) data-active-pill="true" @endif
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 sm:px-3 py-1 rounded-md text-[11px] sm:text-xs font-medium transition {{ $isAreaActive ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
+                               class="shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium transition {{ $isAreaActive ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}">
                                 {{ $area }}
                             </a>
                         @endforeach
@@ -298,7 +298,7 @@
                                 @endphp
                                 <a href="/shops?{{ http_build_query($sortParams) }}"
                                    data-sort-link="{{ $st['value'] }}"
-                                   class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md text-[11px] sm:text-xs transition flex items-center gap-1.5 {{ $currSort === $st['value'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-50)]' }}">
+                                   class="shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full text-[11px] sm:text-xs transition flex items-center gap-1.5 {{ $currSort === $st['value'] ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-50)]' }}">
                                     <i class="fa-solid {{ $st['icon'] }} text-[10px]"></i>
                                     <span>{{ $st['label'] }}</span>
                                 </a>
@@ -333,7 +333,7 @@
                             <button
                                 type="button"
                                 @click="mobileFiltersOpen = true"
-                                class="lg:hidden shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] font-semibold transition flex items-center gap-1.5 text-[11px] hover:bg-[var(--mint-200)]"
+                                class="lg:hidden shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] font-semibold transition flex items-center gap-1.5 text-[11px] hover:bg-[var(--mint-200)]"
                             >
                                 <i class="fa-solid fa-sliders text-[10px] text-[var(--accent-dark)]"></i>
                                 <span>Filters</span>
@@ -342,7 +342,7 @@
                             <button
                                 type="button"
                                 @click="$dispatch('meramot-open-location-modal')"
-                                class="lg:hidden shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--accent-dark)]/40 bg-[var(--mint-50)] text-[var(--accent-dark)] font-semibold transition flex items-center gap-1.5 text-[11px] hover:bg-[var(--mint-200)]"
+                                class="lg:hidden shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full border border-[var(--accent-dark)]/40 bg-[var(--mint-50)] text-[var(--accent-dark)] font-semibold transition flex items-center gap-1.5 text-[11px] hover:bg-[var(--mint-200)]"
                             >
                                 <i class="fa-solid fa-map-location-dot text-[10px]"></i>
                                 <span data-i18n="pin_on_map">Pin on Map</span>
@@ -353,34 +353,34 @@
                                 data-detect-location
                                 data-near-me-active="{{ $isNearMeActive ? 'true' : 'false' }}"
                                 aria-pressed="{{ $isNearMeActive ? 'true' : 'false' }}"
-                                class="lg:hidden shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border transition flex items-center gap-1.5 text-[11px] font-semibold {{ $isNearMeActive ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--accent-dark)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
+                                class="lg:hidden shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full border transition flex items-center gap-1.5 text-[11px] font-semibold {{ $isNearMeActive ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm border-[var(--accent-dark)]' : 'bg-[var(--mint-100)] text-[var(--accent-dark)] border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
                             >
                                 <i class="fa-solid fa-location-crosshairs text-[10px]"></i>
                                 <span data-i18n="near_me">Near Me</span>
                             </button>
 
                             <a href="/shops?{{ http_build_query(array_filter($branchedParams)) }}"
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasBranched ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
+                               class="shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasBranched ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
                                 <i class="fa-solid fa-code-branch text-[10px] {{ $hasBranched ? 'text-emerald-200 dark:text-[var(--accent-foreground)]' : 'text-[var(--accent-dark)]' }}"></i>
                                 <span data-i18n="multi_branch">Multi-Branch</span>
                             </a>
 
                             <a href="/shops?{{ http_build_query(array_filter($voucherParams)) }}"
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasVoucher ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
+                               class="shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasVoucher ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
                                 <i class="fa-solid fa-ticket text-[10px] {{ $hasVoucher ? 'text-amber-200 dark:text-[var(--accent-foreground)]' : 'text-amber-600' }}"></i>
                                 <span>Shop Vouchers</span>
                             </a>
 
                             <a href="/shops?{{ http_build_query(array_filter($dealsParams)) }}"
                                data-filter-chip="deals"
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasDeals ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
+                               class="shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasDeals ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-semibold' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
                                 <i class="fa-solid fa-fire text-[10px] {{ $hasDeals ? 'text-amber-200 dark:text-[var(--accent-foreground)]' : 'text-amber-600' }}"></i>
                                 <span>Service Deals</span>
                             </a>
 
                             <a href="/shops?{{ http_build_query(array_filter($saleParams)) }}"
                                data-filter-chip="sale"
-                               class="shrink-0 whitespace-nowrap select-none px-2.5 py-1 rounded-md border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasSale ? 'bg-rose-700 text-white font-semibold shadow-sm border-rose-800' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
+                               class="shrink-0 whitespace-nowrap select-none px-3 py-1 rounded-full border border-[var(--border)] transition flex items-center gap-1.5 text-[11px] sm:text-xs {{ $hasSale ? 'bg-rose-700 text-white font-semibold shadow-sm border-rose-800' : 'bg-[var(--mint-100)] text-[var(--foreground)] hover:bg-[var(--mint-50)]' }}">
                                 <i class="fa-solid fa-bolt text-[10px] {{ $hasSale ? 'text-rose-200' : 'text-rose-600' }}"></i>
                                 <span>Parts on Sale</span>
                             </a>
@@ -498,7 +498,7 @@
                     <span class="tabular-nums mr-1">Showing <strong class="text-[var(--foreground)]">{{ $shops->total() }}</strong> verified repair shops</span>
                     @foreach($shopFilterPills as $pill)
                         <a href="{{ $pill['href'] }}"
-                           class="inline-flex items-center gap-1 rounded-md bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
+                           class="inline-flex items-center gap-1 rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition">
                             <span>{{ $pill['label'] }}</span>
                             <span aria-hidden="true" class="text-rose-600 font-bold">×</span>
                         </a>
@@ -507,7 +507,7 @@
                 <div class="flex items-center gap-2 shrink-0">
                     @if($hasAnyExploreFilter)
                         <a href="/shops"
-                           class="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition select-none">
+                           class="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition select-none">
                             <i class="fa-solid fa-rotate-left text-[10px]"></i>
                             <span data-i18n="clear_all_filters">Clear filters</span>
                         </a>
@@ -522,14 +522,14 @@
                         href="/shops/{{ $shop->slug }}"
                         data-shop-lat="{{ $shop->latitude }}"
                         data-shop-lng="{{ $shop->longitude }}"
-                        class="meramot-panel group flex flex-col justify-between p-3.5 transition hover:border-[var(--accent-dark)]/55 hover:shadow-md md:p-4 min-w-0"
+                        class="meramot-shop-tile group flex flex-col justify-between p-4 md:p-5 min-w-0"
                     >
                         <!-- Top row: logo + name/rating + price -->
                         @php $exploreLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
                         <div class="flex items-start gap-3 min-w-0">
-                            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-[var(--mint-100)] text-lg font-bold text-[var(--accent-dark)] border border-[var(--border)] md:h-14 md:w-14 md:text-xl overflow-hidden">
+                            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] bg-[var(--mint-100)] text-lg font-bold text-[var(--accent-dark)] border border-[var(--border)] md:h-14 md:w-14 md:text-xl overflow-hidden">
                                 @if($exploreLogoSrc)
-                                    <img src="{{ $exploreLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover" />
+                                    <img src="{{ $exploreLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover group-hover:scale-105 transition duration-300" />
                                 @else
                                     {{ strtoupper(substr($shop->name, 0, 1)) }}
                                 @endif
@@ -543,13 +543,13 @@
                                                 {{ $shop->name }}
                                             </h3>
                                             @if($shop->display_branch_tag)
-                                                <span class="inline-flex items-center gap-1 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-foreground)]">
+                                                <span class="inline-flex items-center gap-1 rounded-full bg-[var(--accent-dark)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-foreground)]">
                                                     <i class="fa-solid fa-code-branch text-[8px]"></i>
                                                     <span>{{ $shop->display_branch_tag }}</span>
                                                 </span>
                                             @endif
                                             @if($currSort === 'price' && !empty($shop->is_best_deal))
-                                                <span class="inline-flex items-center rounded bg-emerald-800 px-2 py-0.5 text-[10px] font-semibold text-white">
+                                                <span class="inline-flex items-center rounded-full bg-emerald-800 px-2.5 py-0.5 text-[10px] font-semibold text-white">
                                                     Best Deal
                                                 </span>
                                             @endif
@@ -565,7 +565,7 @@
                                             @endif
                                             <span class="opacity-60">·</span>
                                             <span><i class="fa-solid fa-location-dot text-[10px] text-[var(--accent-dark)]"></i> {{ $shop->area }}{{ ($shop->city && !str_contains(strtolower((string)$shop->area), strtolower($shop->city))) ? ', ' . $shop->city : '' }}</span>
-                                            <span class="distance-display {{ isset($shop->distance_km) ? '' : 'hidden' }} rounded bg-[var(--mint-100)] border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">
+                                            <span class="distance-display {{ isset($shop->distance_km) ? '' : 'hidden' }} rounded-full bg-[var(--mint-100)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-dark)]">
                                                 {{ isset($shop->distance_km) ? number_format((float) $shop->distance_km, 1) . 'km' : '' }}
                                             </span>
                                         </div>
@@ -594,12 +594,12 @@
 
                         <!-- Price + Labor + ETA compact row -->
                         @if($shop->isPureSparePartsWholesaler())
-                            <div class="mt-2.5 flex items-center justify-between rounded-md bg-[var(--mint-50)] border border-[var(--border)]/50 px-3 py-2 md:mt-3 text-[11px] font-semibold text-[var(--accent-dark)] min-w-0">
+                            <div class="mt-2.5 flex items-center justify-between rounded-[16px] bg-[var(--mint-50)] border border-[var(--border)]/50 px-3 py-2 md:mt-3 text-[11px] font-semibold text-[var(--accent-dark)] min-w-0">
                                 <span><i class="fa-solid fa-boxes-stacked mr-1.5"></i>Genuine Spare Parts Wholesaler</span>
                                 <span class="text-[10px] font-medium text-[var(--muted-foreground)]">Courier Dispatch</span>
                             </div>
                         @else
-                            <div class="mt-2.5 grid grid-cols-3 items-center rounded-md bg-[var(--mint-50)] border border-[var(--border)]/50 px-2.5 py-1.5 md:mt-3 text-center min-w-0 tabular-nums">
+                            <div class="mt-2.5 grid grid-cols-3 items-center rounded-[16px] bg-[var(--mint-50)] border border-[var(--border)]/50 px-2.5 py-1.5 md:mt-3 text-center min-w-0 tabular-nums">
                                 <div>
                                     <span class="block truncate text-[9px] font-semibold uppercase text-[var(--muted-foreground)]" data-i18n="inspection_label">Inspection</span>
                                     <div class="text-xs font-bold text-[var(--accent-dark)] sm:text-sm">৳{{ number_format($shop->inspection_fee ?? 200) }}</div>
@@ -640,13 +640,13 @@
                         <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] md:text-[11px]" data-shop-tile-vouchers>
                             @if($shop->hasActiveServiceDeals() && $pillsUsed < 2)
                                 @php $pillsUsed++; @endphp
-                                <span class="rounded bg-rose-100 border border-rose-300 px-2 py-0.5 font-bold text-rose-800" data-shop-deal-badge>
+                                <span class="rounded-full bg-rose-100 border border-rose-300 px-2.5 py-0.5 font-bold text-rose-800" data-shop-deal-badge>
                                     <i class="fa-solid fa-fire mr-0.5 text-[9px] text-rose-600"></i>Active Deal
                                 </span>
                             @endif
                             @if($shop->hasSparePartsOnSale() && $pillsUsed < 2)
                                 @php $pillsUsed++; @endphp
-                                <span class="rounded bg-rose-100 border border-rose-300 px-2 py-0.5 font-bold text-rose-800" data-shop-sale-badge>
+                                <span class="rounded-full bg-rose-100 border border-rose-300 px-2.5 py-0.5 font-bold text-rose-800" data-shop-sale-badge>
                                     <i class="fa-solid fa-bolt mr-0.5 text-[9px] text-rose-600"></i>Active Sale
                                 </span>
                             @endif
@@ -655,7 +655,7 @@
                                     @php $pillsUsed++; @endphp
                                     <span
                                         data-shop-voucher-badge="{{ $tv->code }}"
-                                        class="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-0.5 font-bold text-[var(--accent-dark)] shadow-sm min-w-0 max-w-full overflow-hidden"
+                                        class="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] dark:border-[#4ade80]/30 bg-white dark:bg-[#1c2d22] px-2.5 py-0.5 font-bold text-[var(--accent-dark)] shadow-sm min-w-0 max-w-full overflow-hidden"
                                     >
                                         <i class="fa-solid fa-ticket text-[9px] text-[var(--accent-dark)] shrink-0"></i>
                                         <span class="min-w-0 truncate">{{ $tv->advertisedBadgeText() }}</span>
@@ -665,21 +665,21 @@
                             @if($pillsUsed === 0)
                                 @if($shop->supportsCourierPickup() && $pillsUsed < 2)
                                     @php $pillsUsed++; @endphp
-                                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-emerald-950 dark:text-emerald-200" data-i18n="nav_courier_pickup">Courier Pickup</span>
+                                    <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)]/70 px-2.5 py-0.5 font-medium text-emerald-950 dark:text-emerald-200" data-i18n="nav_courier_pickup">Courier Pickup</span>
                                 @endif
                                 @if($shop->supportsInShopRepair() && $pillsUsed < 2)
                                     @php $pillsUsed++; @endphp
-                                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-teal-950 dark:text-teal-200" data-i18n="in_shop_walk_in">In-Shop Repair</span>
+                                    <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)]/70 px-2.5 py-0.5 font-medium text-teal-950 dark:text-teal-200" data-i18n="in_shop_walk_in">In-Shop Repair</span>
                                 @endif
                                 @if($shop->supportsSpareParts() && $pillsUsed < 2)
                                     @php $pillsUsed++; @endphp
-                                    <span class="rounded bg-[var(--mint-100)] border border-[var(--border)]/70 px-2 py-0.5 font-medium text-sky-950 dark:text-sky-200" data-i18n="nav_spare_parts">Spare Parts</span>
+                                    <span class="rounded-full bg-[var(--mint-100)] border border-[var(--border)]/70 px-2.5 py-0.5 font-medium text-sky-950 dark:text-sky-200" data-i18n="nav_spare_parts">Spare Parts</span>
                                 @endif
                             @endif
                         </div>
                     </a>
                 @empty
-                    <div class="col-span-2 py-12 text-center rounded-lg border border-[var(--border)] bg-[var(--card)] p-8">
+                    <div class="col-span-2 py-12 text-center meramot-panel p-8">
                         <i class="fa-solid fa-magnifying-glass text-2xl text-[var(--muted-foreground)] mb-3"></i>
                         <h3 class="text-base font-bold text-[var(--foreground)]" data-i18n="no_workshops_found">No matching workshops found</h3>
                         <p class="text-xs text-[var(--muted-foreground)] mt-1">Adjust your filters or explore spare parts and fixed-price service packages.</p>

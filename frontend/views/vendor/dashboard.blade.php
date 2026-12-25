@@ -269,7 +269,7 @@
                 <a
                     href="/vendor/dashboard?shop_id=all"
                     :href="'/vendor/dashboard?shop_id=all&tab=' + activeTab"
-                    class="min-h-[40px] sm:min-h-0 inline-flex items-center shrink-0 whitespace-nowrap rounded-md px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold transition {{ $selectedShopId === 'all' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
+                    class="min-h-[40px] sm:min-h-0 inline-flex items-center shrink-0 whitespace-nowrap rounded-full px-3.5 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold transition {{ $selectedShopId === 'all' ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
                 >
                     All Branches ({{ count($branches) }})
                 </a>
@@ -277,7 +277,7 @@
                     <a
                         href="/vendor/dashboard?shop_id={{ $bItem->id }}"
                         :href="'/vendor/dashboard?shop_id={{ $bItem->id }}&tab=' + activeTab"
-                        class="min-h-[40px] sm:min-h-0 shrink-0 whitespace-nowrap rounded-md px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 {{ (string) $selectedShopId === (string) $bItem->id ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
+                        class="min-h-[40px] sm:min-h-0 shrink-0 whitespace-nowrap rounded-full px-3.5 sm:px-4 py-1.5 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 sm:gap-1.5 {{ (string) $selectedShopId === (string) $bItem->id ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)] font-bold shadow-sm' : 'bg-[var(--mint-100)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--mint-200)]' }}"
                     >
                         <i class="fa-solid fa-code-branch text-[10px]"></i>
                         <span>{{ $bItem->display_branch_tag ?: ($bItem->area . ' Shop') }}</span>
@@ -302,7 +302,7 @@
             type="button"
             @click="activeTab = 'overview'"
             :class="activeTab === 'overview' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-full border px-3 sm:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-chart-pie text-xs shrink-0"></i>
@@ -314,48 +314,48 @@
             type="button"
             @click="activeTab = 'branches'"
             :class="activeTab === 'branches' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-full border px-3 sm:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-code-branch text-xs text-[var(--accent-dark)] shrink-0"></i>
                 <span class="sm:hidden truncate">Branches</span>
                 <span class="hidden sm:inline">Branches &amp; Dual Locations</span>
             </span>
-            <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ count($branches) }}</span>
+            <span class="shrink-0 rounded-full bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ count($branches) }}</span>
         </button>
 
         <button
             type="button"
             @click="activeTab = 'marketplace'"
             :class="activeTab === 'marketplace' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-full border px-3 sm:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-gavel text-xs text-amber-600 shrink-0"></i>
                 <span class="sm:hidden truncate">Market Bids</span>
                 <span class="hidden sm:inline">Marketplace Bids</span>
             </span>
-            <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ ($marketplaceRequests ?? collect())->count() }} Open</span>
+            <span class="shrink-0 rounded-full bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ ($marketplaceRequests ?? collect())->count() }} Open</span>
         </button>
 
         <button
             type="button"
             @click="activeTab = 'direct_orders'"
             :class="activeTab === 'direct_orders' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-full border px-3 sm:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-box text-xs text-emerald-700 shrink-0"></i>
                 <span class="truncate">Direct Orders</span>
             </span>
-            <span class="shrink-0 rounded bg-emerald-800 px-2 py-0.5 text-[10px] text-white font-bold">{{ ($directOrders ?? collect())->count() }}</span>
+            <span class="shrink-0 rounded-full bg-emerald-800 px-2 py-0.5 text-[10px] text-white font-bold">{{ ($directOrders ?? collect())->count() }}</span>
         </button>
 
         <button
             type="button"
             @click="activeTab = 'assigned_jobs'"
             :class="activeTab === 'assigned_jobs' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-full border px-3 sm:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-screwdriver-wrench text-xs text-[var(--accent-dark)] shrink-0"></i>
@@ -366,7 +366,7 @@
                 $totalAssignedBadge = (isset($activeJobs) && method_exists($activeJobs, 'total') ? $activeJobs->total() : ($activeJobs ?? collect())->count())
                     + (isset($sparePartOrders) && method_exists($sparePartOrders, 'total') ? $sparePartOrders->total() : ($sparePartOrders ?? collect())->count());
             @endphp
-            <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ $totalAssignedBadge }}<span class="hidden sm:inline"> Active</span></span>
+            <span class="shrink-0 rounded-full bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-[var(--accent-foreground)] font-bold">{{ $totalAssignedBadge }}<span class="hidden sm:inline"> Active</span></span>
         </button>
 
         <button
@@ -374,14 +374,14 @@
             @click="activeTab = 'services_deals'"
             data-vendor-services-deals-tab-btn
             :class="activeTab === 'services_deals' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-full border px-3 sm:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-tags text-xs text-red-600 shrink-0"></i>
                 <span class="sm:hidden truncate">Deals</span>
                 <span class="hidden sm:inline">Services &amp; Deals</span>
             </span>
-            <span class="shrink-0 rounded {{ ($vendorServiceDealStats['active_deal_count'] ?? 0) > 0 ? 'bg-red-600 text-white' : 'bg-[var(--accent-dark)] text-white' }} px-2 py-0.5 text-[10px] font-bold">
+            <span class="shrink-0 rounded-full {{ ($vendorServiceDealStats['active_deal_count'] ?? 0) > 0 ? 'bg-red-600 text-white' : 'bg-[var(--accent-dark)] text-white' }} px-2 py-0.5 text-[10px] font-bold">
                 {{ number_format(($vendorServiceDealStats['active_deal_count'] ?? 0) > 0 ? $vendorServiceDealStats['active_deal_count'] : ($vendorServiceDealStats['total_count'] ?? 0)) }}
             </span>
         </button>
@@ -390,13 +390,13 @@
             type="button"
             @click="activeTab = 'spare_parts'"
             :class="activeTab === 'spare_parts' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-full border px-3 sm:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-microchip text-xs text-rose-600 shrink-0"></i>
                 <span class="truncate">Spare Parts</span>
             </span>
-            <span class="shrink-0 rounded bg-rose-600 px-2 py-0.5 text-[10px] text-white font-bold">{{ number_format($vendorSparePartStats['total_count'] ?? 0) }}</span>
+            <span class="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] text-white font-bold">{{ number_format($vendorSparePartStats['total_count'] ?? 0) }}</span>
         </button>
 
         <button
@@ -404,27 +404,27 @@
             @click="activeTab = 'vouchers'"
             data-vendor-vouchers-tab-btn
             :class="activeTab === 'vouchers' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-full border px-3 sm:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-ticket text-xs text-[var(--accent-dark)] shrink-0"></i>
                 <span class="truncate">Vouchers</span>
             </span>
-            <span class="shrink-0 rounded bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-white font-bold">{{ ($vendorVouchers ?? collect())->count() }}</span>
+            <span class="shrink-0 rounded-full bg-[var(--accent-dark)] px-2 py-0.5 text-[10px] text-white font-bold">{{ ($vendorVouchers ?? collect())->count() }}</span>
         </button>
 
         <button
             type="button"
             @click="activeTab = 'payouts'"
             :class="activeTab === 'payouts' ? 'bg-[var(--card)] text-[var(--accent-dark)] font-bold border-[var(--accent-dark)]/45 sm:border-[var(--border)] shadow-sm' : 'bg-[var(--mint-100)]/60 sm:bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--mint-100)]/70 border-[var(--border)]/60 sm:border-transparent'"
-            class="min-h-[40px] justify-between sm:justify-start rounded-md border px-2.5 sm:px-3.5 lg:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
+            class="min-h-[40px] justify-between sm:justify-start rounded-full border px-3 sm:px-4 py-2 transition flex items-center gap-1.5 min-w-0"
         >
             <span class="flex items-center gap-1.5 truncate">
                 <i class="fa-solid fa-money-bill-transfer text-xs text-emerald-700 shrink-0"></i>
                 <span class="sm:hidden truncate">Payouts</span>
                 <span class="hidden sm:inline">Earnings &amp; Payouts</span>
             </span>
-            <span class="shrink-0 rounded bg-emerald-700 px-2 py-0.5 text-[10px] text-white font-bold">৳{{ number_format($branchMetrics['available_to_request'] ?? 0, 0) }}</span>
+            <span class="shrink-0 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] text-white font-bold">৳{{ number_format($branchMetrics['available_to_request'] ?? 0, 0) }}</span>
         </button>
     </div>
 
@@ -660,34 +660,34 @@
 
         <!-- 4 Summary KPI Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 tabular-nums">
-            <div class="meramot-panel p-3 sm:p-5 min-w-0">
+            <div class="meramot-console-tile p-3 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Gross Inflow</span>
-                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-sack-dollar text-[10px] sm:text-xs"></i></span>
+                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[12px] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-sack-dollar text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-[var(--accent-dark)] whitespace-nowrap">৳{{ number_format($branchMetrics['gross_inflow'] ?? 48500) }}</span>
                 <span class="text-[10px] text-[var(--muted-foreground)] block mt-0.5 sm:mt-1 truncate"><i class="fa-solid fa-arrow-trend-up text-[var(--accent-dark)]"></i> {{ $activeBranch ? ($activeBranch->display_branch_tag ?: $activeBranch->area) : 'Across ' . count($branches) . ' branches' }}</span>
             </div>
-            <div class="meramot-panel p-3 sm:p-5 min-w-0">
+            <div class="meramot-console-tile p-3 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Active Repair Jobs</span>
-                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-screwdriver-wrench text-[10px] sm:text-xs"></i></span>
+                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[12px] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-screwdriver-wrench text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-[var(--foreground)]">{{ $branchMetrics['active_jobs_count'] ?? 8 }}</span>
                 <span class="text-[10px] text-[var(--muted-foreground)] block mt-0.5 sm:mt-1 truncate">Bench &amp; rider queue</span>
             </div>
-            <div class="meramot-panel p-3 sm:p-5 min-w-0">
+            <div class="meramot-console-tile p-3 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Active Shop Branches</span>
-                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-code-branch text-[10px] sm:text-xs"></i></span>
+                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[12px] bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-code-branch text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-[var(--foreground)]">{{ count($branches) }}</span>
                 <span class="text-[10px] text-[var(--accent-dark)] font-semibold block mt-0.5 sm:mt-1 truncate">{{ $vendorProfile->is_branched ? 'Branch Tags Active on Tiles' : 'Single Storefront Mode' }}</span>
             </div>
-            <div class="meramot-panel p-3 sm:p-5 min-w-0">
+            <div class="meramot-console-tile p-3 sm:p-5 min-w-0">
                 <div class="flex items-center justify-between gap-1.5 mb-1">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold leading-tight">Customer Rating</span>
-                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700"><i class="fa-solid fa-star text-[10px] sm:text-xs"></i></span>
+                    <span class="flex h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[12px] bg-amber-100 text-amber-700"><i class="fa-solid fa-star text-[10px] sm:text-xs"></i></span>
                 </div>
                 <span class="text-lg sm:text-2xl font-bold text-amber-500 whitespace-nowrap">★ {{ number_format($branchMetrics['avg_rating'] ?? 4.9, 1) }}</span>
                 <span class="text-[10px] text-[var(--muted-foreground)] block mt-0.5 sm:mt-1 truncate">Based on {{ number_format($branchMetrics['total_reviews'] ?? 84) }} reviews</span>
@@ -697,7 +697,7 @@
         <!-- R15 Detailed Performance KPI Cards (Win Rate, Net vs Offsets, Turnaround & SLA, Ratings Distribution) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 text-xs tabular-nums">
             <!-- Bid Win Rate -->
-            <div class="meramot-panel p-3.5 sm:p-5 min-w-0 space-y-2">
+            <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Bid Win Rate</span>
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-gavel text-xs"></i></span>
@@ -715,7 +715,7 @@
             </div>
 
             <!-- Revenue & Net Earnings vs Counter-Cash Offset -->
-            <div class="meramot-card p-3.5 sm:p-5 min-w-0 shadow-sm space-y-2">
+            <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Period Net After Offsets</span>
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800"><i class="fa-solid fa-scale-balanced text-xs"></i></span>
@@ -736,7 +736,7 @@
             </div>
 
             <!-- Turnaround & SLA Compliance -->
-            <div class="meramot-card p-3.5 sm:p-5 min-w-0 shadow-sm space-y-2">
+            <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Turnaround &amp; SLA</span>
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mint-100)] text-[var(--accent-dark)]"><i class="fa-solid fa-stopwatch text-xs"></i></span>
@@ -766,7 +766,7 @@
             </div>
 
             <!-- Ratings & 5->1 Star Distribution -->
-            <div class="meramot-card p-3.5 sm:p-5 min-w-0 shadow-sm space-y-2">
+            <div class="meramot-console-tile p-3.5 sm:p-5 min-w-0 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] sm:text-xs text-[var(--muted-foreground)] uppercase font-bold">Ratings Breakdown</span>
                     <span class="flex items-center gap-1 font-bold text-amber-600 text-xs">
@@ -1570,7 +1570,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
             @foreach($branches as $branch)
                 <div
-                    class="meramot-card p-3.5 sm:p-5 shadow-sm flex flex-col justify-between space-y-3 sm:space-y-4"
+                    class="meramot-shop-tile p-4 sm:p-5 flex flex-col justify-between space-y-3 sm:space-y-4"
                     x-data="{
                         editing: false,
                         bName: @js($branch->branch_name ?? ''),

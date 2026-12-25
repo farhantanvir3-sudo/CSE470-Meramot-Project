@@ -325,13 +325,13 @@ window.meramotCheckoutState = function(cfg) {
         align-items: center;
         gap: 0.625rem;
         width: 100%;
-        padding: 0.7rem 0.8rem;
-        border-radius: 0.5rem;
+        padding: 0.75rem 0.9rem;
+        border-radius: 18px;
         border: 1.5px solid var(--border);
         background-color: #ffffff;
         text-align: left;
         cursor: pointer;
-        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+        transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
     }
     .meramot-co-pay-card:hover {
         background-color: var(--mint-100);
@@ -491,7 +491,7 @@ window.meramotCheckoutState = function(cfg) {
 
         <!-- Left: Order Items & Pickup Details -->
         <div class="min-w-0 space-y-6">
-            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 shadow-sm space-y-4">
+            <div class="meramot-panel p-5 md:p-6 space-y-4">
                 <h2 class="text-base font-bold text-[var(--foreground)] border-b border-[var(--border)] pb-3"@if(!$isPureSparePartCart) data-i18n="workshop_pickup_details"@endif>
                     {{ $isPureSparePartCart ? 'Seller & Delivery Details' : 'Workshop & Pickup Details' }}
                 </h2>
@@ -879,7 +879,7 @@ window.meramotCheckoutState = function(cfg) {
                 type="button"
                 x-show="!confirmCountdownActive && !isSubmitting"
                 @click="handleConfirmClick()"
-                class="w-full rounded-md bg-[var(--accent-dark)] py-3 px-5 font-bold text-[var(--accent-foreground)] shadow hover:opacity-90 transition flex items-center justify-center gap-2"
+                class="meramot-btn-primary w-full py-3.5 px-5 font-bold flex items-center justify-center gap-2"
             >
                 <span data-i18n="confirm_booking">Confirm</span>
                 <i class="fa-solid fa-arrow-right"></i>

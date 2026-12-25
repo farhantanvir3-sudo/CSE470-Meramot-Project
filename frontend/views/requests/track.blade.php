@@ -155,9 +155,9 @@
 
             <!-- Direct-Order Workshop Banner (Path B: Cart Direct Order) -->
             @if(($repairRequest->source ?? '') === 'DIRECT_SERVICE' && $repairRequest->requestedShop)
-                <div class="rounded-lg border border-[var(--border)] bg-[var(--mint-100)] p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="meramot-shop-tile p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div class="flex items-center gap-3.5 min-w-0">
-                        <div class="h-12 w-12 rounded-lg bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center font-bold text-lg shrink-0">
+                        <div class="h-12 w-12 rounded-[16px] bg-[var(--accent-dark)] text-[var(--accent-foreground)] flex items-center justify-center font-bold text-lg shrink-0 shadow-sm">
                             <i class="fa-solid fa-store"></i>
                         </div>
                         <div class="min-w-0">
@@ -179,11 +179,11 @@
                         </div>
                     </div>
                     @if($ownsRequestedShop || $viewerRole === 'admin')
-                        <a href="/vendor/dashboard" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition whitespace-nowrap shrink-0">
+                        <a href="/vendor/dashboard" class="meramot-btn-secondary px-4 py-2 text-xs font-bold text-[var(--accent-dark)] whitespace-nowrap shrink-0">
                             Vendor Dashboard &rarr;
                         </a>
                     @else
-                        <a href="{{ route('shops.show', $repairRequest->requestedShop->slug) }}" class="rounded-md border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--accent-dark)] hover:bg-[var(--mint-200)] transition whitespace-nowrap shrink-0">
+                        <a href="{{ route('shops.show', $repairRequest->requestedShop->slug) }}" class="meramot-btn-secondary px-4 py-2 text-xs font-bold text-[var(--accent-dark)] whitespace-nowrap shrink-0">
                             {{ $wfMeta['partner_cta'] }}
                         </a>
                     @endif
@@ -448,7 +448,7 @@
             @endif
 
             @if(!empty($bookedItems))
-                <div class="meramot-card p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="meramot-panel p-5 sm:p-6 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
                             {{ $wfMeta['items_heading'] }}
@@ -603,7 +603,7 @@
             @endif
 
             <!-- Status Progress Timeline -->
-            <div class="meramot-card p-6 shadow-sm">
+            <div class="meramot-panel p-6">
                 <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-4">
                     {{ $isPureSparePart ? 'Order Lifecycle Status' : 'Repair Lifecycle Status' }}
                 </h2>
@@ -755,7 +755,7 @@
                 @php
                     $orderedTrips = $repairRequest->deliveryJobs->sortBy('id');
                 @endphp
-                <div class="meramot-card p-6 shadow-sm space-y-4">
+                <div class="meramot-panel p-6 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
@@ -918,7 +918,7 @@
             @endif
 
             <!-- Device / Order Information Card -->
-            <div class="meramot-card p-6 shadow-sm">
+            <div class="meramot-panel p-6">
                 <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-4">
                     {{ $isPureSparePart ? 'Order Details' : 'Device & Service Information' }}
                 </h2>
@@ -1043,7 +1043,7 @@
 
             <!-- Vendor Bids Section (Path A: Marketplace Quote 1) -->
             @if(($repairRequest->source ?? 'MARKETPLACE') !== 'DIRECT_SERVICE' && ($currentStatus === 'BIDDING' || $repairRequest->bids->count() > 0))
-            <div class="meramot-card p-6 shadow-sm" x-data="{
+            <div class="meramot-panel p-6" x-data="{
                 bidSort: 'price',
                 sortBidCards(mode) {
                     this.bidSort = mode;
@@ -1102,16 +1102,21 @@
                                 data-days="{{ (int) ($bid->estimated_days ?? 99) }}"
                                 data-warranty="{{ (int) $bidWarrantyDays }}"
                                 data-rating="{{ (float) ($bid->shop?->rating ?? 0) }}"
-                                class="p-4 rounded-lg border border-[var(--border)] {{ $bid->id === $repairRequest->selected_bid_id ? 'bg-[var(--mint-100)] border-emerald-600' : 'bg-[var(--mint-100)]/40' }}"
+                                class="meramot-shop-tile p-4 {{ $bid->id === $repairRequest->selected_bid_id ? 'ring-2 ring-emerald-600/50' : '' }}"
                             >
                                 <div class="flex items-start justify-between gap-3 mb-3">
-                                    <div class="flex-1 min-w-0">
-                                        <h3 class="text-sm font-bold text-[var(--foreground)]">
-                                            {{ $bid->shop->name ?? ('Vendor #' . $bid->shop_id) }}
-                                        </h3>
-                                        <p class="text-xs text-[var(--muted-foreground)]">
-                                            {{ $bid->created_at?->diffForHumans() }}
-                                        </p>
+                                    <div class="flex items-center gap-3 flex-1 min-w-0">
+                                        <div class="h-10 w-10 rounded-[16px] bg-[var(--mint-100)] border border-[var(--border)] text-[var(--accent-dark)] flex items-center justify-center shrink-0">
+                                            <i class="fa-solid fa-store text-sm"></i>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <h3 class="text-sm font-bold text-[var(--foreground)] truncate">
+                                                {{ $bid->shop->name ?? ('Vendor #' . $bid->shop_id) }}
+                                            </h3>
+                                            <p class="text-xs text-[var(--muted-foreground)]">
+                                                {{ $bid->created_at?->diffForHumans() }}
+                                            </p>
+                                        </div>
                                     </div>
                                     <div class="text-right shrink-0">
                                         <p class="text-lg font-bold text-[var(--accent-dark)] tabular-nums">
@@ -1208,7 +1213,7 @@
             @php
                 $quickReviewShopId = $repairRequest->repairJob?->shop_id ?? $repairRequest->requested_shop_id;
             @endphp
-            <div class="meramot-card p-5 shadow-sm">
+            <div class="meramot-panel p-5">
                 <h3 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-4">
                     Quick Actions
                 </h3>
