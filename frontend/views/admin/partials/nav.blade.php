@@ -8,6 +8,7 @@
     $adminPendingWarrantiesCount = \Illuminate\Support\Facades\Schema::hasTable('warranty_claims')
         ? \App\Models\WarrantyClaim::where('status', \App\Models\WarrantyClaim::STATUS_PENDING)->count()
         : 0;
+    $adminFlaggedAuditsCount = \App\Models\AuditLog::securityFlagged()->count();
     $adminVoucherNavHealth = \Illuminate\Support\Facades\Schema::hasTable('vouchers')
         ? app(\App\Services\VoucherService::class)->getAdminFeaturedStackHealth()
         : null;
@@ -101,8 +102,8 @@
             'href' => '/admin/audit-logs',
             'active' => str_starts_with($currentAdminPath, '/admin/audit-logs'),
             'icon' => 'fa-clipboard-list',
-            'badge' => 'Soon',
-            'badge_color' => 'bg-[var(--mint-200)] text-[var(--foreground)]',
+            'badge' => $adminFlaggedAuditsCount > 0 ? (string) $adminFlaggedAuditsCount : null,
+            'badge_color' => 'bg-rose-600 text-white',
         ],
     ];
 @endphp

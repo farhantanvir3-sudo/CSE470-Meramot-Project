@@ -342,6 +342,7 @@ Route::prefix('admin')->middleware('admin.access')->group(function () {
 
     // Feature R20: Security Audit Trail (Sprint 4)
     Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('admin.audit-logs');                            // R20
+    Route::get('/audit-logs/export', [AuditLogController::class, 'exportCsv'])->name('admin.audit-logs.export');         // R20
 });
 
 // -------------------------------------------------------------

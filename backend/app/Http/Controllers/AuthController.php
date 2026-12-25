@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\VendorProfile;
 use App\Services\GmailApiService;
@@ -210,7 +211,26 @@ class AuthController extends Controller
             Auth::login($user, $request->boolean('remember'));
             $request->session()->regenerate();
 
+            if ($user->role === 'admin') {
+                AuditLog::record(
+                    $user->id,
+                    'admin_login_success',
+                    'users:' . $user->id,
+                    null,
+                    ['email' => $user->email, 'role' => $user->role],
+                    $request->ip()
+                );
+            }
+
             if ($user->isBanned()) {
+                AuditLog::record(
+                    $user->id,
+                    'restricted_account_login',
+                    'users:' . $user->id,
+                    null,
+                    ['status' => $user->status, 'ban_reason' => $user->ban_reason],
+                    $request->ip()
+                );
                 $banNote = $user->ban_reason ?: 'Use of offensive language in reviews';
                 return redirect('/requests')->with(
                     'warning',
@@ -224,6 +244,15 @@ class AuthController extends Controller
             return redirect($target)
                 ->with('success', 'Signed in. Welcome back, ' . ($user->name ?: $user->username) . '.');
         }
+
+        AuditLog::record(
+            $user?->id,
+            'login_failed',
+            $user ? ('users:' . $user->id) : ('auth:' . strtolower($identifier)),
+            null,
+            ['identifier' => strtolower($identifier), 'reason' => 'invalid_credentials'],
+            $request->ip()
+        );
 
         return back()->withInput($request->only('identifier'))->withErrors([
             'identifier' => 'Invalid email/username or password credentials.',
@@ -1210,6 +1239,15 @@ class AuthController extends Controller
             'email_otp_expires_at' => null,
             'is_email_verified' => true,
         ])->save();
+
+        AuditLog::record(
+            $user->id,
+            'password_reset_completed',
+            'users:' . $user->id,
+            ['reset_via' => 'email_otp'],
+            ['password_rotated' => true, 'email' => $user->email],
+            $request->ip()
+        );
 
         if (Auth::check()) {
             Auth::logout();
