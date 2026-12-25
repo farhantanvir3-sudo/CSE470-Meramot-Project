@@ -38,7 +38,7 @@ class RiderEarnings extends Model
 
     public function deliveryAgent()
     {
-        return $this->belongsTo(DeliveryAgent::class);
+        return $this->belongsTo(DeliveryAgent::class)->withTrashed();
     }
 
     public function deliveryJob()

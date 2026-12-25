@@ -403,7 +403,7 @@
                                 {{ $u->ban_reason ?: 'Policy violation / abusive content.' }}
                             </td>
                             <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">
-                                {{ $u->banned_at?->format('M d, Y h:i A') ?? 'Recently' }}
+                                {{ \App\Support\BdTime::format($u->banned_at, 'd M Y, g:i A', 'Recently') }}
                             </td>
                             <td class="text-right whitespace-nowrap">
                                 <form method="POST" action="{{ route('admin.users.unban', $u->id) }}" class="inline">
@@ -462,7 +462,7 @@
                             </td>
                             <td class="text-[var(--foreground)] max-w-md min-w-[200px]">{{ $log->reason }}</td>
                             <td class="font-semibold text-[var(--foreground)] whitespace-nowrap">{{ $log->admin->name ?? 'Admin #' . $log->admin_id }}</td>
-                            <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">{{ $log->created_at?->format('M d, Y h:i A') }}</td>
+                            <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">{{ \App\Support\BdTime::format($log->created_at) }}</td>
                         </tr>
                     @empty
                         <tr>

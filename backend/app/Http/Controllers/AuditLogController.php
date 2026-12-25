@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Support\BdTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -246,7 +247,7 @@ class AuditLogController extends Controller
             $request->ip()
         );
 
-        $filename = 'meramot-audit-logs-' . now()->format('Ymd-His') . '.csv';
+        $filename = 'meramot-audit-logs-' . BdTime::format(now(), 'Ymd-His', now()->format('Ymd-His')) . '.csv';
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
@@ -269,7 +270,7 @@ class AuditLogController extends Controller
 
                 fputcsv($out, [
                     $row->id,
-                    optional($row->created_at)->format('Y-m-d H:i:s'),
+                    BdTime::format($row->created_at, 'Y-m-d H:i:s', ''),
                     $row->category(),
                     $row->severity(),
                     $this->sanitizeCsvCell($row->action),

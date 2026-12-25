@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\BdTime;
 use Illuminate\Http\Request;
 
 /**
@@ -224,7 +225,7 @@ class SandboxDemoService
                 'recipient' => trim($recipient),
                 'code' => $cleanCode,
                 'message' => trim($message),
-                'created_at' => now()->format('H:i:s'),
+                'created_at' => BdTime::format(now(), 'H:i:s'),
             ]);
 
             session([self::OTPS_SESSION_KEY => array_slice($items, 0, self::MAX_STORED_OTPS)]);

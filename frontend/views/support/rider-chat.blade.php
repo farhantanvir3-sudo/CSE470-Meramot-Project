@@ -232,7 +232,7 @@
                             <p class="text-xs sm:text-sm leading-relaxed whitespace-pre-line break-words" x-text="msg.message"></p>
                             <span
                                 class="block text-[10px] mt-1 text-right opacity-75 tabular-nums"
-                                x-text="msg.formatted_time || ''"
+                                x-text="formatMessageTime(msg)"
                             ></span>
                         </div>
                     </div>
@@ -305,6 +305,7 @@
             pollTimer: null,
             _boundHandler: null,
             _readyListener: null,
+            _windowMsgListener: null,
             _softNavListener: null,
 
             init() {
@@ -320,6 +321,9 @@
 
                 this._readyListener = () => this.bindRealtimeChannels();
                 window.addEventListener('meramot-realtime-ready', this._readyListener);
+
+                this._windowMsgListener = (ev) => this.handleIncoming(ev?.detail);
+                window.addEventListener('meramot-rider-chat-message', this._windowMsgListener);
 
                 this._softNavListener = () => this.cleanup();
                 window.addEventListener('meramot-softnav-start', this._softNavListener);
@@ -347,6 +351,10 @@
                 if (this._readyListener) {
                     window.removeEventListener('meramot-realtime-ready', this._readyListener);
                     this._readyListener = null;
+                }
+                if (this._windowMsgListener) {
+                    window.removeEventListener('meramot-rider-chat-message', this._windowMsgListener);
+                    this._windowMsgListener = null;
                 }
                 if (this._softNavListener) {
                     window.removeEventListener('meramot-softnav-start', this._softNavListener);
@@ -403,7 +411,7 @@
 
                 if (this.selectedJobId !== null) {
                     if (msgJobId !== this.selectedJobId) return false;
-                } else if (this.callerRole === 'delivery') {
+                } else if (this.callerRole === 'delivery' || this.callerRole === 'admin') {
                     if (msgJobId !== null) return false;
                 }
 
@@ -440,6 +448,33 @@
                 const el = this.$refs.stream;
                 if (el) {
                     el.scrollTop = el.scrollHeight;
+                }
+            },
+
+            formatMessageTime(msg) {
+                if (!msg) return '';
+                if (msg.formatted_time && String(msg.formatted_time).trim() !== '') {
+                    return String(msg.formatted_time);
+                }
+                if (!msg.created_at) return '';
+                try {
+                    const dt = new Date(msg.created_at);
+                    if (Number.isNaN(dt.getTime())) return '';
+                    const datePart = new Intl.DateTimeFormat('en-GB', {
+                        timeZone: 'Asia/Dhaka',
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                    }).format(dt);
+                    const timePart = new Intl.DateTimeFormat('en-US', {
+                        timeZone: 'Asia/Dhaka',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        hour12: true
+                    }).format(dt);
+                    return datePart + ', ' + timePart;
+                } catch (e) {
+                    return '';
                 }
             },
 

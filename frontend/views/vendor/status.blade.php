@@ -41,7 +41,7 @@
             <p><span class="font-semibold text-[var(--foreground)]">Shop setup:</span> {{ $setupComplete ? 'Completed' : 'Pending' }}</p>
             <p><span class="font-semibold text-[var(--foreground)]">Visibility:</span> {{ $isPublic ? 'Public' : 'Hidden' }}</p>
             @if($profile->reviewed_at)
-                <p><span class="font-semibold text-[var(--foreground)]">Last reviewed:</span> {{ $profile->reviewed_at->format('M d, Y h:i A') }}</p>
+                <p><span class="font-semibold text-[var(--foreground)]">Last reviewed:</span> {{ \App\Support\BdTime::format($profile->reviewed_at) }}</p>
             @endif
         </div>
 
@@ -63,7 +63,7 @@
                 </div>
                 @if($profile->rejection_visible_until)
                     <p class="mt-3 text-xs tabular-nums">
-                        Visible until: <span class="font-semibold">{{ $profile->rejection_visible_until->format('M d, Y') }}</span>
+                        Visible until: <span class="font-semibold">{{ \App\Support\BdTime::format($profile->rejection_visible_until, 'M d, Y') }}</span>
                     </p>
                 @endif
             </div>

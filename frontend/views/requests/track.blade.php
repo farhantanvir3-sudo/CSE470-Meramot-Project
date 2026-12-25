@@ -1301,7 +1301,7 @@
 
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[var(--muted-foreground)]">Submitted</span>
-                        <span class="font-bold text-[var(--foreground)] tabular-nums">{{ $repairRequest->created_at?->format('M d, Y') }}</span>
+                        <span class="font-bold text-[var(--foreground)] tabular-nums">{{ \App\Support\BdTime::format($repairRequest->created_at, 'M d, Y') }}</span>
                     </div>
 
                     <div class="flex items-center justify-between gap-2">

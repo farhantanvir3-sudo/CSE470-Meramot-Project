@@ -47,7 +47,14 @@
             </div>
         @endif
 
-        <form method="POST" action="/requests" enctype="multipart/form-data" class="space-y-5 text-xs">
+        <form
+            method="POST"
+            action="/requests"
+            enctype="multipart/form-data"
+            class="space-y-5 text-xs"
+            x-data="{ submitting: false }"
+            @submit="if (submitting) { $event.preventDefault(); return; } submitting = true;"
+        >
             @csrf
 
             <!-- Pre-selected Shop alert if came from shop profile or Mistri AI shop match -->
@@ -1040,8 +1047,13 @@
                 <a href="/shops" class="meramot-btn-secondary w-full sm:w-auto min-h-[40px]" data-i18n="cancel_return">
                     Cancel &amp; Return
                 </a>
-                <button type="submit" class="meramot-btn-primary w-full sm:w-auto min-h-[44px] px-8 py-3 font-bold" data-i18n="publish_request_btn">
-                    Submit Repair Request &rarr;
+                <button
+                    type="submit"
+                    :disabled="submitting"
+                    class="meramot-btn-primary w-full sm:w-auto min-h-[44px] px-8 py-3 font-bold disabled:opacity-60 disabled:cursor-not-allowed"
+                    data-i18n="publish_request_btn"
+                >
+                    <span x-text="submitting ? 'Submitting...' : 'Submit Repair Request →'">Submit Repair Request &rarr;</span>
                 </button>
             </div>
 

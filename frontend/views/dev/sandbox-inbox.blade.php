@@ -8,7 +8,7 @@
     x-data="{
         otps: @js($otps ?? []),
         copiedId: null,
-        lastSync: '{{ now()->format('H:i:s') }}',
+        lastSync: '{{ \App\Support\BdTime::format(now(), 'H:i:s') }}',
         init() {
             setInterval(() => {
                 if (!document.hidden) this.refresh();
@@ -21,7 +21,7 @@
                 const data = await resp.json();
                 if (data && data.ok && Array.isArray(data.otps)) {
                     this.otps = data.otps;
-                    this.lastSync = new Date().toLocaleTimeString();
+                    this.lastSync = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Dhaka', hour12: false });
                 }
             } catch (e) {}
         },

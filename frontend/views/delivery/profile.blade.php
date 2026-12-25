@@ -55,7 +55,7 @@
 
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[var(--border)] pb-2.5">
                 <span class="font-semibold text-[var(--muted-foreground)]">NID / BRTA License:</span>
-                <span class="font-mono text-xs tabular-nums">{{ $agent->nid_number ?? '—' }} &bull; {{ $agent->license_number ?? '—' }}</span>
+                <span class="font-mono text-xs tabular-nums">{{ \App\Support\InputSanitizer::maskNid($agent->nid_number) }} &bull; {{ $agent->license_number ?? '—' }}</span>
             </div>
 
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">

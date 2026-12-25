@@ -763,7 +763,6 @@ class AdminModerationController extends Controller
                     ->whereNotNull('delivery_agent_id')
                     ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
                     ->orderByDesc('updated_at')
-                    ->take(10)
                     ->get();
 
                 foreach ($activeJobs as $job) {
@@ -822,7 +821,6 @@ class AdminModerationController extends Controller
                         ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
                         ->whereHas('repairRequest', fn ($rq) => $rq->where('customer_id', $user->id)->whereNotIn('status', ['CANCELLED', 'REJECTED']))
                         ->orderByDesc('updated_at')
-                        ->take(10)
                         ->get();
 
                     foreach ($customerJobs as $job) {
@@ -850,7 +848,6 @@ class AdminModerationController extends Controller
                                 ->orWhereHas('repairRequest.repairJob', fn ($rjq) => $rjq->whereIn('shop_id', $vendorShopIds));
                         })
                         ->orderByDesc('updated_at')
-                        ->take(10)
                         ->get();
 
                     foreach ($vendorJobs as $job) {
@@ -884,7 +881,6 @@ class AdminModerationController extends Controller
                             ->where('delivery_agent_id', $agent->id)
                             ->whereIn('status', \App\Services\DeliveryLifecycleService::ACTIVE_STATUSES)
                             ->orderByDesc('updated_at')
-                            ->take(10)
                             ->get();
 
                         foreach ($riderJobs as $job) {

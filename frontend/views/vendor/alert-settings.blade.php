@@ -82,7 +82,7 @@
                     <h2 class="text-sm sm:text-base font-bold text-[var(--foreground)]">SMS Repair Lead Alerts Subscription</h2>
                     @if($smsProActive)
                         <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/60 tabular-nums">
-                            Pro Active until {{ $vp->sms_lead_subscription_expires_at->format('M d, Y') }}
+                            Pro Active until {{ \App\Support\BdTime::format($vp->sms_lead_subscription_expires_at, 'M d, Y') }}
                         </span>
                     @elseif($pendingSub)
                         <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60">

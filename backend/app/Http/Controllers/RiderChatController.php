@@ -8,11 +8,13 @@ use App\Models\RepairShop;
 use App\Models\RiderChatMessage;
 use App\Models\User;
 use App\Services\DeliveryLifecycleService;
+use App\Services\NotificationHubService;
 use App\Services\RealtimeBroadcastService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -420,6 +422,30 @@ class RiderChatController extends Controller
         $recipientUser = $chatMessage->recipient;
         if ($recipientUser && strtolower(trim((string) $recipientUser->role)) === 'admin') {
             $this->realtime->trigger('private-role.admins', 'rider-chat.message', $payload);
+
+            try {
+                $riderDisplay = $agent->applicant_name ?: ($agent->user?->name ?: ('Rider #' . $agent->id));
+                $chatActionUrl = route('support.rider-chat.show', array_filter([
+                    'riderId' => $agent->id,
+                    'delivery_job_id' => $chatMessage->delivery_job_id,
+                ], fn ($v) => $v !== null), false);
+
+                app(NotificationHubService::class)->notifyAdmins(
+                    sourceKey: 'moderation_disputes',
+                    type: 'RIDER_CHAT_MESSAGE',
+                    title: "Rider Support Message from {$riderDisplay}",
+                    message: Str::limit((string) $chatMessage->message, 160),
+                    actionUrl: $chatActionUrl,
+                    severity: 'info',
+                    meta: [
+                        'rider_id' => (int) $agent->id,
+                        'delivery_job_id' => $chatMessage->delivery_job_id,
+                        'message_id' => (int) $chatMessage->id,
+                    ]
+                );
+            } catch (\Throwable $e) {
+                // Non-blocking admin bell notification
+            }
         }
 
         if ($isJsonRequest) {
@@ -756,16 +782,26 @@ class RiderChatController extends Controller
             return $this->vendorActiveJobsWithAgent($user, $agent);
         }
 
-        return DeliveryJob::with([
+        $relations = [
             'repairRequest.customer',
             'repairRequest.requestedShop.vendorProfile',
             'repairJob.shop.vendorProfile',
-        ])
+        ];
+
+        $activeJobs = DeliveryJob::with($relations)
             ->where('delivery_agent_id', $agent->id)
-            ->orderByRaw("CASE WHEN status IN ('PENDING','SCHEDULED','DISPATCHED','PICKED_UP','IN_TRANSIT') THEN 0 ELSE 1 END")
+            ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES)
             ->orderByDesc('updated_at')
-            ->take(25)
             ->get();
+
+        $recentCompletedJobs = DeliveryJob::with($relations)
+            ->where('delivery_agent_id', $agent->id)
+            ->whereRaw('UPPER(status) NOT IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES)
+            ->orderByDesc('updated_at')
+            ->take(15)
+            ->get();
+
+        return $activeJobs->concat($recentCompletedJobs)->values();
     }
 
     /**
@@ -967,13 +1003,24 @@ class RiderChatController extends Controller
 
         if ($callerRole === 'admin') {
             if ($selectedJob !== null) {
-                $query->where('delivery_job_id', $selectedJob->id);
+                return $query->where('delivery_job_id', $selectedJob->id)
+                    ->where(function ($q) use ($riderUserId) {
+                        $q->where('sender_user_id', $riderUserId)
+                            ->orWhere('recipient_user_id', $riderUserId);
+                    });
             }
 
-            return $query->where(function ($q) use ($riderUserId) {
-                $q->where('sender_user_id', $riderUserId)
-                    ->orWhere('recipient_user_id', $riderUserId);
-            });
+            $adminIds = User::where('role', 'admin')->pluck('id')->all();
+            return $query->whereNull('delivery_job_id')
+                ->where(function ($q) use ($riderUserId, $adminIds) {
+                    $q->where(function ($q1) use ($riderUserId, $adminIds) {
+                        $q1->where('sender_user_id', $riderUserId)
+                            ->whereIn('recipient_user_id', $adminIds ?: [-1]);
+                    })->orWhere(function ($q2) use ($riderUserId, $adminIds) {
+                        $q2->whereIn('sender_user_id', $adminIds ?: [-1])
+                            ->where('recipient_user_id', $riderUserId);
+                    });
+                });
         }
 
         // Caller is delivery/delivery_agent

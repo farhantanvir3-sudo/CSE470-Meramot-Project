@@ -20,6 +20,16 @@ fi
 export LOG_CHANNEL="${LOG_CHANNEL:-stderr}"
 DIRECT_DB_URL="${DATABASE_URL_UNPOOLED:-${DATABASE_URL/-pooler./.}}"
 
+DB_CONNECTION_EFFECTIVE="${DB_CONNECTION:-pgsql}"
+if [ -z "${SESSION_DRIVER}" ]; then
+    if [ "${DB_CONNECTION_EFFECTIVE}" = "pgsql" ]; then
+        SESSION_DRIVER="database"
+    else
+        SESSION_DRIVER="file"
+    fi
+fi
+export SESSION_DRIVER
+
 # Materialize runtime .env file so Apache mod_php workers always see Render env vars
 cat > /var/www/meramot/backend/.env <<EOF
 APP_NAME="${APP_NAME:-Meramot}"
@@ -28,12 +38,12 @@ APP_DEBUG="${APP_DEBUG:-false}"
 APP_KEY="${APP_KEY}"
 APP_URL="${APP_URL:-https://cse470-meramot-project.onrender.com}"
 LOG_CHANNEL="${LOG_CHANNEL}"
-DB_CONNECTION="${DB_CONNECTION:-pgsql}"
+DB_CONNECTION="${DB_CONNECTION_EFFECTIVE}"
 DB_SSLMODE="${DB_SSLMODE:-require}"
 DATABASE_URL="${DIRECT_DB_URL}"
 DATABASE_URL_UNPOOLED="${DIRECT_DB_URL}"
 CACHE_DRIVER="${CACHE_DRIVER:-file}"
-SESSION_DRIVER="${SESSION_DRIVER:-file}"
+SESSION_DRIVER="${SESSION_DRIVER}"
 QUEUE_CONNECTION="${QUEUE_CONNECTION:-sync}"
 FILESYSTEM_DISK="${FILESYSTEM_DISK:-local}"
 AWS_BUCKET="${AWS_BUCKET:-docs-imgs}"

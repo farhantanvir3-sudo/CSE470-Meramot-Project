@@ -51,7 +51,7 @@ class VendorPayout extends Model
 
     public function deliveryAgent()
     {
-        return $this->belongsTo(DeliveryAgent::class, 'delivery_agent_id');
+        return $this->belongsTo(DeliveryAgent::class, 'delivery_agent_id')->withTrashed();
     }
 
     public function vendor()

@@ -204,7 +204,7 @@
                         </div>
 
                         <div class="flex items-center gap-2 shrink-0 text-[11px] text-[var(--muted-foreground)] tabular-nums">
-                            <span>{{ $rev->created_at?->format('M d, Y') }}</span>
+                            <span>{{ \App\Support\BdTime::format($rev->created_at, 'M d, Y') }}</span>
                             @if(!empty($rev->repair_request_id))
                                 <a href="{{ route('vendor.request-details', $rev->repair_request_id) }}"
                                    class="meramot-btn-secondary px-3 py-1 text-[11px]">

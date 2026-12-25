@@ -8,6 +8,7 @@ use App\Models\LocationLog;
 use App\Models\RepairRequest;
 use App\Models\User;
 use App\Services\OrderWorkflowResolver;
+use App\Support\BdTime;
 use Illuminate\Http\Request;
 
 /**
@@ -433,7 +434,7 @@ class TrackingController extends Controller
                 $breadcrumbs[] = [
                     'lat' => round((float) $row->latitude, 6),
                     'lng' => round((float) $row->longitude, 6),
-                    'recorded_at' => optional($row->recorded_at ?? $row->created_at)->format('h:i:s A'),
+                    'recorded_at' => BdTime::format($row->recorded_at ?? $row->created_at, 'h:i:s A', ''),
                 ];
             }
         }
@@ -494,7 +495,7 @@ class TrackingController extends Controller
             'eta_minutes' => $etaMinutes,
             'breadcrumbs' => $breadcrumbs,
             'last_ping_at' => $latestLocation
-                ? optional($latestLocation->recorded_at ?? $latestLocation->created_at)->diffForHumans()
+                ? (BdTime::parse($latestLocation->recorded_at ?? $latestLocation->created_at)?->diffForHumans() ?? 'Live telemetry ready')
                 : 'Live telemetry ready',
         ];
     }

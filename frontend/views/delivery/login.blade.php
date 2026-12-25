@@ -170,6 +170,18 @@
                 </div>
             @endif
 
+            @if(session('warning'))
+                <div class="mb-4 rounded-lg bg-amber-50 border border-amber-300 dark:bg-amber-950/40 dark:border-amber-700/60 px-4 py-3 text-xs text-amber-950 dark:text-amber-100 font-semibold">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-700 dark:text-amber-400 mr-1.5"></i>{{ session('warning') }}
+                </div>
+            @endif
+
+            @if(session('error'))
+                <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-700/60 px-4 py-3 text-xs text-rose-800 dark:text-rose-200 font-semibold">
+                    <i class="fa-solid fa-circle-exclamation text-rose-700 dark:text-rose-400 mr-1.5"></i>{{ session('error') }}
+                </div>
+            @endif
+
             @if($errors->any())
                 <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800 space-y-1">
                     @foreach($errors->all() as $err)

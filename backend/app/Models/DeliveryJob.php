@@ -84,7 +84,12 @@ class DeliveryJob extends Model
 
     public function deliveryAgent()
     {
-        return $this->belongsTo(DeliveryAgent::class);
+        return $this->belongsTo(DeliveryAgent::class)->withTrashed();
+    }
+
+    public function riderEarning()
+    {
+        return $this->hasOne(RiderEarnings::class, 'delivery_job_id');
     }
 
     public function getMilestoneLabelAttribute(): string

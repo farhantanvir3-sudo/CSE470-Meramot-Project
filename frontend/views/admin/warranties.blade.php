@@ -152,14 +152,14 @@
                             <a href="{{ route('requests.track', $claim->repair_request_id) }}#warranty-section" class="font-bold text-[var(--accent-dark)] hover:underline">
                                 Order #{{ $claim->repair_request_id }} &rarr;
                             </a>
-                            <span>Submitted: {{ $claim->created_at?->format('M j, Y H:i') }}</span>
+                            <span>Submitted: {{ \App\Support\BdTime::format($claim->created_at) }}</span>
                         </div>
                     </div>
 
                     @if($w)
                         <div class="rounded-md border {{ $w->isPlatformProtection() ? 'border-amber-300 bg-amber-50/70 dark:bg-amber-950/35 dark:border-amber-700/60' : 'border-[var(--border)] bg-[var(--mint-50)]' }} px-3 py-2 text-[11px] shrink-0">
                             <div>Coverage: <strong>{{ $w->coverageLabel() }}</strong></div>
-                            <div>Warranty Window: <strong>{{ $w->starts_at?->format('M j, Y') }}</strong> &rarr; <strong>{{ $w->expires_at?->format('M j, Y') }}</strong></div>
+                            <div>Warranty Window: <strong>{{ \App\Support\BdTime::format($w->starts_at, 'M j, Y') }}</strong> &rarr; <strong>{{ \App\Support\BdTime::format($w->expires_at, 'M j, Y') }}</strong></div>
                             <div>
                                 Item History: <strong>{{ $w->claims_count }}</strong> claims •
                                 <strong>{{ $w->replacements_issued }}</strong> replacements •
@@ -314,7 +314,7 @@
                     <div class="rounded-md border {{ $claim->status === 'REJECTED' ? 'border-rose-300 bg-rose-50/70 dark:bg-rose-950/35 dark:border-rose-700/60' : 'border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/35 dark:border-emerald-700/60' }} p-3 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
                             <span>Ruling by {{ $claim->reviewer?->name ?? 'Admin' }} ({{ $claim->admin_decision }})</span>
-                            <span>{{ $claim->reviewed_at?->format('M j, Y H:i') }}</span>
+                            <span>{{ \App\Support\BdTime::format($claim->reviewed_at) }}</span>
                         </div>
                         <p class="text-xs whitespace-pre-line">{{ $claim->admin_reply }}</p>
                         @if($claim->refund_amount)

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DeliveryJob;
 use App\Services\SandboxDemoService;
+use App\Support\BdTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -107,7 +108,7 @@ class SandboxDemoController extends Controller
                         'recipient' => 'Order #' . ($job->repair_request_id ?? $job->id),
                         'code' => (string) $job->pickup_otp,
                         'message' => 'Active pickup verification code (' . $job->status . ')',
-                        'created_at' => optional($job->updated_at)->format('H:i:s') ?? 'Active',
+                        'created_at' => BdTime::format($job->updated_at, 'H:i:s', 'Active'),
                     ];
                 }
                 if (!empty($job->dropoff_otp)) {
@@ -118,7 +119,7 @@ class SandboxDemoController extends Controller
                         'recipient' => 'Order #' . ($job->repair_request_id ?? $job->id),
                         'code' => (string) $job->dropoff_otp,
                         'message' => 'Active dropoff verification code (' . $job->status . ')',
-                        'created_at' => optional($job->updated_at)->format('H:i:s') ?? 'Active',
+                        'created_at' => BdTime::format($job->updated_at, 'H:i:s', 'Active'),
                     ];
                 }
             }

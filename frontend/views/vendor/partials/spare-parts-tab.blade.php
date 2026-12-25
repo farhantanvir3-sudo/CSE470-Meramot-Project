@@ -785,9 +785,9 @@
                                         @if($vOfferActive)
                                             🔴 {{ $vItem->offerWindowLabel() }}
                                         @elseif($vItem->offer_starts_at && now()->lt($vItem->offer_starts_at))
-                                            🕒 Offer Scheduled: Starts {{ $vItem->offer_starts_at->format('M j, Y H:i') }}
+                                            🕒 Offer Scheduled: Starts {{ \App\Support\BdTime::format($vItem->offer_starts_at) }}
                                         @else
-                                            ⌛ Offer Window Ended ({{ $vItem->offer_ends_at?->format('M j, Y') }})
+                                            ⌛ Offer Window Ended ({{ \App\Support\BdTime::format($vItem->offer_ends_at, 'M j, Y') }})
                                         @endif
                                     </div>
                                 @endif

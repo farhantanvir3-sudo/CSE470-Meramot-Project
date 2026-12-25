@@ -106,6 +106,48 @@
 
     const subscribed = {};
     const boundHandlers = {};
+    const seenRiderChatMessageIds = new Set();
+
+    function trackSeenRiderChatMessage(id) {
+        if (id === null || id === undefined || id === '') return false;
+        const key = String(id);
+        if (seenRiderChatMessageIds.has(key)) {
+            return true;
+        }
+        seenRiderChatMessageIds.add(key);
+        if (seenRiderChatMessageIds.size > 250) {
+            const oldestKey = seenRiderChatMessageIds.values().next().value;
+            if (oldestKey !== undefined) {
+                seenRiderChatMessageIds.delete(oldestKey);
+            }
+        }
+        return false;
+    }
+
+    function handleRiderChatMessage(data) {
+        if (!data) return;
+        if (data.id !== undefined && data.id !== null && trackSeenRiderChatMessage(data.id)) {
+            return;
+        }
+
+        window.dispatchEvent(new CustomEvent('meramot-rider-chat-message', { detail: data || {} }));
+
+        if (Number(data.sender_user_id) === Number(cfg.user_id)) {
+            return;
+        }
+        if (isViewingRiderChat(data)) {
+            return;
+        }
+
+        const sender = String(data.sender_name || 'Courier Chat');
+        const snippet = String(data.message || '').slice(0, 90);
+        window.dispatchEvent(new CustomEvent('meramot-toast', {
+            detail: {
+                message: sender + ': ' + snippet,
+                type: 'success'
+            }
+        }));
+    }
 
     function ensureChannel(channelName) {
         const clean = String(channelName || '').trim();
@@ -162,25 +204,11 @@
                 refreshActiveRegions(SAFE_REFRESH_REGIONS);
             });
 
-            bindOnce(channelName, 'rider-chat.message', (data) => {
-                window.dispatchEvent(new CustomEvent('meramot-rider-chat-message', { detail: data || {} }));
+            bindOnce(channelName, 'rider-chat.message', handleRiderChatMessage);
+        }
 
-                if (!data || Number(data.sender_user_id) === Number(cfg.user_id)) {
-                    return;
-                }
-                if (isViewingRiderChat(data)) {
-                    return;
-                }
-
-                const sender = String(data.sender_name || 'Courier Chat');
-                const snippet = String(data.message || '').slice(0, 90);
-                window.dispatchEvent(new CustomEvent('meramot-toast', {
-                    detail: {
-                        message: sender + ': ' + snippet,
-                        type: 'success'
-                    }
-                }));
-            });
+        if (channelName === 'private-role.admins') {
+            bindOnce(channelName, 'rider-chat.message', handleRiderChatMessage);
         }
 
         if (channelName === 'private-role.vendors') {

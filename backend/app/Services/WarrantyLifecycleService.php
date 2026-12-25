@@ -14,6 +14,7 @@ use App\Models\SparePartListing;
 use App\Models\SparePartWarranty;
 use App\Models\User;
 use App\Models\WarrantyClaim;
+use App\Support\BdTime;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -421,7 +422,7 @@ class WarrantyLifecycleService
                 $warranty->update(['status' => IssuedWarranty::STATUS_EXPIRED]);
             }
             throw ValidationException::withMessages([
-                'warranty' => 'This item\'s warranty period expired on ' . ($warranty->expires_at?->format('M j, Y') ?? 'record') . '.',
+                'warranty' => 'This item\'s warranty period expired on ' . BdTime::format($warranty->expires_at, 'M j, Y', 'record') . '.',
             ]);
         }
 

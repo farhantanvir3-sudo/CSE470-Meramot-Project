@@ -59,7 +59,7 @@ class DeliveryJobController extends Controller
             $tab = 'all';
         }
 
-        $search = trim((string) $request->query('q', ''));
+        $search = trim((string) $request->query('q', $request->query('search', '')));
         $directionFilter = strtoupper(trim((string) $request->query('direction', '')));
         $typeFilter = strtoupper(trim((string) $request->query('type', '')));
 
@@ -78,7 +78,20 @@ class DeliveryJobController extends Controller
                         ->orWhereRaw('LOWER(COALESCE(dropoff_address, \'\')) LIKE ?', [$like])
                         ->orWhereHas('repairRequest', function ($rq) use ($like) {
                             $rq->whereRaw('LOWER(COALESCE(title, \'\')) LIKE ?', [$like])
-                                ->orWhereRaw('LOWER(COALESCE(tracking_code, \'\')) LIKE ?', [$like]);
+                                ->orWhereRaw('LOWER(COALESCE(tracking_code, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(brand, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(model_name, \'\')) LIKE ?', [$like])
+                                ->orWhereHas('customer', function ($cq) use ($like) {
+                                    $cq->whereRaw('LOWER(COALESCE(name, \'\')) LIKE ?', [$like]);
+                                })
+                                ->orWhereHas('requestedShop', function ($sq) use ($like) {
+                                    $sq->whereRaw('LOWER(COALESCE(name, \'\')) LIKE ?', [$like])
+                                        ->orWhereRaw('LOWER(COALESCE(branch_name, \'\')) LIKE ?', [$like]);
+                                });
+                        })
+                        ->orWhereHas('repairJob.shop', function ($sq) use ($like) {
+                            $sq->whereRaw('LOWER(COALESCE(name, \'\')) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(COALESCE(branch_name, \'\')) LIKE ?', [$like]);
                         });
                 });
             }
@@ -91,6 +104,7 @@ class DeliveryJobController extends Controller
             'repairRequest.requestedShop',
             'repairRequest.invoices',
             'repairJob.shop',
+            'riderEarning',
         ];
         if (method_exists(RepairRequest::class, 'order')) {
             $jobRelations[] = 'repairRequest.order';
@@ -133,16 +147,58 @@ class DeliveryJobController extends Controller
                 ->get()
             : collect();
 
-        $completedJobs = $agent
+        $activeJobsCount = $agent
+            ? DeliveryJob::where('delivery_agent_id', $agent->id)
+                ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES)
+                ->count()
+            : 0;
+        $maxActiveJobs = DeliveryLifecycleService::MAX_ACTIVE_JOBS_PER_RIDER;
+
+        $delayByJobId = [];
+        foreach ($activeJobs as $activeJob) {
+            $delay = DeliveryLifecycleService::delayInfo($activeJob);
+            if ($delay !== null) {
+                $delayByJobId[$activeJob->id] = $delay;
+            }
+        }
+
+        $completedBaseQuery = $agent
             ? $applyFilters(
                 DeliveryJob::with($jobRelations)
                     ->where('delivery_agent_id', $agent->id)
-                    ->where('status', 'DELIVERED')
+                    ->whereRaw("UPPER(status) = 'DELIVERED'")
             )
-                ->latest('delivered_at')
-                ->take(15)
-                ->get()
-            : collect();
+            : null;
+
+        $completedTotalCount = $completedBaseQuery
+            ? (clone $completedBaseQuery)->count()
+            : 0;
+
+        $completedFeeSummary = ['settled' => 0, 'requested' => 0, 'unpaid' => 0];
+        if ($completedBaseQuery) {
+            $allCompletedForSummary = (clone $completedBaseQuery)
+                ->with('riderEarning:id,delivery_job_id,payout_status')
+                ->get(['id']);
+            foreach ($allCompletedForSummary as $completedRow) {
+                $feeStatus = strtolower((string) ($completedRow->riderEarning?->payout_status ?? 'unpaid'));
+                if (array_key_exists($feeStatus, $completedFeeSummary)) {
+                    $completedFeeSummary[$feeStatus]++;
+                } else {
+                    $completedFeeSummary['unpaid']++;
+                }
+            }
+        }
+
+        if ($completedBaseQuery) {
+            $completedOrdered = (clone $completedBaseQuery)
+                ->orderByDesc('delivered_at')
+                ->orderByDesc('id');
+            $completedJobs = $tab === 'completed'
+                ? $completedOrdered->paginate(15, ['*'], 'completed_page')->withQueryString()
+                : $completedOrdered->take(15)->get();
+        } else {
+            $completedJobs = collect();
+        }
 
         $pendingCodJobs = $agent
             ? DeliveryJob::with($jobRelations)
@@ -161,7 +217,12 @@ class DeliveryJobController extends Controller
                 'is_approved_agent' => $isApprovedAgent,
                 'available_jobs' => $availableJobs,
                 'active_jobs' => $activeJobs,
+                'active_jobs_count' => $activeJobsCount,
+                'max_active_jobs' => $maxActiveJobs,
+                'delay_by_job_id' => $delayByJobId,
                 'completed_jobs' => $completedJobs,
+                'completed_total_count' => $completedTotalCount,
+                'completed_fee_summary' => $completedFeeSummary,
                 'pending_cod_jobs' => $pendingCodJobs,
                 'cod_cash_held_total' => $codCashHeldTotal,
             ]);
@@ -177,7 +238,12 @@ class DeliveryJobController extends Controller
             'typeFilter',
             'availableJobs',
             'activeJobs',
+            'activeJobsCount',
+            'maxActiveJobs',
+            'delayByJobId',
             'completedJobs',
+            'completedTotalCount',
+            'completedFeeSummary',
             'pendingCodJobs',
             'codCashHeldTotal'
         ));
@@ -319,6 +385,17 @@ class DeliveryJobController extends Controller
 
     private function requireApprovedAgent(Request $request, string $unauthMessage): DeliveryAgent|\Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
     {
+        if (!$request->user()) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Please sign in again.',
+                ], 401);
+            }
+
+            return redirect('/delivery/login')->with('warning', 'Please sign in again.');
+        }
+
         $agent = app(DeliveryPortalController::class)->resolveAuthenticatedAgent($request);
 
         if (

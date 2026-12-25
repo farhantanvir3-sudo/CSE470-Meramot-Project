@@ -603,9 +603,9 @@
                         <h3 class="text-sm font-bold text-[var(--foreground)]">{{ $fv->title }}</h3>
                         <p class="text-[11px] text-[var(--muted-foreground)]">
                             Time Period:
-                            <strong>{{ $fv->starts_at ? $fv->starts_at->format('M j, Y H:i') : 'Immediate' }}</strong>
+                            <strong>{{ $fv->starts_at ? \App\Support\BdTime::format($fv->starts_at) : 'Immediate' }}</strong>
                             &rarr;
-                            <strong>{{ $fv->expires_at ? $fv->expires_at->format('M j, Y H:i') : 'No Expiry' }}</strong>
+                            <strong>{{ $fv->expires_at ? \App\Support\BdTime::format($fv->expires_at) : 'No Expiry' }}</strong>
                             • {{ $fv->conditionsPillLabel() }}
                             @if($fv->excludedShops->isNotEmpty())
                                 • Excluded branches: <strong>{{ $fv->excludedShops->map(fn ($s) => $s->name . ($s->display_branch_tag ? ' [' . $s->display_branch_tag . ']' : ''))->implode(', ') }}</strong>

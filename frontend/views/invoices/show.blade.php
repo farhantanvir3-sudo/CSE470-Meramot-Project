@@ -82,7 +82,7 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                         {{ strtoupper((string) $invoice->status) }}
                     </span>
                 </div>
-                <p class="text-[11px] text-white/75">Issued: {{ ($invoice->issued_at ?? $invoice->created_at ?? now())->format('d M Y, h:i A') }}</p>
+                <p class="text-[11px] text-white/75">Issued: {{ \App\Support\BdTime::format($invoice->issued_at ?? $invoice->created_at ?? now()) }}</p>
             </div>
         </div>
 
@@ -187,7 +187,7 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                                         {{ $iw->isPlatformProtection() ? 'Platform Buyer Protection' : 'Vendor Warranty' }}
                                         • Ref: <span class="font-mono font-bold">WRT-{{ $iw->id }}</span>
                                         @if($iw->expires_at)
-                                            • Valid until <strong>{{ $iw->expires_at->format('d M Y') }}</strong>
+                                            • Valid until <strong>{{ \App\Support\BdTime::format($iw->expires_at, 'd M Y') }}</strong>
                                         @endif
                                     </p>
                                     @if(!empty($iw->terms))
@@ -206,7 +206,7 @@ Controller: PaymentGatewayController@showInvoice, downloadPdf
                     @elseif($warranty)
                         <div class="rounded-md bg-emerald-50 border border-emerald-200 p-3 text-[11px] text-emerald-950">
                             <p class="font-bold"><i class="fa-solid fa-award mr-1 text-emerald-700"></i> {{ $warranty->title }} ({{ $warranty->duration_days }} Days)</p>
-                            <p class="mt-0.5">{{ $warranty->details }} • Valid until <strong>{{ optional($warranty->ends_at)->format('d M Y') }}</strong>.</p>
+                            <p class="mt-0.5">{{ $warranty->details }} • Valid until <strong>{{ \App\Support\BdTime::format($warranty->ends_at, 'd M Y') }}</strong>.</p>
                             @if($req)
                                 <div class="mt-2 pt-2 border-t border-emerald-200 print:hidden">
                                     <a href="{{ route('requests.track', $req->id) }}#warranty-section" class="inline-flex items-center gap-1 font-bold text-[#163625] hover:underline">

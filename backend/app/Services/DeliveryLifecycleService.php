@@ -14,6 +14,7 @@ use App\Models\RiderEarnings;
 use App\Models\Tracking;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Support\BdTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +26,8 @@ use Illuminate\Validation\ValidationException;
  */
 class DeliveryLifecycleService
 {
+    public const MAX_ACTIVE_JOBS_PER_RIDER = 5;
+
     public const ACTIVE_STATUSES = [
         'PENDING',
         'SCHEDULED',
@@ -129,25 +132,26 @@ class DeliveryLifecycleService
     /**
      * Build the 4 concise canonical stages displayed across queue & customer tracking cards.
      *
-     * @return array<int, array{key: string, label: string, state: string}>
+     * @return array<int, array{key: string, code: string, label: string, state: string, timestamp: ?string}>
      */
     public static function canonicalStages(DeliveryJob $job): array
     {
         $status = strtoupper((string) $job->status);
         $isToCustomer = strtoupper((string) $job->direction) === 'TO_CUSTOMER';
+        $timestamps = is_array($job->milestone_timestamps) ? $job->milestone_timestamps : [];
 
         $stageDefinitions = $isToCustomer
             ? [
-                ['key' => 'SCHEDULED', 'label' => 'Pickup Scheduled'],
-                ['key' => 'PICKED_UP', 'label' => 'Picked Up'],
-                ['key' => 'OUT_FOR_DELIVERY', 'label' => 'Out for Delivery'],
-                ['key' => 'DELIVERED', 'label' => 'Delivered'],
+                ['key' => 'SCHEDULED', 'code' => 'SCHEDULED', 'label' => 'Pickup Scheduled'],
+                ['key' => 'PICKED_UP', 'code' => 'PICKED_UP', 'label' => 'Picked Up'],
+                ['key' => 'OUT_FOR_DELIVERY', 'code' => 'IN_TRANSIT', 'label' => 'Out for Delivery'],
+                ['key' => 'DELIVERED', 'code' => 'DELIVERED', 'label' => 'Delivered'],
             ]
             : [
-                ['key' => 'SCHEDULED', 'label' => 'Pickup Scheduled'],
-                ['key' => 'PICKED_UP', 'label' => 'Picked Up'],
-                ['key' => 'IN_TRANSIT', 'label' => 'En Route to Shop'],
-                ['key' => 'AT_SHOP', 'label' => 'At Shop'],
+                ['key' => 'SCHEDULED', 'code' => 'SCHEDULED', 'label' => 'Pickup Scheduled'],
+                ['key' => 'PICKED_UP', 'code' => 'PICKED_UP', 'label' => 'Picked Up'],
+                ['key' => 'IN_TRANSIT', 'code' => 'IN_TRANSIT', 'label' => 'En Route to Shop'],
+                ['key' => 'AT_SHOP', 'code' => 'DELIVERED', 'label' => 'At Shop'],
             ];
 
         $currentTier = match ($status) {
@@ -168,14 +172,87 @@ class DeliveryLifecycleService
                 $state = 'upcoming';
             }
 
+            $rawTimestamp = match ($def['code']) {
+                'SCHEDULED' => $timestamps['SCHEDULED'] ?? $job->scheduled_at,
+                'PICKED_UP' => $timestamps['PICKED_UP'] ?? $job->picked_up_at,
+                'IN_TRANSIT' => $timestamps['IN_TRANSIT'] ?? null,
+                'DELIVERED' => $timestamps['DELIVERED'] ?? $timestamps['AT_SHOP'] ?? $job->delivered_at,
+                default => null,
+            };
+
+            $formattedTimestamp = ($rawTimestamp !== null && $rawTimestamp !== '')
+                ? (BdTime::format($rawTimestamp, 'd M Y, g:i A', '') ?: null)
+                : null;
+
             $stages[] = [
                 'key' => $def['key'],
+                'code' => $def['code'],
                 'label' => $def['label'],
                 'state' => $state,
+                'timestamp' => $formattedTimestamp,
             ];
         }
 
         return $stages;
+    }
+
+    /**
+     * Detect active trips stalled in their current stage past SLA thresholds (24h EXPRESS / 48h REGULAR).
+     *
+     * @return array{is_delayed: bool, hours_elapsed: int, days_elapsed: int, label: string, summary: string}|null
+     */
+    public static function delayInfo(DeliveryJob $job): ?array
+    {
+        $status = strtoupper((string) $job->status);
+        if (!in_array($status, ['SCHEDULED', 'DISPATCHED', 'PICKED_UP', 'IN_TRANSIT'], true)) {
+            return null;
+        }
+
+        $timestamps = is_array($job->milestone_timestamps) ? $job->milestone_timestamps : [];
+        $candidates = [
+            $timestamps[$status] ?? null,
+            $job->picked_up_at,
+            $job->dispatched_at,
+            $job->scheduled_at,
+            $job->updated_at,
+        ];
+
+        $refCarbon = null;
+        foreach ($candidates as $candidate) {
+            $parsed = BdTime::parse($candidate);
+            if ($parsed !== null) {
+                $refCarbon = $parsed;
+                break;
+            }
+        }
+
+        if ($refCarbon === null) {
+            return null;
+        }
+
+        $nowInDisplayTz = now()->copy()->setTimezone(BdTime::tz());
+        if ($refCarbon->greaterThan($nowInDisplayTz)) {
+            return null;
+        }
+
+        $thresholdHours = strtoupper((string) $job->type) === 'EXPRESS' ? 24 : 48;
+        $hoursElapsed = (int) $refCarbon->diffInHours($nowInDisplayTz);
+        if ($hoursElapsed <= $thresholdHours) {
+            return null;
+        }
+
+        $daysElapsed = (int) floor($hoursElapsed / 24);
+        $durationLabel = $daysElapsed >= 1
+            ? ($daysElapsed . ' ' . ($daysElapsed === 1 ? 'day' : 'days'))
+            : ($hoursElapsed . 'h');
+
+        return [
+            'is_delayed' => true,
+            'hours_elapsed' => $hoursElapsed,
+            'days_elapsed' => $daysElapsed,
+            'label' => 'Delayed',
+            'summary' => "Delayed ({$durationLabel} in current stage)",
+        ];
     }
 
     /**
@@ -385,11 +462,105 @@ class DeliveryLifecycleService
             }
 
             $hasRemainingActiveTrips = DeliveryJob::where('delivery_agent_id', $agent->id)
-                ->whereIn('status', self::ACTIVE_STATUSES)
+                ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', self::ACTIVE_STATUSES)
                 ->exists();
             $agent->update(['status' => $hasRemainingActiveTrips ? 'BUSY' : 'AVAILABLE']);
 
             return $delivery->fresh();
+        });
+    }
+
+    /**
+     * Reassign or flag active delivery jobs when a rider is deactivated, rejected, suspended, or removed.
+     *
+     * @return array{returned_count: int, returned_codes: list<string>, returned_ids: list<int>, in_custody_count: int, in_custody_codes: list<string>, in_custody_ids: list<int>}
+     */
+    public function reassignActiveJobsOnRiderDeactivation(
+        DeliveryAgent $agent,
+        string $reason,
+        bool $forceReleaseInCustody = false
+    ): array {
+        return DB::transaction(function () use ($agent, $reason, $forceReleaseInCustody) {
+            $activeJobs = DeliveryJob::with(['repairRequest', 'repairJob'])
+                ->where('delivery_agent_id', $agent->id)
+                ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', self::ACTIVE_STATUSES)
+                ->lockForUpdate()
+                ->get();
+
+            $returnedCodes = [];
+            $returnedIds = [];
+            $inCustodyCodes = [];
+            $inCustodyIds = [];
+
+            foreach ($activeJobs as $job) {
+                $status = strtoupper((string) $job->status);
+                $code = $job->tracking_code ?: ('Trip #' . $job->id);
+                $timestamps = is_array($job->milestone_timestamps) ? $job->milestone_timestamps : [];
+                $isInCustody = in_array($status, ['PICKED_UP', 'IN_TRANSIT'], true);
+
+                if (!$isInCustody || $forceReleaseInCustody) {
+                    $timestamps['RELEASED_TO_POOL'] = now()->toIso8601String();
+                    if ($isInCustody) {
+                        $timestamps['CUSTODY_INTERRUPTED'] = now()->toIso8601String();
+                        $timestamps['CUSTODY_INTERRUPTED_REASON'] = trim($reason);
+                    }
+
+                    $job->update([
+                        'delivery_agent_id' => null,
+                        'rider_name' => null,
+                        'rider_phone' => null,
+                        'status' => 'PENDING',
+                        'dispatched_at' => null,
+                        'milestone_timestamps' => $timestamps,
+                    ]);
+
+                    $req = $job->repairRequest ?? $job->repairJob?->repairRequest;
+                    $rJob = $job->repairJob ?? $req?->repairJob;
+                    $isToCustomer = strtoupper((string) $job->direction) === 'TO_CUSTOMER';
+
+                    if (!$isInCustody && $req && !$isToCustomer && strtoupper((string) $req->status) === 'PICKUP_SCHEDULED') {
+                        $req->update(['status' => 'ASSIGNED']);
+                    }
+                    if (!$isInCustody && $rJob && !$isToCustomer && strtoupper((string) $rJob->status) === 'PICKUP_SCHEDULED') {
+                        $rJob->update(['status' => 'ASSIGNED']);
+                    }
+
+                    if ($isInCustody) {
+                        try {
+                            app(NotificationHubService::class)->notifyAdmins(
+                                sourceKey: 'moderation_disputes',
+                                type: 'CUSTODY_INTERRUPTED',
+                                title: "Custody Interrupted: {$code}",
+                                message: "In-custody delivery {$code} was returned to the open dispatch pool after rider removal ({$reason}). Verify physical device handover immediately.",
+                                actionUrl: '/admin/delivery-agents/pending',
+                                severity: 'danger',
+                                meta: [
+                                    'delivery_job_id' => (int) $job->id,
+                                    'tracking_code' => $code,
+                                    'former_agent_id' => (int) $agent->id,
+                                ]
+                            );
+                        } catch (\Throwable $e) {
+                            // Non-blocking admin bell notification
+                        }
+                    }
+
+                    $returnedCodes[] = $code;
+                    $returnedIds[] = (int) $job->id;
+                } else {
+                    $inCustodyCodes[] = $code;
+                    $inCustodyIds[] = (int) $job->id;
+                }
+            }
+
+            return [
+                'returned_count' => count($returnedCodes),
+                'returned_codes' => $returnedCodes,
+                'returned_ids' => $returnedIds,
+                'in_custody_count' => count($inCustodyCodes),
+                'in_custody_codes' => $inCustodyCodes,
+                'in_custody_ids' => $inCustodyIds,
+            ];
         });
     }
 
@@ -435,11 +606,34 @@ class DeliveryLifecycleService
      */
     public function acceptJob(int $deliveryJobId, DeliveryAgent $agent): DeliveryJob
     {
-        return DB::transaction(function () use ($deliveryJobId, $agent) {
+        $result = DB::transaction(function () use ($deliveryJobId, $agent) {
             $delivery = DeliveryJob::with([
                 'repairRequest.customer',
                 'repairJob.shop.vendorProfile',
             ])->where('id', $deliveryJobId)->lockForUpdate()->firstOrFail();
+
+            $currentStatus = strtoupper((string) $delivery->status);
+            $parentReqStatus = strtoupper((string) ($delivery->repairRequest?->status ?? ''));
+            $parentJobStatus = strtoupper((string) ($delivery->repairJob?->status ?? ''));
+
+            if (
+                in_array($currentStatus, ['CANCELLED', 'FAILED'], true)
+                || in_array($parentReqStatus, ['CANCELLED', 'REJECTED'], true)
+                || in_array($parentJobStatus, ['CANCELLED', 'REJECTED'], true)
+            ) {
+                if (!in_array($currentStatus, ['CANCELLED', 'FAILED'], true)) {
+                    $timestamps = is_array($delivery->milestone_timestamps) ? $delivery->milestone_timestamps : [];
+                    $timestamps['CANCELLED'] = now()->toIso8601String();
+                    $delivery->update([
+                        'status' => 'CANCELLED',
+                        'milestone_timestamps' => $timestamps,
+                    ]);
+                }
+
+                return [
+                    'cancelled_error' => 'This order has been cancelled or rejected and cannot be accepted.',
+                ];
+            }
 
             if ($delivery->delivery_agent_id !== null && (int) $delivery->delivery_agent_id !== (int) $agent->id) {
                 throw ValidationException::withMessages([
@@ -447,28 +641,47 @@ class DeliveryLifecycleService
                 ]);
             }
 
-            $currentStatus = strtoupper((string) $delivery->status);
             if (!in_array($currentStatus, ['PENDING', 'UNASSIGNED'], true)) {
                 throw ValidationException::withMessages([
                     'job' => 'This delivery task is no longer open for acceptance.',
                 ]);
             }
 
-            $agent->loadMissing('user');
+            $lockedAgent = DeliveryAgent::with('user')->where('id', $agent->id)->lockForUpdate()->firstOrFail();
+            if (
+                strtoupper((string) $lockedAgent->registration_status) !== 'APPROVED'
+                || !$lockedAgent->is_active
+                || strtoupper((string) $lockedAgent->status) === 'SUSPENDED'
+            ) {
+                throw ValidationException::withMessages([
+                    'job' => 'Only approved active delivery partners can accept delivery jobs.',
+                ]);
+            }
+
+            $activeJobsCount = DeliveryJob::where('delivery_agent_id', $lockedAgent->id)
+                ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', self::ACTIVE_STATUSES)
+                ->count();
+
+            if ($activeJobsCount >= self::MAX_ACTIVE_JOBS_PER_RIDER) {
+                throw ValidationException::withMessages([
+                    'job' => 'Active job limit reached (' . self::MAX_ACTIVE_JOBS_PER_RIDER . ' active trips maximum). Complete or release an active job before accepting another.',
+                ]);
+            }
+
             $now = now();
             $timestamps = is_array($delivery->milestone_timestamps) ? $delivery->milestone_timestamps : [];
             $timestamps['SCHEDULED'] = $now->toIso8601String();
 
             $delivery->update([
-                'delivery_agent_id' => $agent->id,
-                'rider_name' => $agent->user?->name ?: $agent->applicant_name,
-                'rider_phone' => $agent->user?->phone ?: $agent->applicant_phone,
+                'delivery_agent_id' => $lockedAgent->id,
+                'rider_name' => $lockedAgent->user?->name ?: $lockedAgent->applicant_name,
+                'rider_phone' => $lockedAgent->user?->phone ?: $lockedAgent->applicant_phone,
                 'status' => 'SCHEDULED',
                 'scheduled_at' => $delivery->scheduled_at ?? $now,
                 'milestone_timestamps' => $timestamps,
             ]);
 
-            $agent->update(['status' => 'BUSY']);
+            $lockedAgent->update(['status' => 'BUSY']);
 
             $req = $delivery->repairRequest ?? $delivery->repairJob?->repairRequest;
             $rJob = $delivery->repairJob ?? $req?->repairJob;
@@ -528,6 +741,14 @@ class DeliveryLifecycleService
 
             return $delivery->fresh(['repairRequest.customer', 'repairJob.shop.vendorProfile', 'deliveryAgent.user']);
         });
+
+        if (is_array($result) && isset($result['cancelled_error'])) {
+            throw ValidationException::withMessages([
+                'job' => $result['cancelled_error'],
+            ]);
+        }
+
+        return $result;
     }
 
     /**
@@ -542,7 +763,7 @@ class DeliveryLifecycleService
         bool $enforceCodGate = false,
         bool $codCollected = false
     ): DeliveryJob {
-        return DB::transaction(function () use ($deliveryJobId, $agent, $targetMilestone, $otp, $requireHandoverOtp, $enforceCodGate, $codCollected) {
+        $result = DB::transaction(function () use ($deliveryJobId, $agent, $targetMilestone, $otp, $requireHandoverOtp, $enforceCodGate, $codCollected) {
             $delivery = DeliveryJob::with([
                 'repairRequest.customer',
                 'repairJob.shop.vendorProfile',
@@ -553,6 +774,28 @@ class DeliveryLifecycleService
             }
 
             $currentStatus = strtoupper((string) $delivery->status);
+            $parentReqStatus = strtoupper((string) ($delivery->repairRequest?->status ?? ''));
+            $parentJobStatus = strtoupper((string) ($delivery->repairJob?->status ?? ''));
+
+            if (
+                in_array($currentStatus, ['CANCELLED', 'FAILED'], true)
+                || in_array($parentReqStatus, ['CANCELLED', 'REJECTED'], true)
+                || in_array($parentJobStatus, ['CANCELLED', 'REJECTED'], true)
+            ) {
+                if (!in_array($currentStatus, ['CANCELLED', 'FAILED'], true)) {
+                    $timestamps = is_array($delivery->milestone_timestamps) ? $delivery->milestone_timestamps : [];
+                    $timestamps['CANCELLED'] = now()->toIso8601String();
+                    $delivery->update([
+                        'status' => 'CANCELLED',
+                        'milestone_timestamps' => $timestamps,
+                    ]);
+                }
+
+                return [
+                    'cancelled_error' => 'This order has been cancelled or rejected; delivery milestones cannot be updated.',
+                ];
+            }
+
             $requestedTarget = $targetMilestone ? strtoupper(trim($targetMilestone)) : null;
 
             // Allow unassigned claim via generic progression if no target or SCHEDULED requested
@@ -666,12 +909,20 @@ class DeliveryLifecycleService
             }
 
             $hasRemainingActiveTrips = DeliveryJob::where('delivery_agent_id', $agent->id)
-                ->whereIn('status', self::ACTIVE_STATUSES)
+                ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', self::ACTIVE_STATUSES)
                 ->exists();
             $agent->update(['status' => $hasRemainingActiveTrips ? 'BUSY' : 'AVAILABLE']);
 
             return $delivery->fresh(['repairRequest.customer', 'repairJob.shop.vendorProfile', 'deliveryAgent.user']);
         });
+
+        if (is_array($result) && isset($result['cancelled_error'])) {
+            throw ValidationException::withMessages([
+                'job' => $result['cancelled_error'],
+            ]);
+        }
+
+        return $result;
     }
 
     /**

@@ -7,8 +7,10 @@ use App\Models\DeliveryJob;
 use App\Models\LocationLog;
 use App\Models\RepairRequest;
 use App\Models\RiderChatMessage;
+use App\Services\BangladeshLocationResolver;
 use App\Services\DeliveryLifecycleService;
 use App\Services\GmailApiService;
+use App\Support\BdTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
@@ -35,6 +37,13 @@ use Illuminate\Validation\ValidationException;
  */
 class DeliveryPortalController extends Controller
 {
+    private readonly DeliveryLifecycleService $lifecycleService;
+
+    public function __construct(?DeliveryLifecycleService $lifecycleService = null)
+    {
+        $this->lifecycleService = $lifecycleService ?? app(DeliveryLifecycleService::class);
+    }
+
     public const ACTIVE_DELIVERY_STATUSES = [
         'PENDING',
         'SCHEDULED',
@@ -68,6 +77,7 @@ class DeliveryPortalController extends Controller
         if (
             !$agent
             || strtoupper((string) $agent->registration_status) !== 'APPROVED'
+            || strtoupper((string) $agent->status) === 'SUSPENDED'
             || !$agent->is_active
         ) {
             return null;
@@ -166,7 +176,7 @@ class DeliveryPortalController extends Controller
     {
         $agent = $this->resolveAuthenticatedAgent($request);
         if (!$agent) {
-            return redirect('/delivery/login')->with('warning', 'Please sign in with your @meramotbd.com company credentials.');
+            return redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         $user = $agent->user;
@@ -210,6 +220,16 @@ class DeliveryPortalController extends Controller
         $codCashHeldTotal = (float) $pendingCodJobs->sum('cod_amount');
 
         $visibleDeliveries = $viewMode === 'ASSIGNED' ? $deliveries : $activeDeliveries;
+        $activeJobsCount = $activeCount;
+        $maxActiveJobs = DeliveryLifecycleService::MAX_ACTIVE_JOBS_PER_RIDER;
+
+        $delayByJobId = [];
+        foreach ($activeDeliveries as $activeDelivery) {
+            $delay = DeliveryLifecycleService::delayInfo($activeDelivery);
+            if ($delay !== null) {
+                $delayByJobId[$activeDelivery->id] = $delay;
+            }
+        }
 
         $openPoolQuery = DeliveryJob::with([
             'repairRequest.customer',
@@ -237,6 +257,9 @@ class DeliveryPortalController extends Controller
             'visibleDeliveries',
             'viewMode',
             'activeCount',
+            'activeJobsCount',
+            'maxActiveJobs',
+            'delayByJobId',
             'completedCount',
             'completedEarnings',
             'openPoolCount',
@@ -247,18 +270,55 @@ class DeliveryPortalController extends Controller
     }
 
     /**
+     * Resolve deterministic Bangladesh hub coordinates from an address string with zero per-job jitter.
+     *
+     * @return array{0: float, 1: float}
+     */
+    private function resolveAddressHubCoords(?string $address): array
+    {
+        $lower = strtolower(trim((string) $address));
+        if ($lower !== '') {
+            foreach (BangladeshLocationResolver::NEIGHBORHOOD_HUBS as $hub) {
+                $areaLower = strtolower((string) $hub['area']);
+                if ($areaLower !== '' && str_contains($lower, $areaLower)) {
+                    return [(float) $hub['lat'], (float) $hub['lng']];
+                }
+            }
+
+            foreach (BangladeshLocationResolver::DISTRICTS as $district) {
+                $cityLower = strtolower((string) $district['city']);
+                if ($cityLower !== '' && str_contains($lower, $cityLower)) {
+                    return [(float) $district['lat'], (float) $district['lng']];
+                }
+            }
+
+            $canonicalCity = BangladeshLocationResolver::matchCanonicalDistrict($lower);
+            if ($canonicalCity !== null) {
+                foreach (BangladeshLocationResolver::DISTRICTS as $district) {
+                    if ($district['city'] === $canonicalCity) {
+                        return [(float) $district['lat'], (float) $district['lng']];
+                    }
+                }
+            }
+        }
+
+        return [23.8103, 90.4125];
+    }
+
+    /**
      * Live OpenStreetMap + Leaflet Rider Map (`GET /delivery/map`)
      */
     public function map(Request $request)
     {
         $agent = $this->resolveAuthenticatedAgent($request);
         if (!$agent) {
-            return redirect('/delivery/login');
+            return redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         $user = $agent->user;
         $activeDeliveries = DeliveryJob::with([
             'repairRequest.customer',
+            'repairRequest.requestedShop',
             'repairJob.shop',
             'repairJob.repairRequest.customer',
         ])
@@ -267,57 +327,58 @@ class DeliveryPortalController extends Controller
             ->orderByDesc('updated_at')
             ->get();
 
-        // Build map marker points with reliable Dhaka coordinates for instant Leaflet rendering
-        $dhakaAreaCoords = [
-            'banani' => [23.7937, 90.4066],
-            'gulshan' => [23.7925, 90.4158],
-            'dhanmondi' => [23.7461, 90.3742],
-            'mohammadpur' => [23.7662, 90.3589],
-            'kalabagan' => [23.7494, 90.3831],
-            'mirpur' => [23.8071, 90.3686],
-            'uttara' => [23.8759, 90.3795],
-            'bashundhara' => [23.8191, 90.4526],
-            'mohakhali' => [23.7778, 90.4057],
-            'hatirpool' => [23.7422, 90.3918],
-        ];
-
-        $resolveFallbackCoords = function (?string $address, int $seedOffset = 0) use ($dhakaAreaCoords): array {
-            $lower = strtolower((string) $address);
-            foreach ($dhakaAreaCoords as $area => [$lat, $lng]) {
-                if (str_contains($lower, $area)) {
-                    $jitterLat = (($seedOffset % 5) - 2) * 0.0014;
-                    $jitterLng = ((($seedOffset * 3) % 5) - 2) * 0.0014;
-                    return [round($lat + $jitterLat, 6), round($lng + $jitterLng, 6)];
-                }
-            }
-            return [23.7515 + (($seedOffset % 5) * 0.004), 90.3840 + (($seedOffset % 4) * 0.004)];
-        };
+        $normalizeAddr = static fn (?string $addr): string => strtolower(trim((string) preg_replace('/\s+/', ' ', (string) $addr)));
 
         $mapPoints = [];
-        foreach ($activeDeliveries as $idx => $delivery) {
+        foreach ($activeDeliveries as $delivery) {
             $req = $delivery->repairRequest ?? $delivery->repairJob?->repairRequest;
-            $shop = $delivery->repairJob?->shop;
+            $shop = $delivery->repairJob?->shop ?? $req?->requestedShop;
             $cust = $req?->customer;
             $isToShop = strtoupper((string) $delivery->direction) === 'TO_SHOP';
             $title = $req?->title ?? ('Delivery #' . $delivery->id);
+            $delayInfo = DeliveryLifecycleService::delayInfo($delivery);
+            $orderUrl = '/delivery/order/' . $delivery->id;
+
+            $jobCustomerAddr = $isToShop ? $delivery->pickup_address : $delivery->dropoff_address;
+            $jobShopAddr = $isToShop ? $delivery->dropoff_address : $delivery->pickup_address;
+
+            $custAddrMatches = $cust
+                && $cust->latitude !== null
+                && $cust->longitude !== null
+                && $normalizeAddr($cust->address) !== ''
+                && $normalizeAddr($cust->address) === $normalizeAddr($jobCustomerAddr);
+
+            if ($custAddrMatches) {
+                $custLat = (float) $cust->latitude;
+                $custLng = (float) $cust->longitude;
+                $custIsApprox = false;
+            } else {
+                [$custLat, $custLng] = $this->resolveAddressHubCoords($jobCustomerAddr);
+                $custIsApprox = true;
+            }
+
+            if ($shop && $shop->latitude !== null && $shop->longitude !== null) {
+                $shopLat = (float) $shop->latitude;
+                $shopLng = (float) $shop->longitude;
+                $shopIsApprox = false;
+            } else {
+                [$shopLat, $shopLng] = $this->resolveAddressHubCoords($jobShopAddr);
+                $shopIsApprox = true;
+            }
 
             if ($isToShop) {
-                [$custLat, $custLng] = ($cust && $cust->latitude && $cust->longitude)
-                    ? [(float) $cust->latitude, (float) $cust->longitude]
-                    : $resolveFallbackCoords($delivery->pickup_address, $delivery->id);
-
-                [$shopLat, $shopLng] = ($shop && $shop->latitude && $shop->longitude)
-                    ? [(float) $shop->latitude, (float) $shop->longitude]
-                    : $resolveFallbackCoords($delivery->dropoff_address, $delivery->id + 10);
-
                 $mapPoints[] = [
                     'key' => $delivery->id . '-pickup',
                     'deliveryId' => $delivery->id,
+                    'tracking_code' => $delivery->tracking_code,
+                    'order_url' => $orderUrl,
+                    'delay_info' => $delayInfo,
                     'direction' => 'TO_SHOP',
                     'status' => $delivery->status,
                     'title' => $title,
                     'lat' => $custLat,
                     'lng' => $custLng,
+                    'is_approximate' => $custIsApprox,
                     'label' => 'Customer Pickup',
                     'address' => $delivery->pickup_address,
                     'kind' => 'CUSTOMER_PICKUP',
@@ -325,32 +386,32 @@ class DeliveryPortalController extends Controller
                 $mapPoints[] = [
                     'key' => $delivery->id . '-drop',
                     'deliveryId' => $delivery->id,
+                    'tracking_code' => $delivery->tracking_code,
+                    'order_url' => $orderUrl,
+                    'delay_info' => $delayInfo,
                     'direction' => 'TO_SHOP',
                     'status' => $delivery->status,
                     'title' => $title,
                     'lat' => $shopLat,
                     'lng' => $shopLng,
+                    'is_approximate' => $shopIsApprox,
                     'label' => 'Shop Delivery',
                     'address' => $delivery->dropoff_address,
                     'kind' => 'SHOP_DELIVERY',
                 ];
             } else {
-                [$shopLat, $shopLng] = ($shop && $shop->latitude && $shop->longitude)
-                    ? [(float) $shop->latitude, (float) $shop->longitude]
-                    : $resolveFallbackCoords($delivery->pickup_address, $delivery->id + 10);
-
-                [$custLat, $custLng] = ($cust && $cust->latitude && $cust->longitude)
-                    ? [(float) $cust->latitude, (float) $cust->longitude]
-                    : $resolveFallbackCoords($delivery->dropoff_address, $delivery->id);
-
                 $mapPoints[] = [
                     'key' => $delivery->id . '-pickup',
                     'deliveryId' => $delivery->id,
+                    'tracking_code' => $delivery->tracking_code,
+                    'order_url' => $orderUrl,
+                    'delay_info' => $delayInfo,
                     'direction' => 'TO_CUSTOMER',
                     'status' => $delivery->status,
                     'title' => $title,
                     'lat' => $shopLat,
                     'lng' => $shopLng,
+                    'is_approximate' => $shopIsApprox,
                     'label' => 'Shop Pickup',
                     'address' => $delivery->pickup_address,
                     'kind' => 'SHOP_PICKUP',
@@ -358,11 +419,15 @@ class DeliveryPortalController extends Controller
                 $mapPoints[] = [
                     'key' => $delivery->id . '-drop',
                     'deliveryId' => $delivery->id,
+                    'tracking_code' => $delivery->tracking_code,
+                    'order_url' => $orderUrl,
+                    'delay_info' => $delayInfo,
                     'direction' => 'TO_CUSTOMER',
                     'status' => $delivery->status,
                     'title' => $title,
                     'lat' => $custLat,
                     'lng' => $custLng,
+                    'is_approximate' => $custIsApprox,
                     'label' => 'Customer Delivery',
                     'address' => $delivery->dropoff_address,
                     'kind' => 'CUSTOMER_DELIVERY',
@@ -381,11 +446,17 @@ class DeliveryPortalController extends Controller
      */
     public function updateLocation(Request $request)
     {
+        if (!$request->user()) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Please sign in again.'], 401)
+                : redirect('/delivery/login')->with('warning', 'Please sign in again.');
+        }
+
         $agent = $this->resolveAuthenticatedAgent($request);
         if (!$agent) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Unauthorized'], 401)
-                : redirect('/delivery/login');
+                ? response()->json(['message' => 'Approved active courier credentials are required.'], 403)
+                : redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         $validated = $request->validate([
@@ -434,7 +505,7 @@ class DeliveryPortalController extends Controller
     {
         $agent = $this->resolveAuthenticatedAgent($request);
         if (!$agent) {
-            return redirect('/delivery/login');
+            return redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         $user = $agent->user;
@@ -455,35 +526,19 @@ class DeliveryPortalController extends Controller
             abort(403, 'This delivery order is assigned to another courier partner.');
         }
 
-        $flowByDirection = [
-            'TO_SHOP' => [
-                ['code' => 'PENDING', 'title' => 'Awaiting Courier Acceptance'],
-                ['code' => 'SCHEDULED', 'title' => 'Pickup Scheduled'],
-                ['code' => 'DISPATCHED', 'title' => 'En Route to Customer'],
-                ['code' => 'PICKED_UP', 'title' => 'Picked Up from Customer'],
-                ['code' => 'IN_TRANSIT', 'title' => 'En Route to Workshop'],
-                ['code' => 'DELIVERED', 'title' => 'At Shop (Checked In)'],
-            ],
-            'TO_CUSTOMER' => [
-                ['code' => 'PENDING', 'title' => 'Awaiting Courier Acceptance'],
-                ['code' => 'SCHEDULED', 'title' => 'Pickup Scheduled'],
-                ['code' => 'DISPATCHED', 'title' => 'En Route to Workshop'],
-                ['code' => 'PICKED_UP', 'title' => 'Picked Up from Shop'],
-                ['code' => 'IN_TRANSIT', 'title' => 'Out for Delivery'],
-                ['code' => 'DELIVERED', 'title' => 'Delivered to Customer'],
-            ],
-        ];
-
-        $direction = strtoupper((string) $delivery->direction) === 'TO_CUSTOMER' ? 'TO_CUSTOMER' : 'TO_SHOP';
-        $flowSteps = $flowByDirection[$direction];
         $statusUpper = strtoupper((string) $delivery->status);
-        $currentStepIndex = -1;
-        foreach ($flowSteps as $i => $step) {
-            if ($step['code'] === $statusUpper) {
-                $currentStepIndex = $i;
-                break;
-            }
-        }
+        $stages = $this->lifecycleService->canonicalStages($delivery);
+        $delayInfo = DeliveryLifecycleService::delayInfo($delivery);
+        $activeJobsCount = DeliveryJob::where('delivery_agent_id', $agent->id)
+            ->whereRaw('UPPER(status) IN (?, ?, ?, ?, ?)', DeliveryLifecycleService::ACTIVE_STATUSES)
+            ->count();
+        $maxActiveJobs = DeliveryLifecycleService::MAX_ACTIVE_JOBS_PER_RIDER;
+
+        $parentReq = $delivery->repairRequest ?? $delivery->repairJob?->repairRequest;
+        $parentRepairJob = $delivery->repairJob ?? $parentReq?->repairJob;
+        $isOrderCancelled = in_array($statusUpper, ['CANCELLED', 'FAILED'], true)
+            || in_array(strtoupper((string) ($parentReq?->status ?? '')), ['CANCELLED', 'REJECTED'], true)
+            || in_array(strtoupper((string) ($parentRepairJob?->status ?? '')), ['CANCELLED', 'REJECTED'], true);
 
         $nextStatus = self::NEXT_STATUS_MAP[$statusUpper] ?? null;
         $canonicalLabel = DeliveryLifecycleService::milestoneLabel($delivery);
@@ -500,8 +555,11 @@ class DeliveryPortalController extends Controller
             'user',
             'agent',
             'delivery',
-            'flowSteps',
-            'currentStepIndex',
+            'stages',
+            'delayInfo',
+            'activeJobsCount',
+            'maxActiveJobs',
+            'isOrderCancelled',
             'nextStatus',
             'canonicalLabel',
             'requiresOtp',
@@ -516,7 +574,7 @@ class DeliveryPortalController extends Controller
     {
         $agent = $this->resolveAuthenticatedAgent($request);
         if (!$agent || !$agent->is_active || strtoupper((string) $agent->registration_status) !== 'APPROVED') {
-            return redirect('/delivery/login')->with('warning', 'Approved active courier credentials are required.');
+            return redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         $validated = $request->validate([
@@ -527,7 +585,7 @@ class DeliveryPortalController extends Controller
         ]);
 
         // Security invariant: always enforce 4-digit handover OTP on physical custody transitions
-        $updated = app(DeliveryLifecycleService::class)->advanceMilestone(
+        $updated = $this->lifecycleService->advanceMilestone(
             (int) $id,
             $agent,
             $validated['milestone'] ?? null,
@@ -547,14 +605,20 @@ class DeliveryPortalController extends Controller
      */
     public function simulateRouteStep(Request $request)
     {
-        $agent = $this->resolveAuthenticatedAgent($request);
-        if (!$agent || !$agent->is_active || strtoupper((string) $agent->registration_status) !== 'APPROVED') {
-            return $request->expectsJson()
-                ? response()->json(['message' => 'Unauthorized courier'], 403)
-                : redirect('/delivery/login');
+        if (!$request->user()) {
+            return ($request->expectsJson() || $request->is('api/*'))
+                ? response()->json(['ok' => false, 'message' => 'Please sign in again.'], 401)
+                : redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
-        $jobQuery = DeliveryJob::with(['repairRequest.customer', 'repairJob.shop'])
+        $agent = $this->resolveAuthenticatedAgent($request);
+        if (!$agent || !$agent->is_active || strtoupper((string) $agent->registration_status) !== 'APPROVED') {
+            return ($request->expectsJson() || $request->is('api/*'))
+                ? response()->json(['ok' => false, 'message' => 'Approved active courier credentials are required.'], 403)
+                : redirect('/delivery/login')->with('warning', 'Please sign in again.');
+        }
+
+        $jobQuery = DeliveryJob::with(['repairRequest.customer', 'repairRequest.requestedShop', 'repairJob.shop'])
             ->where('delivery_agent_id', $agent->id)
             ->whereIn('status', self::ACTIVE_DELIVERY_STATUSES);
 
@@ -564,34 +628,43 @@ class DeliveryPortalController extends Controller
 
         $activeJob = $jobQuery->latest('updated_at')->first();
 
+        if (!$activeJob) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'No active delivery job found. Accept a job before simulating GPS route.',
+                ], 422);
+            }
+
+            return back()->with('warning', 'No active delivery job found. Accept a job before simulating GPS route.');
+        }
+
         $curLat = $agent->current_latitude !== null ? (float) $agent->current_latitude : 23.7808;
         $curLng = $agent->current_longitude !== null ? (float) $agent->current_longitude : 90.4042;
-        $targetLat = 23.7937;
-        $targetLng = 90.4066;
-        $targetLabel = 'Dhaka Dispatch Corridor';
 
-        if ($activeJob) {
-            $req = $activeJob->repairRequest ?? $activeJob->repairJob?->repairRequest;
-            $shop = $activeJob->repairJob?->shop;
-            $cust = $req?->customer;
-            $isToShop = strtoupper((string) $activeJob->direction) !== 'TO_CUSTOMER';
-            $statusUpper = strtoupper((string) $activeJob->status);
-            $headingToDropoff = in_array($statusUpper, ['PICKED_UP', 'IN_TRANSIT'], true);
+        $req = $activeJob->repairRequest ?? $activeJob->repairJob?->repairRequest;
+        $shop = $activeJob->repairJob?->shop ?? $req?->requestedShop;
+        $cust = $req?->customer;
+        $isToShop = strtoupper((string) $activeJob->direction) !== 'TO_CUSTOMER';
+        $statusUpper = strtoupper((string) $activeJob->status);
+        $headingToDropoff = in_array($statusUpper, ['PICKED_UP', 'IN_TRANSIT'], true);
 
-            $custCoords = ($cust && $cust->latitude && $cust->longitude)
-                ? [(float) $cust->latitude, (float) $cust->longitude]
-                : [23.7937, 90.4066];
-            $shopCoords = ($shop && $shop->latitude && $shop->longitude)
-                ? [(float) $shop->latitude, (float) $shop->longitude]
-                : [23.7509, 90.3842];
+        $custAddr = $isToShop ? $activeJob->pickup_address : $activeJob->dropoff_address;
+        $shopAddr = $isToShop ? $activeJob->dropoff_address : $activeJob->pickup_address;
 
-            if ($isToShop) {
-                [$targetLat, $targetLng] = $headingToDropoff ? $shopCoords : $custCoords;
-                $targetLabel = $headingToDropoff ? ($shop?->name ?: 'Workshop Dropoff') : 'Customer Pickup';
-            } else {
-                [$targetLat, $targetLng] = $headingToDropoff ? $custCoords : $shopCoords;
-                $targetLabel = $headingToDropoff ? 'Customer Dropoff' : ($shop?->name ?: 'Workshop Pickup');
-            }
+        $custCoords = ($cust && $cust->latitude !== null && $cust->longitude !== null)
+            ? [(float) $cust->latitude, (float) $cust->longitude]
+            : $this->resolveAddressHubCoords($custAddr);
+        $shopCoords = ($shop && $shop->latitude !== null && $shop->longitude !== null)
+            ? [(float) $shop->latitude, (float) $shop->longitude]
+            : $this->resolveAddressHubCoords($shopAddr);
+
+        if ($isToShop) {
+            [$targetLat, $targetLng] = $headingToDropoff ? $shopCoords : $custCoords;
+            $targetLabel = $headingToDropoff ? ($shop?->name ?: 'Workshop Dropoff') : 'Customer Pickup';
+        } else {
+            [$targetLat, $targetLng] = $headingToDropoff ? $custCoords : $shopCoords;
+            $targetLabel = $headingToDropoff ? 'Customer Dropoff' : ($shop?->name ?: 'Workshop Pickup');
         }
 
         $dLat = $targetLat - $curLat;
@@ -615,7 +688,7 @@ class DeliveryPortalController extends Controller
 
         LocationLog::create([
             'delivery_agent_id' => $agent->id,
-            'delivery_job_id' => $activeJob?->id,
+            'delivery_job_id' => $activeJob->id,
             'latitude' => $newLat,
             'longitude' => $newLng,
             'speed_kmh' => 27.5,
@@ -628,7 +701,7 @@ class DeliveryPortalController extends Controller
                 'ok' => true,
                 'latitude' => $newLat,
                 'longitude' => $newLng,
-                'delivery_job_id' => $activeJob?->id,
+                'delivery_job_id' => $activeJob->id,
                 'target_label' => $targetLabel,
             ]);
         }
@@ -643,7 +716,7 @@ class DeliveryPortalController extends Controller
     {
         $agent = $this->resolveAuthenticatedAgent($request);
         if (!$agent) {
-            return redirect('/delivery/login');
+            return redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         $user = $agent->user;

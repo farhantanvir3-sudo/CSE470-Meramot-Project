@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * ============================================================================
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DeliveryAgent extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     /* ------------------------------------------------------------------------
      * AUTHOR BLOCK: Md. Nafiul Islam [22299035] (Commits c6c0781 & fdf5e6f)

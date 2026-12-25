@@ -14,12 +14,16 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
 
 @section('content')
 @php
+    use App\Support\BdTime;
+    use Illuminate\Pagination\AbstractPaginator;
+
     $threshold = $minThreshold ?? 500.00;
     $canWithdraw = ($agent ?? null) && ($unsettledBalance ?? 0) >= $threshold;
     $savedMethod = $agent?->payout_method ?? 'BKASH';
     $savedAccount = $agent?->payout_account_number ?? auth()->user()?->phone ?? '';
     $pendingCodList = $pendingCodJobs ?? collect();
     $codHeldTotal = (float) ($codCashHeldTotal ?? $pendingCodList->sum('cod_amount'));
+    $completedTripsCount = (int) ($totalCompletedTrips ?? ($earnings instanceof AbstractPaginator ? $earnings->total() : (isset($earnings) ? $earnings->count() : 0)));
 @endphp
 
 <div class="space-y-5 sm:space-y-6">
@@ -67,7 +71,7 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
         <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
             <span class="text-xs text-[var(--muted-foreground)] block font-semibold">Cumulative Lifetime Earned</span>
             <span class="text-2xl font-bold text-[var(--foreground)] mt-1.5 block font-mono tabular-nums">BDT {{ number_format($totalEarned ?? 0, 2) }}</span>
-            <span class="text-[11px] text-[var(--muted-foreground)] mt-1 block tabular-nums">{{ isset($earnings) ? $earnings->count() : 0 }} completed courier trips</span>
+            <span class="text-[11px] text-[var(--muted-foreground)] mt-1 block tabular-nums">{{ $completedTripsCount }} completed courier trips</span>
         </div>
 
         <div class="meramot-console-tile p-4 sm:p-5 min-w-0">
@@ -115,7 +119,7 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
                                 @endif
                             </p>
                             <p class="text-[11px] text-[var(--muted-foreground)]">
-                                Collected {{ optional($codJob->cod_collected_at)->format('d M Y, h:i A') ?? '—' }}
+                                Collected {{ BdTime::format($codJob->cod_collected_at) }}
                                 @if($codReq?->requestedShop?->name)
                                     &bull; {{ $codReq->requestedShop->name }}
                                 @endif
@@ -177,7 +181,8 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
                         </p>
                     </div>
                     <button type="submit"
-                            class="meramot-btn-primary min-h-[40px] px-5 {{ $canWithdraw ? '' : 'opacity-80' }}">
+                            @if(!$canWithdraw) disabled aria-disabled="true" @endif
+                            class="meramot-btn-primary min-h-[40px] px-5 disabled:opacity-50 disabled:cursor-not-allowed">
                         <i class="fa-solid fa-paper-plane"></i>
                         <span class="tabular-nums">Withdraw BDT {{ number_format($unsettledBalance ?? 0, 0) }}</span>
                     </button>
@@ -238,7 +243,7 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
                                     @endif
                                 </td>
                                 <td class="font-semibold text-[var(--foreground)] whitespace-nowrap">{{ $pyt->payout_method ?? 'BKASH' }} &bull; {{ $pyt->payout_account ?? 'N/A' }}</td>
-                                <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">{{ optional($pyt->created_at)->format('d M Y, h:i A') }}</td>
+                                <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">{{ BdTime::format($pyt->created_at) }}</td>
                                 <td class="whitespace-nowrap">
                                     @php
                                         $st = strtoupper((string) $pyt->status);
@@ -275,7 +280,7 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
                             @if($row->deliveryJob?->direction)
                                 <span class="ml-1.5 text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">{{ $row->deliveryJob->direction }}</span>
                             @endif
-                            <span class="ml-2 text-[var(--muted-foreground)] tabular-nums">{{ optional($row->created_at)->format('d M Y, h:i A') }}</span>
+                            <span class="ml-2 text-[var(--muted-foreground)] tabular-nums">{{ BdTime::format($row->deliveryJob?->delivered_at ?? $row->created_at) }}</span>
                             @if((float) $row->bonus_amount > 0)
                                 <span class="ml-2 text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">(Base ৳{{ number_format((float) $row->trip_fee, 0) }} + Express Bonus ৳{{ number_format((float) $row->bonus_amount, 0) }})</span>
                             @endif
@@ -290,6 +295,11 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
                     </div>
                 @endforeach
             </div>
+            @if($earnings instanceof AbstractPaginator && $earnings->hasPages())
+                <div class="mt-4 pt-4 border-t border-[var(--border)]">
+                    {{ $earnings->links() }}
+                </div>
+            @endif
         @else
             <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 p-8 text-center text-xs text-[var(--muted-foreground)]">
                 <i class="fa-solid fa-route text-2xl opacity-45 mb-2 block"></i>

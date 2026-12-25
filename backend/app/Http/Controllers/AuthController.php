@@ -387,8 +387,14 @@ class AuthController extends Controller
             ]);
             Cache::forget("verify_otp_attempts:email:{$user->id}");
 
-            $gmailService->sendVerificationOtpEmail($user->email, $user->name ?? 'Meramot User', $otp);
+            $mailRes = $gmailService->sendVerificationOtpEmail($user->email, $user->name ?? 'Meramot User', $otp);
             SandboxDemoService::recordOtp('EMAIL', 'Email Verification OTP', $user->email, $otp, 'Account email verification code');
+
+            if (!app()->environment('testing') && !SandboxDemoService::isEnabled() && empty($mailRes['ok'])) {
+                return $request->expectsJson()
+                    ? response()->json(['message' => 'Could not deliver the verification email right now. Please try again shortly.'], 503)
+                    : back()->withErrors(['otp' => 'Could not deliver the verification email right now. Please try again shortly.']);
+            }
 
             if ($request->expectsJson()) {
                 $resp = ['message' => 'Verification code sent to email.'];

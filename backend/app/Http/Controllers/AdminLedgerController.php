@@ -10,6 +10,7 @@ use App\Models\RepairJob;
 use App\Models\RepairShop;
 use App\Models\VendorPayout;
 use App\Models\VendorProfile;
+use App\Support\BdTime;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -1115,20 +1116,21 @@ class AdminLedgerController extends Controller
         $trendEntries = FinancialLedger::whereIn('entry_type', ['PLATFORM_COMMISSION', 'VENDOR_EARNING', 'DELIVERY_FEE'])
             ->get(['entry_type', 'direction', 'amount', 'effective_at', 'created_at']);
 
-        $datedEntries = $trendEntries->map(function ($entry) {
-            $ts = $entry->effective_at ?: $entry->created_at ?: now();
+        $bdNow = Carbon::now(BdTime::tz());
+        $datedEntries = $trendEntries->map(function ($entry) use ($bdNow) {
+            $ts = $entry->effective_at ?: $entry->created_at;
             return [
-                'date' => Carbon::parse($ts),
+                'date' => BdTime::parse($ts) ?? $bdNow->copy(),
                 'entry_type' => $entry->entry_type,
                 'direction' => strtoupper((string) $entry->direction),
                 'amount' => (float) $entry->amount,
             ];
         });
 
-        $minDate = $datedEntries->isNotEmpty() ? $datedEntries->min('date')->copy()->startOfDay() : now()->copy()->subWeeks(7)->startOfWeek();
-        $maxDate = $datedEntries->isNotEmpty() ? $datedEntries->max('date')->copy()->endOfDay() : now()->copy()->endOfDay();
-        if ($maxDate->lt(now()->copy()->startOfDay())) {
-            $maxDate = now()->copy()->endOfDay();
+        $minDate = $datedEntries->isNotEmpty() ? $datedEntries->min('date')->copy()->startOfDay() : $bdNow->copy()->subWeeks(7)->startOfWeek();
+        $maxDate = $datedEntries->isNotEmpty() ? $datedEntries->max('date')->copy()->endOfDay() : $bdNow->copy()->endOfDay();
+        if ($maxDate->lt($bdNow->copy()->startOfDay())) {
+            $maxDate = $bdNow->copy()->endOfDay();
         }
         $spanDays = max(1, (int) $minDate->diffInDays($maxDate));
         $useWeekly = $spanDays > 21;
@@ -1136,7 +1138,7 @@ class AdminLedgerController extends Controller
         $buckets = [];
         if ($useWeekly) {
             $bucketCount = min(10, max(6, (int) ceil($spanDays / 7)));
-            $startWeek = now()->copy()->startOfWeek()->subWeeks($bucketCount - 1);
+            $startWeek = $bdNow->copy()->startOfWeek()->subWeeks($bucketCount - 1);
             for ($i = 0; $i < $bucketCount; $i++) {
                 $wStart = $startWeek->copy()->addWeeks($i);
                 $wEnd = $wStart->copy()->endOfWeek();
@@ -1153,7 +1155,7 @@ class AdminLedgerController extends Controller
             }
         } else {
             $dayCount = min(8, max(5, $spanDays + 1));
-            $startDay = now()->copy()->startOfDay()->subDays($dayCount - 1);
+            $startDay = $bdNow->copy()->startOfDay()->subDays($dayCount - 1);
             for ($i = 0; $i < $dayCount; $i++) {
                 $dStart = $startDay->copy()->addDays($i);
                 $dEnd = $dStart->copy()->endOfDay();

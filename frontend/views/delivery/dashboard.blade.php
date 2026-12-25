@@ -131,6 +131,7 @@
                             $title = $req?->title ?? ('Delivery Order #' . $d->id);
                             $isPartsDelivery = strtoupper((string) ($d->shipment_purpose ?? '')) === 'PARTS_DELIVERY';
                             $statusUpper = strtoupper((string) $d->status);
+                            $delayInfo = ($delayByJobId ?? [])[$d->id] ?? (method_exists(\App\Services\DeliveryLifecycleService::class, 'delayInfo') ? \App\Services\DeliveryLifecycleService::delayInfo($d) : null);
                             $badgeClass = match ($statusUpper) {
                                 'DELIVERED' => 'bg-emerald-100 text-emerald-900 border-emerald-300',
                                 'IN_TRANSIT', 'PICKED_UP' => 'bg-sky-100 text-sky-900 border-sky-300',
@@ -171,9 +172,16 @@
                                         </p>
                                     </div>
                                     <div class="flex flex-col items-end gap-1 shrink-0">
-                                        <span class="rounded border px-2.5 py-1 text-[11px] font-bold {{ $badgeClass }}">
-                                            {{ $d->milestone_label }}
-                                        </span>
+                                        <div class="flex flex-wrap items-center justify-end gap-1.5">
+                                            @if(!empty($delayInfo))
+                                                <span class="rounded border border-rose-300 bg-rose-100 dark:border-rose-700/60 dark:bg-rose-950/60 px-2 py-0.5 text-[10px] font-bold text-rose-900 dark:text-rose-200">
+                                                    <i class="fa-solid fa-clock mr-1"></i>{{ $delayInfo['label'] ?? 'Delayed' }}
+                                                </span>
+                                            @endif
+                                            <span class="rounded border px-2.5 py-1 text-[11px] font-bold {{ $badgeClass }}">
+                                                {{ $d->milestone_label }}
+                                            </span>
+                                        </div>
                                         <span class="font-mono text-[10px] font-semibold text-[var(--muted-foreground)]">
                                             {{ $statusUpper }}
                                         </span>
@@ -181,7 +189,12 @@
                                 </div>
                             </a>
                             <div class="mt-3 pt-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
-                                <p class="font-semibold text-[var(--foreground)] font-mono tabular-nums">Fee: BDT {{ number_format((float) ($d->fee ?? 0), 2) }}</p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="font-semibold text-[var(--foreground)] font-mono tabular-nums">Fee: BDT {{ number_format((float) ($d->fee ?? 0), 2) }}</p>
+                                    @if($d->delivered_at || $d->updated_at)
+                                        <span class="text-[11px] tabular-nums">&bull; {{ \App\Support\BdTime::format($d->delivered_at ?? $d->updated_at) }}</span>
+                                    @endif
+                                </div>
                                 <div class="flex items-center gap-3">
                                     @if($d->delivery_agent_id && in_array($statusUpper, ['PENDING', 'SCHEDULED', 'DISPATCHED', 'PICKED_UP', 'IN_TRANSIT'], true))
                                         <a href="{{ route('support.rider-chat.show', ['riderId' => $d->delivery_agent_id, 'delivery_job_id' => $d->id]) }}" class="meramot-btn-primary px-2.5 py-1 text-[11px]">

@@ -84,4 +84,26 @@ class InputSanitizer
 
         return preg_match('/^(?:\d{10}|\d{13}|\d{17})$/', $nid) === 1;
     }
+
+    /**
+     * Mask a National ID for privacy-safe rider profile display (e.g., 19*******1011).
+     */
+    public static function maskNid(?string $raw): string
+    {
+        $nid = self::sanitizeDigits($raw);
+        if ($nid === null) {
+            return '—';
+        }
+
+        $len = mb_strlen($nid);
+        if ($len > 6) {
+            return mb_substr($nid, 0, 2) . str_repeat('*', $len - 6) . mb_substr($nid, -4);
+        }
+
+        if ($len > 2) {
+            return str_repeat('*', $len - 2) . mb_substr($nid, -2);
+        }
+
+        return str_repeat('*', $len);
+    }
 }

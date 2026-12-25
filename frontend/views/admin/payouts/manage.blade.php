@@ -309,7 +309,7 @@ Controller: VendorPayoutController@index, disbursePayout, settleShopDirect
                                     </div>
                                 @else
                                     <span class="text-[11px] text-[var(--muted-foreground)]">
-                                        {{ optional($p->paid_at ?? $p->updated_at)->format('d M Y, h:i A') }}
+                                        {{ \App\Support\BdTime::format($p->paid_at ?? $p->updated_at) }}
                                     </span>
                                 @endif
                             </td>

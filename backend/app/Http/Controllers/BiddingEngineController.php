@@ -7,6 +7,7 @@ use App\Models\RepairRequest;
 use App\Models\RepairShop;
 use App\Models\VendorProfile;
 use App\Services\MarketplaceSearchEngine;
+use App\Support\BdTime;
 use Illuminate\Http\Request;
 
 /**
@@ -155,7 +156,7 @@ class BiddingEngineController extends Controller
                     'ok' => true,
                     'open_count' => $count,
                     'latest_id' => $latest?->id,
-                    'server_time' => now()->format('h:i:s A'),
+                    'server_time' => BdTime::format(now(), 'h:i:s A'),
                 ]);
             }
 

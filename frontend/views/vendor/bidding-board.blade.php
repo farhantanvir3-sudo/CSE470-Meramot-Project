@@ -10,13 +10,13 @@
     class="mx-auto max-w-7xl px-3 py-3 sm:px-4 sm:py-5 md:px-6 space-y-4 sm:space-y-6"
     x-data="{
         liveCount: {{ (int) $totalTickets }},
-        lastSynced: '{{ now()->format('h:i:s A') }}',
+        lastSynced: '{{ \App\Support\BdTime::format(now(), 'h:i:s A') }}',
         hasNewLead: false,
         initialLatestId: {{ (int) (optional(($openRequests ?? collect())->first())->id ?? 0) }},
         init() {
             window.addEventListener('meramot-realtime-lead', () => {
                 this.liveCount = Number(this.liveCount || 0) + 1;
-                this.lastSynced = new Date().toLocaleTimeString();
+                this.lastSynced = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka' });
             });
             const pollMs = (window.__MERAMOT_PUSHER__ && window.__MERAMOT_PUSHER__.enabled) ? 60000 : 15000;
             setInterval(async () => {

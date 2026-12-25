@@ -15,12 +15,24 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
 @section('content')
 @php
     use App\Services\DeliveryLifecycleService;
+    use App\Support\BdTime;
+    use Illuminate\Pagination\AbstractPaginator;
 
     $availableList = $availableJobs ?? collect();
     $activeList = $activeJobs ?? collect();
     $completedList = $completedJobs ?? collect();
     $currentTab = $tab ?? 'all';
     $canAct = (bool) ($isApprovedAgent ?? false);
+    $completedTotal = (int) ($completedTotalCount ?? ($completedList instanceof AbstractPaginator ? $completedList->total() : $completedList->count()));
+    $activeCount = (int) ($activeJobsCount ?? $activeList->count());
+    $maxActive = (int) ($maxActiveJobs ?? 5);
+    $atJobCap = $activeCount >= $maxActive;
+    $delayMap = $delayByJobId ?? [];
+    $feeSummary = $completedFeeSummary ?? [
+        'settled' => $completedList->filter(fn ($j) => strtolower((string) ($j->riderEarning?->payout_status ?? '')) === 'settled')->count(),
+        'requested' => $completedList->filter(fn ($j) => strtolower((string) ($j->riderEarning?->payout_status ?? '')) === 'requested')->count(),
+        'unpaid' => $completedList->filter(fn ($j) => strtolower((string) ($j->riderEarning?->payout_status ?? 'unpaid')) === 'unpaid')->count(),
+    ];
 @endphp
 
 <div class="space-y-5 sm:space-y-6">
@@ -68,12 +80,17 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
             <p class="mt-1 text-2xl font-bold text-[var(--foreground)] tabular-nums">{{ $availableList->count() }}</p>
         </div>
         <div class="meramot-console-tile p-4 min-w-0">
-            <p class="text-xs font-semibold text-[var(--muted-foreground)]">Active Trips</p>
-            <p class="mt-1 text-2xl font-bold text-[var(--foreground)] tabular-nums">{{ $activeList->count() }}</p>
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-semibold text-[var(--muted-foreground)]">Active Trips</p>
+                <span class="rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums {{ $atJobCap ? 'border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)]' }}">
+                    Active: {{ $activeCount }} / {{ $maxActive }}
+                </span>
+            </div>
+            <p class="mt-1 text-2xl font-bold text-[var(--foreground)] tabular-nums">{{ $activeCount }}</p>
         </div>
         <div class="meramot-console-tile p-4 min-w-0">
             <p class="text-xs font-semibold text-[var(--muted-foreground)]">Completed Trips</p>
-            <p class="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{{ $completedList->count() }}</p>
+            <p class="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{{ $completedTotal }}</p>
         </div>
     </section>
 
@@ -85,8 +102,8 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                 $tabLinks = [
                     ['key' => 'all', 'label' => 'All Tasks'],
                     ['key' => 'pool', 'label' => 'Available (' . $availableList->count() . ')'],
-                    ['key' => 'active', 'label' => 'Active (' . $activeList->count() . ')'],
-                    ['key' => 'completed', 'label' => 'Completed (' . $completedList->count() . ')'],
+                    ['key' => 'active', 'label' => 'Active (' . $activeCount . ')'],
+                    ['key' => 'completed', 'label' => 'Completed (' . $completedTotal . ')'],
                 ];
             @endphp
             @foreach($tabLinks as $t)
@@ -141,10 +158,22 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                     <h2 class="text-base sm:text-lg font-bold tracking-tight text-[var(--foreground)]">Available Pickup &amp; Return Tasks</h2>
                     <p class="text-xs text-[var(--muted-foreground)]">Claim an unassigned job to lock dispatch and schedule courier pickup.</p>
                 </div>
-                <span class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 font-mono text-xs font-bold text-[var(--foreground)] tabular-nums">
-                    {{ $availableList->count() }} Open
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="rounded-md border px-3 py-1 font-mono text-xs font-bold tabular-nums {{ $atJobCap ? 'border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-200' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)]' }}">
+                        Active: {{ $activeCount }} / {{ $maxActive }}
+                    </span>
+                    <span class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 font-mono text-xs font-bold text-[var(--foreground)] tabular-nums">
+                        {{ $availableList->count() }} Open
+                    </span>
+                </div>
             </div>
+
+            @if($canAct && $atJobCap)
+                <div class="rounded-lg border border-amber-300 bg-amber-50/95 dark:border-amber-700/60 dark:bg-amber-950/40 px-4 py-3 text-xs font-semibold text-amber-950 dark:text-amber-100 flex items-center gap-2.5">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-700 dark:text-amber-400 shrink-0"></i>
+                    <span>Active job limit reached ({{ $activeCount }} / {{ $maxActive }}). Complete or release an active trip before accepting a new job.</span>
+                </div>
+            @endif
 
             @if($availableList->isEmpty())
                 <div class="rounded-lg border border-dashed border-[var(--border)] bg-[var(--mint-100)]/60 p-6 text-center">
@@ -211,12 +240,20 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
 
                             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                                 @if($canAct)
-                                    <form method="POST" action="/delivery/jobs/{{ $job->id }}/claim" class="flex-1 min-w-[140px]">
-                                        @csrf
-                                        <button type="submit" class="meramot-btn-primary w-full min-h-[40px]">
-                                            Accept Job
-                                        </button>
-                                    </form>
+                                    @if($atJobCap)
+                                        <div class="flex-1 min-w-[160px] space-y-1">
+                                            <button type="button" disabled aria-disabled="true" class="meramot-btn-primary w-full min-h-[40px] opacity-50 cursor-not-allowed">
+                                                Accept Job (Max {{ $maxActive }} Active)
+                                            </button>
+                                        </div>
+                                    @else
+                                        <form method="POST" action="/delivery/jobs/{{ $job->id }}/claim" class="flex-1 min-w-[140px]">
+                                            @csrf
+                                            <button type="submit" class="meramot-btn-primary w-full min-h-[40px]">
+                                                Accept Job
+                                            </button>
+                                        </form>
+                                    @endif
                                 @else
                                     <span class="text-[11px] font-semibold text-[var(--muted-foreground)]">Courier sign-in required to accept</span>
                                 @endif
@@ -243,7 +280,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                     <p class="text-xs text-[var(--muted-foreground)]">Update custody status from Pickup Scheduled through At Shop, Out for Delivery, and Delivered.</p>
                 </div>
                 <span class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 font-mono text-xs font-bold text-[var(--foreground)] tabular-nums">
-                    {{ $activeList->count() }} Active
+                    Active: {{ $activeCount }} / {{ $maxActive }}
                 </span>
             </div>
 
@@ -267,6 +304,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                             $milestoneLabel = DeliveryLifecycleService::milestoneLabel($active);
                             $stages = DeliveryLifecycleService::canonicalStages($active);
                             $nextAction = DeliveryLifecycleService::nextQueueAction($active);
+                            $delayInfo = $delayMap[$active->id] ?? (method_exists(DeliveryLifecycleService::class, 'delayInfo') ? DeliveryLifecycleService::delayInfo($active) : null);
                             $statusUpper = strtoupper((string) $active->status);
                             $requiresCodConfirm = $active->is_cod && !$active->cod_collected_at && strtoupper((string) ($nextAction['target'] ?? '')) === 'DELIVERED';
                             $badgeClass = match ($statusUpper) {
@@ -292,10 +330,24 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                         <span class="font-mono text-[11px] font-semibold text-[var(--muted-foreground)]">{{ $active->tracking_code }}</span>
                                     @endif
                                 </div>
-                                <span class="shrink-0 rounded border px-2.5 py-0.5 text-[11px] font-bold {{ $badgeClass }}">
-                                    {{ $milestoneLabel }}
-                                </span>
+                                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                    @if(!empty($delayInfo))
+                                        <span class="rounded border border-rose-300 bg-rose-100 dark:border-rose-700/60 dark:bg-rose-950/60 px-2.5 py-0.5 text-[11px] font-bold text-rose-900 dark:text-rose-200">
+                                            <i class="fa-solid fa-clock mr-1"></i>{{ $delayInfo['label'] ?? 'Delayed' }}
+                                        </span>
+                                    @endif
+                                    <span class="rounded border px-2.5 py-0.5 text-[11px] font-bold {{ $badgeClass }}">
+                                        {{ $milestoneLabel }}
+                                    </span>
+                                </div>
                             </div>
+
+                            @if(!empty($delayInfo))
+                                <div class="rounded-md border border-rose-300 bg-rose-50/90 dark:border-rose-700/60 dark:bg-rose-950/40 px-3 py-2 text-[11px] font-semibold text-rose-900 dark:text-rose-200 flex items-center gap-2">
+                                    <i class="fa-solid fa-triangle-exclamation text-rose-700 dark:text-rose-400 shrink-0"></i>
+                                    <span>{{ $delayInfo['summary'] ?? 'Delayed in current stage — update handover or contact dispatch.' }}</span>
+                                </div>
+                            @endif
 
                             <div class="min-w-0">
                                 <h3 class="text-sm font-bold text-[var(--foreground)] break-words">
@@ -361,7 +413,7 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                                                 maxlength="4"
                                                 required
                                                 placeholder="4-digit OTP"
-                                                class="meramot-input w-full sm:w-32 text-center font-mono font-bold tracking-widest min-h-[40px]"
+                                                class="meramot-input w-full sm:w-44 min-w-[168px] text-center font-mono font-bold tracking-[0.2em] placeholder:tracking-normal min-h-[40px]"
                                             >
                                             <button type="submit" class="meramot-btn-primary flex-1 min-h-[40px]">
                                                 {{ $nextAction['label'] }}
@@ -429,14 +481,19 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
         </section>
     @endif
 
-    <!-- Section 3: Recent Completed Trips -->
+    <!-- Section 3: Completed Trips -->
     @if(in_array($currentTab, ['all', 'completed'], true) && ($currentTab === 'completed' || $completedList->isNotEmpty()))
         <section class="meramot-panel p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base sm:text-lg font-bold tracking-tight text-[var(--foreground)]">Completed Handovers</h2>
-                    <p class="text-xs text-[var(--muted-foreground)]">Verified deliveries with settled rider trip fees.</p>
+                    <p class="text-xs text-[var(--muted-foreground)]">
+                        Verified completed trips and per-trip courier fee settlement status ({{ $feeSummary['settled'] ?? 0 }} settled, {{ $feeSummary['requested'] ?? 0 }} requested, {{ $feeSummary['unpaid'] ?? 0 }} unpaid).
+                    </p>
                 </div>
+                <span class="rounded-md border border-[var(--border)] bg-[var(--mint-100)] px-3 py-1 font-mono text-xs font-bold text-[var(--foreground)] tabular-nums">
+                    {{ $completedTotal }} Total
+                </span>
             </div>
 
             @if($completedList->isEmpty())
@@ -446,21 +503,37 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
             @else
                 <div class="divide-y divide-[var(--border)]">
                     @foreach($completedList as $done)
-                        @php $req = $done->repairRequest ?? $done->repairJob?->repairRequest; @endphp
+                        @php
+                            $req = $done->repairRequest ?? $done->repairJob?->repairRequest;
+                            $earningStatus = strtolower((string) ($done->riderEarning?->payout_status ?? 'unpaid'));
+                            $earningLabel = match ($earningStatus) {
+                                'settled' => 'Settled',
+                                'requested' => 'Requested',
+                                default => 'Unpaid',
+                            };
+                            $earningBadgeClass = match ($earningStatus) {
+                                'settled' => 'bg-emerald-100 border-emerald-300 text-emerald-900',
+                                'requested' => 'bg-sky-100 border-sky-300 text-sky-900',
+                                default => 'bg-amber-100 border-amber-300 text-amber-950',
+                            };
+                        @endphp
                         <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                             <div class="min-w-0">
                                 <p class="font-bold text-[var(--foreground)] break-words">{{ $req?->title ?? ('Delivery #' . $done->id) }}</p>
-                                <p class="text-[var(--muted-foreground)]">
+                                <p class="text-[var(--muted-foreground)] tabular-nums">
                                     {{ $done->tracking_code ?: ('Trip #' . $done->id) }}
                                     &bull; {{ DeliveryLifecycleService::milestoneLabel($done) }}
                                     @if($done->delivered_at)
-                                        &bull; {{ $done->delivered_at->diffForHumans() }}
+                                        &bull; {{ BdTime::format($done->delivered_at) }}
                                     @endif
                                 </p>
                             </div>
-                            <div class="flex items-center gap-3 shrink-0">
+                            <div class="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
                                 <span class="rounded bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 font-bold text-emerald-900">
                                     {{ DeliveryLifecycleService::milestoneLabel($done) }}
+                                </span>
+                                <span class="rounded border px-2.5 py-0.5 font-bold {{ $earningBadgeClass }}">
+                                    Fee: {{ $earningLabel }}
                                 </span>
                                 <span class="font-mono font-semibold text-[var(--foreground)] tabular-nums">BDT {{ number_format((float) ($done->fee ?? 0), 0) }}</span>
                                 <a href="/delivery/order/{{ $done->id }}" class="font-bold text-[var(--accent-dark)] hover:underline">View</a>
@@ -468,6 +541,18 @@ Controller: DeliveryJobController@index, claimJob, updateMilestone
                         </div>
                     @endforeach
                 </div>
+
+                @if($completedList instanceof AbstractPaginator && $completedList->hasPages())
+                    <div class="pt-3 border-t border-[var(--border)]">
+                        {{ $completedList->links() }}
+                    </div>
+                @elseif($currentTab === 'all' && $completedTotal > 15)
+                    <div class="pt-3 border-t border-[var(--border)] flex justify-end">
+                        <a href="{{ request()->fullUrlWithQuery(['tab' => 'completed']) }}" class="meramot-btn-secondary min-h-[38px] text-xs font-bold">
+                            View all {{ $completedTotal }} completed trips &rarr;
+                        </a>
+                    </div>
+                @endif
             @endif
         </section>
     @endif

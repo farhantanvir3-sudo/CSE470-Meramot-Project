@@ -137,7 +137,7 @@
                                 'license_number' => $agent->license_number,
                                 'status' => $agent->registration_status,
                                 'rejection_reason' => $agent->rejection_reason,
-                                'submitted_at' => optional($agent->updated_at)->format('d M Y, h:i A'),
+                                'submitted_at' => \App\Support\BdTime::format($agent->updated_at),
                                 'has_profile' => (bool) $rawProfile,
                                 'has_nid' => (bool) $rawNid,
                                 'has_license' => (bool) $rawLic,

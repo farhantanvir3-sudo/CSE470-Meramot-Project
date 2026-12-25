@@ -51,7 +51,7 @@
                     </span>
                 @else
                     <span class="inline-flex items-center gap-1 rounded bg-[var(--mint-100)] border border-[var(--border)] px-2.5 py-0.5 font-bold text-[var(--muted-foreground)] tabular-nums">
-                        {{ $isPlatform ? '7-DAY PROTECTION EXPIRED' : 'WARRANTY EXPIRED' }} ({{ $w->expires_at?->format('M j, Y') }})
+                        {{ $isPlatform ? '7-DAY PROTECTION EXPIRED' : 'WARRANTY EXPIRED' }} ({{ \App\Support\BdTime::format($w->expires_at, 'M j, Y') }})
                     </span>
                 @endif
 
@@ -82,7 +82,7 @@
                 @if($w->shop)
                     <span><i class="fa-solid fa-store mr-1 text-[10px]"></i>{{ $w->shop->name }}</span>
                 @endif
-                <span>Valid: <strong>{{ $w->starts_at?->format('M j, Y') }}</strong> &rarr; <strong>{{ $w->expires_at?->format('M j, Y') }}</strong> ({{ $w->duration_days }} days)</span>
+                <span>Valid: <strong>{{ \App\Support\BdTime::format($w->starts_at, 'M j, Y') }}</strong> &rarr; <strong>{{ \App\Support\BdTime::format($w->expires_at, 'M j, Y') }}</strong> ({{ $w->duration_days }} days)</span>
             </div>
 
             {{-- Remedies & Progress --}}
@@ -266,7 +266,7 @@
                                 <span class="text-[10px] text-[var(--muted-foreground)]">Requested: {{ str_replace('_', ' ', $cl->preferred_remedy) }}</span>
                             @endif
                         </div>
-                        <span class="text-[10px] text-[var(--muted-foreground)] tabular-nums">{{ $cl->created_at?->format('M j, Y H:i') }}</span>
+                        <span class="text-[10px] text-[var(--muted-foreground)] tabular-nums">{{ \App\Support\BdTime::format($cl->created_at) }}</span>
                     </div>
 
                     <p class="text-[var(--foreground)] whitespace-pre-line">{{ $cl->customer_explanation }}</p>
@@ -292,7 +292,7 @@
                                     <i class="fa-solid fa-gavel mr-1"></i>Admin Assessment{{ $cl->reviewer ? (' • ' . $cl->reviewer->name) : '' }}
                                 </span>
                                 @if($cl->reviewed_at)
-                                    <span class="tabular-nums">{{ $cl->reviewed_at->format('M j, Y H:i') }}</span>
+                                    <span class="tabular-nums">{{ \App\Support\BdTime::format($cl->reviewed_at) }}</span>
                                 @endif
                             </div>
                             <p class="text-[11px] {{ $clStatus === 'REJECTED' ? 'text-rose-950' : 'text-emerald-950' }} whitespace-pre-line">{{ $cl->admin_reply }}</p>

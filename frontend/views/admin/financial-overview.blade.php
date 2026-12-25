@@ -484,7 +484,7 @@
                                 <td class="font-semibold text-[var(--foreground)] whitespace-nowrap">{{ $riderName }}</td>
                                 <td class="font-mono text-[var(--foreground)] whitespace-nowrap tabular-nums">#{{ $orderId }}</td>
                                 <td class="font-mono text-[var(--muted-foreground)] whitespace-nowrap">{{ $codJob->tracking_code ?: ('Trip #' . $codJob->id) }}</td>
-                                <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">{{ optional($codJob->cod_collected_at)->format('d M Y, h:i A') ?? '—' }}</td>
+                                <td class="text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">{{ \App\Support\BdTime::format($codJob->cod_collected_at) }}</td>
                                 <td class="text-right font-mono font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap tabular-nums">৳{{ number_format((float) ($codJob->cod_amount ?? 0), 2) }}</td>
                                 <td class="text-right whitespace-nowrap">
                                     <form method="POST" action="{{ route('admin.financial-overview.remit-cod', $codJob->id) }}" class="inline">
@@ -857,7 +857,7 @@
 
                             <!-- Effective Date -->
                             <td class="px-5 py-3.5 text-[var(--muted-foreground)] font-mono text-[11px] whitespace-nowrap tabular-nums">
-                                {{ optional($entry->effective_at ?? $entry->created_at)->format('Y-m-d H:i') }}
+                                {{ \App\Support\BdTime::format($entry->effective_at ?? $entry->created_at, 'Y-m-d H:i') }}
                             </td>
 
                             <!-- Category Badge -->

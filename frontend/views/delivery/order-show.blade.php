@@ -4,6 +4,9 @@
 
 @section('content')
 @php
+    use App\Services\DeliveryLifecycleService;
+    use App\Support\BdTime;
+
     $req = $delivery->repairRequest ?? $delivery->repairJob?->repairRequest;
     $shop = $delivery->repairJob?->shop ?? $req?->requestedShop;
     $cust = $req?->customer;
@@ -15,6 +18,15 @@
     $customerName = $cust?->name ?: 'Customer';
     $customerPhone = $req?->contact_phone ?: ($cust?->phone ?: 'Not provided');
     $requiresCodConfirm = $delivery->is_cod && !$delivery->cod_collected_at && strtoupper((string) ($nextStatus ?? '')) === 'DELIVERED';
+    $isOrderCancelled = (bool) ($isOrderCancelled ?? (
+        in_array(strtoupper((string) $delivery->status), ['CANCELLED', 'FAILED'], true)
+        || in_array(strtoupper((string) ($req?->status ?? '')), ['CANCELLED', 'REJECTED'], true)
+    ));
+    $activeCount = (int) ($activeJobsCount ?? 0);
+    $maxActive = (int) ($maxActiveJobs ?? 5);
+    $atJobCap = $activeCount >= $maxActive;
+    $delayData = $delayInfo ?? (method_exists(DeliveryLifecycleService::class, 'delayInfo') ? DeliveryLifecycleService::delayInfo($delivery) : null);
+    $canonicalStages = $stages ?? DeliveryLifecycleService::canonicalStages($delivery);
 @endphp
 
 <div class="meramot-panel flex flex-col overflow-hidden relative">
@@ -54,13 +66,19 @@
                 </a>
             @endif
 
-            <a
-                href="/support{{ $req?->id ? '?order_id=' . $req->id : '' }}"
-                class="meramot-btn-secondary min-h-[38px]"
-            >
-                <i class="fa-regular fa-comment-dots"></i>
-                <span>Contact Support</span>
-            </a>
+            @if(!empty($agent?->id))
+                <a
+                    href="{{ route('support.rider-chat.show', array_filter([
+                        'riderId' => $agent->id,
+                        'recipient_role' => 'ADMIN',
+                        'delivery_job_id' => ((int) $delivery->delivery_agent_id === (int) $agent->id) ? $delivery->id : null,
+                    ], fn ($v) => $v !== null && $v !== '')) }}"
+                    class="meramot-btn-secondary min-h-[38px]"
+                >
+                    <i class="fa-regular fa-comment-dots"></i>
+                    <span>Contact Support</span>
+                </a>
+            @endif
 
             <a
                 href="/tracking/{{ $delivery->id }}"
@@ -70,7 +88,7 @@
                 <span>Courier Tracking</span>
             </a>
 
-            @if($delivery->delivery_agent_id && strtoupper((string) $delivery->status) !== 'DELIVERED')
+            @if(!$isOrderCancelled && $delivery->delivery_agent_id && strtoupper((string) $delivery->status) !== 'DELIVERED')
                 <form method="POST" action="/delivery/location/simulate" class="inline">
                     @csrf
                     <input type="hidden" name="delivery_job_id" value="{{ $delivery->id }}">
@@ -85,11 +103,35 @@
 
     <!-- Main Body -->
     <div class="p-4 sm:p-6">
+        @if(!empty($delayData))
+            <div class="mb-5 rounded-lg border border-rose-300 bg-rose-50/95 dark:border-rose-700/60 dark:bg-rose-950/45 px-4 py-3 text-xs font-semibold text-rose-900 dark:text-rose-100 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <i class="fa-solid fa-triangle-exclamation text-rose-700 dark:text-rose-400 shrink-0 text-sm"></i>
+                    <span>{{ $delayData['summary'] ?? 'Delayed in current stage — update handover or contact dispatch.' }}</span>
+                </div>
+                <span class="rounded border border-rose-300 bg-rose-100 dark:border-rose-700/60 dark:bg-rose-900/60 px-2.5 py-0.5 text-[10px] font-bold uppercase text-rose-900 dark:text-rose-100 shrink-0">
+                    {{ $delayData['label'] ?? 'Delayed' }}
+                </span>
+            </div>
+        @endif
+
+        @if($isOrderCancelled)
+            <div class="mb-5 rounded-lg border border-rose-300 bg-rose-50/95 dark:border-rose-700/60 dark:bg-rose-950/45 px-4 py-3 text-xs font-semibold text-rose-900 dark:text-rose-100 flex items-center gap-2.5">
+                <i class="fa-solid fa-ban text-rose-700 dark:text-rose-400 shrink-0 text-sm"></i>
+                <span>This order has been cancelled or closed. Job acceptance and milestone updates are disabled.</span>
+            </div>
+        @endif
+
         <div class="mb-6 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2 mb-1">
                     @if($isPartsDelivery)
                         <span class="rounded border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold text-sky-900">Parts Delivery</span>
+                    @endif
+                    @if(!empty($delayData))
+                        <span class="rounded border border-rose-300 bg-rose-100 dark:border-rose-700/60 dark:bg-rose-950/60 px-2.5 py-0.5 text-[10px] font-bold text-rose-900 dark:text-rose-200">
+                            <i class="fa-solid fa-clock mr-1"></i>{{ $delayData['label'] ?? 'Delayed' }}
+                        </span>
                     @endif
                     @if($delivery->is_cod && !$delivery->cod_collected_at)
                         <span class="rounded border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-950 tabular-nums">COLLECT COD: ৳{{ number_format((float) ($delivery->cod_amount ?? 0), 2) }}</span>
@@ -157,35 +199,49 @@
             </div>
         </div>
 
-        <!-- 6-Step Milestone Flow -->
+        <!-- Unified 4-Step Canonical Milestone Flow -->
         <div class="mb-8 meramot-inset p-4 sm:p-5">
             <p class="mb-3 text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
                 {{ strtoupper((string) $delivery->direction) === 'TO_SHOP' ? 'Inbound Pickup Milestones' : 'Return Delivery Milestones' }}
             </p>
             <div class="space-y-2.5">
-                @foreach($flowSteps as $idx => $step)
+                @foreach($canonicalStages as $idx => $stage)
                     @php
-                        $isDoneOrCurrent = $currentStepIndex >= $idx;
-                        $isCurrent = $currentStepIndex === $idx;
-                        $stepTimestamp = $delivery->milestone_timestamps[$step['code']] ?? null;
+                        $stageState = $stage['state'] ?? 'upcoming';
+                        $isCurrent = $stageState === 'current';
+                        $isDone = $stageState === 'done';
+                        $stageCode = $stage['code'] ?? $stage['key'] ?? '';
+                        $stageLabel = $stage['label'] ?? $stage['title'] ?? $stageCode;
+                        if (!empty($stage['timestamp'])) {
+                            $stageTimeFormatted = (string) $stage['timestamp'];
+                        } else {
+                            $stageTsRaw = match ($stageCode) {
+                                'SCHEDULED' => $delivery->milestone_timestamps['SCHEDULED'] ?? $delivery->scheduled_at,
+                                'PICKED_UP' => $delivery->milestone_timestamps['PICKED_UP'] ?? $delivery->picked_up_at,
+                                'IN_TRANSIT', 'OUT_FOR_DELIVERY' => $delivery->milestone_timestamps['IN_TRANSIT'] ?? null,
+                                'DELIVERED', 'AT_SHOP' => $delivery->milestone_timestamps['DELIVERED'] ?? $delivery->milestone_timestamps['AT_SHOP'] ?? $delivery->delivered_at,
+                                default => $delivery->milestone_timestamps[$stageCode] ?? null,
+                            };
+                            $stageTimeFormatted = $stageTsRaw ? BdTime::format($stageTsRaw) : null;
+                        }
                     @endphp
                     <div class="meramot-console-tile flex items-center gap-3 px-3.5 py-2.5 {{ $isCurrent ? 'border-[var(--tile-border-hover)] shadow-sm' : 'opacity-95' }}">
-                        <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums {{ $isDoneOrCurrent ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)]' }}">
+                        <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums {{ ($isDone || $isCurrent) ? 'bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'bg-[var(--mint-100)] text-[var(--muted-foreground)]' }}">
                             {{ $idx + 1 }}
                         </span>
                         <div class="flex-1 flex flex-wrap items-center justify-between gap-2 min-w-0">
                             <div class="min-w-0">
-                                <p class="text-sm font-semibold {{ $isCurrent ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]' }}">{{ $step['title'] }}</p>
+                                <p class="text-sm font-semibold {{ $isCurrent ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]' }}">{{ $stageLabel }}</p>
                                 <p class="text-[10px] font-bold font-mono text-[var(--muted-foreground)] tabular-nums">
-                                    {{ $step['code'] }}
-                                    @if($stepTimestamp)
-                                        &bull; {{ \Carbon\Carbon::parse($stepTimestamp)->format('M d, h:i A') }}
+                                    {{ $stageCode }}
+                                    @if($stageTimeFormatted && $stageTimeFormatted !== '—')
+                                        &bull; {{ $stageTimeFormatted }}
                                     @endif
                                 </p>
                             </div>
                             @if($isCurrent)
                                 <span class="rounded bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200 shrink-0">Current</span>
-                            @elseif($currentStepIndex > $idx)
+                            @elseif($isDone)
                                 <i class="fa-solid fa-check text-emerald-700 dark:text-emerald-400 text-xs shrink-0"></i>
                             @endif
                         </div>
@@ -203,14 +259,29 @@
                 Job Queue
             </a>
 
-            @if(!$delivery->delivery_agent_id)
-                <form method="POST" action="/delivery/jobs/{{ $delivery->id }}/claim" class="sm:flex-[2]">
-                    @csrf
-                    <input type="hidden" name="redirect_to" value="/delivery/order/{{ $delivery->id }}">
-                    <button type="submit" class="meramot-btn-primary w-full py-3 text-sm min-h-[44px]">
-                        Accept Job
-                    </button>
-                </form>
+            @if($isOrderCancelled)
+                <button type="button" disabled aria-disabled="true" class="meramot-btn-secondary sm:flex-[2] py-3 text-sm min-h-[44px] opacity-55 cursor-not-allowed">
+                    Order Cancelled / Closed
+                </button>
+            @elseif(!$delivery->delivery_agent_id)
+                @if($atJobCap)
+                    <div class="sm:flex-[2] flex flex-col gap-1.5">
+                        <button type="button" disabled aria-disabled="true" class="meramot-btn-primary w-full py-3 text-sm min-h-[44px] opacity-50 cursor-not-allowed">
+                            Accept Job (Active Limit {{ $activeCount }}/{{ $maxActive }})
+                        </button>
+                        <p class="text-[11px] font-semibold text-amber-800 dark:text-amber-300 text-center">
+                            Active job limit reached ({{ $activeCount }} / {{ $maxActive }}). Complete or release an active job first.
+                        </p>
+                    </div>
+                @else
+                    <form method="POST" action="/delivery/jobs/{{ $delivery->id }}/claim" class="sm:flex-[2]">
+                        @csrf
+                        <input type="hidden" name="redirect_to" value="/delivery/order/{{ $delivery->id }}">
+                        <button type="submit" class="meramot-btn-primary w-full py-3 text-sm min-h-[44px]">
+                            Accept Job
+                        </button>
+                    </form>
+                @endif
             @elseif($nextStatus)
                 @php
                     $queueNextAction = \App\Services\DeliveryLifecycleService::nextQueueAction($delivery);
@@ -248,7 +319,7 @@
                                     maxlength="4"
                                     required
                                     placeholder="4-digit OTP"
-                                    class="meramot-input w-full sm:w-36 py-3 text-center font-mono font-bold tracking-widest min-h-[44px]"
+                                    class="meramot-input w-full sm:w-44 min-w-[168px] py-3 text-center font-mono font-bold tracking-[0.2em] placeholder:tracking-normal min-h-[44px]"
                                 >
                                 <button type="submit" class="meramot-btn-primary flex-1 py-3 text-sm min-h-[44px]">
                                     {{ $nextActionLabel }}

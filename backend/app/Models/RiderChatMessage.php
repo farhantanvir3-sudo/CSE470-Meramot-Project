@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BdTime;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -72,7 +73,7 @@ class RiderChatMessage extends Model
             'recipient_name' => (string) ($this->recipient?->name ?: 'Meramot User'),
             'message' => (string) $this->message,
             'created_at' => $this->created_at?->toIso8601String(),
-            'formatted_time' => $this->created_at?->format('g:i A') ?: '',
+            'formatted_time' => BdTime::format($this->created_at, 'd M Y, g:i A', ''),
         ];
     }
 }

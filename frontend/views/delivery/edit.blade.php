@@ -67,7 +67,7 @@
                 </div>
                 <div>
                     <label class="block font-bold text-[var(--foreground)] mb-1">Mobile Phone *</label>
-                    <input type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="14" value="{{ old('phone', $applicantPhone) }}" required
+                    <input type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="20" value="{{ old('phone', $applicantPhone) }}" required
                            class="meramot-input py-2.5 min-h-[42px]">
                 </div>
                 <div class="sm:col-span-2">

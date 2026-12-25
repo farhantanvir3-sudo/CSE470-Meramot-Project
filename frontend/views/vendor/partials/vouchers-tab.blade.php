@@ -197,9 +197,9 @@
                         <h4 class="text-sm font-bold text-[var(--foreground)] break-words">{{ $vv->title }}</h4>
                         <p class="text-[11px] text-[var(--muted-foreground)] tabular-nums">
                             Time Period:
-                            <strong>{{ $vv->starts_at ? $vv->starts_at->format('M j, Y H:i') : 'Immediate' }}</strong>
+                            <strong>{{ $vv->starts_at ? \App\Support\BdTime::format($vv->starts_at) : 'Immediate' }}</strong>
                             &rarr;
-                            <strong>{{ $vv->expires_at ? $vv->expires_at->format('M j, Y H:i') : 'No Expiry' }}</strong>
+                            <strong>{{ $vv->expires_at ? \App\Support\BdTime::format($vv->expires_at) : 'No Expiry' }}</strong>
                             • {{ $vv->conditionsPillLabel() }}
                         </p>
                     </div>

@@ -5,7 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\DeliveryAgent;
 use App\Models\DeliveryJob;
+use App\Models\LocationLog;
+use App\Models\RiderChatMessage;
+use App\Models\RiderEarnings;
 use App\Models\User;
+use App\Models\VendorPayout;
+use App\Services\DeliveryLifecycleService;
 use App\Services\GmailApiService;
 use App\Services\SandboxDemoService;
 use App\Services\MediaUploadService;
@@ -63,7 +68,8 @@ class AdminDeliveryController extends Controller
         $counter = 2;
 
         while (
-            DeliveryAgent::whereRaw('LOWER(company_email) = ?', [$candidate])
+            DeliveryAgent::withTrashed()
+                ->whereRaw('LOWER(company_email) = ?', [$candidate])
                 ->when($ignoreAgentId, fn ($q) => $q->where('id', '!=', $ignoreAgentId))
                 ->exists()
             || User::whereRaw('LOWER(email) = ?', [$candidate])
@@ -203,10 +209,14 @@ class AdminDeliveryController extends Controller
                 ]);
             }
 
-            $existingByEmail = DeliveryAgent::whereRaw('LOWER(personal_email) = ?', [$personalEmail])->first();
+            $existingByEmail = DeliveryAgent::withTrashed()
+                ->whereRaw('LOWER(personal_email) = ?', [$personalEmail])
+                ->first();
             if ($existingByEmail) {
                 throw ValidationException::withMessages([
-                    'personal_email' => 'An application with this personal email already exists. Use "Check Application Status" to view or edit your application.',
+                    'personal_email' => $existingByEmail->trashed()
+                        ? 'This personal email belongs to an archived delivery partner record. Please contact Delivery Operations.'
+                        : 'An application with this personal email already exists. Use "Check Application Status" to view or edit your application.',
                 ]);
             }
         }
@@ -234,6 +244,16 @@ class AdminDeliveryController extends Controller
         if (!InputSanitizer::isValidNid($cleanNid)) {
             throw ValidationException::withMessages([
                 'nid_number' => 'National ID must be 10, 13, or 17 digits (numbers only).',
+            ]);
+        }
+
+        $existingByNid = DeliveryAgent::withTrashed()
+            ->where('nid_number', $cleanNid)
+            ->when($isJsonApi && $request->user(), fn ($q) => $q->where('user_id', '!=', $request->user()->id))
+            ->exists();
+        if ($existingByNid) {
+            throw ValidationException::withMessages([
+                'nid_number' => 'An application or partner profile with this National ID (NID) already exists.',
             ]);
         }
 
@@ -295,6 +315,32 @@ class AdminDeliveryController extends Controller
                     ]
                 );
             });
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (QueryException $e) {
+            if (($e->errorInfo[0] ?? null) === '23505' && str_contains(strtolower($e->getMessage()), 'nid')) {
+                throw ValidationException::withMessages([
+                    'nid_number' => 'An application or partner profile with this National ID (NID) already exists.',
+                ]);
+            }
+            Log::error('[AdminDeliveryController@store] Database error saving delivery agent application', [
+                'email' => $personalEmail,
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+            ]);
+
+            if ($isJsonApi) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Could not submit application at this moment. Please try again.',
+                ], 500);
+            }
+
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'application' => 'Could not save your application due to a temporary database connection issue. Please try submitting again.',
+                ]);
         } catch (\Throwable $e) {
             Log::error('[AdminDeliveryController@store] Failed to save delivery agent application', [
                 'email' => $personalEmail,
@@ -439,8 +485,14 @@ class AdminDeliveryController extends Controller
         Cache::forget("delivery_status_otp_attempts:{$agent->id}");
 
         $applicantName = $agent->applicant_name ?: ($agent->user?->name ?? 'Delivery Partner Applicant');
-        $gmailService->sendDeliveryStatusOtpEmail($agent->personal_email, $applicantName, $otp);
+        $mailRes = $gmailService->sendDeliveryStatusOtpEmail($agent->personal_email, $applicantName, $otp);
         SandboxDemoService::recordOtp('EMAIL', 'Rider Application Status OTP', $agent->personal_email, $otp, 'Application status check');
+
+        if (!app()->environment('testing') && !SandboxDemoService::isEnabled() && empty($mailRes['ok'])) {
+            return back()->withInput()->withErrors([
+                'personal_email' => 'Could not deliver the verification email right now. Please try again shortly or contact Support.',
+            ]);
+        }
 
         $request->session()->forget(['delivery_status_verified_agent_id', 'delivery_status_verified_at']);
         $request->session()->put('delivery_status_pending_email', $agent->personal_email);
@@ -638,6 +690,12 @@ class AdminDeliveryController extends Controller
             ]);
         }
 
+        if (DeliveryAgent::withTrashed()->where('nid_number', $cleanNid)->where('id', '!=', $agent->id)->exists()) {
+            throw ValidationException::withMessages([
+                'nid_number' => 'This National ID (NID) is already registered to another delivery partner application.',
+            ]);
+        }
+
         $vehicleType = $validated['vehicle_type'] === 'car' ? 'van' : $validated['vehicle_type'];
 
         $profilePicUrl = $this->encodeUploadedDocument($request, 'profile_picture', $agent->profile_picture_url);
@@ -684,6 +742,26 @@ class AdminDeliveryController extends Controller
                     ]);
                 }
             });
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (QueryException $e) {
+            if (($e->errorInfo[0] ?? null) === '23505' && str_contains(strtolower($e->getMessage()), 'nid')) {
+                throw ValidationException::withMessages([
+                    'nid_number' => 'This National ID (NID) is already registered to another delivery partner application.',
+                ]);
+            }
+            Log::error('[AdminDeliveryController@updateApplication] Database error updating delivery agent application', [
+                'agent_id' => $agent->id,
+                'email' => $agent->personal_email ?? $request->input('personal_email', ''),
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+            ]);
+
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'application' => 'Could not save your application updates due to a temporary database connection issue. Please try again.',
+                ]);
         } catch (\Throwable $e) {
             Log::error('[AdminDeliveryController@updateApplication] Failed to update delivery agent application', [
                 'agent_id' => $agent->id,
@@ -855,19 +933,27 @@ class AdminDeliveryController extends Controller
         $previousStatus = $agent->registration_status;
         $reason = trim($validated['rejection_reason']);
 
-        $agent->update([
-            'registration_status' => 'REJECTED',
-            'rejection_reason' => $reason,
-            'status' => 'SUSPENDED',
-            'is_active' => false,
-        ]);
-
-        if ($agent->user) {
-            $agent->user->forceFill([
-                'status' => 'suspended',
+        $reassignment = DB::transaction(function () use ($agent, $reason) {
+            $agent->update([
+                'registration_status' => 'REJECTED',
+                'rejection_reason' => $reason,
+                'status' => 'SUSPENDED',
                 'is_active' => false,
-            ])->save();
-        }
+            ]);
+
+            if ($agent->user) {
+                $agent->user->forceFill([
+                    'status' => 'suspended',
+                    'is_active' => false,
+                ])->save();
+            }
+
+            return app(DeliveryLifecycleService::class)->reassignActiveJobsOnRiderDeactivation(
+                $agent,
+                'Application rejected: ' . $reason,
+                false
+            );
+        });
 
         $recipientEmail = $agent->personal_email
             ?: ($agent->user && !str_ends_with((string) $agent->user->email, '.meramot.internal') ? $agent->user->email : null);
@@ -885,37 +971,87 @@ class AdminDeliveryController extends Controller
             'action' => 'delivery_agent_rejected',
             'target_resource' => "delivery_agents:{$agent->id}",
             'payload_before' => ['registration_status' => $previousStatus],
-            'payload_after' => ['registration_status' => 'REJECTED', 'rejection_reason' => $reason],
+            'payload_after' => [
+                'registration_status' => 'REJECTED',
+                'rejection_reason' => $reason,
+                'returned_job_ids' => $reassignment['returned_ids'] ?? [],
+                'returned_codes' => $reassignment['returned_codes'] ?? [],
+                'in_custody_codes' => $reassignment['in_custody_codes'] ?? [],
+            ],
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
-        return redirect()->back()->with('warning', 'Delivery agent application rejected and reason emailed to applicant.');
+        $flashMessage = 'Delivery agent application rejected and reason emailed to applicant.';
+        if (($reassignment['returned_count'] ?? 0) > 0) {
+            $flashMessage .= ' Returned ' . $reassignment['returned_count'] . ' pre-custody job(s) to open pool (' . implode(', ', $reassignment['returned_codes']) . ').';
+        }
+        if (($reassignment['in_custody_count'] ?? 0) > 0) {
+            $flashMessage .= ' URGENT: Rider still holds ' . $reassignment['in_custody_count'] . ' in-custody trip(s) requiring recovery (' . implode(', ', $reassignment['in_custody_codes']) . ').';
+        }
+
+        return redirect()->back()->with('warning', $flashMessage);
     }
 
     /* ------------------------------------------------------------------------
      * BLOCK 8: Admin Block / Suspend Active Delivery Partner
      * Route: POST /admin/delivery-agents/{id}/block
      * ------------------------------------------------------------------------ */
-    public function block($id)
+    public function block(Request $request, $id)
     {
         $agent = DeliveryAgent::with('user')->findOrFail($id);
-        $agent->update([
-            'status' => 'SUSPENDED',
-            'is_active' => false,
+        $before = [
+            'status' => $agent->status,
+            'is_active' => (bool) $agent->is_active,
+        ];
+
+        $reassignment = DB::transaction(function () use ($agent) {
+            $agent->update([
+                'status' => 'SUSPENDED',
+                'is_active' => false,
+            ]);
+
+            if ($agent->user) {
+                $agent->user->forceFill([
+                    'status' => 'suspended',
+                    'is_active' => false,
+                ])->save();
+            }
+
+            return app(DeliveryLifecycleService::class)->reassignActiveJobsOnRiderDeactivation(
+                $agent,
+                'Delivery partner suspended by Admin',
+                false
+            );
+        });
+
+        AuditLog::create([
+            'actor_id' => $request->user()?->id,
+            'action' => 'delivery_agent_suspended',
+            'target_resource' => "delivery_agents:{$agent->id}",
+            'payload_before' => $before,
+            'payload_after' => [
+                'status' => 'SUSPENDED',
+                'is_active' => false,
+                'returned_job_ids' => $reassignment['returned_ids'] ?? [],
+                'returned_codes' => $reassignment['returned_codes'] ?? [],
+                'in_custody_codes' => $reassignment['in_custody_codes'] ?? [],
+            ],
+            'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
-        if ($agent->user) {
-            $agent->user->forceFill([
-                'status' => 'suspended',
-                'is_active' => false,
-            ])->save();
+        $flashMessage = "Delivery partner #{$agent->id} suspended.";
+        if (($reassignment['returned_count'] ?? 0) > 0) {
+            $flashMessage .= ' Returned ' . $reassignment['returned_count'] . ' pre-custody job(s) to open pool (' . implode(', ', $reassignment['returned_codes']) . ').';
+        }
+        if (($reassignment['in_custody_count'] ?? 0) > 0) {
+            $flashMessage .= ' URGENT: Rider still holds ' . $reassignment['in_custody_count'] . ' in-custody trip(s) requiring recovery (' . implode(', ', $reassignment['in_custody_codes']) . ').';
         }
 
-        return redirect()->back()->with('warning', "Delivery partner #{$agent->id} suspended.");
+        return redirect()->back()->with('warning', $flashMessage);
     }
 
     /* ------------------------------------------------------------------------
-     * BLOCK 9: Admin Delete Delivery Agent Application Permanently
+     * BLOCK 9: Admin Delete Delivery Agent Application (Soft-Delete if Financial/Trip History Exists)
      * Route: DELETE /admin/delivery-agents/{id}
      * ------------------------------------------------------------------------ */
     public function destroy(Request $request, $id)
@@ -925,21 +1061,60 @@ class AdminDeliveryController extends Controller
         $personalEmail = $agent->personal_email;
         $linkedUser = $agent->user;
 
-        DB::transaction(function () use ($agent) {
-            $agent->delete();
+        $reassignment = DB::transaction(function () use ($agent) {
+            return app(DeliveryLifecycleService::class)->reassignActiveJobsOnRiderDeactivation(
+                $agent,
+                'Rider removed by Admin',
+                true
+            );
         });
 
-        // If the linked User was a dedicated delivery_agent account, clean it up safely in its own savepoint
-        if ($linkedUser && in_array($linkedUser->role, ['delivery_agent', 'delivery'], true)) {
-            try {
-                DB::transaction(function () use ($linkedUser) {
-                    $linkedUser->delete();
-                });
-            } catch (QueryException $e) {
-                $linkedUser->forceFill([
-                    'status' => 'deleted',
+        $hasChatHistory = $agent->user_id
+            ? RiderChatMessage::where('sender_user_id', $agent->user_id)
+                ->orWhere('recipient_user_id', $agent->user_id)
+                ->exists()
+            : false;
+
+        $hasMoneyOrHistory = ($reassignment['in_custody_count'] ?? 0) > 0
+            || ($reassignment['returned_count'] ?? 0) > 0
+            || RiderEarnings::where('delivery_agent_id', $agent->id)->exists()
+            || VendorPayout::where('delivery_agent_id', $agent->id)->exists()
+            || DeliveryJob::where('delivery_agent_id', $agent->id)->exists()
+            || LocationLog::where('delivery_agent_id', $agent->id)->exists()
+            || $hasChatHistory;
+
+        if ($hasMoneyOrHistory) {
+            DB::transaction(function () use ($agent, $linkedUser) {
+                $agent->update([
+                    'status' => 'SUSPENDED',
                     'is_active' => false,
-                ])->save();
+                ]);
+                $agent->delete();
+
+                if ($linkedUser && in_array($linkedUser->role, ['delivery_agent', 'delivery'], true)) {
+                    $linkedUser->forceFill([
+                        'status' => 'deleted',
+                        'is_active' => false,
+                    ])->save();
+                }
+            });
+        } else {
+            DB::transaction(function () use ($agent) {
+                $agent->forceDelete();
+            });
+
+            // If the linked User was a dedicated delivery_agent account, clean it up safely in its own savepoint
+            if ($linkedUser && in_array($linkedUser->role, ['delivery_agent', 'delivery'], true)) {
+                try {
+                    DB::transaction(function () use ($linkedUser) {
+                        $linkedUser->delete();
+                    });
+                } catch (QueryException $e) {
+                    $linkedUser->forceFill([
+                        'status' => 'deleted',
+                        'is_active' => false,
+                    ])->save();
+                }
             }
         }
 
@@ -950,12 +1125,25 @@ class AdminDeliveryController extends Controller
             'payload_before' => [
                 'applicant_name' => $applicantName,
                 'personal_email' => $personalEmail,
+                'had_financial_or_trip_history' => $hasMoneyOrHistory,
             ],
-            'payload_after' => ['deleted' => true],
+            'payload_after' => [
+                'deleted' => true,
+                'soft_deleted' => $hasMoneyOrHistory,
+                'returned_job_ids' => $reassignment['returned_ids'] ?? [],
+                'returned_codes' => $reassignment['returned_codes'] ?? [],
+            ],
             'ip_address' => $request->ip() ?? '127.0.0.1',
         ]);
 
-        return redirect()->back()->with('warning', "Application for {$applicantName} permanently deleted from portal.");
+        $flashMessage = $hasMoneyOrHistory
+            ? "Rider {$applicantName} archived from active portal (earnings, payouts, and COD records preserved)."
+            : "Application for {$applicantName} permanently deleted from portal.";
+        if (($reassignment['returned_count'] ?? 0) > 0) {
+            $flashMessage .= ' Returned ' . $reassignment['returned_count'] . ' active job(s) to open pool (' . implode(', ', $reassignment['returned_codes']) . ').';
+        }
+
+        return redirect()->back()->with('warning', $flashMessage);
     }
 
     /* ------------------------------------------------------------------------

@@ -112,7 +112,7 @@ Models Touched: VendorProfile, RepairShop, User
                     'has_logo' => $vendorLogoRaw !== '',
                     'has_doc' => $vendorDocRaw !== '',
                     'doc_is_pdf' => $vendorDocIsPdf,
-                    'submitted_at' => optional($vendor->updated_at)->format('M d, Y h:i A'),
+                    'submitted_at' => \App\Support\BdTime::format($vendor->updated_at),
                 ];
             @endphp
             <div class="meramot-console-tile {{ $isUnderReview ? 'border-sky-300 bg-sky-50/40 dark:bg-sky-950/35 dark:border-sky-700/50' : 'border-amber-300' }} p-4 sm:p-5 space-y-4" x-data="{ rejectOpen: false }">
@@ -335,7 +335,7 @@ Models Touched: VendorProfile, RepairShop, User
                             'has_logo' => $rejLogoRaw !== '',
                             'has_doc' => $rejDocRaw !== '',
                             'doc_is_pdf' => $rejDocIsPdf,
-                            'submitted_at' => optional($rej->updated_at)->format('M d, Y h:i A'),
+                            'submitted_at' => \App\Support\BdTime::format($rej->updated_at),
                         ];
                     @endphp
                     <div class="py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -491,7 +491,7 @@ Models Touched: VendorProfile, RepairShop, User
                                             {{ $histSub->status }}
                                         </span>
                                     </td>
-                                    <td class="px-3.5 py-2.5 text-[var(--muted-foreground)] whitespace-nowrap">{{ optional($histSub->expires_at)->format('M d, Y') ?? '—' }}</td>
+                                    <td class="px-3.5 py-2.5 text-[var(--muted-foreground)] whitespace-nowrap">{{ \App\Support\BdTime::format($histSub->expires_at, 'M d, Y') }}</td>
                                     <td class="px-3.5 py-2.5 text-[var(--muted-foreground)]">{{ $histSub->reviewedBy?->name ?? ($histSub->status === 'PENDING' ? 'Pending' : 'Admin') }}</td>
                                 </tr>
                             @endforeach
@@ -621,7 +621,7 @@ Models Touched: VendorProfile, RepairShop, User
                                 'has_logo' => $vpLogoRaw !== '',
                                 'has_doc' => $vpDocRaw !== '',
                                 'doc_is_pdf' => $vpDocIsPdf,
-                                'submitted_at' => optional($vp->reviewed_at ?: $vp->updated_at)->format('M d, Y h:i A'),
+                                'submitted_at' => \App\Support\BdTime::format($vp->reviewed_at ?: $vp->updated_at),
                             ];
                         @endphp
                         <tr>
@@ -648,7 +648,7 @@ Models Touched: VendorProfile, RepairShop, User
                                     <input type="hidden" name="action" value="{{ $vpSmsPro ? 'revoke' : 'grant' }}">
                                     @if($vpSmsPro)
                                         <span class="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
-                                            Pro · {{ $vp->sms_lead_subscription_expires_at->format('M d') }}
+                                            Pro · {{ \App\Support\BdTime::format($vp->sms_lead_subscription_expires_at, 'M d') }}
                                         </span>
                                         <button type="submit" class="rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-800 hover:bg-rose-100 transition">
                                             Revoke

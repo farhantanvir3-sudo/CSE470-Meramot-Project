@@ -12,6 +12,7 @@ use App\Models\VendorSubscriptionRequest;
 use App\Services\MultiChannelNotificationService;
 use App\Services\NotificationHubService;
 use App\Services\SmsService;
+use App\Support\BdTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -258,7 +259,7 @@ class VendorNotificationController extends Controller
 
         if ($vendorProfile->hasActiveSmsLeadSubscription()) {
             return redirect()->route('vendor.alert-settings')
-                ->with('success', 'Your SMS Lead Pro subscription is already active until ' . $vendorProfile->sms_lead_subscription_expires_at->format('M d, Y') . '.');
+                ->with('success', 'Your SMS Lead Pro subscription is already active until ' . BdTime::format($vendorProfile->sms_lead_subscription_expires_at, 'M d, Y') . '.');
         }
 
         $alreadyPending = VendorSubscriptionRequest::where('vendor_profile_id', $vendorProfile->id)
@@ -392,7 +393,7 @@ class VendorNotificationController extends Controller
                 user: $sub->vendorProfile->user,
                 eventType: 'SMS_PRO_SUBSCRIPTION_APPROVED',
                 title: 'SMS Lead Pro Activated (30 Days)',
-                message: "Your bKash TrxID {$sub->transaction_id} was verified. Real-time SMS repair lead alerts are active until " . $expiresAt->format('M d, Y') . '.',
+                message: "Your bKash TrxID {$sub->transaction_id} was verified. Real-time SMS repair lead alerts are active until " . BdTime::format($expiresAt, 'M d, Y') . '.',
                 actionUrl: '/vendor/alert-settings',
                 severity: 'success',
                 sendEmail: true,
@@ -400,7 +401,7 @@ class VendorNotificationController extends Controller
             );
         }
 
-        return redirect()->back()->with('success', "Approved SMS Lead Pro for {$sub->vendorProfile->canonical_brand_name} (active until " . $expiresAt->format('M d, Y') . ').');
+        return redirect()->back()->with('success', "Approved SMS Lead Pro for {$sub->vendorProfile->canonical_brand_name} (active until " . BdTime::format($expiresAt, 'M d, Y') . ').');
     }
 
     /**
@@ -558,7 +559,7 @@ class VendorNotificationController extends Controller
                 eventType: $isGrant ? 'SMS_PRO_SUBSCRIPTION_APPROVED' : 'SMS_PRO_SUBSCRIPTION_REVOKED',
                 title: $isGrant ? "SMS Lead Pro Activated ({$days} Days)" : 'SMS Lead Pro Deactivated',
                 message: $isGrant
-                    ? "Admin enabled SMS Lead Pro on your workshop until " . $expiry->format('M d, Y') . '.'
+                    ? "Admin enabled SMS Lead Pro on your workshop until " . BdTime::format($expiry, 'M d, Y') . '.'
                     : "Admin deactivated your SMS Lead Pro access ({$note}). Email & In-App alerts remain active.",
                 actionUrl: '/vendor/alert-settings',
                 severity: $isGrant ? 'success' : 'warning',

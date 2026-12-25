@@ -56,7 +56,7 @@
         <p class="text-xs font-semibold text-[var(--muted-foreground)]">Direction view</p>
         <select
             x-model="directionFilter"
-            @change="renderMarkers()"
+            @change="selectedPoint = null; selectedGroup = []; renderMarkers()"
             class="meramot-input w-full sm:w-auto font-bold min-h-[38px]"
         >
             <option value="ALL">All directions</option>
@@ -65,28 +65,66 @@
         </select>
     </div>
 
-    <div class="mb-4 meramot-inset flex flex-wrap items-center justify-between gap-3 p-3">
-        <p class="text-xs font-semibold text-[var(--foreground)] min-w-0 break-words" x-text="selectedPoint ? ('Selected: ' + selectedPoint.label + ' — ' + selectedPoint.title + ' (' + selectedPoint.lat.toFixed(5) + ', ' + selectedPoint.lng.toFixed(5) + ')') : 'Select any pickup or delivery marker on the map to draw route'"></p>
-        <button
-            type="button"
-            :disabled="!selectedPoint"
-            @click="navigateToSelected()"
-            class="meramot-btn-primary shrink-0 min-h-[38px] disabled:opacity-45"
-        >
-            Navigate to selected point
-        </button>
+    <div class="mb-4 meramot-inset flex flex-col gap-2.5 p-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <p class="text-xs font-semibold text-[var(--foreground)] min-w-0 break-words" x-text="selectedPoint ? ('Selected: ' + selectedPoint.label + ' — ' + selectedPoint.title + ' (' + Number(selectedPoint.lat).toFixed(5) + ', ' + Number(selectedPoint.lng).toFixed(5) + ')') : 'Select any pickup or delivery marker on the map to draw route'"></p>
+                <span
+                    x-show="selectedPoint && selectedPoint.is_approximate"
+                    x-cloak
+                    class="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold text-amber-950 dark:text-amber-200 shrink-0"
+                >
+                    <i class="fa-solid fa-location-dot"></i> Approximate location
+                </span>
+            </div>
+            <button
+                type="button"
+                :disabled="!selectedPoint"
+                @click="navigateToSelected()"
+                class="meramot-btn-primary shrink-0 min-h-[38px] disabled:opacity-45"
+            >
+                Navigate to selected point
+            </button>
+        </div>
+
+        <template x-if="selectedGroup.length > 1">
+            <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-2.5 space-y-1.5">
+                <p class="text-[11px] font-bold text-[var(--muted-foreground)]" x-text="selectedGroup.length + ' jobs at this location — choose one:'"></p>
+                <div class="flex flex-wrap gap-1.5">
+                    <template x-for="item in selectedGroup" :key="item.key">
+                        <button
+                            type="button"
+                            @click="selectClusterPoint(item)"
+                            class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition"
+                            :class="selectedPoint && selectedPoint.key === item.key ? 'border-[var(--accent-dark)] bg-[var(--accent-dark)] text-[var(--accent-foreground)]' : 'border-[var(--border)] bg-[var(--mint-100)] text-[var(--foreground)] hover:border-[var(--accent-dark)]'"
+                        >
+                            <span x-text="item.label + ': ' + item.title"></span>
+                            <template x-if="item.is_approximate">
+                                <span class="rounded bg-amber-200/90 px-1.5 py-0.2 text-[9px] font-bold text-amber-950">Approx.</span>
+                            </template>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </template>
     </div>
 
-    <div x-show="errorMsg" x-cloak class="mb-3 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/50 px-4 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-200" x-text="errorMsg"></div>
+    <div x-show="errorMsg" x-cloak class="mb-3 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/50 px-4 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2">
+        <span x-text="errorMsg"></span>
+        <div class="flex items-center gap-2">
+            <a x-show="errorAction === 'login'" href="/delivery/login" class="rounded-full bg-rose-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-800">Sign In</a>
+            <button x-show="errorAction === 'refresh'" type="button" @click="window.location.reload()" class="rounded-full bg-rose-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-800">Refresh Page</button>
+        </div>
+    </div>
 
     <div class="relative rounded-lg border border-[var(--border)] bg-[var(--mint-100)] dark:bg-[#141f18] p-2">
         <div id="rider-live-leaflet-map" class="h-[300px] sm:h-[420px] lg:h-[460px] w-full rounded-md z-10"></div>
 
-        <div class="pointer-events-none absolute right-4 top-4 z-[400] rounded-md bg-[var(--card)]/95 px-2.5 py-1 text-[11px] font-semibold text-[var(--foreground)] shadow-sm border border-[var(--border)]">
+        <div class="pointer-events-none absolute right-4 top-4 z-[400] rounded-md bg-[#ffffff] text-[#17281d] border-[#9fb5a1] dark:bg-[#0f1713] dark:text-[#f0fde8] dark:border-[#35523d] px-2.5 py-1 text-[11px] font-semibold shadow-md border">
             Courier GPS
         </div>
 
-        <div class="pointer-events-none absolute left-4 bottom-4 right-4 sm:right-auto z-[400] rounded-lg bg-[var(--card)]/95 px-3 py-2 text-[11px] font-semibold text-[var(--foreground)] shadow-sm border border-[var(--border)] flex flex-wrap gap-3">
+        <div class="pointer-events-none absolute left-4 bottom-4 right-4 sm:right-auto z-[400] rounded-lg bg-[#ffffff] text-[#17281d] border-[#9fb5a1] dark:bg-[#0f1713] dark:text-[#f0fde8] dark:border-[#35523d] px-3 py-2 text-[11px] font-semibold shadow-md border flex flex-wrap gap-3">
             <span class="inline-flex items-center gap-1.5">
                 <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#2563eb]"></span> Customer pickup
             </span>
@@ -115,12 +153,51 @@ function meramotRiderMap() {
         allPoints: @json($mapPoints),
         directionFilter: 'ALL',
         selectedPoint: null,
+        selectedGroup: [],
         updatingLocation: false,
         errorMsg: '',
+        errorAction: '',
         map: null,
         riderMarker: null,
         markersGroup: null,
         routeLine: null,
+
+        escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        },
+
+        selectClusterPoint(point) {
+            this.selectedPoint = point;
+            this.drawRoute(point);
+        },
+
+        handleHttpAuthError(resp, data, fallbackMessage) {
+            if (resp.status === 401) {
+                this.errorMsg = (data && data.message && !String(data.message).toLowerCase().includes('csrf'))
+                    ? data.message
+                    : 'Please sign in again.';
+                this.errorAction = 'login';
+                return true;
+            }
+            if (resp.status === 403) {
+                this.errorMsg = (data && data.message) || 'Approved courier access required.';
+                this.errorAction = 'login';
+                return true;
+            }
+            if (resp.status === 419) {
+                this.errorMsg = 'Your session refreshed after a site update. Please refresh and try again.';
+                this.errorAction = 'refresh';
+                return true;
+            }
+            this.errorMsg = (data && data.message) || fallbackMessage;
+            this.errorAction = '';
+            return true;
+        },
 
         get coordsText() {
             if (typeof this.riderLat !== 'number' || typeof this.riderLng !== 'number') {
@@ -159,7 +236,7 @@ function meramotRiderMap() {
             const icon = L.divIcon({
                 className: '',
                 html: `<div style="position:relative;width:38px;height:50px;">
-                    <div style="position:absolute;top:0;left:50%;width:38px;height:38px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;border-radius:999px;border:2px solid #ffffff;box-shadow:0 3px 10px rgba(15,23,42,.35);background:#163625;color:#E4FCD5;font-weight:800;font-size:14px;">${this.riderInitial}</div>
+                    <div style="position:absolute;top:0;left:50%;width:38px;height:38px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;border-radius:999px;border:2px solid #ffffff;box-shadow:0 3px 10px rgba(15,23,42,.35);background:#163625;color:#E4FCD5;font-weight:800;font-size:14px;">${this.escapeHtml(this.riderInitial)}</div>
                     <div style="position:absolute;bottom:0;left:50%;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:12px solid #163625;transform:translateX(-50%);"></div>
                 </div>`,
                 iconSize: [38, 50],
@@ -174,6 +251,8 @@ function meramotRiderMap() {
 
         renderMarkers() {
             if (!this.map || !this.markersGroup) return;
+            this.selectedPoint = null;
+            this.selectedGroup = [];
             this.markersGroup.clearLayers();
             if (this.routeLine) {
                 this.routeLine.remove();
@@ -185,34 +264,69 @@ function meramotRiderMap() {
                 : this.allPoints.filter(p => p.direction === this.directionFilter);
 
             const bounds = [[this.riderLat, this.riderLng]];
-
-            const makeIcon = (bg, radius) => L.divIcon({
-                className: '',
-                html: `<div style="width:18px;height:18px;border-radius:${radius};background:${bg};border:2px solid #ffffff;box-shadow:0 2px 5px rgba(15,23,42,.28);"></div>`,
-                iconSize: [18, 18],
-                iconAnchor: [9, 9]
-            });
-
-            const icons = {
-                CUSTOMER_PICKUP: makeIcon('#2563eb', '999px'),
-                SHOP_PICKUP: makeIcon('#16a34a', '999px'),
-                SHOP_DELIVERY: makeIcon('#14532d', '4px'),
-                CUSTOMER_DELIVERY: makeIcon('#1e40af', '4px')
+            const kindColors = {
+                CUSTOMER_PICKUP: { bg: '#2563eb', radius: '999px' },
+                SHOP_PICKUP: { bg: '#16a34a', radius: '999px' },
+                SHOP_DELIVERY: { bg: '#14532d', radius: '4px' },
+                CUSTOMER_DELIVERY: { bg: '#1e40af', radius: '4px' }
             };
 
-            filtered.forEach(point => {
-                bounds.push([point.lat, point.lng]);
-                L.marker([point.lat, point.lng], { icon: icons[point.kind] || icons.CUSTOMER_PICKUP })
+            const clusters = new Map();
+            filtered.forEach((point) => {
+                const lat = Number(point.lat);
+                const lng = Number(point.lng);
+                const coordKey = `${lat.toFixed(6)},${lng.toFixed(6)}`;
+                if (!clusters.has(coordKey)) {
+                    clusters.set(coordKey, []);
+                }
+                clusters.get(coordKey).push(point);
+            });
+
+            clusters.forEach((group) => {
+                const primary = group[0];
+                const lat = Number(primary.lat);
+                const lng = Number(primary.lng);
+                const style = kindColors[primary.kind] || kindColors.CUSTOMER_PICKUP;
+                const count = group.length;
+                bounds.push([lat, lng]);
+
+                const countBadge = count > 1
+                    ? `<span style="position:absolute;top:-7px;right:-9px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#0f172a;color:#ffffff;border:1.5px solid #ffffff;font-size:10px;font-weight:800;line-height:15px;text-align:center;box-shadow:0 2px 5px rgba(15,23,42,.35);">${count}</span>`
+                    : '';
+
+                const icon = L.divIcon({
+                    className: '',
+                    html: `<div style="position:relative;width:20px;height:20px;border-radius:${style.radius};background:${style.bg};border:2px solid #ffffff;box-shadow:0 2px 5px rgba(15,23,42,.28);">${countBadge}</div>`,
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                });
+
+                const itemsHtml = group.map((pt) => {
+                    const approxTag = pt.is_approximate
+                        ? `<span style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;font-size:10px;font-weight:700;">Approximate location</span>`
+                        : '';
+                    return `<div style="padding:${count > 1 ? '6px 0' : '0'};${count > 1 ? 'border-top:1px solid #e2e8f0;' : ''}">
+                        <strong>${this.escapeHtml(pt.label)}</strong> (${this.escapeHtml(pt.status)})${approxTag}<br/>
+                        <span style="font-size:12px;font-weight:600;">${this.escapeHtml(pt.title)}</span><br/>
+                        <span style="font-size:11px;color:#475569;">${this.escapeHtml(pt.address || '')}</span><br/>
+                        <a href="/delivery/order/${encodeURIComponent(pt.deliveryId)}" style="font-size:11px;font-weight:700;color:#163625;text-decoration:underline;">View order details &rarr;</a>
+                    </div>`;
+                }).join('');
+
+                const clusterHeader = count > 1
+                    ? `<div style="font-size:11px;font-weight:800;color:#163625;margin-bottom:4px;">${count} jobs sharing this location</div>`
+                    : '';
+
+                L.marker([lat, lng], { icon })
                     .on('click', () => {
-                        this.selectedPoint = point;
-                        this.drawRoute(point);
+                        this.selectedGroup = group;
+                        this.selectedPoint = primary;
+                        this.drawRoute(primary);
                     })
                     .bindPopup(
-                        `<div style="min-width:200px;font-family:system-ui,sans-serif;color:#0f172a;">
-                            <strong>${point.label}</strong> (${point.status})<br/>
-                            <span style="font-size:12px;font-weight:600;">${point.title}</span><br/>
-                            <span style="font-size:11px;color:#475569;">${point.address || ''}</span><br/>
-                            <a href="/delivery/order/${point.deliveryId}" style="font-size:11px;font-weight:700;color:#163625;text-decoration:underline;">View order details &rarr;</a>
+                        `<div style="min-width:220px;max-height:240px;overflow-y:auto;font-family:system-ui,sans-serif;color:#0f172a;">
+                            ${clusterHeader}
+                            ${itemsHtml}
                         </div>`
                     )
                     .addTo(this.markersGroup);
@@ -255,17 +369,18 @@ function meramotRiderMap() {
         async simulateNextWaypoint(deliveryJobId) {
             this.updatingLocation = true;
             this.errorMsg = '';
+            this.errorAction = '';
             try {
                 const resp = await fetch('/delivery/location/simulate', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                     },
                     body: JSON.stringify({ delivery_job_id: deliveryJobId })
                 });
-                const data = await resp.json();
+                const data = await resp.json().catch(() => ({}));
                 if (resp.ok && typeof data.latitude === 'number' && typeof data.longitude === 'number') {
                     this.riderLat = data.latitude;
                     this.riderLng = data.longitude;
@@ -275,7 +390,7 @@ function meramotRiderMap() {
                         this.drawRoute(this.selectedPoint);
                     }
                 } else {
-                    this.errorMsg = data.message || 'Could not simulate next GPS waypoint.';
+                    this.handleHttpAuthError(resp, data, 'Could not simulate next GPS waypoint.');
                 }
             } catch (e) {
                 this.errorMsg = 'Simulated GPS step failed.';
@@ -287,10 +402,12 @@ function meramotRiderMap() {
         async updateMyLocation() {
             if (!navigator.geolocation) {
                 this.errorMsg = 'Browser geolocation is not supported on this device.';
+                this.errorAction = '';
                 return;
             }
             this.updatingLocation = true;
             this.errorMsg = '';
+            this.errorAction = '';
 
             // Prefer the shared best-fix routine (waits for satellite GPS instead of the first coarse estimate)
             let pos;
@@ -320,15 +437,18 @@ function meramotRiderMap() {
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
                     },
                     body: JSON.stringify({ latitude: lat, longitude: lng })
                 });
+                const data = await resp.json().catch(() => ({}));
                 if (resp.ok) {
                     this.riderLat = lat;
                     this.riderLng = lng;
                     this.renderRiderPin();
                     this.map.flyTo([lat, lng], window.MeramotGeolocation ? window.MeramotGeolocation.zoomForAccuracy(pos.accuracy) : 16);
+                } else {
+                    this.handleHttpAuthError(resp, data, 'Could not sync GPS coordinates.');
                 }
             } catch (err) {
                 this.errorMsg = 'Could not sync GPS coordinates.';

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Controllers\ServicePackageController;
 use App\Models\Invoice;
+use App\Support\BdTime;
 
 /**
  * ============================================================================
@@ -61,7 +62,7 @@ class PdfInvoiceService
         $customerName = $this->cleanText($customer->name ?? 'Valued Customer');
         $customerEmail = $this->cleanText($customer->email ?? 'N/A');
         $customerPhone = $this->cleanText($customer->phone ?? ($req->contact_phone ?? 'N/A'));
-        $issuedDate = ($invoice->issued_at ?? $invoice->created_at ?? now())->format('d M Y, h:i A');
+        $issuedDate = BdTime::format($invoice->issued_at ?? $invoice->created_at ?? now(), 'd M Y, h:i A');
 
         $contentOps[] = $this->pdfText(48, 698, 'F2', 9, 'BILLED TO CUSTOMER', [0.129, 0.298, 0.204]);
         $contentOps[] = $this->pdfText(48, 683, 'F2', 11, $customerName, [0.09, 0.21, 0.15]);
@@ -184,16 +185,16 @@ class PdfInvoiceService
                 $iw = $issuedWarranties->first();
                 $warrantyNote = 'Warranty Cert: ' . (int) $iw->duration_days . ' days - '
                     . mb_substr($this->cleanText((string) ($iw->item_title ?: 'Covered Item')), 0, 32)
-                    . ' (Ends: ' . (optional($iw->expires_at)->format('d M Y') ?: 'N/A') . ', ' . strtoupper((string) $iw->status) . ')';
+                    . ' (Ends: ' . BdTime::format($iw->expires_at, 'd M Y', 'N/A') . ', ' . strtoupper((string) $iw->status) . ')';
             } else {
                 $maxExpiry = $issuedWarranties->pluck('expires_at')->filter()->max();
                 $firstTitle = mb_substr($this->cleanText((string) ($issuedWarranties->first()->item_title ?: 'Item')), 0, 26);
                 $warrantyNote = 'Warranty Certs (' . $issuedWarranties->count() . '): ' . $firstTitle . ' + '
                     . ($issuedWarranties->count() - 1) . ' more (Latest expiry: '
-                    . ($maxExpiry ? $maxExpiry->format('d M Y') : 'N/A') . ')';
+                    . BdTime::format($maxExpiry, 'd M Y', 'N/A') . ')';
             }
         } elseif ($warranty) {
-            $warrantyNote = 'Active Warranty: ' . (int) $warranty->duration_days . ' days coverage (Ends: ' . optional($warranty->ends_at)->format('d M Y') . '). ' . mb_substr($this->cleanText((string) ($warranty->details ?: $warranty->title)), 0, 68);
+            $warrantyNote = 'Active Warranty: ' . (int) $warranty->duration_days . ' days coverage (Ends: ' . BdTime::format($warranty->ends_at, 'd M Y', '') . '). ' . mb_substr($this->cleanText((string) ($warranty->details ?: $warranty->title)), 0, 68);
         } else {
             $warrantyNote = $isPureSparePart
                 ? 'Warranty Protection: Activated automatically upon verified spare parts delivery or pickup.'

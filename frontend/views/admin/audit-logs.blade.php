@@ -232,7 +232,7 @@ Controller: AuditLogController@index, exportCsv
                             };
                             $inspectPayload = [
                                 'id' => $audit->id,
-                                'timestamp' => $audit->created_at?->format('Y-m-d H:i:s'),
+                                'timestamp' => \App\Support\BdTime::format($audit->created_at, 'Y-m-d H:i:s', ''),
                                 'action' => $audit->action ?? 'SYSTEM_EVENT',
                                 'category' => $cat,
                                 'severity' => $sev,
@@ -245,7 +245,7 @@ Controller: AuditLogController@index, exportCsv
                         @endphp
                         <tr class="hover:bg-[var(--mint-100)]/40 transition {{ $isSuspicious ? 'bg-rose-50/40 dark:bg-rose-950/20' : '' }}">
                             <td class="px-5 py-3.5 text-[var(--muted-foreground)] whitespace-nowrap text-[11px] tabular-nums">
-                                <div>{{ $audit->created_at?->format('Y-m-d H:i:s') }}</div>
+                                <div>{{ \App\Support\BdTime::format($audit->created_at, 'Y-m-d H:i:s') }}</div>
                                 <span class="text-[10px] opacity-75">#{{ str_pad((string) $audit->id, 4, '0', STR_PAD_LEFT) }}</span>
                             </td>
                             <td class="px-5 py-3.5 whitespace-nowrap">

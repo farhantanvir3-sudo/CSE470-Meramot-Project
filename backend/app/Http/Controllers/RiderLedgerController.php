@@ -7,7 +7,9 @@ use App\Models\DeliveryJob;
 use App\Models\RiderEarnings;
 use App\Models\VendorPayout;
 use App\Services\MultiChannelNotificationService;
+use App\Support\BdTime;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -35,8 +37,8 @@ class RiderLedgerController extends Controller
         $user = $request->user();
         if (!$user) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Authentication required.'], 401)
-                : redirect('/delivery/login');
+                ? response()->json(['message' => 'Please sign in again.'], 401)
+                : redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         if ($user->role === 'admin') {
@@ -46,21 +48,53 @@ class RiderLedgerController extends Controller
             if (!$agent) {
                 return $request->expectsJson()
                     ? response()->json(['message' => 'Approved active courier credentials are required.'], 403)
-                    : redirect('/delivery/login')->with('warning', 'Approved active courier credentials are required.');
+                    : redirect('/delivery/login')->with('warning', 'Please sign in again.');
             }
         }
 
+        $totalEarned = 0.0;
+        $unsettledBalance = 0.0;
+        $pendingWithdrawal = 0.0;
+        $settledBalance = 0.0;
+        $totalCompletedTrips = 0;
+
+        if ($agent) {
+            $aggRows = RiderEarnings::where('delivery_agent_id', $agent->id)
+                ->selectRaw("LOWER(COALESCE(payout_status, 'unpaid')) as ps, COUNT(*) as cnt, COALESCE(SUM(total_earned), 0) as sum_amt")
+                ->groupByRaw("LOWER(COALESCE(payout_status, 'unpaid'))")
+                ->get();
+
+            foreach ($aggRows as $row) {
+                $amt = (float) $row->sum_amt;
+                $cnt = (int) $row->cnt;
+                $totalEarned += $amt;
+                $totalCompletedTrips += $cnt;
+                match ((string) $row->ps) {
+                    'unpaid' => $unsettledBalance += $amt,
+                    'requested' => $pendingWithdrawal += $amt,
+                    'settled' => $settledBalance += $amt,
+                    default => null,
+                };
+            }
+        }
+
+        $totalEarned = round($totalEarned, 2);
+        $unsettledBalance = round($unsettledBalance, 2);
+        $pendingWithdrawal = round($pendingWithdrawal, 2);
+        $settledBalance = round($settledBalance, 2);
+        $minThreshold = self::MIN_PAYOUT_THRESHOLD;
+        $canWithdraw = (bool) ($agent && $unsettledBalance >= $minThreshold);
+
         $earnings = $agent
             ? RiderEarnings::with(['deliveryJob.repairRequest'])
-                ->where('delivery_agent_id', $agent->id)
-                ->orderByDesc('id')
-                ->get()
-            : collect();
-
-        $totalEarned = round((float) $earnings->sum('total_earned'), 2);
-        $unsettledBalance = round((float) $earnings->where('payout_status', 'unpaid')->sum('total_earned'), 2);
-        $pendingWithdrawal = round((float) $earnings->where('payout_status', 'requested')->sum('total_earned'), 2);
-        $settledBalance = round((float) $earnings->where('payout_status', 'settled')->sum('total_earned'), 2);
+                ->leftJoin('delivery_jobs', 'delivery_jobs.id', '=', 'rider_earnings.delivery_job_id')
+                ->where('rider_earnings.delivery_agent_id', $agent->id)
+                ->select('rider_earnings.*')
+                ->orderByRaw('COALESCE(delivery_jobs.delivered_at, rider_earnings.created_at) DESC')
+                ->orderByDesc('rider_earnings.id')
+                ->paginate(12)
+                ->withQueryString()
+            : new LengthAwarePaginator([], 0, 12);
 
         $payoutHistory = $agent
             ? VendorPayout::where('delivery_agent_id', $agent->id)->orderByDesc('id')->get()
@@ -77,8 +111,6 @@ class RiderLedgerController extends Controller
             : collect();
         $codCashHeldTotal = round((float) $pendingCodJobs->sum('cod_amount'), 2);
 
-        $minThreshold = self::MIN_PAYOUT_THRESHOLD;
-
         return view('delivery.earnings', compact(
             'agent',
             'earnings',
@@ -86,6 +118,8 @@ class RiderLedgerController extends Controller
             'unsettledBalance',
             'pendingWithdrawal',
             'settledBalance',
+            'totalCompletedTrips',
+            'canWithdraw',
             'payoutHistory',
             'pendingCodJobs',
             'codCashHeldTotal',
@@ -102,15 +136,15 @@ class RiderLedgerController extends Controller
         $user = $request->user();
         if (!$user) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Authentication required.'], 401)
-                : redirect('/delivery/login');
+                ? response()->json(['message' => 'Please sign in again.'], 401)
+                : redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         $agent = app(DeliveryPortalController::class)->resolveAuthenticatedAgent($request);
         if (!$agent) {
             return $request->expectsJson()
                 ? response()->json(['message' => 'Approved active courier credentials are required.'], 403)
-                : redirect('/delivery/login')->with('error', 'Only approved active delivery partners can update courier wallet settings.');
+                : redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         $validated = $request->validate([
@@ -138,8 +172,8 @@ class RiderLedgerController extends Controller
         $user = $request->user();
         if (!$user) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Authentication required.'], 401)
-                : redirect('/delivery/login');
+                ? response()->json(['message' => 'Please sign in again.'], 401)
+                : redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         if ($user->role === 'admin') {
@@ -151,7 +185,7 @@ class RiderLedgerController extends Controller
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Approved active courier credentials are required.'], 403);
             }
-            return redirect('/delivery/login')->with('error', 'Your courier account must be approved and active before requesting withdrawals.');
+            return redirect('/delivery/login')->with('warning', 'Please sign in again.');
         }
 
         $validated = $request->validate([
