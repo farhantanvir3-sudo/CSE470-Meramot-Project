@@ -24,6 +24,18 @@ class AIChatTest extends TestCase
     }
 
     /** @test */
+    public function it_renders_cancel_prompt_controls_on_ai_chat_interface()
+    {
+        $response = $this->get('/ai-consultant/chat');
+
+        $response->assertStatus(200);
+        $response->assertSee('data-ai-cancel-prompt', false);
+        $response->assertSee('data-ai-cancel-inline', false);
+        $response->assertSee('cancelPrompt(', false);
+        $response->assertSee('AbortController', false);
+    }
+
+    /** @test */
     public function it_sends_message_to_ai_microservice()
     {
         Http::fake([

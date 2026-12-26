@@ -11,6 +11,7 @@
 </script>
 <div
     class="mx-auto max-w-6xl px-2 py-2 sm:px-4 sm:py-5 md:px-6"
+    @keydown.escape.window="if (loading && !lightboxImage && !viewingDraft) { cancelPrompt(); }"
     x-data="{
         isLoggedIn: @json(auth()->check()),
         storageKey: 'meramot-ai-chat-sessions',
@@ -22,6 +23,9 @@
         category: 'Auto',
         categoryManuallySet: false,
         loading: false,
+        abortController: null,
+        activeRequestSeq: 0,
+        activeRequestContext: null,
         historyOpen: false,
         historyError: '',
         userLat: null,
@@ -55,6 +59,16 @@
 
             window.addEventListener('meramot-ai-online', () => {
                 this.setOnlineStatus();
+            });
+            window.addEventListener('pagehide', () => {
+                if (this.abortController) {
+                    this.cancelPrompt({ restoreDraft: false });
+                }
+            });
+            window.addEventListener('meramot-softnav-start', () => {
+                if (this.abortController) {
+                    this.cancelPrompt({ restoreDraft: false });
+                }
             });
 
             try {
@@ -655,6 +669,9 @@
         },
 
         selectSession(id) {
+            if (this.loading || this.abortController) {
+                this.cancelPrompt({ restoreDraft: false });
+            }
             this.activeChatId = id;
             const found = this.sessions.find(s => String(s.id) === String(id));
             this.category = (found && found.device_category) ? found.device_category : 'Auto';
@@ -667,6 +684,9 @@
         },
 
         createNewChat() {
+            if (this.loading || this.abortController) {
+                this.cancelPrompt({ restoreDraft: false });
+            }
             const id = this.isLoggedIn ? ('draft-chat-' + Date.now()) : ('guest-chat-' + Date.now());
             this.category = 'Auto';
             this.categoryManuallySet = false;
@@ -684,6 +704,9 @@
         },
 
         async deleteSession(id) {
+            if (String(this.activeChatId) === String(id) && (this.loading || this.abortController)) {
+                this.cancelPrompt({ restoreDraft: false });
+            }
             if (this.isLoggedIn && !String(id).startsWith('draft-chat')) {
                 try {
                     const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
@@ -961,16 +984,60 @@
             this.sendMsg();
         },
 
+        cancelPrompt(options = {}) {
+            const { restoreDraft = true } = options;
+            if (!this.loading && !this.abortController) return;
+
+            const ctx = this.activeRequestContext;
+            this.activeRequestSeq++;
+            const controller = this.abortController;
+            this.abortController = null;
+            this.loading = false;
+            this.activeRequestContext = null;
+
+            if (controller) {
+                try { controller.abort(); } catch (e) {}
+            }
+
+            if (ctx && ctx.chat && Array.isArray(ctx.chat.messages)) {
+                const lastIdx = ctx.chat.messages.length - 1;
+                if (lastIdx === ctx.userMsgIndex && ctx.chat.messages[lastIdx]?.role === 'user') {
+                    ctx.chat.messages.splice(lastIdx, 1);
+                }
+                const hasUserMsgs = ctx.chat.messages.some(m => m && m.role === 'user');
+                if (ctx.titleBefore && !hasUserMsgs) {
+                    ctx.chat.title = ctx.titleBefore;
+                }
+                if (restoreDraft) {
+                    if (!this.userInput.trim() && ctx.text) {
+                        this.userInput = ctx.text;
+                    }
+                    if (this.pendingImages.length === 0 && Array.isArray(ctx.pendingImagesSnapshot) && ctx.pendingImagesSnapshot.length > 0) {
+                        this.pendingImages = ctx.pendingImagesSnapshot;
+                    }
+                }
+            }
+
+            this.saveGuestStorage();
+            if (restoreDraft) {
+                this.$nextTick(() => {
+                    this.$refs.chatTextarea?.focus();
+                });
+            }
+        },
+
         async sendMsg() {
             const text = this.userInput.trim();
             const hasImages = this.pendingImages.length > 0;
             if ((!text && !hasImages) || this.loading) return;
 
             this.uploadError = '';
-            const filesToSend = this.pendingImages.map(p => p.file);
-            const localPreviews = this.pendingImages.map(p => p.dataUrl || p.previewUrl);
+            const pendingImagesSnapshot = this.pendingImages.slice();
+            const filesToSend = pendingImagesSnapshot.map(p => p.file);
+            const localPreviews = pendingImagesSnapshot.map(p => p.dataUrl || p.previewUrl);
 
             let chat = this.activeChat;
+            const titleBefore = chat.title;
             if (!this.categoryManuallySet || this.category === 'Auto') {
                 const priorUserText = (chat.messages || []).filter(m => m && m.role === 'user').map(m => m.text).join(' ');
                 const detected = this.inferCategoryFromText(text) || this.inferCategoryFromText(priorUserText);
@@ -993,31 +1060,9 @@
                 return;
             }
             const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
-
-            // Materialize persistent session for authenticated users on first message
-            if (this.isLoggedIn && String(chat.id).startsWith('draft-chat')) {
-                try {
-                    const initialTitle = text ? (text.length > 38 ? text.slice(0, 38) + '...' : text) : 'Device Photo Diagnostic';
-                    const createRes = await fetch('/ai-consultant/sessions', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': csrf
-                        },
-                        body: JSON.stringify({
-                            title: initialTitle,
-                            device_category: this.category
-                        })
-                    });
-                    if (createRes.ok) {
-                        const created = await createRes.json();
-                        chat.id = created.id;
-                        chat.title = created.title;
-                        this.activeChatId = created.id;
-                    }
-                } catch (e) {}
-            }
+            const reqSeq = ++this.activeRequestSeq;
+            const controller = new AbortController();
+            this.abortController = controller;
 
             const userMsgIndex = chat.messages.length;
             chat.messages.push({ role: 'user', text, attachments: localPreviews });
@@ -1036,10 +1081,41 @@
             this.userInput = '';
             this.pendingImages = [];
             this.loading = true;
+            this.activeRequestContext = { seq: reqSeq, chat, userMsgIndex, text, pendingImagesSnapshot, titleBefore };
             this.saveGuestStorage();
             this.scrollToBottom();
 
             try {
+                // Materialize persistent session for authenticated users on first message
+                if (this.isLoggedIn && String(chat.id).startsWith('draft-chat')) {
+                    try {
+                        const initialTitle = text ? (text.length > 38 ? text.slice(0, 38) + '...' : text) : 'Device Photo Diagnostic';
+                        const createRes = await fetch('/ai-consultant/sessions', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrf
+                            },
+                            body: JSON.stringify({
+                                title: initialTitle,
+                                device_category: this.category
+                            }),
+                            signal: controller.signal
+                        });
+                        if (reqSeq !== this.activeRequestSeq || controller.signal.aborted) return;
+                        if (createRes.ok) {
+                            const created = await createRes.json();
+                            if (reqSeq !== this.activeRequestSeq || controller.signal.aborted) return;
+                            chat.id = created.id;
+                            chat.title = created.title;
+                            this.activeChatId = created.id;
+                        }
+                    } catch (e) {
+                        if (e?.name === 'AbortError' || reqSeq !== this.activeRequestSeq || controller.signal.aborted) return;
+                    }
+                }
+
                 let res;
                 if (filesToSend.length > 0) {
                     const formData = new FormData();
@@ -1061,7 +1137,8 @@
                             'Accept': 'application/json',
                             'X-CSRF-TOKEN': csrf
                         },
-                        body: formData
+                        body: formData,
+                        signal: controller.signal
                     });
                 } else {
                     const bodyPayload = {
@@ -1084,11 +1161,14 @@
                             'Accept': 'application/json',
                             'X-CSRF-TOKEN': csrf
                         },
-                        body: JSON.stringify(bodyPayload)
+                        body: JSON.stringify(bodyPayload),
+                        signal: controller.signal
                     });
                 }
+                if (reqSeq !== this.activeRequestSeq || controller.signal.aborted) return;
 
                 const data = await res.json().catch(() => ({}));
+                if (reqSeq !== this.activeRequestSeq || controller.signal.aborted) return;
                 if (res.status === 429 || data.quota_exceeded) {
                     const quotaMsg = data.quota_message || data.reply || 'Daily AI quota limit reached (HTTP 429) on Google Gemini Free Tier.';
                     this.applyOfflineStatus(data.reset_at || null, data.retry_after_seconds || null, data.eta_text || '');
@@ -1179,6 +1259,9 @@
                     });
                 }
             } catch (e) {
+                if (e?.name === 'AbortError' || reqSeq !== this.activeRequestSeq || controller.signal.aborted) {
+                    return;
+                }
                 const userMsgs = (chat.messages || []).filter(m => m && m.role === 'user');
                 const priorUserText = userMsgs.slice(0, -1).map(m => m.text || '').join(' ');
                 const fb = this.buildFallbackResponse(text, hasImages, userMsgs.length, null, priorUserText);
@@ -1188,9 +1271,13 @@
                     repairability: fb.repairability || null
                 });
             } finally {
-                this.loading = false;
-                this.saveGuestStorage();
-                this.scrollToBottom();
+                if (reqSeq === this.activeRequestSeq) {
+                    this.loading = false;
+                    this.abortController = null;
+                    this.activeRequestContext = null;
+                    this.saveGuestStorage();
+                    this.scrollToBottom();
+                }
             }
         },
 
@@ -1404,6 +1491,7 @@
         },
 
         quickPrompt(device, symptom) {
+            if (this.loading) return;
             this.category = device;
             this.categoryManuallySet = (device !== 'Auto');
             this.userInput = symptom;
@@ -2191,9 +2279,17 @@
                     <div class="h-8 w-8 rounded-full bg-white dark:bg-[#19281e] border border-[var(--border)] shadow-sm p-1 shrink-0 mt-0.5 flex items-center justify-center">
                         <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" class="h-full w-full object-contain">
                     </div>
-                    <div class="bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] rounded-lg rounded-tl-none px-4 py-2.5 text-xs italic flex items-center gap-2">
+                    <div class="bg-[var(--mint-100)] text-[var(--accent-dark)] border border-[var(--border)] rounded-lg rounded-tl-none px-4 py-2.5 text-xs flex flex-wrap items-center gap-2">
                         <i class="fa-solid fa-spinner fa-spin"></i>
-                        <span data-i18n="analyzing_symptoms">Analyzing device symptoms &amp; matching workshops...</span>
+                        <span data-i18n="analyzing_symptoms" class="italic">Analyzing device symptoms &amp; matching workshops...</span>
+                        <button
+                            type="button"
+                            @click="cancelPrompt()"
+                            data-ai-cancel-inline
+                            class="ml-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline shrink-0 cursor-pointer"
+                        >
+                            Cancel
+                        </button>
                     </div>
                 </div>
             </div>
@@ -2273,6 +2369,7 @@
                     <!-- Textarea -->
                     <textarea
                         rows="2"
+                        x-ref="chatTextarea"
                         x-model="userInput"
                         @keydown="handleKeydown($event)"
                         @paste="handlePaste($event)"
@@ -2298,11 +2395,24 @@
                         </div>
                         <button
                             type="submit"
-                            :disabled="loading || (!userInput.trim() && pendingImages.length === 0)"
+                            x-show="!loading"
+                            :disabled="!userInput.trim() && pendingImages.length === 0"
                             class="meramot-btn-primary !px-4 !py-1.5 text-xs font-bold shrink-0"
                         >
-                            <span x-text="loading ? 'Analyzing...' : 'Diagnose'">Diagnose</span>
+                            <span>Diagnose</span>
                             <i class="fa-solid fa-paper-plane text-[10px]"></i>
+                        </button>
+                        <button
+                            type="button"
+                            x-show="loading"
+                            x-cloak
+                            @click="cancelPrompt()"
+                            data-ai-cancel-prompt
+                            aria-label="Cancel prompt"
+                            class="inline-flex items-center justify-center gap-1.5 rounded-full border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950 hover:bg-rose-100 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 px-4 py-1.5 text-xs font-bold shrink-0 transition cursor-pointer"
+                        >
+                            <i class="fa-solid fa-stop text-[10px]"></i>
+                            <span>Cancel</span>
                         </button>
                     </div>
                 </div>
@@ -2317,16 +2427,16 @@
                     <span data-i18n="quick_prompts">Common Symptom Prompts</span>
                 </h3>
                 <div class="space-y-2 text-xs">
-                    <button type="button" @click="quickPrompt('Phone', 'My iPhone screen is cracked and touch is unresponsive in the top corner')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
+                    <button type="button" :disabled="loading" @click="quickPrompt('Phone', 'My iPhone screen is cracked and touch is unresponsive in the top corner')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
                         "My iPhone screen is cracked &amp; unresponsive"
                     </button>
-                    <button type="button" @click="quickPrompt('Laptop', 'My MacBook Pro is overheating above 95°C and shutting down during heavy workloads')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
+                    <button type="button" :disabled="loading" @click="quickPrompt('Laptop', 'My MacBook Pro is overheating above 95°C and shutting down during heavy workloads')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
                         "MacBook Pro overheating and shutting down"
                     </button>
-                    <button type="button" @click="quickPrompt('Phone', 'My Galaxy S23 battery drains from 100% to 20% in two hours and feels warm')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
+                    <button type="button" :disabled="loading" @click="quickPrompt('Phone', 'My Galaxy S23 battery drains from 100% to 20% in two hours and feels warm')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
                         "Phone battery drains fast &amp; warms up"
                     </button>
-                    <button type="button" @click="quickPrompt('Laptop', 'Pani poreche laptop keyboard e, koyekta key kaj kore na')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
+                    <button type="button" :disabled="loading" @click="quickPrompt('Laptop', 'Pani poreche laptop keyboard e, koyekta key kaj kore na')" class="meramot-btn-secondary w-full !justify-start !text-left !px-4 !py-2.5 font-medium">
                         "Pani poreche keyboard e (Banglish)"
                     </button>
                 </div>
