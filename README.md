@@ -20,7 +20,7 @@
 
 ### Academic Context
 - **Course**: CSE 470: Software Engineering
-- **Faculty**: Nazmul Islam [NZU] | Section 06
+- **Faculty**: Nazmul Islam [NZU] | Section 02
 - **Project Window**: November 1, 2026 – December 20, 2026 (49 Days / 4 Sprints)
 
 ---
