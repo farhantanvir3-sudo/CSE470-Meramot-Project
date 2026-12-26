@@ -607,7 +607,8 @@ class SearchAndPerformanceOptimizationTest extends TestCase
         $iphoneParts = $this->get((string) $iphoneSmart->headers->get('Location'))->assertStatus(200);
         $iphoneParts->assertSee('data-search-alt-prompt', false);
         $iphoneParts->assertSee('data-alt-section="shops"', false);
-        $iphoneParts->assertSee('Did you mean to search for a shop?');
+        $iphoneParts->assertSee('Did you mean to search for a repair shop?');
+        $iphoneParts->assertSee('Search repair shops');
         $iphoneParts->assertSee(route('shops.index', ['q' => 'Iphone']), false);
 
         // Following that link redirects straight to /shops with matching shop

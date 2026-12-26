@@ -1607,8 +1607,8 @@ class MarketplaceSearchEngine
                 'url' => route('shops.index', $targetParams),
                 'count' => (int) $winner['count'],
                 'direct' => (bool) $winner['direct'],
-                'question' => 'Did you mean to search for a shop?',
-                'cta_label' => 'Search shops',
+                'question' => 'Did you mean to search for a repair shop?',
+                'cta_label' => 'Search repair shops',
                 'icon' => 'fa-store',
             ],
             'spare-parts' => [
