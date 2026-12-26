@@ -280,7 +280,7 @@
                 </div>
 
                 <!-- Row 3: Sort Tabs & Quick Filter Sliders -->
-                <div class="border-t border-[var(--border)]/60 pt-2 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 xl:gap-3 text-xs min-w-0">
+                <div class="border-t border-[var(--border)]/60 pt-2 flex flex-col gap-2 text-xs min-w-0">
                     <!-- Quick Sort Slider -->
                     <div class="flex items-center gap-1.5 min-w-0">
                         <span class="font-semibold text-[var(--foreground)] text-[10px] sm:text-[11px] uppercase tracking-wider shrink-0" data-i18n="sort_label">Sort:</span>
@@ -308,8 +308,8 @@
                     </div>
 
                     <!-- Quick Promo, Multi-Branch & Map Slider -->
-                    <div class="flex items-center gap-1.5 min-w-0 border-t border-[var(--border)]/60 pt-2 xl:border-t-0 xl:pt-0">
-                        <span class="xl:hidden font-semibold text-[var(--foreground)] text-[10px] uppercase tracking-wider shrink-0">
+                    <div class="flex items-center gap-1.5 min-w-0 border-t border-[var(--border)]/60 pt-2">
+                        <span class="font-semibold text-[var(--foreground)] text-[10px] uppercase tracking-wider shrink-0">
                             <i class="fa-solid fa-sliders text-[var(--accent-dark)] mr-1"></i>Filter:
                         </span>
                         @php

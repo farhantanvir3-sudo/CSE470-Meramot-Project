@@ -241,6 +241,12 @@
         #meramot-sandbox-otp-hud {
             z-index: 70;
         }
+        @media (max-width: 767px) {
+            .delivery-mobile-drawer-closed {
+                visibility: hidden;
+                pointer-events: none;
+            }
+        }
     </style>
 </head>
 <body class="min-h-[100dvh] flex flex-col md:flex-row bg-[var(--background)] text-[var(--foreground)] antialiased" x-data="{
@@ -375,7 +381,7 @@
 
     <aside
         class="fixed left-0 top-0 z-[110] flex h-screen w-[85vw] max-w-[290px] flex-col border-r border-[var(--border)] bg-[var(--card)] transition-transform duration-300 md:sticky md:top-0 md:w-[216px] lg:w-[256px] shrink-0 md:max-w-none md:translate-x-0"
-        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
+        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full delivery-mobile-drawer-closed md:translate-x-0'"
     >
         <div class="border-b border-[var(--border)] px-5 py-5 flex items-center justify-between gap-3">
             <a href="/delivery" class="block min-w-0">

@@ -247,8 +247,9 @@
                         <div class="meramot-console-tile p-3 sm:p-3.5 flex items-center justify-between gap-2.5">
                             <div class="min-w-0 flex-1">
                                 <div class="break-words font-bold text-[var(--foreground)]">{{ $agent->applicant_name ?: ($agent->user->name ?? 'Rider Applicant #' . $agent->id) }}</div>
-                                <div class="break-words text-[11px] text-[var(--muted-foreground)]">
-                                    NID: <span class="font-mono">{{ $agent->nid_number }}</span> • License: <span class="font-mono">{{ $agent->license_number }}</span> ({{ ucfirst($agent->vehicle_type) }})
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--muted-foreground)]">
+                                    <span>NID: <span class="font-mono break-all">{{ $agent->nid_number }}</span></span>
+                                    <span>License: <span class="font-mono break-all">{{ $agent->license_number }}</span> ({{ ucfirst($agent->vehicle_type) }})</span>
                                 </div>
                             </div>
                             <a href="/admin/delivery-agents/pending" class="meramot-btn-secondary shrink-0 px-3 py-1 text-[11px]">

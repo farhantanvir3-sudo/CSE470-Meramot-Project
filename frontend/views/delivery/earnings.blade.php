@@ -285,14 +285,14 @@ Controller: RiderLedgerController@index, savePayoutSettings, requestPayout
                             : ($pStatus === 'requested' ? 'bg-sky-100 border-sky-300 text-sky-900' : 'bg-amber-100 border-amber-300 text-amber-900');
                     @endphp
                     <div class="meramot-console-tile flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 text-xs">
-                        <div class="min-w-0">
+                        <div class="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span class="font-bold text-[var(--foreground)]">Delivery Trip #{{ $row->delivery_job_id }}</span>
                             @if($row->deliveryJob?->direction)
-                                <span class="ml-1.5 text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">{{ $row->deliveryJob->direction }}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">{{ $row->deliveryJob->direction }}</span>
                             @endif
-                            <span class="ml-2 text-[var(--muted-foreground)] tabular-nums">{{ BdTime::format($row->deliveryJob?->delivered_at ?? $row->created_at) }}</span>
+                            <span class="text-[var(--muted-foreground)] tabular-nums">{{ BdTime::format($row->deliveryJob?->delivered_at ?? $row->created_at) }}</span>
                             @if((float) $row->bonus_amount > 0)
-                                <span class="ml-2 text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">(Base ৳{{ number_format((float) $row->trip_fee, 0) }} + Express Bonus ৳{{ number_format((float) $row->bonus_amount, 0) }})</span>
+                                <span class="text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">(Base ৳{{ number_format((float) $row->trip_fee, 0) }} + Express Bonus ৳{{ number_format((float) $row->bonus_amount, 0) }})</span>
                             @endif
                         </div>
                         <div class="flex items-center gap-3 shrink-0">

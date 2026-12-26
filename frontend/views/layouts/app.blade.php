@@ -620,7 +620,7 @@
                                 @keydown.escape="close()"
                                 placeholder="Search spare parts, workshops, or fixed packages..."
                                 data-i18n-placeholder="search_header_placeholder"
-                                class="w-full rounded-full border border-[var(--border)] bg-white/90 dark:bg-[var(--mint-100)] py-2 pl-4 pr-16 text-[0.875rem] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--tile-border-hover)]"
+                                class="w-full rounded-full border border-[var(--border)] bg-white/90 dark:bg-[var(--mint-100)] py-2 pl-4 pr-20 text-[0.875rem] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--tile-border-hover)]"
                             />
                             <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                                 <button type="button"
