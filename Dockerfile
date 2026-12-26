@@ -9,7 +9,7 @@ RUN npm install
 
 COPY frontend/ ./
 COPY backend/ ../backend/
-RUN npm run build:css && npm run build:app-css
+RUN npm run build:css && npm run build:app-css && npm run build:minify
 
 # ==============================================================================
 # Stage 2: Production PHP 8.2 + Apache Web Server (Laravel 10 MVC + Blade)
@@ -43,10 +43,12 @@ COPY --from=frontend-builder /app/frontend/public/dist/styles.css ./frontend/pub
 COPY --from=frontend-builder /app/frontend/src/styles/compiled.css ./frontend/src/styles/compiled.css
 COPY backend/ ./backend/
 
-# Mirror immutable frontend JS/CSS directly into Apache docroot so static assets bypass PHP boot
+# Mirror minified frontend JS/CSS directly into Apache docroot so static assets bypass PHP boot
+COPY --from=frontend-builder /app/frontend/public/dist/js/ ./backend/public/js/
+COPY --from=frontend-builder /app/frontend/public/dist/styles/app-shell.css ./backend/public/styles/app-shell.css
 RUN mkdir -p backend/public/js backend/public/styles \
-    && cp -f frontend/js/*.js backend/public/js/ \
-    && cp -f frontend/src/styles/*.css backend/public/styles/
+    && cp -f frontend/src/styles/compiled.css backend/public/styles/compiled.css \
+    && cp -f frontend/src/styles/main.css backend/public/styles/main.css
 
 # Install PHP dependencies in backend/
 WORKDIR /var/www/meramot/backend

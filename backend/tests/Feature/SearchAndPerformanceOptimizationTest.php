@@ -630,4 +630,36 @@ class SearchAndPerformanceOptimizationTest extends TestCase
         $uniqueSkuResp = $this->get('/spare-parts?q=SP-SKU-99881')->assertStatus(200);
         $uniqueSkuResp->assertDontSee('data-search-alt-prompt', false);
     }
+
+    /** @test */
+    public function lighthouse_seo_accessibility_and_logo_resize_improvements_are_active()
+    {
+        // 1. Valid robots.txt served as plain text (never HTML fallback)
+        $robots = $this->get('/robots.txt')->assertStatus(200);
+        $this->assertStringContainsString('text/plain', strtolower((string) $robots->headers->get('Content-Type')));
+        $this->assertStringContainsString('User-agent: *', $robots->getContent());
+        $this->assertStringNotContainsString('<!DOCTYPE', $robots->getContent());
+
+        // 2. Homepage SEO, pinned Alpine, sized footer logo & heading hierarchy (no footer <h5>)
+        $home = $this->get('/')->assertStatus(200);
+        $html = $home->getContent();
+        $this->assertStringContainsString('<meta name="description"', $html);
+        $this->assertStringContainsString('alpinejs@3.14.9/dist/cdn.min.js', $html);
+        $this->assertStringContainsString('width="74" height="40"', $html);
+        $this->assertStringContainsString('width="36" height="36"', $html);
+        $this->assertStringNotContainsString('<h5 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]"', $html);
+
+        // 3. Shop logo media proxy supports optional ?w=128 with immutable caching headers
+        [, , $shop] = $this->createApprovedShopFixture(
+            'Resized Logo Hub',
+            'Dhaka',
+            'data:image/png;base64,' . self::ONE_BY_ONE_PNG_BASE64
+        );
+        $resizedResp = $this->get("/media/shops/{$shop->id}/logo?v=abc123&w=128")->assertStatus(200);
+        $this->assertStringStartsWith('image/', strtolower((string) $resizedResp->headers->get('Content-Type')));
+        $cc = strtolower((string) $resizedResp->headers->get('Cache-Control'));
+        $this->assertStringContainsString('max-age=31536000', $cc);
+        $this->assertStringContainsString('immutable', $cc);
+        $this->assertNotEmpty($resizedResp->headers->get('ETag'));
+    }
 }

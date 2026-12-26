@@ -8,6 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="description" content="@yield('meta_description', 'Meramot (মেরামত) — Verified electronic repair workshops, doorstep courier pickup, spare parts with installation, fixed-price packages, and Mistri AI diagnostics across Bangladesh.')">
     <title>@yield('title', 'Meramot (মেরামত) — Digital Electronic Repair Marketplace')</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
     <link rel="shortcut icon" type="image/svg+xml" href="/favicon.svg?v=2">
@@ -78,7 +79,8 @@
         <script defer src="https://js.pusher.com/8.4.0/pusher.min.js"></script>
         <script defer src="/js/realtime.js?v={{ $realtimeJsVer }}"></script>
     @endif
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
     
     @php
         $isDevMode = \App\Services\SandboxDemoService::isDevModeEnabled();
@@ -1442,53 +1444,53 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-12 gap-x-6 gap-y-7 mb-8">
                 <div class="col-span-2 sm:col-span-3 lg:col-span-4 pb-5 border-b border-[var(--border)]/60 lg:border-b-0 lg:pb-0 lg:pr-6">
-                    <img src="/images/meramot.svg" alt="Meramot" loading="lazy" decoding="async" class="h-9 sm:h-10 w-auto mb-2.5">
+                    <img src="/images/meramot.svg" alt="Meramot" width="74" height="40" loading="lazy" decoding="async" class="h-9 sm:h-10 w-auto mb-2.5">
                     <p class="leading-relaxed max-w-md text-[var(--muted-foreground)]" data-i18n="footer_tagline">
                         Bangladesh's premier digital electronics repair marketplace connecting device owners with vetted local workshops and tracked doorstep couriers.
                     </p>
                 </div>
                 <div class="col-span-1 lg:col-span-2">
-                    <h5 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]" data-i18n="popular_services">Popular Services</h5>
-                    <ul class="space-y-1.5">
-                        <li><a href="/shops?q=screen" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="srv_screen">Screen Replacement</a></li>
-                        <li><a href="/shops?q=battery" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="srv_battery">Battery Replacement</a></li>
-                        <li><a href="/shops?q=motherboard" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="srv_logic_board">Logic Board Diagnostics</a></li>
-                        <li><a href="/shops?q=keyboard" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="srv_keyboard_port">Keyboard &amp; Port Repair</a></li>
+                    <h2 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]" data-i18n="popular_services">Popular Services</h2>
+                    <ul class="space-y-1">
+                        <li><a href="/shops?q=screen" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="srv_screen">Screen Replacement</a></li>
+                        <li><a href="/shops?q=battery" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="srv_battery">Battery Replacement</a></li>
+                        <li><a href="/shops?q=motherboard" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="srv_logic_board">Logic Board Diagnostics</a></li>
+                        <li><a href="/shops?q=keyboard" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="srv_keyboard_port">Keyboard &amp; Port Repair</a></li>
                     </ul>
                 </div>
                 <div class="col-span-1 lg:col-span-3">
-                    <h5 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]" data-i18n="service_hubs">Service Hubs</h5>
-                    <ul class="space-y-1.5">
-                        <li><a href="/shops?area=Banani" class="hover:text-[var(--foreground)] hover:underline transition">Banani DOHS &amp; Road 11</a></li>
-                        <li><a href="/shops?area=Gulshan" class="hover:text-[var(--foreground)] hover:underline transition">Gulshan 1 &amp; 2 Circle</a></li>
-                        <li><a href="/shops?area=Dhanmondi" class="hover:text-[var(--foreground)] hover:underline transition">Dhanmondi &amp; Panthapath</a></li>
-                        <li><a href="/shops?area=Uttara" class="hover:text-[var(--foreground)] hover:underline transition">Uttara Sector 3 &amp; 7</a></li>
+                    <h2 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]" data-i18n="service_hubs">Service Hubs</h2>
+                    <ul class="space-y-1">
+                        <li><a href="/shops?area=Banani" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition">Banani DOHS &amp; Road 11</a></li>
+                        <li><a href="/shops?area=Gulshan" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition">Gulshan 1 &amp; 2 Circle</a></li>
+                        <li><a href="/shops?area=Dhanmondi" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition">Dhanmondi &amp; Panthapath</a></li>
+                        <li><a href="/shops?area=Uttara" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition">Uttara Sector 3 &amp; 7</a></li>
                     </ul>
                 </div>
                 <div class="col-span-2 sm:col-span-1 lg:col-span-3">
                     @if($isDevMode)
-                        <h5 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]">Academic Course Work</h5>
+                        <h2 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]">Academic Course Work</h2>
                         <p class="mb-1.5">CSE 470: Software Engineering (Section 06)</p>
                         <p>Faculty: <strong>Nazmul Islam [NZU]</strong></p>
                         <p class="mt-2 text-[10px] text-emerald-800 font-bold">Strict MVC Architecture • Laravel 10 • FastAPI Microservice • PostgreSQL</p>
                     @else
-                        <h5 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]" data-i18n="customer_partner_hub">Customer &amp; Partner Hub</h5>
-                        <ul class="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1.5">
+                        <h2 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]" data-i18n="customer_partner_hub">Customer &amp; Partner Hub</h2>
+                        <ul class="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1">
                             @if(!$isAdminAuth && !$isVendorAuth && !$isRiderAuth && !$isBannedCustomer)
-                                <li><a href="/requests/create" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="post_repair_request">Post Repair Request</a></li>
+                                <li><a href="/requests/create" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="post_repair_request">Post Repair Request</a></li>
                             @endif
-                            <li><a href="/ai-consultant/chat" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="ai_fault_diagnostics">AI Fault Diagnostics</a></li>
-                            <li><a href="/packages/catalog" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="fixed_price_packages">Fixed-Price Packages</a></li>
-                            <li><a href="{{ route('about') }}" class="hover:text-[var(--foreground)] hover:underline transition">About Us</a></li>
+                            <li><a href="/ai-consultant/chat" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="ai_fault_diagnostics">AI Fault Diagnostics</a></li>
+                            <li><a href="/packages/catalog" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="fixed_price_packages">Fixed-Price Packages</a></li>
+                            <li><a href="{{ route('about') }}" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition">About Us</a></li>
                             @if($isVendorAuth)
-                                <li><a href="{{ $vendorWorkspaceUrl }}" class="font-semibold text-[var(--accent-dark)] hover:underline">{{ $vendorWorkspaceLabel }}</a></li>
+                                <li><a href="{{ $vendorWorkspaceUrl }}" class="inline-block py-1 font-semibold text-[var(--accent-dark)] hover:underline">{{ $vendorWorkspaceLabel }}</a></li>
                             @elseif($isRiderAuth)
-                                <li><a href="/delivery" class="font-semibold text-[var(--accent-dark)] hover:underline">Rider Dashboard</a></li>
+                                <li><a href="/delivery" class="inline-block py-1 font-semibold text-[var(--accent-dark)] hover:underline">Rider Dashboard</a></li>
                             @elseif($isAdminAuth)
-                                <li><a href="/admin" class="font-semibold text-[var(--accent-dark)] hover:underline">Admin Console</a></li>
+                                <li><a href="/admin" class="inline-block py-1 font-semibold text-[var(--accent-dark)] hover:underline">Admin Console</a></li>
                             @else
-                                <li><a href="/vendor/apply" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="register_partner_shop">Register as Partner Shop</a></li>
-                                <li><a href="{{ $isCustomerAuth ? '/delivery-agent/register' : '/delivery/login' }}" class="hover:text-[var(--foreground)] hover:underline transition">{{ $isCustomerAuth ? 'Become a Delivery Partner' : 'Delivery Partner Portal' }}</a></li>
+                                <li><a href="/vendor/apply" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="register_partner_shop">Register as Partner Shop</a></li>
+                                <li><a href="{{ $isCustomerAuth ? '/delivery-agent/register' : '/delivery/login' }}" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition">{{ $isCustomerAuth ? 'Become a Delivery Partner' : 'Delivery Partner Portal' }}</a></li>
                             @endif
                         </ul>
                     @endif
@@ -1496,20 +1498,20 @@
             </div>
             <div class="border-t border-[var(--border)] pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-center sm:text-left">
                 <p>&copy; 2026 Meramot (মেরামত) Digital Marketplace. All rights reserved.</p>
-                <div class="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-2">
-                    <a href="/shops" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="explore_all_shops">Explore All Shops</a>
-                    <a href="/spare-parts" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="spare_parts_market">Spare Parts Marketplace</a>
-                    <a href="/packages/catalog" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="service_packages">Service Packages</a>
+                <div class="flex flex-wrap items-center justify-center sm:justify-end gap-x-4 gap-y-1">
+                    <a href="/shops" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="explore_all_shops">Explore All Shops</a>
+                    <a href="/spare-parts" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="spare_parts_market">Spare Parts Marketplace</a>
+                    <a href="/packages/catalog" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="service_packages">Service Packages</a>
                     @if(!$isAdminAuth && !$isVendorAuth && !$isRiderAuth && !$isBannedCustomer)
-                        <a href="/requests/create" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="request_repair_short">Request Repair</a>
+                        <a href="/requests/create" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="request_repair_short">Request Repair</a>
                     @endif
-                    <a href="/ai-consultant/chat" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="ai_diagnostics">AI Diagnostics</a>
-                    <a href="{{ route('about') }}" class="hover:text-[var(--foreground)] hover:underline transition">About Us</a>
-                    <a href="/support" class="hover:text-[var(--foreground)] hover:underline transition" data-i18n="support_disputes">Support &amp; Disputes</a>
-                    <a href="/terms" class="hover:text-[var(--foreground)] hover:underline transition">Terms</a>
-                    <a href="/privacy" class="hover:text-[var(--foreground)] hover:underline transition">Privacy</a>
+                    <a href="/ai-consultant/chat" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="ai_diagnostics">AI Diagnostics</a>
+                    <a href="{{ route('about') }}" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition">About Us</a>
+                    <a href="/support" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition" data-i18n="support_disputes">Support &amp; Disputes</a>
+                    <a href="/terms" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition">Terms</a>
+                    <a href="/privacy" class="inline-block py-1 hover:text-[var(--foreground)] hover:underline transition">Privacy</a>
                     @if($canSeeDevControls)
-                        <a href="{{ request()->fullUrlWithQuery(['dev' => $isDevMode ? '0' : '1']) }}" class="text-[10px] text-[var(--muted-foreground)] opacity-40 hover:opacity-100 transition" title="Toggle developer presentation mode (Ctrl+Shift+D)">
+                        <a href="{{ request()->fullUrlWithQuery(['dev' => $isDevMode ? '0' : '1']) }}" class="inline-block py-1 text-[10px] text-[var(--muted-foreground)] opacity-40 hover:opacity-100 transition" title="Toggle developer presentation mode (Ctrl+Shift+D)">
                             <i class="fa-solid fa-code"></i> {{ $isDevMode ? 'Dev Mode (ON)' : 'Dev' }}
                         </a>
                     @endif
@@ -1717,7 +1719,7 @@
                 class="group flex items-center gap-2.5 sm:gap-3 rounded-full bg-white/95 dark:bg-gradient-to-r dark:from-[#4ade80] dark:via-[#6ee787] dark:to-[#9ef09a] backdrop-blur-md text-[var(--foreground)] dark:text-[#071a0e] p-1.5 sm:pl-2 sm:pr-4 sm:py-1.5 border border-[var(--accent-dark)]/25 dark:border-[#86efac]/45 shadow-[0_8px_20px_-8px_rgba(18,52,35,0.28)] dark:shadow-[0_6px_14px_-6px_rgba(74,222,128,0.22),0_4px_12px_rgba(0,0,0,0.45)] hover:shadow-[0_12px_24px_-8px_rgba(18,52,35,0.34)] dark:hover:shadow-[0_10px_20px_-6px_rgba(74,222,128,0.32),0_6px_16px_rgba(0,0,0,0.5)] hover:border-[var(--accent-dark)]/50 dark:hover:brightness-105 transition-all duration-200"
             >
                 <div class="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#e7f8ec] to-[#d0f0da] dark:bg-none dark:bg-[#0d2215] ring-1 ring-[var(--accent-dark)]/15 dark:ring-[#071a0e]/25 shadow-inner shrink-0">
-                    <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" draggable="false" class="h-9 w-9 object-contain transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
+                    <img src="/images/mistri-ai-avatar.png" alt="Mistri AI" width="36" height="36" loading="lazy" decoding="async" draggable="false" class="h-9 w-9 object-contain transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
                     <span
                         :class="aiOnline ? 'bg-emerald-500 dark:bg-[#4ade80]' : 'bg-rose-500'"
                         class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#0d2215] transition-colors"

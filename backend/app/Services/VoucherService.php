@@ -230,7 +230,7 @@ class VoucherService
         if (!app()->environment('testing')) {
             return \Illuminate\Support\Facades\Cache::remember(
                 'meramot.home.offer_cards.v1',
-                60,
+                300,
                 fn () => $this->computeHomepageOfferCards()
             );
         }

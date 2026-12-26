@@ -62,10 +62,15 @@
                         <a href="/shops/{{ $shop->slug }}" class="meramot-shop-tile group flex h-full flex-col justify-between p-4 md:p-5 min-w-0">
                             <div>
                                 <div class="flex items-start gap-3.5">
-                                    @php $shopLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
+                                    @php
+                                        $shopLogoSrc = $shop->display_logo_src ?? $shop->logo_url;
+                                        if ($shopLogoSrc && str_contains($shopLogoSrc, '/media/shops/')) {
+                                            $shopLogoSrc .= (str_contains($shopLogoSrc, '?') ? '&' : '?') . 'w=128';
+                                        }
+                                    @endphp
                                     <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] border border-[var(--border)] bg-[var(--mint-100)] text-lg font-bold text-[var(--accent-dark)] overflow-hidden md:h-14 md:w-14">
                                         @if($shopLogoSrc)
-                                            <img src="{{ $shopLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover group-hover:scale-105 transition duration-300">
+                                            <img src="{{ $shopLogoSrc }}" alt="{{ $shop->name }}" width="56" height="56" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover group-hover:scale-105 transition duration-300">
                                         @else
                                             {{ strtoupper(substr($shop->name, 0, 1)) }}
                                         @endif
@@ -153,11 +158,16 @@
                     @endphp
                     <a href="/shops/{{ $shop->slug }}" class="meramot-shop-tile group relative flex flex-col justify-between p-3.5 min-h-[152px] min-w-0">
                         <!-- Top Row: Logo & Rating -->
-                        @php $mobLogoSrc = $shop->display_logo_src ?? $shop->logo_url; @endphp
+                        @php
+                            $mobLogoSrc = $shop->display_logo_src ?? $shop->logo_url;
+                            if ($mobLogoSrc && str_contains($mobLogoSrc, '/media/shops/')) {
+                                $mobLogoSrc .= (str_contains($mobLogoSrc, '?') ? '&' : '?') . 'w=128';
+                            }
+                        @endphp
                         <div class="flex items-start justify-between gap-2">
                             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] border border-[var(--border)] bg-[var(--mint-100)] text-xs font-bold text-[var(--accent-dark)] overflow-hidden">
                                 @if($mobLogoSrc)
-                                    <img src="{{ $mobLogoSrc }}" alt="{{ $shop->name }}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover group-hover:scale-105 transition duration-300">
+                                    <img src="{{ $mobLogoSrc }}" alt="{{ $shop->name }}" width="36" height="36" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/images/meramot.svg';" class="h-full w-full object-cover group-hover:scale-105 transition duration-300">
                                 @else
                                     {{ strtoupper(substr($shop->name, 0, 1)) }}
                                 @endif
@@ -279,6 +289,8 @@
                             @endif
                             <img src="{{ $part->image_url ?: $part->fallbackImageUrl() }}"
                                  alt="{{ $part->title }}"
+                                 width="320"
+                                 height="228"
                                  loading="lazy"
                                  decoding="async"
                                  onerror="this.onerror=null;this.src='{{ e($part->fallbackImageUrl()) }}';"

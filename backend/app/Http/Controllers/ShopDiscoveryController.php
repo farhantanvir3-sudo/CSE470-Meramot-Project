@@ -123,7 +123,7 @@ class ShopDiscoveryController extends Controller
 
         $publicBlocks = app()->environment('testing')
             ? $loadPublicBlocks()
-            : Cache::remember('meramot.home.public_blocks.v1', 120, $loadPublicBlocks);
+            : Cache::remember('meramot.home.public_blocks.v1', 300, $loadPublicBlocks);
 
         $featuredShops = $publicBlocks['featuredShops'];
         $popularPackages = $publicBlocks['popularPackages'];

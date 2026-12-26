@@ -64,6 +64,10 @@ Route::any('/media/{any?}', [MediaProxyController::class, 'notFound'])->where('a
 */
 
 Route::get('/healthz', [ShopDiscoveryController::class, 'healthz'])->name('healthz');
+Route::get('/robots.txt', function () {
+    $body = "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /vendor/\nDisallow: /delivery/\nDisallow: /api/\n";
+    return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'public, max-age=86400']);
+})->name('robots');
 
 Route::get('/', [ShopDiscoveryController::class, 'home'])->name('home');
 

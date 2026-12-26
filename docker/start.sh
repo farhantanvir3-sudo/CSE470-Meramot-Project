@@ -146,6 +146,16 @@ php artisan route:cache
 php artisan event:cache
 php artisan view:cache
 
+# Non-blocking warm-up so the very first homepage hit after deploy avoids cold Neon queries
+echo "Warming homepage public caches..."
+php -r '
+    require "vendor/autoload.php";
+    $app = require_once "bootstrap/app.php";
+    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+    app(\App\Http\Controllers\ShopDiscoveryController::class)->home(\Illuminate\Http\Request::create("/", "GET"));
+    echo "Homepage cache warmed.\n";
+' || true
+
 chown -R www-data:www-data /var/www/meramot/backend/storage /var/www/meramot/backend/bootstrap/cache /var/www/meramot/backend/.env
 chmod -R 775 /var/www/meramot/backend/storage /var/www/meramot/backend/bootstrap/cache
 
