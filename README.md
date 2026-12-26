@@ -4,7 +4,7 @@
 [![Database on Neon](https://img.shields.io/badge/Database-Neon_PostgreSQL_18-00e599?style=for-the-badge&logo=postgresql&logoColor=black)](https://cse470-meramot-project.onrender.com)
 [![BRAC University](https://img.shields.io/badge/BRAC_University-CSE470_Software_Engineering-0056b3?style=for-the-badge)](https://www.bracu.ac.bd/)
 [![Course Faculty](https://img.shields.io/badge/Faculty-Nazmul_Islam_[NZU]-blueviolet?style=for-the-badge)](#)
-[![Section](https://img.shields.io/badge/Section-06-orange?style=for-the-badge)](#)
+[![Section](https://img.shields.io/badge/Section-02-orange?style=for-the-badge)](#)
 [![Group](https://img.shields.io/badge/Group-06-green?style=for-the-badge)](#)
 
 > **🌐 Live Cloud Deployment (Render + Neon PostgreSQL 18):**  
