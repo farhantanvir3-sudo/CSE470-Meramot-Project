@@ -593,7 +593,11 @@ html.meramot-low-end .meramot-console-enter {
 }
 
 [x-data="meramotFloatingLauncher()"] {
-    z-index: 60;
+    z-index: 25;
+}
+
+[data-active-filter-bar]:has([aria-expanded="true"]) {
+    z-index: 30;
 }
 
 .meramot-sort-popover {

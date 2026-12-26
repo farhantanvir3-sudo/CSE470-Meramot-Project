@@ -2177,8 +2177,17 @@ window.meramotAppShell = function () {
                         window.addEventListener('resize', () => {
                             const s = this.btnSize();
                             const bm = this.bottomMargin();
-                            this.x = this.clamp(this.x, this.margin, window.innerWidth - s.w - this.margin);
-                            this.y = this.clamp(this.y, this.margin, window.innerHeight - s.h - bm);
+                            let hasSaved = false;
+                            try {
+                                hasSaved = Boolean(localStorage.getItem('meramot-ai-chat-position'));
+                            } catch (e) {}
+                            if (hasSaved) {
+                                this.x = this.clamp(this.x, this.margin, window.innerWidth - s.w - this.margin);
+                                this.y = this.clamp(this.y, this.margin, window.innerHeight - s.h - bm);
+                            } else {
+                                this.x = Math.max(this.margin, window.innerWidth - s.w - this.margin);
+                                this.y = Math.max(this.margin, window.innerHeight - s.h - bm);
+                            }
                         });
                         window.addEventListener('mousemove', (e) => {
                             if (!this.dragging) return;

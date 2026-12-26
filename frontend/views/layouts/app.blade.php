@@ -1703,8 +1703,8 @@
             @meramot-ai-online.window="syncStatus(true)"
             x-show="mounted"
             x-cloak
-            class="fixed z-[60]"
-            :style="`left: ${x}px; top: ${y}px;`"
+            class="fixed z-20"
+            :style="{ left: x + 'px', top: y + 'px' }"
         >
             <a
                 href="/ai-consultant/chat"
@@ -1731,7 +1731,9 @@
                         x-text="aiOnline ? 'Repair Assistant' : (aiEta ? ('Back in ' + aiEta) : 'Temporarily Offline')"
                     >Repair Assistant</p>
                 </div>
-                <i class="hidden sm:inline-flex fa-solid fa-chevron-right text-[10px] text-[var(--accent-dark)]/60 dark:text-[#071a0e]/75 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--accent-dark)] dark:group-hover:text-[#071a0e]"></i>
+                <span class="hidden sm:inline-flex items-center">
+                    <i class="fa-solid fa-chevron-right text-[10px] text-[var(--accent-dark)]/60 dark:text-[#071a0e]/75 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--accent-dark)] dark:group-hover:text-[#071a0e]"></i>
+                </span>
             </a>
         </div>
     @endif
