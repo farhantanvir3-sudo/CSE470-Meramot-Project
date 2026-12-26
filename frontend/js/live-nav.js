@@ -381,6 +381,7 @@
         if (!(input instanceof HTMLInputElement)) return;
         if (!['text', 'search', ''].includes((input.type || '').toLowerCase())) return;
         if (input.closest('.admin-col-popover')) return;
+        if (input.closest('[x-data^="meramotTypeahead"]')) return;
         if (input.dataset.liveDebounce === 'off') return;
 
         const form = input.form;

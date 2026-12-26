@@ -347,6 +347,7 @@ window.meramotAppShell = function () {
                 view: 'feed',
                 tab: 'all',
                 openMenuId: null,
+                menuStyle: {},
                 busy: false,
                 authenticated: Boolean(seed.authenticated),
                 role: seed.role || 'guest',
@@ -460,8 +461,27 @@ window.meramotAppShell = function () {
                     return catMuted + this.entityMutes.length;
                 },
 
-                toggleItemMenu(id) {
-                    this.openMenuId = this.openMenuId === id ? null : id;
+                toggleItemMenu(id, ev) {
+                    if (this.openMenuId === id) {
+                        this.openMenuId = null;
+                        return;
+                    }
+                    const btn = ev && ev.currentTarget ? ev.currentTarget : null;
+                    if (btn && typeof btn.getBoundingClientRect === 'function') {
+                        const rect = btn.getBoundingClientRect();
+                        const menuW = 208;
+                        const menuH = 160;
+                        const left = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8));
+                        const spaceBelow = window.innerHeight - rect.bottom;
+                        const top = spaceBelow < menuH && rect.top > menuH
+                            ? Math.max(8, rect.top - menuH)
+                            : Math.min(window.innerHeight - menuH - 8, rect.bottom + 6);
+                        this.menuStyle = {
+                            left: Math.round(left) + 'px',
+                            top: Math.round(top) + 'px',
+                        };
+                    }
+                    this.openMenuId = id;
                 },
 
                 openItem(item) {
@@ -2185,7 +2205,7 @@ window.meramotAppShell = function () {
                         }
                         const s = this.btnSize();
                         this.x = this.clamp(this.origX + (cx - this.startX), this.margin, window.innerWidth - s.w - this.margin);
-                        this.y = this.clamp(this.origY + (cy - this.startY), this.margin, window.innerHeight - s.h - this.margin);
+                        this.y = this.clamp(this.origY + (cy - this.startY), this.margin, window.innerHeight - s.h - this.bottomMargin());
                     },
                     stopDrag() {
                         if (!this.dragging) return;

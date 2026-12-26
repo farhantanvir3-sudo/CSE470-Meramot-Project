@@ -593,7 +593,7 @@
                                 placeholder="e.g. iPhone 13 Screen Replacement"
                                 class="meramot-input py-3"
                             >
-                            <div x-show="showSuggestions && serviceName.trim() !== '' && filteredSuggestions().length > 0" x-cloak class="absolute left-0 right-0 top-full z-20 mt-1 max-h-48 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--card)] p-1 shadow-lg">
+                            <div x-show="showSuggestions && serviceName.trim() !== '' && filteredSuggestions().length > 0" x-cloak class="absolute left-0 right-0 top-full z-40 mt-1 max-h-48 overflow-y-auto rounded-lg border border-[var(--border)] bg-[#f7fef4] dark:bg-[#141e18] p-1 shadow-lg">
                                 <template x-for="sug in filteredSuggestions()" :key="'dd-' + sug.name">
                                     <button
                                         type="button"

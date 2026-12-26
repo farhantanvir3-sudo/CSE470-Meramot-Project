@@ -88,10 +88,10 @@
         {{-- Matching Fixed Packages --}}
         <template x-if="packages.length > 0">
             <div
-                :class="primarySection === 'packages' ? 'order-1' : 'order-4 border-t border-emerald-900/10'"
-                class="py-1.5 bg-emerald-50/30"
+                :class="primarySection === 'packages' ? 'order-1' : 'order-4 border-t border-emerald-900/10 dark:border-[var(--border)]'"
+                class="py-1.5 meramot-suggest-tint"
             >
-                <div class="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70">
+                <div class="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70 dark:text-emerald-300/80">
                     Fixed Service Packages
                 </div>
                 <div class="px-1.5 space-y-0.5">
@@ -121,9 +121,9 @@
         <template x-if="categories.length > 0">
             <div
                 :class="primarySection === 'shops' || primarySection === 'packages' ? 'order-2' : 'order-1'"
-                class="px-3 pt-2.5 pb-2 border-b border-emerald-900/10 bg-emerald-50/40"
+                class="px-3 pt-2.5 pb-2 border-b border-emerald-900/10 dark:border-[var(--border)] meramot-suggest-tint"
             >
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70 mb-1.5">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70 dark:text-emerald-300/80 mb-1.5">
                     Categories
                 </div>
                 <div class="flex flex-wrap gap-1.5">
@@ -147,7 +147,7 @@
                 :class="primarySection === 'shops' || primarySection === 'packages' ? 'order-3' : 'order-2'"
                 class="py-1.5"
             >
-                <div class="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70">
+                <div class="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70 dark:text-emerald-300/80">
                     Spare Parts
                 </div>
                 <div class="px-1.5 space-y-0.5">
@@ -187,10 +187,10 @@
         {{-- Matching Repair Shops --}}
         <template x-if="shops.length > 0">
             <div
-                :class="primarySection === 'shops' ? 'order-1' : (primarySection === 'packages' ? 'order-4 border-t border-emerald-900/10' : 'order-3 border-t border-emerald-900/10')"
+                :class="primarySection === 'shops' ? 'order-1' : (primarySection === 'packages' ? 'order-4 border-t border-emerald-900/10 dark:border-[var(--border)]' : 'order-3 border-t border-emerald-900/10 dark:border-[var(--border)]')"
                 class="py-1.5"
             >
-                <div class="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70">
+                <div class="px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-900/70 dark:text-emerald-300/80">
                     Verified Repair Shops
                 </div>
                 <div class="px-1.5 space-y-0.5">

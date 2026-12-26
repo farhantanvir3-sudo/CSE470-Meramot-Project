@@ -566,3 +566,56 @@ html.meramot-low-end .meramot-console-enter {
     opacity: 1 !important;
     transform: none !important;
 }
+
+/* Guaranteed global layer hierarchy (below header z-[80], above page cards z-10..40) */
+.meramot-panel.z-40:focus-within {
+    z-index: 40;
+}
+
+.meramot-panel.z-50:focus-within {
+    z-index: 50;
+}
+
+.meramot-panel.z-\[111\]:focus-within {
+    z-index: 111;
+}
+
+.meramot-panel.z-\[141\]:focus-within {
+    z-index: 141;
+}
+
+#meramot-mobile-bottom-nav {
+    z-index: 75;
+}
+
+#meramot-sandbox-otp-hud {
+    z-index: 70;
+}
+
+[x-data="meramotFloatingLauncher()"] {
+    z-index: 60;
+}
+
+.meramot-sort-popover {
+    max-width: calc(100vw - 1.5rem);
+}
+
+.meramot-header-search-form {
+    width: 100%;
+    max-width: 100%;
+}
+
+@media (min-width: 1024px) {
+    .meramot-header-search-form {
+        flex: 1 1 0%;
+        max-width: 640px;
+    }
+}
+
+.meramot-suggest-tint {
+    background-color: rgba(236, 253, 245, 0.40);
+}
+
+.dark .meramot-suggest-tint {
+    background-color: rgba(26, 36, 30, 0.55);
+}

@@ -112,7 +112,7 @@
 </div>
 
 <!-- Main Body -->
-<div class="max-h-80 overflow-y-auto divide-y divide-[var(--border)]/70" @click="openMenuId = null">
+<div class="max-h-80 overflow-y-auto divide-y divide-[var(--border)]/70" @click="openMenuId = null" @scroll="openMenuId = null">
 
     <!-- Feed View -->
     <template x-if="view === 'feed'">
@@ -177,7 +177,7 @@
                         <div class="relative">
                             <button
                                 type="button"
-                                @click.stop="toggleItemMenu(item.id)"
+                                @click.stop="toggleItemMenu(item.id, $event)"
                                 class="flex h-7 w-7 items-center justify-center rounded-full text-[var(--muted-foreground)] hover:bg-[var(--mint-200)] hover:text-[var(--foreground)] transition"
                                 title="Notification options"
                                 aria-label="Notification options"
@@ -189,7 +189,9 @@
                                 x-show="openMenuId === item.id"
                                 x-cloak
                                 @click.stop
-                                class="absolute right-0 top-8 z-50 w-52 rounded-lg border border-[var(--border)] bg-[var(--card)] py-1 shadow-xl text-[11px]"
+                                @resize.window="openMenuId = null"
+                                :style="openMenuId === item.id ? menuStyle : {}"
+                                class="fixed z-[160] w-52 rounded-lg border border-[var(--border)] bg-[var(--card)] py-1 shadow-xl text-[11px]"
                             >
                                 <button
                                     type="button"

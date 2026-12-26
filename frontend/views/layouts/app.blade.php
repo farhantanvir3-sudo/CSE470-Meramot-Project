@@ -224,7 +224,7 @@
         <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 md:gap-4 md:px-6 md:py-5">
             
             <!-- ── Row 1: Logo + hamburger (mobile) / Logo + location + actions (desktop) ── -->
-            <div class="meramot-header-top-row relative z-30 flex items-center justify-between gap-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3 lg:gap-4">
+            <div class="meramot-header-top-row relative z-40 flex items-center justify-between gap-3 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3 lg:gap-4">
                 
                 <!-- Hamburger — mobile only -->
                 <button
@@ -384,6 +384,7 @@
                                 <div
                                     x-show="userMenuOpen"
                                     @click.away="userMenuOpen = false"
+                                    @keydown.escape.window="userMenuOpen = false"
                                     x-cloak
                                     class="absolute right-0 z-[90] mt-2 w-64 rounded-[20px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[#f7fef4] dark:bg-[#141e18] p-2 shadow-2xl text-sm"
                                 >
@@ -537,6 +538,7 @@
                             <div
                                 x-show="langMenuOpen"
                                 @click.away="langMenuOpen = false"
+                                @keydown.escape.window="langMenuOpen = false"
                                 x-cloak
                                 class="absolute right-0 z-[90] mt-2 w-44 rounded-[18px] border border-[var(--tile-border-idle)] dark:border-[var(--border)] bg-[#f7fef4] dark:bg-[#141e18] p-1.5 shadow-2xl text-sm"
                             >
@@ -578,8 +580,8 @@
             </div>
 
             <!-- ── Row 2: Mobile Location Button & Compact Search (Mobile Only) ── -->
-            <div class="relative z-20 mt-1 md:mt-0 md:hidden">
-                <div class="flex items-center gap-2">
+            <div class="relative z-30 mt-1 md:mt-0 md:hidden">
+                <div class="relative flex items-center gap-2">
                     <button
                         type="button"
                         @click="openLocationModal()"
@@ -597,39 +599,41 @@
                           x-data="meramotTypeahead(@js(request('q', '')), @js($headerScope))"
                           @click.outside="close()"
                           @submit="close()"
-                          class="relative flex-1">
+                          class="flex-1 min-w-0">
                         @if(request('lat') && request('lng'))
                             <input type="hidden" name="lat" value="{{ request('lat') }}">
                             <input type="hidden" name="lng" value="{{ request('lng') }}">
                         @endif
-                        <input
-                            type="text"
-                            name="q"
-                            data-header-search-input
-                            value="{{ request('q') }}"
-                            x-model="query"
-                            autocomplete="off"
-                            @input.debounce.180ms="fetchSuggestions()"
-                            @focus="onFocus()"
-                            @keydown.down.prevent="moveSelection(1)"
-                            @keydown.up.prevent="moveSelection(-1)"
-                            @keydown.enter="onEnter($event)"
-                            @keydown.escape="close()"
-                            placeholder="Search spare parts, workshops, or fixed packages..."
-                            data-i18n-placeholder="search_header_placeholder"
-                            class="w-full rounded-full border border-[var(--border)] bg-white/90 dark:bg-[var(--mint-100)] py-2 pl-4 pr-16 text-[0.875rem] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--tile-border-hover)]"
-                        />
-                        <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                            <button type="button"
-                                    x-show="query.trim().length > 0"
-                                    x-cloak
-                                    @click="clearQuery($event)"
-                                    aria-label="Clear search"
-                                    class="flex h-7 w-7 items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
-                                    title="Clear search">✕</button>
-                            <button type="submit" aria-label="Search" class="flex h-7 px-3 items-center justify-center rounded-full bg-[var(--accent-dark)] text-xs text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
-                                <i class="fa-solid fa-magnifying-glass"></i>
-                            </button>
+                        <div class="relative">
+                            <input
+                                type="text"
+                                name="q"
+                                data-header-search-input
+                                value="{{ request('q') }}"
+                                x-model="query"
+                                autocomplete="off"
+                                @input.debounce.180ms="fetchSuggestions()"
+                                @focus="onFocus()"
+                                @keydown.down.prevent="moveSelection(1)"
+                                @keydown.up.prevent="moveSelection(-1)"
+                                @keydown.enter="onEnter($event)"
+                                @keydown.escape="close()"
+                                placeholder="Search spare parts, workshops, or fixed packages..."
+                                data-i18n-placeholder="search_header_placeholder"
+                                class="w-full rounded-full border border-[var(--border)] bg-white/90 dark:bg-[var(--mint-100)] py-2 pl-4 pr-16 text-[0.875rem] text-[var(--foreground)] shadow-sm outline-none placeholder:text-[var(--muted-foreground)] focus:border-[var(--tile-border-hover)]"
+                            />
+                            <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                                <button type="button"
+                                        x-show="query.trim().length > 0"
+                                        x-cloak
+                                        @click="clearQuery($event)"
+                                        aria-label="Clear search"
+                                        class="flex h-7 w-7 items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                                        title="Clear search">✕</button>
+                                <button type="submit" aria-label="Search" class="flex h-7 px-3 items-center justify-center rounded-full bg-[var(--accent-dark)] text-xs text-[var(--accent-foreground)] shadow-sm hover:opacity-90 transition">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                </button>
+                            </div>
                         </div>
                         @include('partials.search-suggest-dropdown')
                     </form>
@@ -637,7 +641,7 @@
             </div>
 
             <!-- ── Row 3: Category Tabs + Search (Desktop) ── -->
-            <div class="relative z-20 mt-1 flex flex-col gap-2 md:mt-0 md:flex-row md:items-center md:justify-between md:gap-4">
+            <div class="relative z-20 mt-1 flex flex-col gap-2 md:mt-0 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
                 @php
                     $activeCategory = request('category', '');
                     $isSparePartsNav = request()->is('spare-parts*') || $activeCategory === 'SPARE_PARTS';
@@ -689,7 +693,7 @@
                       x-data="meramotTypeahead(@js(request('q', '')), @js($headerScope))"
                       @click.outside="close()"
                       @submit="close()"
-                      class="relative hidden w-full min-w-0 md:block md:flex-1 md:max-w-[640px]">
+                      class="relative hidden w-full min-w-0 md:block meramot-header-search-form">
                     @if(request('lat') && request('lng'))
                         <input type="hidden" name="lat" value="{{ request('lat') }}">
                         <input type="hidden" name="lng" value="{{ request('lng') }}">
@@ -1619,7 +1623,7 @@
         @endphp
         <nav id="meramot-mobile-bottom-nav"
              aria-label="Mobile quick navigation"
-             class="fixed bottom-0 inset-x-0 z-[95] md:hidden border-t border-[var(--border)] bg-[var(--card)]/85 backdrop-blur-xl shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
+             class="fixed bottom-0 inset-x-0 z-[75] md:hidden border-t border-[var(--border)] bg-[var(--card)]/85 backdrop-blur-xl shadow-[0_-6px_24px_-8px_rgba(15,32,20,0.22)] meramot-bottom-nav">
             <div class="grid grid-cols-5 items-stretch">
                 @foreach($mobileBottomTabs as $mTab)
                     @if(!empty($mTab['href']))
@@ -1699,7 +1703,7 @@
             @meramot-ai-online.window="syncStatus(true)"
             x-show="mounted"
             x-cloak
-            class="fixed z-[90]"
+            class="fixed z-[60]"
             :style="`left: ${x}px; top: ${y}px;`"
         >
             <a

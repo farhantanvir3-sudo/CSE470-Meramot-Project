@@ -238,6 +238,9 @@
             opacity: 1 !important;
             transform: none !important;
         }
+        #meramot-sandbox-otp-hud {
+            z-index: 70;
+        }
     </style>
 </head>
 <body class="min-h-[100dvh] flex flex-col md:flex-row bg-[var(--background)] text-[var(--foreground)] antialiased" x-data="{

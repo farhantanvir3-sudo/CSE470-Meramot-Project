@@ -114,7 +114,7 @@
 
     <div data-live-region="spare-parts-catalog" class="min-w-0 max-w-full">
     {{-- Unified Sleek Filter & Location Control Card --}}
-    <div x-data class="relative z-30 meramot-panel p-2.5 sm:p-3.5 mb-3 sm:mb-4 space-y-2 sm:space-y-2.5 select-none">
+    <div x-data class="relative z-40 meramot-panel p-2.5 sm:p-3.5 mb-3 sm:mb-4 space-y-2 sm:space-y-2.5 select-none">
 
         {{-- Row 1: Search Input (Desktop/Tablet; Mobile uses global header search) + 1-Line Delivery Location Controls --}}
         <div class="flex flex-col lg:flex-row lg:items-center gap-2">
@@ -354,12 +354,12 @@
             @endif
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="ml-auto flex items-center gap-2 shrink-0">
 
             {{-- eBay-Style Sort Popover Dropdown --}}
-            <div class="relative" x-data="{ sortOpen: false }" @click.away="sortOpen = false" @keydown.escape.window="sortOpen = false">
+            <div class="relative" x-data="{ sortOpen: false, alignLeft: false, toggleSort() { this.sortOpen = !this.sortOpen; if (this.sortOpen) { const r = this.$el.getBoundingClientRect(); this.alignLeft = r.right < 280; } } }" @click.away="sortOpen = false" @keydown.escape.window="sortOpen = false">
                 <button type="button"
-                        @click="sortOpen = !sortOpen"
+                        @click="toggleSort()"
                         aria-haspopup="true"
                         :aria-expanded="sortOpen"
                         class="meramot-btn-secondary !px-3.5 !py-1.5 text-[11px] sm:text-xs font-semibold">
@@ -372,7 +372,8 @@
                 <div x-show="sortOpen"
                      x-cloak
                      x-transition.opacity.duration.120ms
-                     class="absolute right-0 mt-1.5 w-64 sm:w-72 rounded-[18px] bg-[#f7fef4] dark:bg-[#141e18] border border-[var(--tile-border-idle)] dark:border-[var(--border)] shadow-2xl py-1.5 z-50">
+                     :class="alignLeft ? 'left-0' : 'right-0'"
+                     class="meramot-sort-popover absolute mt-1.5 w-64 sm:w-72 rounded-[18px] bg-[#f7fef4] dark:bg-[#141e18] border border-[var(--tile-border-idle)] dark:border-[var(--border)] shadow-2xl py-1.5 z-50">
                     @foreach($sortOptions as $sKey => $sLabel)
                         @php
                             $isSortActive = $sort === $sKey;
