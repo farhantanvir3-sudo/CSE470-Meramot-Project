@@ -273,6 +273,8 @@
         </div>
     </div>
 
+    @include('partials.search-alt-category-prompt')
+
     {{-- Active Filter Pill Bar, Result Summary & Clean Sort Dropdown Bar --}}
     <div class="relative z-20 focus-within:z-30 flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4 px-0.5 text-[11px] sm:text-sm text-[var(--muted-foreground)]" data-active-filter-bar>
         <div class="min-w-0 flex flex-wrap items-center gap-1.5 sm:gap-2">

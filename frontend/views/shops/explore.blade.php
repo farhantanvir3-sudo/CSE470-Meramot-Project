@@ -495,6 +495,8 @@
                 }
                 $hasAnyExploreFilter = count($shopFilterPills) > 0 || request()->filled('lat');
             @endphp
+            @include('partials.search-alt-category-prompt')
+
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] px-1" data-active-filter-bar>
                 <div class="flex flex-wrap items-center gap-1.5">
                     <span class="tabular-nums mr-1">Showing <strong class="text-[var(--foreground)]">{{ $shops->total() }}</strong> verified repair shops</span>

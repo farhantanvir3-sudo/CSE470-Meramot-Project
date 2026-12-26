@@ -1441,4 +1441,196 @@ class MarketplaceSearchEngine
 
         return ['section' => 'spare-parts', 'route' => 'spare-parts.index', 'params' => [], 'clean_q' => $rawTrimmed];
     }
+
+    /**
+     * Resolve a single "second closest" marketplace vertical prompt when another
+     * vertical shares the searched name/phrase (e.g. searching "Iphone" on
+     * Spare Parts prompts "Did you mean to search for a shop?").
+     *
+     * @param  array<string, mixed>  $extraParams
+     * @return array{
+     *   section: string,
+     *   route: string,
+     *   url: string,
+     *   count: int,
+     *   direct: bool,
+     *   question: string,
+     *   cta_label: string,
+     *   icon: string
+     * }|null
+     */
+    public static function resolveAlternateCategorySuggestion(string $currentSection, ?string $rawQuery, array $extraParams = []): ?array
+    {
+        $rawTrimmed = trim((string) $rawQuery);
+        $phrase = mb_strtolower((string) preg_replace('/\s+/', ' ', $rawTrimmed), 'UTF-8');
+        if ($phrase === '' || mb_strlen($phrase, 'UTF-8') < 2) {
+            return null;
+        }
+
+        $computeWinner = static function () use ($currentSection, $rawTrimmed, $phrase): ?array {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $phrase);
+            $like = '%' . $escaped . '%';
+            $tokens = self::tokenize($rawTrimmed);
+            $isPartCodeOrSku = false;
+            foreach ($tokens as $tok) {
+                if (preg_match('/^[a-z]{0,3}\d{3,}[a-z0-9]*$/i', $tok) === 1) {
+                    $isPartCodeOrSku = true;
+                    break;
+                }
+            }
+            if (!$isPartCodeOrSku && count($tokens) === 1 && preg_match('/\d/', $tokens[0]) === 1) {
+                $isPartCodeOrSku = true;
+            }
+
+            $isPg = DB::connection()->getDriverName() === 'pgsql';
+            $candidates = [];
+
+            if ($currentSection !== 'shops') {
+                $specCol = $isPg ? 'CAST(repair_shops.specialties AS TEXT)' : 'repair_shops.specialties';
+                $catCol = $isPg ? 'CAST(repair_shops.categories AS TEXT)' : 'repair_shops.categories';
+
+                $directShopCount = \App\Models\RepairShop::query()
+                    ->where('repair_shops.is_active', true)
+                    ->where('repair_shops.is_public', true)
+                    ->where(function (Builder $w) use ($like, $specCol, $catCol) {
+                        $w->whereRaw('LOWER(repair_shops.name) LIKE ?', [$like])
+                            ->orWhereRaw("LOWER(COALESCE(repair_shops.branch_name, '')) LIKE ?", [$like])
+                            ->orWhereRaw("LOWER(COALESCE(repair_shops.area, '')) LIKE ?", [$like])
+                            ->orWhereRaw("LOWER(COALESCE(repair_shops.city, '')) LIKE ?", [$like])
+                            ->orWhereRaw("LOWER(COALESCE(repair_shops.description, '')) LIKE ?", [$like])
+                            ->orWhereRaw("LOWER(COALESCE({$specCol}, '')) LIKE ?", [$like])
+                            ->orWhereRaw("LOWER(COALESCE({$catCol}, '')) LIKE ?", [$like])
+                            ->orWhereHas('services', function (Builder $svc) use ($like) {
+                                $svc->where('is_active', true)->where(function (Builder $sub) use ($like) {
+                                    $sub->whereRaw('LOWER(name) LIKE ?', [$like])
+                                        ->orWhereRaw("LOWER(COALESCE(issue_category, '')) LIKE ?", [$like])
+                                        ->orWhereRaw("LOWER(COALESCE(device_type, '')) LIKE ?", [$like]);
+                                });
+                            });
+                    })
+                    ->count();
+
+                if ($directShopCount > 0) {
+                    $candidates[] = ['section' => 'shops', 'direct' => true, 'count' => $directShopCount];
+                } elseif (!$isPartCodeOrSku && !self::isHardwarePartQuery($rawTrimmed)) {
+                    $shopProbe = \App\Models\RepairShop::query()
+                        ->where('repair_shops.is_active', true)
+                        ->where('repair_shops.is_public', true);
+                    $rel = self::applyShopSearch($shopProbe, $rawTrimmed);
+                    if ($rel !== null && ($rel['all_matched'] ?? false) === true) {
+                        $broadCount = $shopProbe->count();
+                        if ($broadCount > 0) {
+                            $candidates[] = ['section' => 'shops', 'direct' => false, 'count' => $broadCount];
+                        }
+                    }
+                }
+            }
+
+            if ($currentSection !== 'spare-parts') {
+                $directPartCount = \App\Models\SparePartListing::query()
+                    ->where('spare_part_listings.is_active', true)
+                    ->join('repair_shops', 'repair_shops.id', '=', 'spare_part_listings.shop_id')
+                    ->where('repair_shops.is_active', true)
+                    ->where(function (Builder $w) use ($like) {
+                        $w->whereRaw('LOWER(spare_part_listings.title) LIKE ?', [$like])
+                            ->orWhereRaw("LOWER(COALESCE(spare_part_listings.brand, '')) LIKE ?", [$like])
+                            ->orWhereRaw("LOWER(COALESCE(spare_part_listings.compatible_model, '')) LIKE ?", [$like])
+                            ->orWhereRaw("LOWER(COALESCE(spare_part_listings.part_category, '')) LIKE ?", [$like])
+                            ->orWhereRaw("LOWER(COALESCE(spare_part_listings.sku, '')) LIKE ?", [$like]);
+                    })
+                    ->count();
+
+                if ($directPartCount > 0) {
+                    $candidates[] = ['section' => 'spare-parts', 'direct' => true, 'count' => $directPartCount];
+                }
+            }
+
+            if ($currentSection !== 'packages') {
+                $directPkgCount = \App\Models\ServicePackage::where('is_active', true)
+                    ->get(['title', 'device_category', 'description'])
+                    ->filter(function (\App\Models\ServicePackage $pkg) use ($phrase) {
+                        $hay = mb_strtolower(
+                            ($pkg->title ?? '') . ' ' . ($pkg->device_category ?? '') . ' ' . ($pkg->description ?? ''),
+                            'UTF-8'
+                        );
+                        return str_contains($hay, $phrase);
+                    })
+                    ->count();
+
+                if ($directPkgCount > 0) {
+                    $candidates[] = ['section' => 'packages', 'direct' => true, 'count' => $directPkgCount];
+                }
+            }
+
+            if (empty($candidates)) {
+                return null;
+            }
+
+            $priority = match ($currentSection) {
+                'shops' => ['spare-parts' => 0, 'packages' => 1],
+                'packages' => ['shops' => 0, 'spare-parts' => 1],
+                default => ['shops' => 0, 'packages' => 1],
+            };
+
+            usort($candidates, static function (array $a, array $b) use ($priority) {
+                if ($a['direct'] !== $b['direct']) {
+                    return $a['direct'] ? -1 : 1;
+                }
+                return ($priority[$a['section']] ?? 9) <=> ($priority[$b['section']] ?? 9);
+            });
+
+            return $candidates[0];
+        };
+
+        $winner = app()->environment('testing')
+            ? $computeWinner()
+            : \Illuminate\Support\Facades\Cache::remember(
+                'meramot.alt_cat_sugg.v1.' . $currentSection . '.' . md5($phrase),
+                90,
+                $computeWinner
+            );
+
+        if ($winner === null) {
+            return null;
+        }
+
+        $targetParams = array_filter([
+            'q' => $rawTrimmed,
+            'lat' => $extraParams['lat'] ?? null,
+            'lng' => $extraParams['lng'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        return match ($winner['section']) {
+            'shops' => [
+                'section' => 'shops',
+                'route' => 'shops.index',
+                'url' => route('shops.index', $targetParams),
+                'count' => (int) $winner['count'],
+                'direct' => (bool) $winner['direct'],
+                'question' => 'Did you mean to search for a shop?',
+                'cta_label' => 'Search shops',
+                'icon' => 'fa-store',
+            ],
+            'spare-parts' => [
+                'section' => 'spare-parts',
+                'route' => 'spare-parts.index',
+                'url' => route('spare-parts.index', $targetParams),
+                'count' => (int) $winner['count'],
+                'direct' => (bool) $winner['direct'],
+                'question' => 'Did you mean to search for spare parts?',
+                'cta_label' => 'Search spare parts',
+                'icon' => 'fa-microchip',
+            ],
+            default => [
+                'section' => 'packages',
+                'route' => 'packages.catalog',
+                'url' => route('packages.catalog', $targetParams),
+                'count' => (int) $winner['count'],
+                'direct' => (bool) $winner['direct'],
+                'question' => 'Did you mean to search for a fixed package?',
+                'cta_label' => 'Search fixed packages',
+                'icon' => 'fa-box-open',
+            ],
+        };
+    }
 }

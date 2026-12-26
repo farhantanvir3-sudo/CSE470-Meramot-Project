@@ -400,7 +400,14 @@ class ShopDiscoveryController extends Controller
             $areas[] = $request->input('area');
         }
 
-        return view('shops.explore', compact('shops', 'areas', 'cities'));
+        $altCategorySuggestion = $request->filled('q')
+            ? MarketplaceSearchEngine::resolveAlternateCategorySuggestion('shops', (string) $request->input('q'), [
+                'lat' => $request->input('lat'),
+                'lng' => $request->input('lng'),
+            ])
+            : null;
+
+        return view('shops.explore', compact('shops', 'areas', 'cities', 'altCategorySuggestion'));
     }
 
     /**

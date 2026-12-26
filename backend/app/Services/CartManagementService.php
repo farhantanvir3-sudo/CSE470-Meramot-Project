@@ -672,6 +672,7 @@ class CartManagementService
                 'sort' => $sort,
                 'isPriceLowSort' => $payload['isPriceLowSort'],
                 'dealsOnly' => false,
+                'altCategorySuggestion' => null,
             ];
         }
 
@@ -762,6 +763,13 @@ class CartManagementService
             $packages->setCollection($packages->getCollection()->sortByDesc('estimated_subtotal')->values());
         }
 
+        $altCategorySuggestion = $request->filled('q')
+            ? MarketplaceSearchEngine::resolveAlternateCategorySuggestion('packages', (string) $request->input('q'), [
+                'lat' => $request->input('lat'),
+                'lng' => $request->input('lng'),
+            ])
+            : null;
+
         return compact(
             'packages',
             'categories',
@@ -774,7 +782,8 @@ class CartManagementService
             'customerLocation',
             'sort',
             'isPriceLowSort',
-            'dealsOnly'
+            'dealsOnly',
+            'altCategorySuggestion'
         );
     }
 

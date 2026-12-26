@@ -557,4 +557,76 @@ class SearchAndPerformanceOptimizationTest extends TestCase
         $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('route:cache'));
         $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('route:clear'));
     }
+
+    /** @test */
+    public function smart_search_prompts_second_closest_category_only_when_shared_and_redirects(): void
+    {
+        [, $profile, $shop] = $this->createApprovedShopFixture('Dhaka Apple Care', 'Dhaka');
+        $shop->update([
+            'specialties' => ['Apple & MacBook Repair', 'Samsung Display'],
+        ]);
+
+        SparePartListing::create([
+            'shop_id' => $shop->id,
+            'vendor_profile_id' => $profile->id,
+            'product_group_key' => 'iphone-14-oled-display',
+            'sku' => 'SP-SKU-99881',
+            'title' => 'iPhone 14 Pro OLED Display',
+            'slug' => 'iphone-14-pro-oled-alt-' . Str::lower(Str::random(5)),
+            'part_category' => 'Display & Touch',
+            'brand' => 'Apple',
+            'compatible_model' => 'iPhone 14 Pro',
+            'condition_label' => 'Brand New',
+            'base_price' => 6200.00,
+            'regular_price' => 7000.00,
+            'stock_quantity' => 8,
+            'image_url' => '/images/spare-parts/clean/mobile-display-assembly.webp',
+            'is_active' => true,
+        ]);
+
+        SparePartListing::create([
+            'shop_id' => $shop->id,
+            'vendor_profile_id' => $profile->id,
+            'product_group_key' => 'samsung-s23-battery',
+            'sku' => 'SP-SAM-101',
+            'title' => 'Samsung Galaxy S23 Battery',
+            'slug' => 'samsung-s23-battery-alt-' . Str::lower(Str::random(5)),
+            'part_category' => 'Battery',
+            'brand' => 'Samsung',
+            'compatible_model' => 'Galaxy S23',
+            'condition_label' => 'Brand New',
+            'base_price' => 2400.00,
+            'regular_price' => 2800.00,
+            'stock_quantity' => 10,
+            'image_url' => '/images/spare-parts/clean/mobile-battery.webp',
+            'is_active' => true,
+        ]);
+
+        // 1. /search?q=Iphone redirects to /spare-parts and prompts "Did you mean to search for a shop?"
+        $iphoneSmart = $this->get('/search?q=Iphone')->assertStatus(302);
+        $iphoneParts = $this->get((string) $iphoneSmart->headers->get('Location'))->assertStatus(200);
+        $iphoneParts->assertSee('data-search-alt-prompt', false);
+        $iphoneParts->assertSee('data-alt-section="shops"', false);
+        $iphoneParts->assertSee('Did you mean to search for a shop?');
+        $iphoneParts->assertSee(route('shops.index', ['q' => 'Iphone']), false);
+
+        // Following that link redirects straight to /shops with matching shop
+        $shopsFromPrompt = $this->get(route('shops.index', ['q' => 'Iphone']))->assertStatus(200);
+        $shopsFromPrompt->assertSee('Dhaka Apple Care');
+
+        // 2. /shops?q=Samsung prompts spare parts (shared phrase)
+        $samsungShops = $this->get('/shops?q=Samsung')->assertStatus(200);
+        $samsungShops->assertSee('data-search-alt-prompt', false);
+        $samsungShops->assertSee('data-alt-section="spare-parts"', false);
+        $samsungShops->assertSee('Did you mean to search for spare parts?');
+        $samsungShops->assertSee(route('spare-parts.index', ['q' => 'Samsung']), false);
+
+        // 3. Unique shop name shows NO alternate-category prompt
+        $uniqueShopResp = $this->get('/shops?q=' . urlencode('Dhaka Apple Care'))->assertStatus(200);
+        $uniqueShopResp->assertDontSee('data-search-alt-prompt', false);
+
+        // 4. Unique spare part SKU shows NO alternate-category prompt
+        $uniqueSkuResp = $this->get('/spare-parts?q=SP-SKU-99881')->assertStatus(200);
+        $uniqueSkuResp->assertDontSee('data-search-alt-prompt', false);
+    }
 }

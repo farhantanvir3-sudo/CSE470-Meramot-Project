@@ -119,6 +119,13 @@ class SparePartPayloadNormalizer
             default => SparePartController::PART_CATEGORIES,
         };
 
+        $altCategorySuggestion = $filters['search'] !== ''
+            ? MarketplaceSearchEngine::resolveAlternateCategorySuggestion('spare-parts', $filters['search'], [
+                'lat' => $request->input('lat'),
+                'lng' => $request->input('lng'),
+            ])
+            : null;
+
         return [
             'listings' => $listings,
             'totalListingsCount' => $listings->total(),
@@ -145,6 +152,7 @@ class SparePartPayloadNormalizer
             'localOnly' => $filters['localOnly'],
             'onSaleOnly' => $filters['onSaleOnly'],
             'withInstallationOnly' => $filters['withInstallationOnly'],
+            'altCategorySuggestion' => $altCategorySuggestion,
         ];
     }
 
