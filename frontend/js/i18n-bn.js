@@ -223,6 +223,9 @@
                     el.setAttribute('placeholder', (lang === 'bn' && ph[pKey]) ? ph[pKey] : el.dataset.i18nPlaceholderOriginal);
                 });
                 document.documentElement.lang = (lang === 'bn') ? 'bn' : 'en';
+                if (lang === 'bn' && typeof window.meramotEnsureBnFont === 'function') {
+                    window.meramotEnsureBnFont();
+                }
             }
 
             function t(key, fallback) {

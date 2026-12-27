@@ -21,8 +21,26 @@
                 document.documentElement.classList.add('dark');
                 document.getElementById('meramot-theme-color')?.setAttribute('content', '#0f1512');
             }
+            window.meramotEnsureBnFont = function () {
+                if (document.getElementById('meramot-bn-font')) return;
+                var l = document.createElement('link');
+                l.id = 'meramot-bn-font';
+                l.rel = 'stylesheet';
+                l.href = 'https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap';
+                document.head.appendChild(l);
+            };
+            window.meramotApplyFaSwap = function () {
+                if (document.getElementById('meramot-fa-swap')) return;
+                var s = document.createElement('style');
+                s.id = 'meramot-fa-swap';
+                s.textContent = '@font-face{font-family:"Font Awesome 6 Free";font-style:normal;font-weight:900;font-display:swap;src:url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-solid-900.woff2") format("woff2")}'
+                    + '@font-face{font-family:"Font Awesome 6 Free";font-style:normal;font-weight:400;font-display:swap;src:url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-regular-400.woff2") format("woff2")}'
+                    + '@font-face{font-family:"Font Awesome 6 Brands";font-style:normal;font-weight:400;font-display:swap;src:url("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-brands-400.woff2") format("woff2")}';
+                document.head.appendChild(s);
+            };
             if (localStorage.getItem('meramot_lang') === 'bn') {
                 document.documentElement.lang = 'bn';
+                window.meramotEnsureBnFont();
             }
             var _nav = navigator || {};
             var _conn = _nav.connection || _nav.mozConnection || _nav.webkitConnection;
@@ -37,11 +55,10 @@
         } catch (e) {}
     </script>
     
-    <!-- Non-blocking Crisp E-Commerce Typography (Inter + Hind Siliguri) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <!-- Non-blocking Crisp E-Commerce Typography (Inter on EN; Hind Siliguri loaded lazily on BN) -->
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"></noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"></noscript>
 
     <!-- Local Compiled Tailwind Styles & FontAwesome Icons (No Runtime Tailwind JIT) -->
     @php
@@ -60,8 +77,7 @@
     @endphp
     <link rel="stylesheet" href="/styles/compiled.css?v={{ $cssAssetVer }}">
     <link rel="stylesheet" href="/styles/app-shell.css?v={{ $shellCssVer }}">
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all';window.meramotApplyFaSwap && window.meramotApplyFaSwap()">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 
     <!-- Externalized App Shell JS & Bengali Dictionary (Cached immutably; loaded before Alpine) -->
@@ -241,15 +257,18 @@
                 <!-- Brand Logo (Centered on mobile, left-aligned on desktop) -->
                 <div class="flex flex-1 justify-center md:justify-start">
                     <a href="/" class="inline-flex items-center">
-                        <img
-                            src="/images/meramot.svg"
-                            alt="Meramot Logo"
-                            width="180"
-                            height="98"
-                            decoding="async"
-                            fetchpriority="high"
-                            class="h-[4.62rem] w-auto object-contain md:h-[5.1975rem] lg:h-[6.3525rem]"
-                        />
+                        <picture>
+                            <source srcset="/images/meramot-logo.webp" type="image/webp">
+                            <img
+                                src="/images/meramot.svg"
+                                alt="Meramot Logo"
+                                width="180"
+                                height="98"
+                                decoding="async"
+                                fetchpriority="high"
+                                class="h-[4.62rem] w-auto object-contain md:h-[5.1975rem] lg:h-[6.3525rem]"
+                            />
+                        </picture>
                     </a>
                 </div>
 
@@ -741,7 +760,10 @@
         <aside class="mobile-sidebar-panel">
             <div class="mb-4 flex items-center justify-between">
                 <a href="/" @click="mobileMenuOpen = false">
-                    <img src="/images/meramot.svg" alt="Meramot" class="h-14 w-auto object-contain">
+                    <picture>
+                        <source srcset="/images/meramot-logo.webp" type="image/webp">
+                        <img src="/images/meramot.svg" alt="Meramot" width="103" height="56" loading="lazy" decoding="async" class="h-14 w-auto object-contain">
+                    </picture>
                 </a>
                 <button
                     type="button"
@@ -1444,7 +1466,10 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-12 gap-x-6 gap-y-7 mb-8">
                 <div class="col-span-2 sm:col-span-3 lg:col-span-4 pb-5 border-b border-[var(--border)]/60 lg:border-b-0 lg:pb-0 lg:pr-6">
-                    <img src="/images/meramot.svg" alt="Meramot" width="74" height="40" loading="lazy" decoding="async" class="h-9 sm:h-10 w-auto mb-2.5">
+                    <picture>
+                        <source srcset="/images/meramot-logo.webp" type="image/webp">
+                        <img src="/images/meramot.svg" alt="Meramot" width="74" height="40" loading="lazy" decoding="async" class="h-9 sm:h-10 w-auto mb-2.5">
+                    </picture>
                     <p class="leading-relaxed max-w-md text-[var(--muted-foreground)]" data-i18n="footer_tagline">
                         Bangladesh's premier digital electronics repair marketplace connecting device owners with vetted local workshops and tracked doorstep couriers.
                     </p>
@@ -1710,7 +1735,7 @@
         >
             <a
                 href="/ai-consultant/chat"
-                aria-label="Open Mistri AI"
+                aria-label="Mistri AI Repair Assistant"
                 draggable="false"
                 @click="if (moved) { $event.preventDefault(); moved = false; }"
                 @mousedown="if ($event.button === 0) startDrag($event.clientX, $event.clientY)"

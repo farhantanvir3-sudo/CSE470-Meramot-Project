@@ -1474,19 +1474,6 @@ window.meramotAppShell = function () {
                 prefetchUrl(anchor.href);
             }, { passive: true });
 
-            // Idle warm-prefetch of next 2 primary catalog tabs on capable devices
-            window.addEventListener('load', function () {
-                if (window.__MERAMOT_LOW_END__ || document.documentElement.classList.contains('meramot-low-end') || isSaveDataEnabled()) return;
-                const schedule = typeof window.requestIdleCallback === 'function'
-                    ? function (fn) { window.requestIdleCallback(fn, { timeout: 2000 }); }
-                    : function (fn) { window.setTimeout(fn, 1200); };
-                schedule(function () {
-                    const cur = window.location.pathname;
-                    const candidates = ['/shops', '/spare-parts', '/packages/catalog'].filter((p) => p !== cur).slice(0, 2);
-                    candidates.forEach((p) => prefetchUrl(window.location.origin + p));
-                });
-            }, { once: true });
-
             // Intercept same-page GET forms & preserve scroll across POST/PATCH/DELETE redirects
             document.addEventListener('submit', function (e) {
                 if (e.defaultPrevented) return;
@@ -2156,23 +2143,30 @@ window.meramotAppShell = function () {
                         if (!this.aiOnline && this.aiResetAt) {
                             this.startStatusTicker();
                         }
-                        const size = this.btnSize();
-                        const bMargin = this.bottomMargin();
-                        try {
-                            const saved = localStorage.getItem('meramot-ai-chat-position');
-                            if (saved) {
-                                const p = JSON.parse(saved);
-                                if (typeof p.x === 'number' && typeof p.y === 'number') {
-                                    this.x = this.clamp(p.x, this.margin, window.innerWidth - size.w - this.margin);
-                                    this.y = this.clamp(p.y, this.margin, window.innerHeight - size.h - bMargin);
-                                    this.mounted = true;
+                        const applyInitialPosition = () => {
+                            const size = this.btnSize();
+                            const bMargin = this.bottomMargin();
+                            try {
+                                const saved = localStorage.getItem('meramot-ai-chat-position');
+                                if (saved) {
+                                    const p = JSON.parse(saved);
+                                    if (typeof p.x === 'number' && typeof p.y === 'number') {
+                                        this.x = this.clamp(p.x, this.margin, window.innerWidth - size.w - this.margin);
+                                        this.y = this.clamp(p.y, this.margin, window.innerHeight - size.h - bMargin);
+                                        this.mounted = true;
+                                    }
                                 }
+                            } catch (e) {}
+                            if (!this.mounted) {
+                                this.x = Math.max(this.margin, window.innerWidth - size.w - this.margin);
+                                this.y = Math.max(this.margin, window.innerHeight - size.h - bMargin);
+                                this.mounted = true;
                             }
-                        } catch (e) {}
-                        if (!this.mounted) {
-                            this.x = Math.max(this.margin, window.innerWidth - size.w - this.margin);
-                            this.y = Math.max(this.margin, window.innerHeight - size.h - bMargin);
-                            this.mounted = true;
+                        };
+                        if (typeof window.requestAnimationFrame === 'function') {
+                            window.requestAnimationFrame(applyInitialPosition);
+                        } else {
+                            applyInitialPosition();
                         }
                         window.addEventListener('resize', () => {
                             const s = this.btnSize();

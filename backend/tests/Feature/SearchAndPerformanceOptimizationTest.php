@@ -648,6 +648,13 @@ class SearchAndPerformanceOptimizationTest extends TestCase
         $this->assertStringContainsString('width="74" height="40"', $html);
         $this->assertStringContainsString('width="36" height="36"', $html);
         $this->assertStringNotContainsString('<h5 class="font-bold text-[var(--foreground)] mb-2.5 uppercase tracking-wider text-[11px]"', $html);
+        $this->assertStringContainsString('<source srcset="/images/meramot-logo.webp" type="image/webp">', $html);
+        $this->assertStringContainsString('/images/meramot.svg', $html);
+        $this->assertStringContainsString('aria-label="Mistri AI Repair Assistant"', $html);
+        $this->assertStringContainsString('window.meramotEnsureBnFont', $html);
+        $this->assertStringNotContainsString('Hind+Siliguri', preg_replace('/window\.meramotEnsureBnFont\s*=\s*function[\s\S]*?\};/', '', $html));
+        $appShellSrc = (string) file_get_contents(base_path('../frontend/js/app-shell.js'));
+        $this->assertStringNotContainsString('Idle warm-prefetch', $appShellSrc);
 
         // 3. Shop logo media proxy supports optional ?w=128 with immutable caching headers
         [, , $shop] = $this->createApprovedShopFixture(
