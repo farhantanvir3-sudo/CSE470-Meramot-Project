@@ -1839,7 +1839,7 @@ class GeminiHydrogenAiSuiteTest extends TestCase
 
         $aboutHtml = $this->get('/about')->assertOk()->getContent();
         $this->assertStringContainsString('meramotFloatingLauncher()', $aboutHtml);
-        $this->assertStringContainsString('aria-label="Open Mistri AI"', $aboutHtml);
+        $this->assertStringContainsString('aria-label="Mistri AI Repair Assistant"', $aboutHtml);
 
         $chatHtml = $this->get('/ai-consultant/chat')->assertOk()->getContent();
         $this->assertStringNotContainsString('x-data="meramotFloatingLauncher()"', $chatHtml);
