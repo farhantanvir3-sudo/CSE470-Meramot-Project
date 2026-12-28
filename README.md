@@ -1,16 +1,16 @@
 # Meramot — Digital Electronic Repair Marketplace
 
-[![Live Demo on Render](https://img.shields.io/badge/Live_Demo-cse470--meramot--project.onrender.com-16a34a?style=for-the-badge&logo=render&logoColor=white)](https://cse470-meramot-project.onrender.com)
-[![Database on Neon](https://img.shields.io/badge/Database-Neon_PostgreSQL_18-00e599?style=for-the-badge&logo=postgresql&logoColor=black)](https://cse470-meramot-project.onrender.com)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-meramot.arifhossaiin.com-16a34a?style=for-the-badge)](https://meramot.arifhossaiin.com)
+[![Database](https://img.shields.io/badge/Database-PostgreSQL_16-336791?style=for-the-badge&logo=postgresql&logoColor=white)](https://meramot.arifhossaiin.com)
 [![BRAC University](https://img.shields.io/badge/BRAC_University-CSE470_Software_Engineering-0056b3?style=for-the-badge)](https://www.bracu.ac.bd/)
 [![Course Faculty](https://img.shields.io/badge/Faculty-Nazmul_Islam_[NZU]-blueviolet?style=for-the-badge)](#)
 [![Section](https://img.shields.io/badge/Section-02-orange?style=for-the-badge)](#)
 [![Group](https://img.shields.io/badge/Group-06-green?style=for-the-badge)](#)
 
-> **🌐 Live Cloud Deployment (Render + Neon PostgreSQL 18):**  
-> **[https://cse470-meramot-project.onrender.com](https://cse470-meramot-project.onrender.com)**  
-> - **Academic Defense Mode (with Feature IDs & Role Switcher):** [`https://cse470-meramot-project.onrender.com/?dev=1`](https://cse470-meramot-project.onrender.com/?dev=1)  
-> - **1-Click Demo Logins:** [`/login`](https://cse470-meramot-project.onrender.com/login) (`Meramot Admin`, `ProTech Solutions Vendor`, `Approved Courier`, `Demo Customer`)
+> **🌐 Live Cloud Deployment (Hostinger Cloud + PostgreSQL 16):**  
+> **[https://meramot.arifhossaiin.com](https://meramot.arifhossaiin.com)**  
+> - **Academic Defense Mode (with Feature IDs & Role Switcher):** [`https://meramot.arifhossaiin.com/?dev=1`](https://meramot.arifhossaiin.com/?dev=1)  
+> - **1-Click Demo Logins:** [`/login`](https://meramot.arifhossaiin.com/login) (`Meramot Admin`, `ProTech Solutions Vendor`, `Approved Courier`, `Demo Customer`)
 
 ---
 
