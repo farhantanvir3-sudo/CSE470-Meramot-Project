@@ -41,6 +41,7 @@ class ShopDiscoveryController extends Controller
     {
         Cache::forget('meramot.home.public_blocks.v1');
         Cache::forget('meramot.about.counts.v1');
+        Cache::forever('meramot.shops_index.ver', (string) microtime(true));
         VoucherService::flushHomeOfferCache();
     }
 
@@ -171,6 +172,11 @@ class ShopDiscoveryController extends Controller
             return redirect()->route('spare-parts.index', $forward);
         }
 
+        if ($request->filled('q') && $request->query('src') !== 'smart') {
+            RecentSearchService::record($request, (string) $request->input('q'), 'shops');
+        }
+
+        $computeViewData = function () use ($request): array {
         $query = RepairShop::query()
             ->with('vendorProfile:id,commission_rate,provides_fixed_packages,verification_status,owner_name,shop_name')
             ->where('is_active', true)
@@ -178,10 +184,6 @@ class ShopDiscoveryController extends Controller
 
         // 1. Fuzzy, Tokenized & Cross-Catalog Search (q) across Workshop Info, Offered Services & Stocked Parts
         $searchRelevanceOrder = MarketplaceSearchEngine::applyShopSearch($query, $request->input('q'));
-
-        if ($request->filled('q') && $request->query('src') !== 'smart') {
-            RecentSearchService::record($request, (string) $request->input('q'), 'shops');
-        }
 
         // 2. Category Tab Filter (COURIER_PICKUP, IN_SHOP_REPAIR, SPARE_PARTS)
         // Exclude pure spare-parts-only wholesalers from default repair workshop listings unless searching explicitly.
@@ -407,7 +409,42 @@ class ShopDiscoveryController extends Controller
             ])
             : null;
 
-        return view('shops.explore', compact('shops', 'areas', 'cities', 'altCategorySuggestion'));
+        return compact('shops', 'areas', 'cities', 'altCategorySuggestion');
+        };
+
+        if (app()->environment('testing')) {
+            $viewData = $computeViewData();
+        } else {
+            $ver = Cache::get('meramot.shops_index.ver', '1');
+            $keyData = [
+                'url' => $request->url(),
+                'q' => $request->input('q'),
+                'category' => $request->input('category'),
+                'city' => $request->input('city'),
+                'area' => $request->input('area'),
+                'branched' => $request->input('branched'),
+                'voucher' => $request->input('voucher'),
+                'has_voucher' => $request->input('has_voucher'),
+                'freeDelivery' => $request->input('freeDelivery'),
+                'free_delivery' => $request->input('free_delivery'),
+                'deals' => $request->input('deals'),
+                'has_deals' => $request->input('has_deals'),
+                'sale' => $request->input('sale'),
+                'has_sale' => $request->input('has_sale'),
+                'min_rating' => $request->input('min_rating'),
+                'sort' => $request->input('sort'),
+                'lat' => $request->input('lat'),
+                'lng' => $request->input('lng'),
+                'maxDistanceKm' => $request->input('maxDistanceKm'),
+                'max_distance_km' => $request->input('max_distance_km'),
+                'page' => $request->input('page'),
+                'src' => $request->input('src'),
+            ];
+            $cacheKey = "meramot.shops_index.{$ver}." . md5(json_encode($keyData));
+            $viewData = Cache::remember($cacheKey, 120, $computeViewData);
+        }
+
+        return view('shops.explore', $viewData);
     }
 
     /**

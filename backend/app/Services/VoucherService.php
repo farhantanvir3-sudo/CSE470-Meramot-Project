@@ -223,6 +223,8 @@ class VoucherService
     public static function flushHomeOfferCache(): void
     {
         \Illuminate\Support\Facades\Cache::forget('meramot.home.offer_cards.v1');
+        \Illuminate\Support\Facades\Cache::forget('meramot.vouchers.active_all.v1');
+        \Illuminate\Support\Facades\Cache::forever('meramot.shops_index.ver', (string) microtime(true));
     }
 
     public function resolveHomepageOfferCards(): array
@@ -360,27 +362,59 @@ class VoucherService
         $now = now();
         $vendorProfileIds = $shopList->pluck('vendor_profile_id')->filter()->unique()->values()->all();
 
-        $activeVouchers = Voucher::with(['includedShops:id', 'excludedShops:id'])
-            ->where('is_active', true)
-            ->where(function ($q) use ($now) {
-                $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
-            })
-            ->where(function ($q) use ($now) {
-                $q->whereNull('expires_at')->orWhere('expires_at', '>', $now);
-            })
-            ->where(function ($q) use ($vendorProfileIds) {
-                $q->where('issuer_type', Voucher::ISSUER_ADMIN);
-                if (!empty($vendorProfileIds)) {
-                    $q->orWhere(function ($vq) use ($vendorProfileIds) {
-                        $vq->where('issuer_type', Voucher::ISSUER_VENDOR)
-                            ->whereIn('vendor_profile_id', $vendorProfileIds);
-                    });
+        $fetchActiveVouchers = function () use ($vendorProfileIds, $now) {
+            return Voucher::with(['includedShops:id', 'excludedShops:id'])
+                ->where('is_active', true)
+                ->where(function ($q) use ($now) {
+                    $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+                })
+                ->where(function ($q) use ($now) {
+                    $q->whereNull('expires_at')->orWhere('expires_at', '>', $now);
+                })
+                ->where(function ($q) use ($vendorProfileIds) {
+                    $q->where('issuer_type', Voucher::ISSUER_ADMIN);
+                    if (!empty($vendorProfileIds)) {
+                        $q->orWhere(function ($vq) use ($vendorProfileIds) {
+                            $vq->where('issuer_type', Voucher::ISSUER_VENDOR)
+                                ->whereIn('vendor_profile_id', $vendorProfileIds);
+                        });
+                    }
+                })
+                ->orderByRaw("CASE WHEN issuer_type = 'VENDOR' THEN 0 WHEN is_featured = true THEN 1 WHEN is_system_default = true THEN 2 ELSE 3 END ASC")
+                ->orderBy('featured_order', 'asc')
+                ->orderBy('id', 'asc')
+                ->get();
+        };
+
+        if (app()->environment('testing')) {
+            $activeVouchers = $fetchActiveVouchers();
+        } else {
+            $allActiveVouchers = \Illuminate\Support\Facades\Cache::remember(
+                'meramot.vouchers.active_all.v1',
+                180,
+                function () use ($now) {
+                    return Voucher::with(['includedShops:id', 'excludedShops:id'])
+                        ->where('is_active', true)
+                        ->where(function ($q) use ($now) {
+                            $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+                        })
+                        ->where(function ($q) use ($now) {
+                            $q->whereNull('expires_at')->orWhere('expires_at', '>', $now);
+                        })
+                        ->orderByRaw("CASE WHEN issuer_type = 'VENDOR' THEN 0 WHEN is_featured = true THEN 1 WHEN is_system_default = true THEN 2 ELSE 3 END ASC")
+                        ->orderBy('featured_order', 'asc')
+                        ->orderBy('id', 'asc')
+                        ->get();
                 }
-            })
-            ->orderByRaw("CASE WHEN issuer_type = 'VENDOR' THEN 0 WHEN is_featured = true THEN 1 WHEN is_system_default = true THEN 2 ELSE 3 END ASC")
-            ->orderBy('featured_order', 'asc')
-            ->orderBy('id', 'asc')
-            ->get();
+            );
+
+            $activeVouchers = $allActiveVouchers->filter(function (Voucher $v) use ($vendorProfileIds) {
+                return $v->issuer_type === Voucher::ISSUER_ADMIN
+                    || ($v->issuer_type === Voucher::ISSUER_VENDOR
+                        && !empty($vendorProfileIds)
+                        && in_array($v->vendor_profile_id, $vendorProfileIds));
+            })->values();
+        }
 
         foreach ($shopList as $shop) {
             $matched = $activeVouchers->filter(fn (Voucher $v) => $this->isApplicableToShop($v, $shop))->values();

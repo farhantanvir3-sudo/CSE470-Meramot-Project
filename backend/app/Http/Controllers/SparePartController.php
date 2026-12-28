@@ -113,6 +113,7 @@ class SparePartController extends Controller
             Cache::forget("meramot.sp_total_count.v1.{$dt}");
         }
         Cache::forget('meramot.sp_distinct_count.all');
+        Cache::forever('meramot.sp_index.ver', (string) microtime(true));
         ShopDiscoveryController::flushHomeCache();
     }
 

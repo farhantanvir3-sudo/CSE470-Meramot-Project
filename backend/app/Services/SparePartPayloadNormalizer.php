@@ -40,6 +40,12 @@ class SparePartPayloadNormalizer
     public function buildIndexViewData(Request $request): array
     {
         $customerLocation = $this->resolveAndSyncCustomerLocation($request);
+        $rawSearch = trim((string) $request->input('q', ''));
+        if ($rawSearch !== '' && $request->query('src') !== 'smart') {
+            RecentSearchService::record($request, $rawSearch, 'spare-parts');
+        }
+
+        $compute = function () use ($request, $customerLocation): array {
         $isPg = DB::connection()->getDriverName() === 'pgsql';
         $subCategoryCaseSql = SparePartCatalogClassifier::subCategorySqlCase($isPg);
 
@@ -154,6 +160,24 @@ class SparePartPayloadNormalizer
             'withInstallationOnly' => $filters['withInstallationOnly'],
             'altCategorySuggestion' => $altCategorySuggestion,
         ];
+        };
+
+        if (app()->environment('testing')) {
+            return $compute();
+        }
+
+        $ver = Cache::get('meramot.sp_index.ver', '1');
+        $keyData = [
+            'url' => $request->url(),
+            'query' => $request->query(),
+            'loc_city' => $customerLocation['city'] ?? null,
+            'loc_area' => $customerLocation['area'] ?? null,
+            'loc_lat' => $customerLocation['lat'] ?? null,
+            'loc_lng' => $customerLocation['lng'] ?? null,
+        ];
+        $cacheKey = "meramot.sp_index.{$ver}." . md5(json_encode($keyData));
+
+        return Cache::remember($cacheKey, 120, $compute);
     }
 
     public function buildShowViewData(Request $request, string $slug): array
@@ -500,9 +524,6 @@ class SparePartPayloadNormalizer
         };
 
         $search = trim((string) $request->input('q', ''));
-        if ($search !== '' && $request->query('src') !== 'smart') {
-            RecentSearchService::record($request, $search, 'spare-parts');
-        }
         $searchRelevanceOrder = MarketplaceSearchEngine::applySparePartSearch($query, $search);
 
         $selectedCategory = trim((string) $request->input('part_category', 'All'));
